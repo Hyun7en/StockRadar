@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,6 +41,10 @@ class GlobalExceptionHandlerTest {
 
         @PostMapping("/validate")
         void validate(@Valid @RequestBody Body body) {
+        }
+
+        @GetMapping("/items/{id}")
+        void item(@PathVariable Long id) {
         }
     }
 
@@ -80,6 +85,20 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()))
                 .andExpect(jsonPath("$.message").value(containsString("title")));
+    }
+
+    @Test
+    void JSON_형식이_잘못되면_500이_아니라_400() throws Exception {
+        mockMvc.perform(post("/validate").contentType(MediaType.APPLICATION_JSON).content("{\"title\":"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
+    }
+
+    @Test
+    void 경로변수_타입이_틀리면_500이_아니라_400() throws Exception {
+        mockMvc.perform(get("/items/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
     }
 
     @Test
