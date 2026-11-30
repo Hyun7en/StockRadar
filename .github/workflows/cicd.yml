@@ -1,11 +1,12 @@
 name: CI
 
-# 배포 서버(Elastic Beanstalk)는 종료되어 배포 단계는 제거함. 빌드(컴파일) 검증만 수행.
+# 배포 서버(Elastic Beanstalk)는 종료되어 배포 단계는 제거함. 빌드와 테스트로 검증만 수행.
+# 작업은 develop에 모이고 develop → main 순서로 반영하므로 두 브랜치 모두 검사.
 on:
   push:
-    branches: [ main ]
+    branches: [ main, develop ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, develop ]
   workflow_dispatch:
 
 concurrency:
@@ -33,6 +34,15 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      # 테스트는 DB·Redis·Kafka가 필요해 CI에서는 제외
-      - name: Build with Gradle
-        run: ./gradlew clean build -x test
+      # 대부분 단위·MockMvc 테스트이고, ProductStoreRepositoryTest만 Testcontainers(MySQL)를 씀.
+      # ubuntu-latest 러너에는 Docker가 있어 별도 설정 없이 실행됨
+      - name: Build and test with Gradle
+        run: ./gradlew clean build
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: build/reports/tests/test
+          retention-days: 7

@@ -85,8 +85,6 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
             // 캐시 미스가 있는 경우 DB 결과에서 가져와서 캐시에 저장 (비동기 처리)
             if (!cacheMissIds.isEmpty()) {
                 log.info("캐시 미스 발생한 제품 수: {}, 캐시 저장 진행", cacheMissIds.size());
-                List<CompletableFuture<Void>> cachingFutures = new ArrayList<>();
-
                 for (Long productStoreId : cacheMissIds) {
                     Optional<ProductResponseDto> productOpt = products.stream()
                             .filter(p -> p.getProductStoreId().equals(productStoreId))
@@ -95,8 +93,7 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
                     if (productOpt.isPresent()) {
                         ProductResponseDto product = productOpt.get();
                         resultMap.put(productStoreId, product);
-                        cachingFutures.add(CompletableFuture.runAsync(() ->
-                                cacheProductData(product)));
+                        CompletableFuture.runAsync(() -> cacheProductData(product));
                     }
                 }
 

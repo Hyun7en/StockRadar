@@ -25,7 +25,7 @@ function readInterestProduct(page = 0) {
                 const tdProductName = document.createElement("td");
                 const a = document.createElement("a");
                 // item.productUrl가 있으면 사용, 없으면 기본 링크 구성
-                a.href = item.productUrl ? item.productUrl : `/product/productDetail?productId=${item.productStoreId}`;
+                a.href = item.productUrl; // product_url은 NOT NULL
                 a.textContent = item.productName;
                 tdProductName.appendChild(a);
                 tr.appendChild(tdProductName);

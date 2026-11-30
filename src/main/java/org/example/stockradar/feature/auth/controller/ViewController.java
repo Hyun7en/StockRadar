@@ -1,6 +1,5 @@
 package org.example.stockradar.feature.auth.controller;
 
-import org.example.stockradar.feature.CustomerInquiry.controller.CustomerInquiryController;
 import org.example.stockradar.feature.auth.dto.ViewResponseDto;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.global.response.ApiResponse;
@@ -10,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
@@ -47,13 +45,11 @@ public class ViewController {
             viewResponseDto = ViewResponseDto.builder()
                     .memberId(memberId)
                     .role(role)
-                    .redirectUrl("/main")
                     .build();
         } else {
             logger.info("Unauthenticated user accessing main page");
             viewResponseDto = ViewResponseDto.builder()
                     .role("GUEST")
-                    .redirectUrl("/main")
                     .build();
         }
 

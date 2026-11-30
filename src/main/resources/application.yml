@@ -23,11 +23,6 @@ spring:
   config:
     import: optional:file:.env[.properties]
 
-  sql:
-    init:
-      mode: always
-      continue-on-error: true
-
   jpa:
     # show_sql: true # System.out 방식 (이거 말고 logging.level.org.hibernate.SQL 설정을 권장)
     properties:
@@ -35,7 +30,6 @@ spring:
         format_sql: true
         highlight_sql: true
         use_sql_comments: true
-      dialect: org.hibernate.dialect.MySQL8Dialect
 
   datasource:
     hikari:
@@ -85,22 +79,17 @@ app:
     # HTTPS 환경에서는 반드시 true
     secure: ${COOKIE_SECURE:true}
 
-management:
-  health:
-    elasticsearch:
-      enabled: false # 불필요한 health check fail 로그 차단
-
 # 추가 공통 설정 (로깅 레벨, 국제화, 배치, 캐시 등)
 ##### log setting
 logging:
   level:
     root: INFO
     org.springframework: INFO
-    org.springframework.web: DEBUG
-    org.example.stockradar: DEBUG
+    org.springframework.web: INFO
+    org.example.stockradar: INFO
     org.thymeleaf: INFO
     org.springframework.boot.web.servlet: ERROR
-    org.hibernate.SQL: DEBUG
+    org.hibernate.SQL: WARN
 
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %highlight(%-5level) %cyan(%logger{36}) - %msg%n"
@@ -116,8 +105,3 @@ logging:
     rollingpolicy:
       file-name-pattern: "StockRadar.%d{yyyy-MM-dd}.%i.log"
       max-history: 60
-
-  spring:
-    output:
-      ansi:
-        enabled: ALWAYS

@@ -18,7 +18,6 @@ public class ProductResponseDto {
     private Integer availability;
     private Long price;
     private LocalDateTime lastUpdated;
-    private String redirectUrl;
     private Long productId;
     private String productUrl;
 
