@@ -1,0 +1,43 @@
+# 로컬 개발용 인프라: MySQL 8, Redis 7, Kafka(KRaft 단일 노드)
+#   docker compose up -d      # 시작
+#   docker compose down       # 중지 (데이터는 볼륨에 남음)
+#   docker compose down -v    # 중지 + 데이터 삭제
+#
+# 같은 폴더의 .env를 읽는다. DB 계정은 앱과 같은 DB_USERNAME / DB_PASSWORD를 사용.
+# 3306이 이미 쓰이고 있으면 .env에 MYSQL_PORT를 지정하고, 앱에도 SPRING_DATASOURCE_URL을 같은 포트로 지정 (README 참고).
+# Redis(6379)와 Kafka(9092)는 앱 설정이 이 포트를 기준으로 하므로 바꾸지 않는다.
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: stockradar-mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: stockradar
+      MYSQL_USER: ${DB_USERNAME:-stockradar}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-stockradar}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-stockradar}
+    ports:
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    container_name: stockradar-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: stockradar-kafka
+    ports:
+      - "127.0.0.1:9092:9092"
+
+volumes:
+  mysql-data:

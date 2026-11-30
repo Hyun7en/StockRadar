@@ -1,0 +1,55 @@
+# CLAUDE.md
+
+StockRadar: PC 부품 판매처별 재고·가격 모음 + 재고 변화 알림 서비스. Spring Boot 3.4(Java 17) + Thymeleaf, MySQL·Redis·Kafka, Python 크롤러(`crawlingServer/`).
+리팩토링 로드맵은 이슈 #1. 지금 진행 단계를 먼저 확인하고 그 범위 안에서 작업한다.
+
+## 명령
+
+```bash
+docker compose up -d          # 로컬 MySQL·Redis·Kafka
+./gradlew bootTestRun         # 앱 실행 (Discord JDA mock, 토큰 불필요) → http://localhost:8099
+./gradlew test                # 테스트 (ProductStoreRepositoryTest는 Testcontainers라 Docker 필요)
+./gradlew clean build         # CI와 같은 검증
+```
+
+- 실행에 필요한 환경변수는 `.env.example` 참고 (`cp .env.example .env`). 최소: `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`(32바이트 이상), OAuth `*_CLIENT_ID/SECRET`(아무 값이라도).
+- 메모리가 작은 환경(WSL 3GB)에서 앱 + 컨테이너 + `./gradlew test`를 동시에 돌리면 OOM으로 강제 종료된다. 테스트 전에는 앱과 컨테이너를 내린다. `pkill -f LocalRunApplication`처럼 자기 명령줄에 걸리는 패턴으로 프로세스를 죽이지 말 것.
+
+## 브랜치
+
+- 기능마다 `develop`에서 브랜치를 딴다 (`main`에서 따지 않는다). 끝나면 `develop`으로 PR → 머지 → 브랜치 삭제. `develop` → `main`은 별도 단계.
+- PR 생성·머지는 사용자가 GitHub에서 한다 (이 환경엔 `gh` CLI가 없음). 브랜치 push까지만 하고 PR 링크와 본문을 준비한다.
+- 커밋 메시지는 한국어, `type: 요약` 형식 (`feat`, `fix`, `refactor`, `chore`, `docs`, `test`). 관련 이슈 번호를 붙인다 (예: `(#1)`).
+
+## 코드 규칙
+
+- **예외**: `throw new BusinessException(ErrorCode.XXX[, "메시지"])`만 쓴다. 새 상황이면 `global/exception/ErrorCode`에 고유 코드를 추가한다. `ResponseStatusException`, `RuntimeException` 직접 사용, `catch (Exception e)`로 다른 코드로 바꿔 던지기 금지. 빈 `catch`로 예외를 삼키지 말 것 (최소한 로그).
+- **JSON 응답**: `ResponseEntity<ApiResponse<T>>` (`global/response/ApiResponse`). 성공 `ApiResponse.ok(data[, message])`, 실패는 예외로 던지면 `GlobalExceptionHandler`가 `{success:false, message, errorCode}`로 만든다. 프론트 JS는 성공 데이터를 `body.data`에서 읽는다.
+- **스키마**: Flyway(`src/main/resources/db/migration`)가 관리, 앱은 `ddl-auto: validate`. 이미 적용된 `V*.sql`은 수정하지 말고 새 버전 파일을 추가한다. 엔티티를 바꾸면 마이그레이션도 같이 바꾸고 `ProductStoreRepositoryTest`(Testcontainers)로 검증.
+- **상품 모델**: `product`(모델) 1 ─ N `product_store`(판매처별 URL·재고·현재가) 1 ─ N `price_history`. 관심상품과 알림은 `product_store` 단위 (`productStoreId`).
+- **트랜잭션 밖(스케줄러·@Async)에서 지연 로딩 금지**: 필요한 연관은 fetch join으로 조회한다 (예: `InterestProductRepository.findWithMemberByProductStoreId`).
+- 로그에 이메일·전화번호·토큰 같은 개인정보를 남기지 않는다.
+
+## 구조
+
+```
+org.example.stockradar
+├── config/            Security, Redis, Kafka, JDA 등
+├── global/            exception(BusinessException, ErrorCode, GlobalExceptionHandler), response(ApiResponse), security
+└── feature/
+    ├── auth/          회원, 로그인(JWT 쿠키), OAuth2, SMS 인증
+    ├── crawl/         상품 엔티티(Product, ProductStore, PriceHistory), 재고 스케줄러
+    ├── product/       상품 화면·API (제품별 패키지 rtx3050/3060Ti/4060Ti → Step 6에서 통합 예정)
+    ├── notification/  관심상품, 알림 설정, Kafka producer/consumer, 채널별 큐
+    ├── board/         게시판·댓글
+    └── CustomerInquiry/, customerInquiryprocessing/  고객문의와 관리자 처리
+```
+
+## 검증
+
+- 변경 후 `./gradlew clean build`가 통과해야 한다. 버그 수정은 재현 테스트를 먼저 쓴다.
+- 화면·JS를 바꿨으면 `bootTestRun`으로 띄워 실제 페이지를 확인한다 (JS 오류, 404 리소스, 링크).
+
+## 결정 기록
+
+설계 결정은 `docs/adr/`에 남긴다 (`0000-template.md` 형식). 큰 방향을 바꾸는 작업 전에는 관련 ADR을 읽는다.

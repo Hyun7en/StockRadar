@@ -1,3 +1,111 @@
-# Stock Radar
+# StockRadar
 
-> 리팩토링 진행 중입니다. 자세한 내용은 [이슈 #1](https://github.com/Hyun7en/StockRadar/issues/1)을 참고하세요.
+PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여 주고, 관심상품의 재고가 바뀌면 이메일·SMS·Discord로 알려 주는 서비스입니다.
+
+> 지금은 리팩토링 중입니다. 진행 상황과 로드맵은 [이슈 #1](https://github.com/Hyun7en/StockRadar/issues/1)을 참고하세요.
+> 처음 만들 때의 프로젝트 소개(기간, 역할, 화면, 트러블슈팅)는 [README_LEGACY.md](README_LEGACY.md)에 있습니다.
+
+## 구성
+
+```
+[브라우저] ── Spring Boot 3.4 (Thymeleaf SSR, REST API)
+                 ├── MySQL 8      상품·판매처·회원·게시판 (스키마는 Flyway)
+                 ├── Redis        상품 캐시, 세션, 인증번호, rate limit
+                 ├── Kafka        알림 이벤트 (notification-events)
+                 └── 외부 서비스  Gmail SMTP, CoolSMS, Discord 봇, OAuth2(네이버·구글·디스코드)
+
+[크롤러 (crawlingServer, Python)] ── MySQL에 직접 저장 (Step 5에서 Kafka 방식으로 교체 예정)
+```
+
+상품 데이터 모델은 `product`(판매처와 무관한 모델) 1 ─ N `product_store`(판매처별 URL·재고·현재가) 1 ─ N `price_history`입니다. 배경은 [ADR 0002](docs/adr/0002-product-store-model.md)에 있습니다.
+
+| 영역 | 기술 |
+|---|---|
+| 백엔드 | Java 17, Spring Boot 3.4, Spring Security, JPA(Hibernate 6), Flyway |
+| 인프라 | MySQL 8, Redis 7, Kafka 3.8 |
+| 화면 | Thymeleaf, Bootstrap(Porto 템플릿 기반), Axios |
+| 크롤러 | Python 3, aiohttp, aiomysql |
+| 테스트 | JUnit 5, Mockito, MockMvc, Testcontainers |
+
+## 로컬 실행
+
+필요한 것: JDK 17, Docker (Docker Compose 포함)
+
+### 1. 환경변수 파일 만들기
+
+```bash
+cp .env.example .env
+```
+
+최소한 아래 값은 채워야 앱이 뜹니다.
+
+| 키 | 설명 |
+|---|---|
+| `DB_USERNAME`, `DB_PASSWORD` | 로컬 MySQL 계정. 아래 docker compose가 같은 값으로 계정을 만듭니다 |
+| `JWT_SECRET` | 32바이트 이상 랜덤 문자열 (`openssl rand -base64 48`). 짧으면 기동 실패 |
+| `NAVER_*`, `GOOGLE_*`, `DISCORD_CLIENT_*` | OAuth 로그인을 안 쓰더라도 빈 값이면 기동 실패. 아무 문자열이나 넣어도 됨 |
+
+메일·SMS·Discord 봇 키가 없으면 해당 알림 발송만 실패하고 앱은 동작합니다.
+
+### 2. MySQL·Redis·Kafka 띄우기
+
+```bash
+docker compose up -d
+```
+
+3306 포트를 이미 다른 MySQL이 쓰고 있다면 `.env`에 `MYSQL_PORT=3307`처럼 지정하고, 앱 실행 시 접속 주소도 바꿔 주세요.
+
+```bash
+export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3307/stockradar?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&useSSL=false&allowPublicKeyRetrieval=true'
+```
+
+### 3. 앱 실행
+
+```bash
+./gradlew bootTestRun   # Discord 봇 토큰 없이 실행 (JDA를 mock으로 바꾼 로컬 실행기)
+./gradlew bootRun       # 실제 Discord 봇 토큰(DISCORD_BOT_TOKEN)이 있을 때
+```
+
+- 주소: http://localhost:8099
+- 프로필은 기본 `local`입니다. 운영은 OS 환경변수 `SPRING_PROFILES_ACTIVE=prod`로 지정합니다.
+- 처음 실행하면 Flyway가 빈 DB에 스키마(`V1__init.sql`)를 만듭니다. 상품은 크롤러가 넣기 전까지 비어 있습니다.
+- `bootTestRun`은 테스트 클래스패스의 `src/test/java/localrun/LocalRunApplication.java`를 실행합니다. 운영 빌드에는 포함되지 않습니다.
+
+> 메모리가 4GB 이하인 환경(WSL 등)에서는 앱, docker compose, `./gradlew test`(Testcontainers MySQL을 또 띄움)를 동시에 돌리면 프로세스가 강제 종료될 수 있습니다. 테스트를 돌릴 때는 앱과 compose를 내려 주세요.
+
+## 테스트
+
+```bash
+./gradlew test
+```
+
+- 대부분 단위 테스트와 MockMvc 테스트입니다.
+- `ProductStoreRepositoryTest`는 Testcontainers로 MySQL 8을 띄워 Flyway 마이그레이션 → `ddl-auto: validate` → 쿼리까지 확인하므로 Docker가 필요합니다.
+- CI(GitHub Actions)는 `main`·`develop`의 push와 PR에서 `./gradlew clean build`(테스트 포함)를 실행합니다.
+
+## DB 스키마 (Flyway)
+
+- 스키마는 `src/main/resources/db/migration`의 Flyway 파일이 관리하고, 앱은 `ddl-auto: validate`로 엔티티와 스키마가 맞는지만 확인합니다. 어긋나면 기동이 실패합니다.
+- 스키마를 바꿀 때는 이미 적용된 파일(`V1__init.sql` 등)을 고치지 말고 새 버전 파일을 추가합니다. 예: `V2__add_xxx.sql`
+- 배경: [ADR 0003](docs/adr/0003-flyway-validate.md)
+
+## 크롤러
+
+```bash
+cd crawlingServer
+cp .env.example .env          # CRAWLER_DB_* (위 MySQL 접속 정보)
+pip install -r requirements.txt
+python coroutine.py           # 비동기 크롤러 (1회 실행)
+```
+
+- 크롤링 대상은 `url_config.py`, 저장 SQL은 `product_store_sql.py`에 있습니다.
+- 지금 크롤링 대상(SSG·11번가·Amazon)은 robots.txt로 일반 봇을 막고 있어 Step 5에서 교체할 예정입니다. 실행 전에 이슈 #1의 Step 5를 확인하세요.
+
+## 브랜치 규칙
+
+기능마다 `develop`에서 브랜치를 따고, 끝나면 `develop`으로 PR을 열어 머지한 뒤 브랜치를 지웁니다. `develop`은 모아서 `main`으로 반영합니다. ([ADR 0005](docs/adr/0005-branch-strategy.md))
+
+## 문서
+
+- [CLAUDE.md](CLAUDE.md): 이 저장소에서 작업할 때 지키는 규칙 (Claude Code용이지만 사람에게도 유효)
+- [docs/adr](docs/adr): 주요 설계 결정 기록
