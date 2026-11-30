@@ -20,7 +20,7 @@ spring:
             scope:
               - name
               - email
-            redirect-uri: "http://localhost:8080/login/oauth2/code/naver"
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
             authorization-grant-type: authorization_code
             client-authentication-method: client_secret_basic
 
@@ -31,7 +31,7 @@ spring:
             scope:
               - identify
               - email
-            redirect-uri: "http://localhost:8080/login/oauth2/code/discord"
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
             authorization-grant-type: authorization_code
             client-authentication-method: client_secret_basic
 
@@ -41,7 +41,7 @@ spring:
             scope:
               - email
               - profile
-            redirect-uri: "http://localhost:8080/login/oauth2/code/google"
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
             client-name: Google
         provider:
           naver:
@@ -72,3 +72,10 @@ spring:
 app:
   cookie:
     secure: ${COOKIE_SECURE:false}  # 로컬은 http라 false
+
+# 로컬 개발용 상세 로그 (base는 INFO)
+logging:
+  level:
+    org.springframework.web: DEBUG
+    org.example.stockradar: DEBUG
+    org.hibernate.SQL: DEBUG

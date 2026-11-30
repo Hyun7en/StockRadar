@@ -16,24 +16,10 @@ spring:
   thymeleaf:
     cache: true
 
-  servlet:
-    encoding:
-      charset: UTF-8
-      enabled: true
-      force: true
-
-  sql:
-    init:
-      mode: always
-      continue-on-error: true
-
   jpa:
     hibernate:
       # 스키마는 Flyway(db/migration)가 관리하고, 엔티티와 어긋나면 기동 실패
       ddl-auto: ${JPA_DDL_AUTO:validate}
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.MySQL8Dialect
 
   security:
     oauth2:
@@ -116,11 +102,6 @@ spring:
           timeout: 5000
           writetimeout: 5000
 
-management:
-  health:
-    elasticsearch:
-      enabled: false # 불필요한 health check fail 로그 차단
-
 ##### 로그 설정
 logging:
   level:
@@ -152,8 +133,6 @@ jwt:
 discord:
   bot:
     token: ${DISCORD_BOT_TOKEN}
-
-DOMAIN: ${DOMAIN}
 
 app:
   base-url: https://${DOMAIN}
