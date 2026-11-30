@@ -15,6 +15,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class InterestProductRequestDto {
 
-    private Long productId;
+    private Long productStoreId;
 
 }

@@ -6,7 +6,8 @@ spring:
     password: ${DB_PASSWORD:}
   jpa:
     hibernate:
-      ddl-auto: update
+      # 스키마는 Flyway(db/migration)가 관리하고, 엔티티와 어긋나면 기동 실패
+      ddl-auto: validate
 
   security:
     oauth2:

@@ -2,11 +2,11 @@ package org.example.stockradar.feature.product.rtx3060Ti.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.stockradar.feature.crawl.entity.Product;
-import org.example.stockradar.feature.crawl.repository.ProductRepository;
+import org.example.stockradar.feature.crawl.entity.ProductStore;
+import org.example.stockradar.feature.crawl.repository.ProductStoreRepository;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
+import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
-import org.example.stockradar.global.exception.specific.ProductException;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
@@ -19,12 +19,12 @@ import java.util.stream.Collectors;
 
 public class Rtx3060TiService {
 
-    private final ProductRepository productRepository;
+    private final ProductStoreRepository productStoreRepository;
     //시나리오2
     public List<ProductResponseDto> getRtx3060TiInfo() {
         try {
             // 데이터베이스에서 직접 RTX 3060Ti 제품 필터링
-            List<Product> products = productRepository.findKeywordProducts(
+            List<ProductStore> products = productStoreRepository.findByProductNameKeywords(
                     "rtx 3060ti",
                     "rtx 3060 ti",
                     "rtx3060ti",
@@ -32,20 +32,21 @@ public class Rtx3060TiService {
                     "3060 ti");
 
             if (products.isEmpty()) {
-                ProductException.throwCustomException(ErrorCode.STOCK_INFO_NOT_FOUND);
+                throw new BusinessException(ErrorCode.STOCK_INFO_NOT_FOUND);
             }
 
             log.info("총 {} 개의 RTX 3060Ti 제품 정보를 조회했습니다.", products.size());
 
             // Product 엔티티를 ProductResponseDto로 변환
             return products.stream()
-                    .map(product -> ProductResponseDto.builder()
-                            .productId(product.getProductId())
-                            .productName(product.getProductName())
-                            .availability(product.getStockStatus().getAvailability())
-                            .price(product.getStockStatus().getPrice().getPrice())
-                            .lastUpdated(product.getStockStatus().getLastUpdated())
-                            .productUrl(product.getProductUrl())
+                    .map(productStore -> ProductResponseDto.builder()
+                            .productStoreId(productStore.getProductStoreId())
+                            .productId(productStore.getProduct().getProductId())
+                            .productName(productStore.getProduct().getProductName())
+                            .availability(productStore.getAvailability())
+                            .price(productStore.getCurrentPrice())
+                            .lastUpdated(productStore.getLastUpdated())
+                            .productUrl(productStore.getProductUrl())
                             .build())
                     .collect(Collectors.toList());
 

@@ -4,14 +4,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
-import org.example.stockradar.feature.crawl.entity.Product;
-import org.example.stockradar.feature.crawl.repository.ProductRepository;
+import org.example.stockradar.feature.crawl.entity.ProductStore;
+import org.example.stockradar.feature.crawl.repository.ProductStoreRepository;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
 import org.example.stockradar.feature.notification.dto.NotificationEvent;
 import org.example.stockradar.feature.notification.dto.NotificationSettingsDto;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.example.stockradar.feature.notification.entity.NotificationSetting;
-import org.example.stockradar.feature.notification.repository.MemberNotificationRepository;
 import org.example.stockradar.feature.notification.repository.NotificationSettingRepository;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -26,9 +27,8 @@ import java.util.List;
 public class NotificationService {
 
     private final NotificationSettingRepository notificationSettingRepository;
-    private final MemberNotificationRepository memberNotificationRepository;
     private final MemberRepository memberRepository;
-    private final ProductRepository productRepository;
+    private final ProductStoreRepository productStoreRepository;
     private final KafkaNotificationProducer kafkaNotificationProducer;
 
     /**
@@ -43,9 +43,10 @@ public class NotificationService {
     @Transactional(rollbackFor = Exception.class)
     public void dispatchNotificationForInterestProduct(Long interestProductId, InterestProductRequestDto request, String memberId) {
         Member member = memberRepository.findByMemberId(memberId);
-        Product product = productRepository.findProductWithStockStatusById(request.getProductId());
-        String productName = product.getProductName();
-        String productUrl = product.getProductUrl();
+        ProductStore productStore = productStoreRepository.findWithProductById(request.getProductStoreId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
+        String productName = productStore.getProduct().getProductName();
+        String productUrl = productStore.getProductUrl();
 
         // EMAIL만 포함된 채널 리스트 생성
         List<NotificationChannel> channels = List.of(NotificationChannel.EMAIL);
@@ -120,21 +121,6 @@ public class NotificationService {
             }
         }
         return channels;
-    }
-
-    /**
-     * 관심 상품 알림 삭제
-     *
-     * @param interestProductId 관심 상품 ID
-     * @param memberId          회원 식별자
-     */
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteNotificationsByInterestProductId(Long interestProductId, String memberId) {
-        long deletedCount = memberNotificationRepository.deleteByInterestProductIdAndMember_MemberId(interestProductId, memberId);
-        log.info("Deleted {} notifications for InterestProductId: {} and MemberId: {}", deletedCount, interestProductId, memberId);
-        if (deletedCount == 0) {
-            log.warn("No notifications found for deletion for InterestProductId: {} and MemberId: {}", interestProductId, memberId);
-        }
     }
 
     /**

@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 return response.json();
             })
             .then(responseData => {
-                if (responseData && responseData.status === 200 && responseData.data) {
+                if (responseData && responseData.success && responseData.data) {
                     // 제품 데이터를 테이블에 표시
                     displayProducts(responseData.data);
                 } else {
@@ -171,7 +171,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const buttonCell = document.createElement('td');
             buttonCell.innerHTML = `
                 <button type="button" class="btn btn-md btn-primary btn-ellipse" 
-                         onclick="trackProduct(${product.productId})">
+                         onclick="trackProduct(${product.productStoreId})">
                     <i class="icon-bell"></i> Track
                 </button>
             `;

@@ -29,8 +29,8 @@ spring:
 
   jpa:
     hibernate:
-      # 운영 스키마는 자동 변경하지 않음 (필요 시 JPA_DDL_AUTO=validate 등으로 지정)
-      ddl-auto: ${JPA_DDL_AUTO:none}
+      # 스키마는 Flyway(db/migration)가 관리하고, 엔티티와 어긋나면 기동 실패
+      ddl-auto: ${JPA_DDL_AUTO:validate}
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQL8Dialect

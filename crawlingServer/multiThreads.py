@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from crawler import get_amazon_data, get_ssg_data, get_11st_data
 from url_config import URL_TASKS
 from db_config import DB_CONFIG
+from product_store_sql import save_product_sync
 
 # === 1) 커넥션 풀 생성 ===
 dbconfig = DB_CONFIG  # 접속 정보는 환경변수/.env (db_config.py)
@@ -27,91 +28,15 @@ def save_to_db(category_name, store_name, product_name, product_url, in_stock, p
     cursor = conn.cursor()
 
     try:
-        # 1) category
-        cursor.execute("SELECT category_id FROM category WHERE category_name = %s", (category_name,))
-        cat_row = cursor.fetchone()
-
-        if cat_row:
-            category_id = cat_row[0]
-        else:
-            cursor.execute("INSERT INTO category (category_name) VALUES (%s)", (category_name,))
-            category_id = cursor.lastrowid
-
-        # 2) store
-        cursor.execute("SELECT store_id FROM store WHERE store_name = %s", (store_name,))
-        store_row = cursor.fetchone()
-
-        if store_row:
-            store_id = store_row[0]
-        else:
-            cursor.execute("INSERT INTO store (store_name) VALUES (%s)", (store_name,))
-            store_id = cursor.lastrowid
-
-        # 3) product
-        cursor.execute("SELECT product_id FROM product WHERE product_url = %s", (product_url,))
-        prod_row = cursor.fetchone()
-
-        if prod_row:
-            product_id = prod_row[0]
-            cursor.execute("""
-                UPDATE product
-                SET product_name = %s, category_id = %s, store_id = %s
-                WHERE product_id = %s
-            """, (product_name, category_id, store_id, product_id))
-        else:
-            cursor.execute("""
-                INSERT INTO product (product_name, product_url, category_id, store_id)
-                VALUES (%s, %s, %s, %s)
-            """, (product_name, product_url, category_id, store_id))
-            product_id = cursor.lastrowid
-
-        # 4) stock_status
-        availability_value = 1 if in_stock else 0
-        cursor.execute("SELECT stock_id FROM stock_status WHERE product_id = %s", (product_id,))
-        stock_row = cursor.fetchone()
-
-        if stock_row:
-            stock_id = stock_row[0]
-            cursor.execute("""
-                UPDATE stock_status
-                SET availability = %s, last_updated = NOW()
-                WHERE stock_id = %s
-            """, (availability_value, stock_id))
-        else:
-            cursor.execute("""
-                INSERT INTO stock_status (availability, last_updated, product_id)
-                VALUES (%s, NOW(), %s)
-            """, (availability_value, product_id))
-            stock_id = cursor.lastrowid
-
-        # 5) price
-        cursor.execute("SELECT price_id FROM price WHERE stock_id = %s", (stock_id,))
-        price_row = cursor.fetchone()
-
-        price_int = int(price)
-
-        if price_row:
-            price_id = price_row[0]
-            cursor.execute("""
-                UPDATE price
-                SET price = %s, last_update = NOW()
-                WHERE price_id = %s
-            """, (price_int, price_id))
-        else:
-            cursor.execute("""
-                INSERT INTO price (price, last_update, stock_id)
-                VALUES (%s, NOW(), %s)
-            """, (price_int, stock_id))
-
+        save_product_sync(cursor, category_name, store_name, product_name, product_url, in_stock, price)
         conn.commit()
-
     except Exception as e:
         print(f"[ERROR] DB 저장 중 오류 발생: {e}")
         conn.rollback()
-
     finally:
         cursor.close()
         conn.close()
+
 
 def crawl_one(task):
     """
