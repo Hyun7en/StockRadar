@@ -9,10 +9,11 @@ import java.util.Date;
 
 @Data
 @Entity
+@Table(name = "inquiry_processing")
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class CustomerInquiryProcessiong {
+public class CustomerInquiryProcessing {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(nullable = false, unique = true)

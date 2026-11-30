@@ -2,7 +2,7 @@ package org.example.stockradar.feature.product.rtx4060Ti.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.stockradar.feature.crawl.repository.ProductRepository;
+import org.example.stockradar.feature.crawl.repository.ProductStoreRepository;
 import org.example.stockradar.feature.product.dto.ProductCacheDto;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -19,18 +19,18 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class Rtx4060TiAllCacheServiceV3CompletableFuture {
 
-    private final ProductRepository productRepository;
+    private final ProductStoreRepository productStoreRepository;
     private final RedisTemplate<String, Object> redisTemplate;
 
-    private static final String STATIC_DATA_CACHE_PREFIX = "product:static:";
-    private static final String STOCK_STATUS_CACHE_PREFIX = "product:stock:";
+    private static final String STATIC_DATA_CACHE_PREFIX = "product-store:static:";
+    private static final String STOCK_STATUS_CACHE_PREFIX = "product-store:stock:";
 
-    private String createStaticDataCacheKey(Long productId) {
-        return STATIC_DATA_CACHE_PREFIX + productId;
+    private String createStaticDataCacheKey(Long productStoreId) {
+        return STATIC_DATA_CACHE_PREFIX + productStoreId;
     }
 
-    private String createStockStatusCacheKey(Long productId) {
-        return STOCK_STATUS_CACHE_PREFIX + productId;
+    private String createStockStatusCacheKey(Long productStoreId) {
+        return STOCK_STATUS_CACHE_PREFIX + productStoreId;
     }
 
     public List<ProductResponseDto> getRtx4060TiInfo() {
@@ -38,7 +38,7 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
             log.info("RTX 4060Ti 제품 정보 조회 시작");
 
             // 1. DB에서 제품 정보 조회
-            List<ProductResponseDto> products = productRepository.findKeywordProductDtos(
+            List<ProductResponseDto> products = productStoreRepository.findDtosByProductNameKeywords(
                     "rtx 4060ti", "rtx 4060 ti", "rtx4060ti", "4060ti", "4060 ti");
 
             log.info("DB에서 조회된 RTX 4060Ti 제품 수: {}", products.size());
@@ -48,15 +48,15 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
             }
 
             // 제품 ID 목록 추출
-            List<Long> productIds = products.stream()
-                    .map(ProductResponseDto::getProductId)
+            List<Long> productStoreIds = products.stream()
+                    .map(ProductResponseDto::getProductStoreId)
                     .collect(Collectors.toList());
 
             // 각 제품 ID에 대해 비동기로 캐시 조회 요청
             Map<Long, CompletableFuture<ProductResponseDto>> futureMap = new HashMap<>();
-            for (Long productId : productIds) {
-                futureMap.put(productId, CompletableFuture.supplyAsync(() ->
-                        getProductFromCache(productId)));
+            for (Long productStoreId : productStoreIds) {
+                futureMap.put(productStoreId, CompletableFuture.supplyAsync(() ->
+                        getProductFromCache(productStoreId)));
             }
 
             // 모든 비동기 작업 완료 대기
@@ -66,19 +66,19 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
             Map<Long, ProductResponseDto> resultMap = new HashMap<>();
             List<Long> cacheMissIds = new ArrayList<>();
 
-            for (Long productId : productIds) {
+            for (Long productStoreId : productStoreIds) {
                 try {
-                    ProductResponseDto cachedProduct = futureMap.get(productId).get();
+                    ProductResponseDto cachedProduct = futureMap.get(productStoreId).get();
                     if (cachedProduct != null) {
-                        resultMap.put(productId, cachedProduct);
-                        log.debug("캐시에서 제품 ID {} 정보 조회 성공", productId);
+                        resultMap.put(productStoreId, cachedProduct);
+                        log.debug("캐시에서 제품 ID {} 정보 조회 성공", productStoreId);
                     } else {
-                        cacheMissIds.add(productId);
-                        log.debug("캐시에서 제품 ID {} 정보 미스", productId);
+                        cacheMissIds.add(productStoreId);
+                        log.debug("캐시에서 제품 ID {} 정보 미스", productStoreId);
                     }
                 } catch (InterruptedException | ExecutionException e) {
-                    log.error("제품 ID {} 캐시 조회 중 오류: {}", productId, e.getMessage());
-                    cacheMissIds.add(productId);
+                    log.error("제품 ID {} 캐시 조회 중 오류: {}", productStoreId, e.getMessage());
+                    cacheMissIds.add(productStoreId);
                 }
             }
 
@@ -87,14 +87,14 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
                 log.info("캐시 미스 발생한 제품 수: {}, 캐시 저장 진행", cacheMissIds.size());
                 List<CompletableFuture<Void>> cachingFutures = new ArrayList<>();
 
-                for (Long productId : cacheMissIds) {
+                for (Long productStoreId : cacheMissIds) {
                     Optional<ProductResponseDto> productOpt = products.stream()
-                            .filter(p -> p.getProductId().equals(productId))
+                            .filter(p -> p.getProductStoreId().equals(productStoreId))
                             .findFirst();
 
                     if (productOpt.isPresent()) {
                         ProductResponseDto product = productOpt.get();
-                        resultMap.put(productId, product);
+                        resultMap.put(productStoreId, product);
                         cachingFutures.add(CompletableFuture.runAsync(() ->
                                 cacheProductData(product)));
                     }
@@ -105,8 +105,8 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
 
             // 결과 리스트 반환 (ID 순서 유지)
             List<ProductResponseDto> result = new ArrayList<>();
-            for (Long productId : productIds) {
-                ProductResponseDto product = resultMap.get(productId);
+            for (Long productStoreId : productStoreIds) {
+                ProductResponseDto product = resultMap.get(productStoreId);
                 if (product != null) {
                     result.add(product);
                 }
@@ -120,13 +120,14 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
         }
     }
 
-    private ProductResponseDto getProductFromCache(Long productId) {
+    private ProductResponseDto getProductFromCache(Long productStoreId) {
         try {
-            Object staticDataObj = redisTemplate.opsForValue().get(createStaticDataCacheKey(productId));
-            Object stockStatusObj = redisTemplate.opsForValue().get(createStockStatusCacheKey(productId));
+            Object staticDataObj = redisTemplate.opsForValue().get(createStaticDataCacheKey(productStoreId));
+            Object stockStatusObj = redisTemplate.opsForValue().get(createStockStatusCacheKey(productStoreId));
 
-            // 두 캐시 모두 없는 경우에만 null 반환
-            if (staticDataObj == null && stockStatusObj == null) {
+            // 정적 데이터(이름·URL)가 없으면 캐시 미스로 보고 DB에서 읽는다.
+            // 정적 캐시는 시작 시·주 1회만 채워지므로, 그 사이 새로 크롤링된 상품은 재고 캐시만 있을 수 있음
+            if (staticDataObj == null) {
                 return null;
             }
 
@@ -134,11 +135,12 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
             ProductCacheDto stockStatus = convertToProductCacheDto(stockStatusObj);
 
             ProductResponseDto.ProductResponseDtoBuilder builder = ProductResponseDto.builder()
-                    .productId(productId);
+                    .productStoreId(productStoreId);
 
             // 정적 데이터 설정 (있는 경우에만)
             if (staticData != null) {
-                builder.productName(staticData.getProductName())
+                builder.productId(staticData.getProductId())
+                        .productName(staticData.getProductName())
                         .productUrl(staticData.getProductUrl())
                         .price(staticData.getPrice());
             }
@@ -155,7 +157,7 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
 
             return builder.build();
         } catch (Exception e) {
-            log.error("제품 ID {} 캐시 조회 중 예외 발생: {}", productId, e.getMessage());
+            log.error("제품 ID {} 캐시 조회 중 예외 발생: {}", productStoreId, e.getMessage());
             return null;
         }
     }
@@ -178,6 +180,8 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
                 }
 
                 return ProductCacheDto.builder()
+                        .productStoreId(map.get("productStoreId") instanceof Number ?
+                                ((Number) map.get("productStoreId")).longValue() : null)
                         .productId(map.get("productId") instanceof Number ?
                                 ((Number) map.get("productId")).longValue() : null)
                         .productName((String) map.get("productName"))
@@ -198,8 +202,8 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
 
     private void cacheProductData(ProductResponseDto product) {
         try {
-            Long productId = product.getProductId();
-            if (productId == null) {
+            Long productStoreId = product.getProductStoreId();
+            if (productStoreId == null) {
                 log.warn("캐싱 실패: 제품 ID가 null입니다");
                 return;
             }
@@ -207,24 +211,25 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
             // 1. 정적 데이터 캐싱 (7일)
             if (product.getProductName() != null || product.getProductUrl() != null) {
                 ProductCacheDto staticDataDto = ProductCacheDto.builder()
-                        .productId(productId)
+                        .productStoreId(productStoreId)
+                        .productId(product.getProductId())
                         .productName(product.getProductName())
                         .productUrl(product.getProductUrl())
                         .price(product.getPrice()) // 가격도 정적 데이터에 포함
                         .build();
 
                 redisTemplate.opsForValue().set(
-                        createStaticDataCacheKey(productId),
+                        createStaticDataCacheKey(productStoreId),
                         staticDataDto,
                         Duration.ofDays(7)
                 );
-                log.debug("제품 ID {} 정적 데이터 캐싱 완료", productId);
+                log.debug("제품 ID {} 정적 데이터 캐싱 완료", productStoreId);
             }
 
             // 2. 재고 상태 캐싱 (2분)
             if (product.getAvailability() != null || product.getPrice() != null) {
                 ProductCacheDto stockStatusDto = ProductCacheDto.builder()
-                        .productId(productId)
+                        .productStoreId(productStoreId)
                         .availability(product.getAvailability())
                         .price(product.getPrice())
                         .lastUpdated(product.getLastUpdated() != null ?
@@ -232,11 +237,11 @@ public class Rtx4060TiAllCacheServiceV3CompletableFuture {
                         .build();
 
                 redisTemplate.opsForValue().set(
-                        createStockStatusCacheKey(productId),
+                        createStockStatusCacheKey(productStoreId),
                         stockStatusDto,
                         Duration.ofMinutes(2)
                 );
-                log.debug("제품 ID {} 재고 상태 캐싱 완료", productId);
+                log.debug("제품 ID {} 재고 상태 캐싱 완료", productStoreId);
             }
         } catch (Exception e) {
             log.error("제품 데이터 캐싱 중 예외 발생: {}", e.getMessage());

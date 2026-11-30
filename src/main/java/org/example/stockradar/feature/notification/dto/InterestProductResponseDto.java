@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class InterestProductResponseDto {
-    private String productId;
+    private Long productStoreId;
     private String productName;
     private String category;
     private String productUrl;

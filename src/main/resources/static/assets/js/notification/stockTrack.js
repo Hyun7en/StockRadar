@@ -1,6 +1,6 @@
-function trackProduct(productId) {
+function trackProduct(productStoreId) {
     axios.post('/notification/register', {
-        productId: productId
+        productStoreId: productStoreId
     })
         .then(response => {
             console.log("관심 상품 등록 및 알림 전송 완료:", response.data);

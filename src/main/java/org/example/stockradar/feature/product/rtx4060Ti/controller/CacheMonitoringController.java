@@ -2,7 +2,6 @@ package org.example.stockradar.feature.product.rtx4060Ti.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
-import org.example.stockradar.feature.product.rtx4060Ti.service.Rtx4060TiStockCacheService;
 import org.example.stockradar.feature.product.rtx4060Ti.service.Rtx4060TiStockCacheTestService;
 import org.example.stockradar.global.response.ApiResponse;
 import org.springframework.http.ResponseEntity;

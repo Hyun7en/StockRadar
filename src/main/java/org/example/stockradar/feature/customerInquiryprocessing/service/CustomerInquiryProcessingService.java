@@ -10,7 +10,7 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.SmtpMailService;
 import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingRequestDto;
 import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingResponseDto;
-import org.example.stockradar.feature.customerInquiryprocessing.entity.CustomerInquiryProcessiong;
+import org.example.stockradar.feature.customerInquiryprocessing.entity.CustomerInquiryProcessing;
 import org.example.stockradar.feature.customerInquiryprocessing.repository.CustomerInquiryProcessingRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -103,7 +103,7 @@ public class CustomerInquiryProcessingService {
         customerInquiryRepository.save(inquiry);
 
         // 처리 내역 저장
-        CustomerInquiryProcessiong processing = CustomerInquiryProcessiong.builder()
+        CustomerInquiryProcessing processing = CustomerInquiryProcessing.builder()
                 .processingTitle(requestDto.getProcessingTitle())
                 .processingContent(requestDto.getProcessingContent())
                 .customerInquiry(inquiry)

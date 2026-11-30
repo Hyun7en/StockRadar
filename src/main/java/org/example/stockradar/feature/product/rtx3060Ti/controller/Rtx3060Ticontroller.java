@@ -2,7 +2,6 @@ package org.example.stockradar.feature.product.rtx3060Ti.controller;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.stockradar.feature.crawl.service.ProductStockService;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.example.stockradar.feature.product.rtx3060Ti.service.Rtx3060TiService;
 import org.example.stockradar.global.exception.BusinessException;
@@ -22,7 +21,6 @@ import java.util.stream.Collectors;
 @Slf4j
 public class Rtx3060Ticontroller {
 
-    private final ProductStockService productStockService;
     private final Rtx3060TiService rtx3060TiService;
 
 

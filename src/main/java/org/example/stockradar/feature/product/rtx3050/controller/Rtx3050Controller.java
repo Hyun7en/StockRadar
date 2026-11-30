@@ -2,10 +2,8 @@ package org.example.stockradar.feature.product.rtx3050.controller;
 
 
 import lombok.RequiredArgsConstructor;
-import org.example.stockradar.feature.crawl.service.ProductStockService;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.example.stockradar.feature.product.service.ProductALLServiceWithCache;
-import org.example.stockradar.feature.product.service.ProductStockServiceWithCache;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.response.ApiResponse;
@@ -25,8 +23,6 @@ import java.util.stream.Collectors;
 public class Rtx3050Controller {
     private static final Logger logger = LoggerFactory.getLogger(Rtx3050Controller.class);
 
-    private final ProductStockService productStockService;
-    private final ProductStockServiceWithCache productServicewithCache;
     private final ProductALLServiceWithCache productALLServiceWithCache;
 
     @GetMapping("gpu/rtx3050")

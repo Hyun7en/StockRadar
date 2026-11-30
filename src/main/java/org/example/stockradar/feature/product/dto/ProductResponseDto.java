@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 public class ProductResponseDto {
+    /** 판매처별 상품 ID (관심상품 등록 단위) */
+    private Long productStoreId;
     private String productName;
     private Integer availability;
     private Long price;
@@ -21,9 +23,10 @@ public class ProductResponseDto {
     private String productUrl;
 
     // 쿼리에서 필요한 생성자 추가
-    public ProductResponseDto(Long productId, String productName,
+    public ProductResponseDto(Long productStoreId, Long productId, String productName,
                               Integer availability, Long price,
                               LocalDateTime lastUpdated, String productUrl) {
+        this.productStoreId = productStoreId;
         this.productId = productId;
         this.productName = productName;
         this.availability = availability;

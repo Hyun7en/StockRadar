@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 public class ProductCacheDto {
+    private Long productStoreId;
     private Long productId;
     private String productName;
     private String productUrl;

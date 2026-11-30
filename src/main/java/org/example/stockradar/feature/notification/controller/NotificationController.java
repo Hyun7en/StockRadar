@@ -64,16 +64,14 @@ public class NotificationController {
     }
 
     /*
-     * 관심 상품 삭제 + 알림 삭제
-     * 예시: 관심 상품 삭제 시 해당 관심 상품과 관련된 알림도 함께 삭제합니다.
+     * 관심 상품 삭제
+     * 발송 이력(notification_log)은 판매처 상품 기준이라 함께 지우지 않습니다.
      */
     @PostMapping("/delete")
     public ResponseEntity<ApiResponse<Void>> deleteInterestProduct(@RequestBody InterestProductRequestDto request, Authentication authentication) {
         String memberId = requireLogin(authentication);
-        Long interestProductId = interestProductService.deleteInterestProduct(request.getProductId(), memberId);
-        // 관심 상품과 연관된 알림도 삭제 처리
-        notificationService.deleteNotificationsByInterestProductId(interestProductId, memberId);
-        return ResponseEntity.ok(ApiResponse.ok(null, "관심 상품 및 관련 알림 삭제 완료"));
+        interestProductService.deleteInterestProduct(request.getProductStoreId(), memberId);
+        return ResponseEntity.ok(ApiResponse.ok(null, "관심 상품 삭제 완료"));
     }
 
     /**
