@@ -10,6 +10,8 @@ import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -36,12 +38,12 @@ public class CommentService {
     public CommentRequestDto insertComment(CommentRequestDto commentRequestDto, String memberId) {
         // boardId를 이용해 Board 엔터티 조회
         Board board = boardRepository.findById(commentRequestDto.getBoardId())
-                .orElseThrow(() -> new RuntimeException("Board not found with id: " + commentRequestDto.getBoardId()));
+                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
 
         // 전달받은 memberId를 이용해 Member 엔터티 조회
         Member member = memberRepository.findByMemberId(memberId);
         if (member == null) {
-            throw new RuntimeException("Member not found with id: " + memberId);
+            throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
         }
 
         // Comments 엔터티 생성 (setter 없이 빌더 패턴과 도메인 메서드 활용)
@@ -77,16 +79,19 @@ public class CommentService {
 
     // 댓글 소프트 삭제: 도메인 메서드 softDelete()를 호출하여 deletedAt 필드를 갱신
     @Transactional(rollbackFor = Exception.class)
-    public boolean softDeleteComment(CommentDeleteRequestDto request) {
+    public boolean softDeleteComment(CommentDeleteRequestDto request, String memberId) {
         Long commentId = request.getCommentId();
         String password = request.getPassword();
 
         // commentId에 해당하는 댓글 조회
         Comments comment = commentRepository.findById(commentId)
-                .orElseThrow(() -> new RuntimeException("Comment not found with id: " + commentId));
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
 
-        // 댓글 작성자(Member)가 존재하고, 비밀번호가 일치하는지 검증 -> 로그인 한 사람이 비번 맟추면 다 삭제 가능 -> 로그인 한 사람의 memberId와 일치 하는지 필요 (JWT 토큰 사용)
-        if (comment.getMember() == null || !passwordEncoder.matches(password, comment.getMember().getMemberPw())) {
+        // 작성자 본인만 삭제 가능 (로그인한 memberId와 작성자 일치 + 비밀번호 재확인)
+        if (comment.getMember() == null || !comment.getMember().getMemberId().equals(memberId)) {
+            throw new BusinessException(ErrorCode.NOT_AUTHOR, "작성자만 삭제할 수 있습니다.");
+        }
+        if (!passwordEncoder.matches(password, comment.getMember().getMemberPw())) {
             return false;
         }
 
