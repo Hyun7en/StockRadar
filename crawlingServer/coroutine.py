@@ -9,6 +9,7 @@ from logging.handlers import TimedRotatingFileHandler
 from crawler2 import process_task
 from url_config import URL_TASKS
 from db_config import DB_CONFIG
+import product_store_sql as sql
 
 # 로그 디렉토리 생성
 LOG_DIR = "logs"
@@ -32,76 +33,61 @@ logger.addHandler(file_handler)
 
 # 비동기 DB 연결 및 적재 함수
 async def save_to_db(pool, category_name, store_name, product_name, product_url, in_stock, price):
+    """한 건 저장 (SQL은 product_store_sql.py와 동기 크롤러가 공유)"""
     async with pool.acquire() as conn:
         async with conn.cursor() as cursor:
             try:
+                await conn.begin()
+
                 # 1) category
-                await cursor.execute("SELECT category_id FROM category WHERE category_name = %s", (category_name,))
-                cat_row = await cursor.fetchone()
-                if cat_row:
-                    category_id = cat_row[0]
+                await cursor.execute(sql.SELECT_CATEGORY, (category_name,))
+                row = await cursor.fetchone()
+                if row:
+                    category_id = row[0]
                 else:
-                    await cursor.execute("INSERT INTO category (category_name) VALUES (%s)", (category_name,))
+                    await cursor.execute(sql.INSERT_CATEGORY, (category_name,))
                     category_id = cursor.lastrowid
 
                 # 2) store
-                await cursor.execute("SELECT store_id FROM store WHERE store_name = %s", (store_name,))
-                store_row = await cursor.fetchone()
-                if store_row:
-                    store_id = store_row[0]
+                await cursor.execute(sql.SELECT_STORE, (store_name,))
+                row = await cursor.fetchone()
+                if row:
+                    store_id = row[0]
                 else:
-                    await cursor.execute("INSERT INTO store (store_name) VALUES (%s)", (store_name,))
+                    await cursor.execute(sql.INSERT_STORE, (store_name,))
                     store_id = cursor.lastrowid
 
-                # 3) product
-                await cursor.execute("SELECT product_id FROM product WHERE product_url = %s", (product_url,))
-                prod_row = await cursor.fetchone()
-                if prod_row:
-                    product_id = prod_row[0]
-                    await cursor.execute(
-                        "UPDATE product SET product_name = %s, category_id = %s, store_id = %s WHERE product_id = %s",
-                        (product_name, category_id, store_id, product_id)
-                    )
+                # 3) product (모델 단위)
+                model_name = sql.to_model_name(product_name)
+                await cursor.execute(sql.SELECT_PRODUCT, (model_name,))
+                row = await cursor.fetchone()
+                if row:
+                    product_id = row[0]
                 else:
-                    await cursor.execute(
-                        "INSERT INTO product (product_name, product_url, category_id, store_id) VALUES (%s, %s, %s, %s)",
-                        (product_name, product_url, category_id, store_id)
-                    )
+                    await cursor.execute(sql.INSERT_PRODUCT, (product_name, model_name, category_id))
                     product_id = cursor.lastrowid
 
-                # 4) stock_status
-                availability_value = 1 if in_stock else 0
-                await cursor.execute("SELECT stock_id FROM stock_status WHERE product_id = %s", (product_id,))
-                stock_row = await cursor.fetchone()
-                if stock_row:
-                    stock_id = stock_row[0]
-                    await cursor.execute(
-                        "UPDATE stock_status SET availability = %s, last_updated = NOW() WHERE stock_id = %s",
-                        (availability_value, stock_id)
-                    )
-                else:
-                    await cursor.execute(
-                        "INSERT INTO stock_status (availability, last_updated, product_id) VALUES (%s, NOW(), %s)",
-                        (availability_value, product_id)
-                    )
-                    stock_id = cursor.lastrowid
-
-                # 5) price
-                await cursor.execute("SELECT price_id FROM price WHERE stock_id = %s", (stock_id,))
-                price_row = await cursor.fetchone()
+                # 4) product_store (판매처별 재고·현재가)
+                availability = 1 if in_stock else 0
                 price_int = int(price)
-                if price_row:
-                    price_id = price_row[0]
-                    await cursor.execute(
-                        "UPDATE price SET price = %s, last_update = NOW() WHERE price_id = %s",
-                        (price_int, price_id)
-                    )
+                await cursor.execute(sql.SELECT_PRODUCT_STORE, (product_url,))
+                row = await cursor.fetchone()
+                if row:
+                    product_store_id, previous_price = row
+                    await cursor.execute(sql.UPDATE_PRODUCT_STORE,
+                                         (product_id, store_id, availability, price_int, product_store_id))
                 else:
-                    await cursor.execute(
-                        "INSERT INTO price (price, last_update, stock_id) VALUES (%s, NOW(), %s)",
-                        (price_int, stock_id)
-                    )
+                    await cursor.execute(sql.INSERT_PRODUCT_STORE,
+                                         (product_id, store_id, product_url, availability, price_int))
+                    product_store_id, previous_price = cursor.lastrowid, None
+
+                # 5) price_history (가격이 바뀐 경우에만)
+                if previous_price != price_int:
+                    await cursor.execute(sql.INSERT_PRICE_HISTORY, (product_store_id, price_int))
+
+                await conn.commit()
             except Exception as e:
+                await conn.rollback()
                 logger.error(f"DB 저장 중 오류 발생: {e}")
 
 async def main():
