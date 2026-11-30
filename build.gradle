@@ -23,6 +23,10 @@ repositories {
     mavenCentral()
 }
 
+// Testcontainers 1.20.x(Boot 3.4 기본)는 Docker API 1.32로 접속해 Docker 29+(GitHub 러너)에서 거부됨
+// ("client version 1.32 is too old"). API 버전을 협상하는 1.21.4로 올린다.
+ext['testcontainers.version'] = '1.21.4'
+
 dependencies {
     // Spring Web, JPA
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
