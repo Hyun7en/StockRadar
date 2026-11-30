@@ -67,6 +67,7 @@ export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3307/stockradar?serverTimez
 ```
 
 - 주소: http://localhost:8099
+- API 문서(Swagger UI): http://localhost:8099/swagger-ui.html — local 프로필에서만 켜짐. 인증이 필요한 API는 같은 브라우저에서 로그인한 뒤 "Try it out"
 - 프로필은 기본 `local`입니다. 운영은 OS 환경변수 `SPRING_PROFILES_ACTIVE=prod`로 지정합니다.
 - 처음 실행하면 Flyway가 빈 DB에 스키마(`V1__init.sql`)를 만듭니다. 상품은 크롤러가 넣기 전까지 비어 있습니다.
 - `bootTestRun`은 테스트 클래스패스의 `src/test/java/localrun/LocalRunApplication.java`를 실행합니다. 운영 빌드에는 포함되지 않습니다.
