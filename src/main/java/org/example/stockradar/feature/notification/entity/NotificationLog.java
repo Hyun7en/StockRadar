@@ -2,39 +2,60 @@ package org.example.stockradar.feature.notification.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.example.stockradar.feature.auth.entity.Member;
+import org.example.stockradar.feature.crawl.entity.ProductStore;
 
 import java.time.LocalDateTime;
 
 /**
- * @author Hyun7en
+ * 알림 발송 이력: 누구에게, 어떤 판매처 상품 건으로, 어느 채널로, 성공했는지.
+ * (기존 notifications + member_notifications + notification_logs 통합)
+ * 관심상품을 삭제해도 이력은 남도록 interest_products 대신 product_store를 참조한다.
  */
-
-//알림 로그
 @Entity
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
-@Table(name = "notification_logs")
+@Table(name = "notification_log",
+        indexes = @Index(name = "idx_notification_log_member_created", columnList = "member_code, created_at"))
 public class NotificationLog {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Column(name = "notification_log_id")
+    private Long notificationLogId;
 
-    // 어떤 회원 알림(MemberNotification)과 연관되어 있는지
-    @ManyToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
-    @JoinColumn(name = "member_notification_id")
-    private MemberNotification memberNotification;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "member_code", nullable = false)
+    private Member member;
 
-    // 전송 상태 (PENDING, SENT, FAILED)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "product_store_id", nullable = false)
+    private ProductStore productStore;
+
     @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false, length = 20)
+    private NotificationType type;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "channel", nullable = false, length = 20)
+    private NotificationChannel channel;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
     private NotificationStatus status;
 
-    // 전송 시각
-    private LocalDateTime sentAt;
-
-    // 전송 실패 시 에러 메시지
+    @Column(name = "error_message", length = 500)
     private String errorMessage;
-}
 
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    void prePersist() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+    }
+}

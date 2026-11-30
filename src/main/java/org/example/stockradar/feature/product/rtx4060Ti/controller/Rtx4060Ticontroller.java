@@ -2,7 +2,6 @@ package org.example.stockradar.feature.product.rtx4060Ti.controller;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.stockradar.feature.crawl.service.ProductStockService;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.example.stockradar.feature.product.rtx4060Ti.service.*;
 import org.example.stockradar.global.exception.BusinessException;
@@ -22,14 +21,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class Rtx4060Ticontroller {
 
-    private final ProductStockService productStockService;
-    private final Rtx4060TiLikeService rtx4060TiLikeService; //시나리오2
-    private final Rtx4060TiLikeV2Service rtx4060TiLikeV2Service; //시나리오2버전2
-    private final Rtx4060TiStockCacheService rtx4060TiStockCacheService; //시나리오3 서비스
-    private final Rtx4060TiStockCacheTestService rtx4060TiStockCacheTestService;//시나리오3테스트 서비스
     //private final Rtx4060TiAllCacheService rtx4060TiAllCacheService;//시나리오 4 테스트 서비스
-    private final Rtx4060TiAllCacheServiceV2 rtx4060TiAllCacheServiceV2;//시나리오 4 테스트 서비스v2
-    private final Rtx4060TiAllCacheServiceV3 rtx4060TiAllCacheServiceV3;//시나리오 4 ttl 개선
     private final Rtx4060TiAllCacheServiceV3CompletableFuture rtx4060TiAllCacheServiceV3CompletableFuture;
 
 

@@ -25,7 +25,7 @@ function readInterestProduct(page = 0) {
                 const tdProductName = document.createElement("td");
                 const a = document.createElement("a");
                 // item.productUrl가 있으면 사용, 없으면 기본 링크 구성
-                a.href = item.productUrl ? item.productUrl : `/product/productDetail?productId=${item.productId}`;
+                a.href = item.productUrl ? item.productUrl : `/product/productDetail?productId=${item.productStoreId}`;
                 a.textContent = item.productName;
                 tdProductName.appendChild(a);
                 tr.appendChild(tdProductName);
@@ -43,7 +43,7 @@ function readInterestProduct(page = 0) {
                 // 클릭 시 deleteInterestProduct 함수를 호출하여 해당 상품 삭제
                 btnDelete.addEventListener("click", function(event) {
                     event.preventDefault();
-                    deleteInterestProduct(item.productId);
+                    deleteInterestProduct(item.productStoreId);
                 });
                 tdDelete.appendChild(btnDelete);
                 tr.appendChild(tdDelete);
@@ -115,9 +115,9 @@ function readInterestProduct(page = 0) {
         });
 }
 
-function deleteInterestProduct(productId) {
+function deleteInterestProduct(productStoreId) {
     axios.post('/notification/delete', {
-        productId: productId
+        productStoreId: productStoreId
     })
         .then(response => {
             console.log("관심 상품 삭제 및 알림 삭제 완료:", response.data);

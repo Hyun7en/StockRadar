@@ -3,35 +3,38 @@ package org.example.stockradar.feature.crawl.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * 판매처와 무관한 상품(모델) 단위. 판매처별 가격·재고는 {@link ProductStore}가 가진다.
+ */
 @Getter
 @Setter
 @Entity
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@Table(name = "product")
 public class Product {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "product_id", nullable = false, unique = true)
+    @Column(name = "product_id")
     private Long productId;
 
-    @Column(name = "product_name", length = 255, nullable = false)
+    @Column(name = "product_name", nullable = false)
     private String productName;
 
-    @Column(name = "product_url", nullable = false, columnDefinition = "TEXT")
-    private String productUrl;
+    /** 판매처가 달라도 같은 상품을 묶는 기준 */
+    @Column(name = "model_name", nullable = false, unique = true)
+    private String modelName;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private Category category;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "store_id", nullable = false)
-    private Store store;
-
-    @OneToOne(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
-    private StockStatus stockStatus;
+    @Builder.Default
+    @OneToMany(mappedBy = "product")
+    private List<ProductStore> productStores = new ArrayList<>();
 }
