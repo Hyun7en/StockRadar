@@ -17,8 +17,16 @@ docker compose up -d          # 로컬 MySQL·Redis·Kafka
 
 ## 브랜치
 
-- 기능마다 `develop`에서 브랜치를 딴다 (`main`에서 따지 않는다). 끝나면 `develop`으로 PR → 머지 → 브랜치 삭제. `develop` → `main`은 별도 단계.
+- 기능마다 `develop`에서 브랜치를 딴다 (`main`에서 따지 않는다). 끝나면 `develop`으로 PR → 머지 → 브랜치 삭제. `develop` → `main`은 별도 단계 (머지 후 `v0.x.y` 태그). 자세한 규칙은 ADR 0005.
+- 기본 브랜치는 `develop`. `main`·`develop`은 보호 규칙이 걸려 있어 직접 push(fast-forward 포함)가 거부되고, PR + CI(`build`) 통과가 필요하다. 머지 방식은 Merge만.
 - PR 생성·머지는 사용자가 GitHub에서 한다 (이 환경엔 `gh` CLI가 없음). 브랜치 push까지만 하고 PR 링크와 본문을 준비한다.
+
+## 이슈와 PR
+
+- 기능·버그·작업을 시작하기 전에 이슈부터 쓴다. `.github/ISSUE_TEMPLATE`의 템플릿(기능 / 버그 / 작업) 형식으로 제목과 본문을 준비해 사용자에게 주고, 사용자가 만든 이슈 번호로 작업한다.
+- 이슈 제목은 `[기능] ...`, `[버그] ...`, `[작업] ...`. 할 일과 완료 조건은 체크박스로, 짧게.
+- PR 본문은 `.github/pull_request_template.md` 형식 그대로: `Closes #번호` / 변경 내용 / 확인 체크 / 참고. 기본 브랜치가 develop이라 develop에 머지되면 이슈가 자동으로 닫힌다.
+- 브랜치 이름에 이슈 번호를 넣는다. 예: `feature/23-danawa-crawler`, `fix/24-login-redirect`
 - 커밋 메시지는 한국어, `type: 요약` 형식 (`feat`, `fix`, `refactor`, `chore`, `docs`, `test`). 관련 이슈 번호를 붙인다 (예: `(#1)`).
 
 ## 코드 규칙
