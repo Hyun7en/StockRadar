@@ -4,12 +4,8 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.customerInquiryprocessing.entity.CustomerInquiryProcessing;
-import org.hibernate.annotations.CreationTimestamp;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 @Data
 @Entity

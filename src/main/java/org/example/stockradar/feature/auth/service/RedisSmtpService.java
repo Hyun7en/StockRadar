@@ -2,6 +2,7 @@ package org.example.stockradar.feature.auth.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
@@ -22,7 +23,6 @@ public class RedisSmtpService {
     private static final long RETRY_DELAY_MS = 1000; // 1초
 
     // 알림 상태 관리 (중복 알림 방지)
-    private boolean redisAlertSent = false;
     private LocalDateTime lastAlertTime = null;
     private static final Duration ALERT_COOLDOWN = Duration.ofHours(1); // 알림 재발송 간격
 
@@ -37,14 +37,17 @@ public class RedisSmtpService {
         while (retryCount < MAX_RETRY_COUNT) {
             try {
                 // Redis 연결 상태 확인
+                // 연결은 매번 반납해야 함 (5분마다 호출되는 헬스체크)
                 RedisConnectionFactory connectionFactory = redisTemplate.getConnectionFactory();
-                connectionFactory.getConnection().ping();
+                try (RedisConnection connection = connectionFactory.getConnection()) {
+                    connection.ping();
+                }
 
                 return true;
             } catch (Exception e) {
                 lastException = e;
                 retryCount++;
-//                log.warn("Redis 서버 연결 실패 (시도 {}/{}): {}", retryCount, MAX_RETRY_COUNT, e.getMessage());
+                log.warn("Redis 서버 연결 실패 (시도 {}/{}): {}", retryCount, MAX_RETRY_COUNT, e.getMessage());
 
                 // 재시도 전 잠시 대기
                 try {
@@ -56,7 +59,7 @@ public class RedisSmtpService {
         }
 
         // 최대 시도 횟수 초과 - 이메일 알림 발송
-        if (!redisAlertSent || canSendAlertAgain()) {
+        if (canSendAlertAgain()) {
             sendRedisDownAlert(lastException);
         }
 
@@ -80,11 +83,10 @@ public class RedisSmtpService {
 
         try {
             smtpMailService.sendMail(ADMIN_EMAIL, subject, body);
-            redisAlertSent = true;
             lastAlertTime = LocalDateTime.now();
-//            log.info("Redis 서버 다운 알림 이메일 발송 완료: {}", ADMIN_EMAIL);
+            log.info("Redis 서버 다운 알림 이메일 발송 완료");
         } catch (Exception e) {
-//            log.error("Redis 서버 다운 알림 이메일 발송 실패: {}", e.getMessage(), e);
+            log.error("Redis 서버 다운 알림 이메일 발송 실패: {}", e.getMessage(), e);
         }
     }
 

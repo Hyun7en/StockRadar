@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         alert(error.message);
 
                         // 하드코딩된 URL로 리다이렉트
-                        window.location.href = 'product/productCategory';
+                        window.location.href = '/product/productCategory';
                     } else {
                         showErrorMessage('제품 정보를 불러오는 중 오류가 발생했습니다.');
                     }

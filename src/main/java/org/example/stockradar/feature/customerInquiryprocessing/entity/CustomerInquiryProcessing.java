@@ -5,7 +5,6 @@ import lombok.*;
 import org.example.stockradar.feature.CustomerInquiry.entity.CustomerInquiry;
 
 import java.time.LocalDateTime;
-import java.util.Date;
 
 @Data
 @Entity

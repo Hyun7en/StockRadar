@@ -17,7 +17,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -28,7 +27,6 @@ public class ProductStockScheduler {
 
     private final ProductStoreRepository productStoreRepository;
     private final RedisTemplate<String, Object> redisTemplate;
-    private static final DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private final InterestProductRepository interestProductRepository;
     private final NotificationService notificationService;
     private final RedisSmtpService redisSmtpService;
@@ -81,7 +79,6 @@ public class ProductStockScheduler {
                 return;
             }
 
-            int cachedCount = 0;
 
             for (ProductStore productStore : productStores) {
                 try {
@@ -99,7 +96,6 @@ public class ProductStockScheduler {
 
                         // TTL 1주일로 설정
                         redisTemplate.opsForValue().set(cacheKey, staticDataDto, Duration.ofDays(7));
-                        cachedCount++;
 
                     }
                 } catch (Exception e) {
@@ -119,8 +115,9 @@ public class ProductStockScheduler {
     @Scheduled(cron = "0 */1 * * * *")
     public void cacheProductStockStatus() {
         // 이미 실행 중인지 확인
+        // 이전 실행이 아직 끝나지 않았으면 이번 회차는 건너뜀 (서버 시작 시에도 호출되므로 예외를 던지지 않음)
         if (!isRunning.compareAndSet(false, true)) {
-            throw new BusinessException(ErrorCode.CONCURRENT_SCHEDULER_CONFLICT);
+            return;
         }
 
 
@@ -133,7 +130,6 @@ public class ProductStockScheduler {
                 return;
             }
 
-            int updatedCount = 0;
 
             for (ProductStore productStore : productStores) {
                 try {
@@ -154,7 +150,6 @@ public class ProductStockScheduler {
 
                         // TTL 6분으로 설정 (재고 상태는 짧게 유지)
                         redisTemplate.opsForValue().set(stockCacheKey, stockStatusDto, Duration.ofMinutes(6));
-                        updatedCount++;
 
                     }
                 } catch (Exception e) {

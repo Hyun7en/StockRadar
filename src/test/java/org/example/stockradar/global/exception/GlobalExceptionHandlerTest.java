@@ -102,6 +102,13 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void 없는_경로는_500이_아니라_404() throws Exception {
+        mockMvc.perform(get("/no-such-page"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.RESOURCE_NOT_FOUND.getErrorCode()));
+    }
+
+    @Test
     void 예상하지_못한_예외는_500이고_내부_메시지를_노출하지_않는다() throws Exception {
         mockMvc.perform(get("/unexpected"))
                 .andExpect(status().isInternalServerError())

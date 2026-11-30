@@ -2,11 +2,8 @@ package org.example.stockradar.feature.customerInquiryprocessing.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.stockradar.feature.CustomerInquiry.dto.CustomerInquiryResponseDto;
 import org.example.stockradar.feature.CustomerInquiry.entity.CustomerInquiry;
 import org.example.stockradar.feature.CustomerInquiry.repository.CustomerInquiryRepository;
-import org.example.stockradar.feature.auth.entity.Member;
-import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.SmtpMailService;
 import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingRequestDto;
 import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingResponseDto;
@@ -15,7 +12,6 @@ import org.example.stockradar.feature.customerInquiryprocessing.repository.Custo
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,9 +43,6 @@ public class CustomerInquiryProcessingService {
                         .inquiryStatus(inquiry.getInquiryStatus())
                         .createdAt(inquiry.getCreatedAt())
                         .memberEmail(inquiry.getMember() != null ? inquiry.getMember().getMemberId() : "Unknown")
-                        .redirectUrl("/customerInquiryprocessing/customerInquiryprocessing")
-                        .message("고객 문의 조회 성공")
-                        .status(200)
                         .build())
                 .collect(Collectors.toList());
     }
@@ -59,7 +52,6 @@ public class CustomerInquiryProcessingService {
         Optional<CustomerInquiry> inquiryOptional = customerInquiryRepository.findById(inquiryId);
 
         if (inquiryOptional.isEmpty()) {
-//                log.error("문의 ID {}에 해당하는 문의를 찾을 수 없습니다", inquiryId);
             throw new BusinessException(ErrorCode.INQUIRY_NOT_FOUND);
         }
 
@@ -74,9 +66,6 @@ public class CustomerInquiryProcessingService {
                 .inquiryStatus(inquiry.getInquiryStatus())
                 .createdAt(inquiry.getCreatedAt())
                 .memberEmail(inquiry.getMember() != null ? inquiry.getMember().getMemberId() : "Unknown")
-                .redirectUrl("/customerInquiryprocessing/detail/" + inquiryId)
-                .message("고객 문의 상세 조회 성공")
-                .status(200)
                 .build();
     }
 
@@ -86,7 +75,6 @@ public class CustomerInquiryProcessingService {
         Optional<CustomerInquiry> inquiryOptional = customerInquiryRepository.findById(inquiryId);
 
         if (inquiryOptional.isEmpty()) {
-//                log.error("문의 ID {}에 해당하는 문의를 찾을 수 없습니다", inquiryId);
             throw new BusinessException(ErrorCode.INQUIRY_NOT_FOUND);
         }
 
@@ -94,8 +82,8 @@ public class CustomerInquiryProcessingService {
 
         // 처리 상태가 아닌 경우에만 처리
         if (inquiry.getInquiryStatus() != 0) { // 0 = 미처리 상태라고 가정
-//                log.warn("이미 처리된 문의입니다: {}", inquiryId);
             // 이미 처리된 경우 로그만 남기고 계속 진행
+            log.warn("이미 처리된 문의입니다: {}", inquiryId);
         }
 
         // 문의 상태 업데이트 (1 = 처리 완료 상태로 변경)
@@ -120,6 +108,5 @@ public class CustomerInquiryProcessingService {
                 requestDto.getProcessingContent()
         );
 
-//            log.info("고객문의 처리 및 이메일 전송 완료: inquiryId={}, email={}", inquiryId, memberEmail);
     }
 }

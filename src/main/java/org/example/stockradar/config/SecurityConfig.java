@@ -69,7 +69,7 @@ public class SecurityConfig {
                                 "/board/list", "/board/detail", "/board/search", "/comment/read"
                         ).permitAll()
                         // 관리자 전용
-                        .requestMatchers("/monitoring/**", "/customerInquiryprocessing/**").hasRole("ADMIN")
+                        .requestMatchers("/customerInquiryprocessing/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
 
@@ -82,8 +82,7 @@ public class SecurityConfig {
                                         new AntPathRequestMatcher("/board/delete"),
                                         new AntPathRequestMatcher("/notification/**", HttpMethod.POST.name()),
                                         new AntPathRequestMatcher("/notification/read"),
-                                        new AntPathRequestMatcher("/notification/readSettings"),
-                                        new AntPathRequestMatcher("/monitoring/**")
+                                        new AntPathRequestMatcher("/notification/readSettings")
                                 ))
                 )
 
