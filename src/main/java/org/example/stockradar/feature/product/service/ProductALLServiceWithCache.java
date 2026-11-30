@@ -46,7 +46,7 @@ public class ProductALLServiceWithCache {
                     .productName(productName)
                     .availability(availability)
                     .price(price)
-                    .redirectUrl(productUrl)
+                    .productUrl(productUrl)
                     .build();
         }
 
@@ -77,7 +77,7 @@ public class ProductALLServiceWithCache {
                         .availability(productStore.getAvailability())
                         .price(productStore.getCurrentPrice())
                         .lastUpdated(productStore.getLastUpdated())
-                        .redirectUrl(productStore.getProductUrl())
+                        .productUrl(productStore.getProductUrl())
                         .build();
 
                 // DB에서 조회한 데이터를 Redis에 캐싱
@@ -85,7 +85,7 @@ public class ProductALLServiceWithCache {
                 redisTemplate.opsForHash().put(cacheKey, "productId", dto.getProductId());
                 redisTemplate.opsForHash().put(cacheKey, "productName", dto.getProductName());
                 redisTemplate.opsForHash().put(cacheKey, "availability", dto.getAvailability());
-                redisTemplate.opsForHash().put(cacheKey, "productUrl", dto.getRedirectUrl());
+                redisTemplate.opsForHash().put(cacheKey, "productUrl", dto.getProductUrl());
                 if (dto.getPrice() != null) {
                     redisTemplate.opsForHash().put(cacheKey, "price", dto.getPrice());
                 }

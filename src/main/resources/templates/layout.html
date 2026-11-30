@@ -11,7 +11,7 @@
     <title>Stock Radar</title>
 
     <meta name="keywords" content="HTML5 Template"/>
-    <meta name="description" content="Porto - Bootstrap eCommerce Template"/>
+    <meta name="description" content="StockRadar - PC 부품 재고·가격 알림 서비스"/>
     <meta name="author" content="SW-THEMES"/>
 
     <!-- Favicon -->
@@ -45,8 +45,6 @@
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 
     <!-- 알림 기능 -->
-    <script src="https://cdn.jsdelivr.net/npm/sockjs-client/dist/sockjs.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/stompjs/lib/stomp.min.js"></script>
 
     <!-- 자식 템플릿에서 head 확장 가능 -->
     <th:block layout:fragment="head"></th:block>
@@ -108,7 +106,7 @@
                     <a th:href="@{/}" class="logo">
                         <img th:src="@{/assets/images/StockRadarLogo.jpg}"
                              width="130" height="44"
-                             alt="Porto Logo"/>
+                             alt="StockRadar"/>
                     </a>
                 </div>
                 <!-- End .header-left -->
@@ -140,15 +138,15 @@
                     </div>
                     <!-- End .header-search -->
 
-                    <!-- 전화번호 안내 -->
+                    <!-- 문의 안내 -->
                     <div class="header-contact d-none d-lg-flex pl-4 pr-4">
-                        <img alt="전화"
+                        <img alt="문의"
                              th:src="@{/assets/images/phone.png}"
                              width="30" height="30"
                              class="pb-1"/>
                         <h6>
-                            <span>전화문의:</span>
-                            <a href="tel:01085339569" class="text-dark font1">010-8533-9569</a>
+                            <span>문의:</span>
+                            <a th:href="@{/customerInquiry/customerInquiry}" class="text-dark font1">고객문의</a>
                         </h6>
                     </div>
 
@@ -226,8 +224,8 @@
                                     123 Street Name, City, Korea
                                 </li>
                                 <li>
-                                    <span class="contact-info-label">전화문의:</span>
-                                    <a th:href="@{'tel:01012345678'}">(010) 8533-9569</a>
+                                    <span class="contact-info-label">문의:</span>
+                                    <a th:href="@{/customerInquiry/customerInquiry}">고객문의</a>
                                 </li>
                                 <li>
                                     <span class="contact-info-label">Email:</span>
@@ -393,7 +391,7 @@
             <i class="icon-user-2"></i>로그인
         </a>
         <!-- 로그인 됨 -> 마이페이지 -->
-        <a sec:authorize="isAuthenticated()" th:href="@{/auth/profile}">
+        <a sec:authorize="isAuthenticated()" th:href="@{/profile}">
             <i class="icon-user-2"></i>마이페이지
         </a>
     </div>

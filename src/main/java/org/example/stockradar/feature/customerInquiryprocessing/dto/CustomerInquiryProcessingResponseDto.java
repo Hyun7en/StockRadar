@@ -19,8 +19,5 @@ public class CustomerInquiryProcessingResponseDto {
     private Integer inquiryStatus;
     private LocalDateTime createdAt;
     private String memberEmail; // 문의 작성자 이름
-    private String redirectUrl;
-    private String message;
-    private  Integer status;
 
 }

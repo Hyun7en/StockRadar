@@ -12,5 +12,4 @@ import lombok.NoArgsConstructor;
 public class ViewResponseDto {
     private String memberId;
     private String role;
-    private String redirectUrl;
 }
