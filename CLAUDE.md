@@ -19,11 +19,13 @@ docker compose up -d          # 로컬 MySQL·Redis·Kafka
 
 - 기능마다 `develop`에서 브랜치를 딴다 (`main`에서 따지 않는다). 끝나면 `develop`으로 PR → 머지 → 브랜치 삭제. `develop` → `main`은 별도 단계 (머지 후 `v0.x.y` 태그). 자세한 규칙은 ADR 0005.
 - 기본 브랜치는 `develop`. `main`·`develop`은 보호 규칙이 걸려 있어 직접 push(fast-forward 포함)가 거부되고, PR + CI(`build`) 통과가 필요하다. 머지 방식은 Merge만.
-- PR 생성·머지는 사용자가 GitHub에서 한다 (이 환경엔 `gh` CLI가 없음). 브랜치 push까지만 하고 PR 링크와 본문을 준비한다.
+- 이슈·PR 생성, 댓글, CI 결과·로그 확인은 Claude가 `gh` CLI로 한다. **머지와 저장소 설정(보호 규칙, 기본 브랜치 등)은 사용자가 한다** — `gh pr merge`는 쓰지 않는다.
+- 이 저장소는 Dubutoto/StockRadar의 포크라서, 새 환경에서는 먼저 `gh repo set-default Hyun7en/StockRadar`로 대상을 고정한다 (안 하면 원본 저장소로 이슈·PR이 갈 수 있음).
 
 ## 이슈와 PR
 
-- 기능·버그·작업을 시작하기 전에 이슈부터 쓴다. `.github/ISSUE_TEMPLATE`의 템플릿(기능 / 버그 / 작업) 형식으로 제목과 본문을 준비해 사용자에게 주고, 사용자가 만든 이슈 번호로 작업한다.
+- 기능·버그·작업을 시작하기 전에 이슈부터 만든다. `.github/ISSUE_TEMPLATE`의 템플릿(기능 / 버그 / 작업) 형식으로 `gh issue create`하고, 그 번호로 브랜치와 PR을 만든다.
+- 로드맵 단계가 끝나거나 develop → main을 반영(태그)할 때는 이슈 #1에 진행 기록 댓글을 남긴다 (PR별 변경, 함께 고친 버그, 로드맵 체크, 알려진 문제).
 - 이슈 제목은 `[기능] ...`, `[버그] ...`, `[작업] ...`. 할 일과 완료 조건은 체크박스로, 짧게.
 - PR 본문은 `.github/pull_request_template.md` 형식 그대로: `Closes #번호` / 변경 내용 / 확인 체크 / 참고. 기본 브랜치가 develop이라 develop에 머지되면 이슈가 자동으로 닫힌다.
 - 브랜치 이름에 이슈 번호를 넣는다. 예: `feature/23-danawa-crawler`, `fix/24-login-redirect`
