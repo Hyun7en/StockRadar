@@ -5,7 +5,9 @@ import urllib.parse
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import compuzone  # noqa: E402
-from product_store_sql import should_record_price  # noqa: E402
+import messages  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+import json  # noqa: E402
 
 SAMPLE = (pathlib.Path(__file__).parent / "fixtures" / "compuzone_list_sample.html").read_bytes().decode("cp949")
 
@@ -57,8 +59,22 @@ def test_목록_URL은_그래픽카드_카테고리와_페이지를_담는다():
     assert query["PageNum"] == ["2"] and query["StartNum"] == [str(compuzone.PAGE_SIZE)]
 
 
-def test_가격_이력은_가격을_알고_바뀐_경우에만_남긴다():
-    assert should_record_price(None, 779000)        # 처음
-    assert should_record_price(799000, 779000)      # 바뀜
-    assert not should_record_price(779000, 779000)  # 같음
-    assert not should_record_price(779000, None)    # 품절이라 가격 모름
+def test_Kafka_메시지는_백엔드가_읽는_형식이다():
+    items = {item.product_no: item for item in compuzone.parse_list(SAMPLE)}
+    at = datetime(2026, 11, 30, 14, 40, 8, tzinfo=timezone.utc)
+
+    in_stock = messages.to_message(items["1234579"], compuzone.STORE_NAME, compuzone.CATEGORY_NAME, at)
+    sold_out = messages.to_message(items["1242692"], compuzone.STORE_NAME, compuzone.CATEGORY_NAME, at)
+
+    assert in_stock == {
+        "store": "컴퓨존",
+        "category": "GraphicsCard",
+        "productName": "[MSI] 지포스 RTX 5060 Ti 벤투스 2X OC 플러스 D7 8GB",
+        "productUrl": "https://www.compuzone.co.kr/product/product_detail.htm?ProductNo=1234579",
+        "inStock": True,
+        "price": 779000,
+        "crawledAt": "2026-11-30T14:40:08Z",
+    }
+    assert sold_out["inStock"] is False and sold_out["price"] is None
+    # 한글이 깨지지 않은 UTF-8 JSON
+    assert json.loads(messages.serialize(sold_out).decode("utf-8"))["productName"].startswith("[MSI] 지포스")
