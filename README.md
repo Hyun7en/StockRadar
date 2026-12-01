@@ -14,7 +14,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
                  ├── Kafka        알림 이벤트 (notification-events)
                  └── 외부 서비스  Gmail SMTP, CoolSMS, Discord 봇, OAuth2(네이버·구글·디스코드)
 
-[크롤러 (crawlingServer, Python)] ── MySQL에 직접 저장 (Step 5에서 Kafka 방식으로 교체 예정)
+[크롤러 (crawlingServer, Python)] ── 컴퓨존 수집 → MySQL에 직접 저장 (#29에서 Kafka 방식으로 교체 예정)
 ```
 
 상품 데이터 모델은 `product`(판매처와 무관한 모델) 1 ─ N `product_store`(판매처별 URL·재고·현재가) 1 ─ N `price_history`입니다. 배경은 [ADR 0002](docs/adr/0002-product-store-model.md)에 있습니다.
@@ -95,11 +95,13 @@ export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3307/stockradar?serverTimez
 cd crawlingServer
 cp .env.example .env          # CRAWLER_DB_* (위 MySQL 접속 정보)
 pip install -r requirements.txt
-python coroutine.py           # 비동기 크롤러 (1회 실행)
+python coroutine.py           # 컴퓨존에서 추적 모델 수집 (1회 실행)
+pip install -r requirements-dev.txt && python -m pytest tests   # 파서 테스트
 ```
 
-- 크롤링 대상은 `url_config.py`, 저장 SQL은 `product_store_sql.py`에 있습니다.
-- 지금 크롤링 대상(SSG·11번가·Amazon)은 robots.txt로 일반 봇을 막고 있어 Step 5에서 교체할 예정입니다. 실행 전에 이슈 #1의 Step 5를 확인하세요.
+- 수집 대상은 컴퓨존 그래픽카드이고, 추적 모델은 `targets.py`에 있습니다 (RTX 3050, 5060, 5060 Ti, 5070). 대상 선정 이유는 [ADR 0006](docs/adr/0006-crawl-targets.md)에 있습니다.
+- 목록을 받는 방법과 파싱은 `compuzone.py`, 저장 SQL은 `product_store_sql.py`에 있습니다. 요청 사이에는 3초 간격을 둡니다.
+- 품절 상품은 가격이 표시되지 않아, 재고만 0으로 바꾸고 직전 가격을 유지합니다.
 
 ## 브랜치 규칙
 

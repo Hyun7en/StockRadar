@@ -1,6 +1,5 @@
-requests==2.33.0
-beautifulsoup4==4.12.2
-schedule==1.2.0
-mysql-connector-python==9.1.0
 aiohttp==3.14.4
-aiomysql
+aiomysql==0.3.2
+# MySQL 8 기본 인증(caching_sha2_password)에 필요
+cryptography==50.0.2
+beautifulsoup4==4.12.2
