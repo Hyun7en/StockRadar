@@ -7,10 +7,9 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 
 /**
- * @author Hyun7en
+ * 알림 이벤트(notification-events)를 받아 채널별로 나눈다.
+ * 예외는 잡지 않고 컨테이너 에러 핸들러(KafkaConsumerConfig.kafkaErrorHandler)에 넘긴다: 재시도 후 DLQ.
  */
-
-//kafka 알림 event consumer
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -18,14 +17,9 @@ public class KafkaNotificationConsumer {
 
     private final NotificationDispatcherService notificationDispatcherService;
 
-    @KafkaListener(topics = "notification-events", groupId = "notification-group")
+    @KafkaListener(topics = KafkaNotificationProducer.TOPIC, groupId = "notification-group")
     public void listen(NotificationEvent event) {
         log.info("Kafka에서 이벤트 수신: type={}, interestProductId={}", event.getNotificationType(), event.getInterestProductId());
-        try {
-            notificationDispatcherService.dispatchNotification(event);
-        } catch (Exception e) {
-            log.error("Kafka Notification Consumer 처리 실패: {}", e.getMessage());
-            // 필요 시 재처리 로직 추가
-        }
+        notificationDispatcherService.dispatchNotification(event);
     }
 }

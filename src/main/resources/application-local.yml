@@ -64,10 +64,7 @@ spring:
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
     consumer:
       group-id: notification-group
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      properties:
-        spring.json.trusted.packages: "org.example.stockradar.feature.notification.dto"
+      # 역직렬화 설정은 Consumer마다 다르므로 KafkaConsumerConfig에서 정한다
 
 app:
   cookie:
