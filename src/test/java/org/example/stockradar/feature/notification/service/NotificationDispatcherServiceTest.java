@@ -12,6 +12,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
@@ -21,8 +23,9 @@ class NotificationDispatcherServiceTest {
     private final SmsQueueService sms = mock(SmsQueueService.class);
     private final DiscordQueueService discord = mock(DiscordQueueService.class);
     private final MemberRepository memberRepository = mock(MemberRepository.class);
+    private final NotificationLogService logService = mock(NotificationLogService.class);
     private final NotificationDispatcherService service =
-            new NotificationDispatcherService(email, sms, discord, mock(WebPushService.class), memberRepository);
+            new NotificationDispatcherService(email, sms, discord, mock(WebPushService.class), memberRepository, logService);
 
     private static NotificationEvent event(String memberId, NotificationChannel... channels) {
         return NotificationEvent.builder()
@@ -48,6 +51,8 @@ class NotificationDispatcherServiceTest {
         assertThat(captor.getValue().getDiscordUserId()).isEqualTo("123456789012345678");
         verify(email).enqueue(captor.capture());
         assertThat(captor.getValue().getEmailAddress()).isEqualTo("user@test.com");
+        assertThat(captor.getValue().getMemberCode()).isEqualTo(member.getMemberCode());
+        verifyNoInteractions(logService);  // 결과 기록은 큐 워커가 한다
     }
 
     @Test
@@ -62,6 +67,10 @@ class NotificationDispatcherServiceTest {
         verify(sms, never()).enqueue(any());
         verify(discord, never()).enqueue(any());
         verify(email, never()).enqueue(any());
+        // 건너뛴 채널도 발송 실패로 이력에 남는다
+        verify(logService).recordFailed(any(), eq(NotificationChannel.SMS), contains("수신자 정보 없음"));
+        verify(logService).recordFailed(any(), eq(NotificationChannel.EMAIL), contains("수신자 정보 없음"));
+        verify(logService).recordFailed(any(), eq(NotificationChannel.DISCORD), contains("수신자 정보 없음"));
     }
 
     @Test

@@ -1,0 +1,108 @@
+package org.example.stockradar.feature.notification.service;
+
+import org.example.stockradar.feature.auth.entity.Member;
+import org.example.stockradar.feature.auth.entity.Role;
+import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
+import org.example.stockradar.feature.crawl.entity.ProductStore;
+import org.example.stockradar.feature.crawl.repository.ProductStoreRepository;
+import org.example.stockradar.feature.crawl.service.CrawlIngestService;
+import org.example.stockradar.feature.notification.dto.NotificationEvent;
+import org.example.stockradar.feature.notification.entity.NotificationChannel;
+import org.example.stockradar.feature.notification.entity.NotificationLog;
+import org.example.stockradar.feature.notification.entity.NotificationStatus;
+import org.example.stockradar.feature.notification.entity.NotificationType;
+import org.example.stockradar.feature.notification.repository.NotificationLogRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
+import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 실제 MySQL 8 + Flyway 스키마의 notification_log에 발송 결과가 남는지 확인한다 (Docker 필요) */
+@Testcontainers
+@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({NotificationLogService.class, CrawlIngestService.class})
+class NotificationLogServiceTest {
+
+    @Container
+    @ServiceConnection
+    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
+
+    @Autowired NotificationLogService service;
+    @Autowired NotificationLogRepository repository;
+    @Autowired CrawlIngestService crawlIngestService;
+    @Autowired ProductStoreRepository productStoreRepository;
+    @Autowired TestEntityManager em;
+
+    private Long memberCode;
+    private Long productStoreId;
+
+    @BeforeEach
+    void setUp() {
+        Member member = em.persist(new Member("user@test.com", "pw", "유저", "01012345678", Role.MEMBER));
+        String url = "https://usr.icoda.co.kr/item/view/1616935";
+        crawlIngestService.ingest(new CrawlResultMessage("아이코다", "GraphicsCard", "RTX 5060", url, true, 699_000L, "2026-12-01T00:00:00Z"));
+        ProductStore productStore = productStoreRepository.findByProductUrl(url).orElseThrow();
+        memberCode = member.getMemberCode();
+        productStoreId = productStore.getProductStoreId();
+    }
+
+    private NotificationEvent event(String type) {
+        NotificationEvent event = NotificationEvent.builder()
+                .productStoreId(productStoreId).notificationType(type).build();
+        event.setMemberCode(memberCode);
+        return event;
+    }
+
+    private List<NotificationLog> saved() {
+        em.flush();
+        em.clear();
+        return repository.findAll();
+    }
+
+    @Test
+    void 성공한_발송을_채널과_종류와_함께_남긴다() {
+        service.recordSent(event("stockChange"), NotificationChannel.EMAIL);
+
+        NotificationLog log = saved().get(0);
+        assertThat(log.getType()).isEqualTo(NotificationType.STOCK_CHANGE);
+        assertThat(log.getChannel()).isEqualTo(NotificationChannel.EMAIL);
+        assertThat(log.getStatus()).isEqualTo(NotificationStatus.SENT);
+        assertThat(log.getErrorMessage()).isNull();
+        assertThat(log.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void 실패는_오류_메시지를_500자까지_남긴다() {
+        service.recordFailed(event("registration"), NotificationChannel.SMS, "x".repeat(600));
+
+        NotificationLog log = saved().get(0);
+        assertThat(log.getType()).isEqualTo(NotificationType.REGISTRATION);
+        assertThat(log.getStatus()).isEqualTo(NotificationStatus.FAILED);
+        assertThat(log.getErrorMessage()).hasSize(500);
+    }
+
+    @Test
+    void 회원이나_판매처_상품을_모르면_남기지_않는다() {
+        NotificationEvent noStore = event("stockChange");
+        noStore.setProductStoreId(null);
+        NotificationEvent noMember = event("stockChange");
+        noMember.setMemberCode(null);
+
+        service.recordSent(noStore, NotificationChannel.EMAIL);
+        service.recordSent(noMember, NotificationChannel.EMAIL);
+
+        assertThat(saved()).isEmpty();
+    }
+}

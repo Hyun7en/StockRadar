@@ -47,8 +47,9 @@ public class EmailService {
      * @param to          수신자 이메일 주소
      * @param subject     이메일 제목
      * @param htmlContent 이메일 본문 (HTML)
+     * @return 전송 성공 여부 (실패 원인은 로그)
      */
-    public void sendHtmlEmail(String to, String subject, String htmlContent) {
+    public boolean sendHtmlEmail(String to, String subject, String htmlContent) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
@@ -56,9 +57,10 @@ public class EmailService {
             helper.setSubject(subject);
             helper.setText(htmlContent, true);
             mailSender.send(message);
-            log.info("HTML 이메일 전송 성공: {}", to);
+            return true;
         } catch (Exception e) {
             log.error("HTML 이메일 전송 실패: {}", e.getMessage());
+            return false;
         }
     }
 
@@ -70,9 +72,10 @@ public class EmailService {
      * @param productName       제품 이름
      * @param interestProductUrl 등록된 상품 URL
      * @param stockStatus       재고 상태 (재고 변경 알림인 경우 사용, 등록 알림일 경우 빈 문자열)
+     * @return 전송 성공 여부
      */
-    public void sendEmailNotification(String to, String notificationType, String productName, String interestProductUrl, String stockStatus) {
+    public boolean sendEmailNotification(String to, String notificationType, String productName, String interestProductUrl, String stockStatus) {
         String htmlContent = generateEmailContent(notificationType, productName, interestProductUrl, stockStatus);
-        sendHtmlEmail(to, "알림", htmlContent);
+        return sendHtmlEmail(to, "알림", htmlContent);
     }
 }

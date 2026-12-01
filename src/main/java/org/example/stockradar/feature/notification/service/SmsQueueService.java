@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.service.CoolsmsService;
 import org.example.stockradar.feature.notification.dto.NotificationEvent;
+import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.springframework.stereotype.Service;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -19,6 +20,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 public class SmsQueueService {
 
     private final CoolsmsService coolsmsService;
+    private final NotificationLogService notificationLogService;
 
     // SMS 전송 요청을 저장할 BlockingQueue
     private final BlockingQueue<NotificationEvent> smsQueue = new LinkedBlockingQueue<>();
@@ -33,23 +35,41 @@ public class SmsQueueService {
                 while (true) {
                     try {
                         NotificationEvent event = smsQueue.take();
-                        coolsmsService.sendSmsNotification(
-                                event.getNotificationType(),
-                                event.getPhoneNumber(),
-                                event.getProductName(),
-                                event.getProductUrl(),
-                                event.getStockStatus()
-                        );
-                        log.info("SMS 전송 완료: {}", event);
+                        send(event);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
                     } catch (Exception e) {
-                        log.error("SMS 전송 실패: {}", e.getMessage());
-                        // 필요 시 재시도 로직 추가 가능
+                        // 발송 이력 저장 실패 등: 로그만 남기고 워커는 계속 돈다
+                        log.error("SMS 워커 처리 실패: {}", e.getMessage());
                     }
                 }
             });
             worker.setDaemon(true);
             worker.setName("SMS-Worker-" + i);
             worker.start();
+        }
+    }
+
+    /** 한 건 전송하고 결과를 발송 이력에 남긴다. 실패해도 워커는 계속 돈다. */
+    void send(NotificationEvent event) {
+        try {
+            boolean sent = coolsmsService.sendSmsNotification(
+                    event.getNotificationType(),
+                    event.getPhoneNumber(),
+                    event.getProductName(),
+                    event.getProductUrl(),
+                    event.getStockStatus()
+            );
+            if (sent) {
+                log.info("SMS 전송 완료: {}", event);
+                notificationLogService.recordSent(event, NotificationChannel.SMS);
+            } else {
+                notificationLogService.recordFailed(event, NotificationChannel.SMS, "SMS 서비스 전송 실패");
+            }
+        } catch (Exception e) {
+            log.error("SMS 전송 실패: {}", e.getMessage());
+            notificationLogService.recordFailed(event, NotificationChannel.SMS, e.getMessage());
         }
     }
 

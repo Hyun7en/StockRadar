@@ -4,6 +4,7 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.notification.dto.NotificationEvent;
+import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.springframework.stereotype.Service;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -18,6 +19,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 public class DiscordQueueService {
 
     private final DiscordService discordService;
+    private final NotificationLogService notificationLogService;
 
     // Discord 전송 요청을 저장할 BlockingQueue
     private final BlockingQueue<NotificationEvent> discordQueue = new LinkedBlockingQueue<>();
@@ -26,29 +28,49 @@ public class DiscordQueueService {
     private final int WORKER_COUNT = 5;
 
     @PostConstruct
-     public void startDiscordWorkers() {
+    public void startDiscordWorkers() {
         for (int i = 0; i < WORKER_COUNT; i++) {
-           Thread worker = new Thread(() -> {
+            Thread worker = new Thread(() -> {
                 while (true) {
                     try {
                         NotificationEvent event = discordQueue.take();
-                        discordService.sendDirectMessageNotification(
-                                event.getNotificationType(),
-                                event.getDiscordUserId(),
-                                event.getProductName(),
-                                event.getProductUrl(),
-                                event.getStockStatus()
-                        );
-                        log.info("Discord 전송 완료: {}", event);
+                        send(event);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
                     } catch (Exception e) {
-                        log.error("Discord 전송 실패: {}", e.getMessage());
-                        // 필요 시 재시도 로직 추가 가능
+                        // 발송 이력 저장 실패 등: 로그만 남기고 워커는 계속 돈다
+                        log.error("Discord 워커 처리 실패: {}", e.getMessage());
                     }
                 }
             });
             worker.setDaemon(true);
             worker.setName("Discord-Worker-" + i);
             worker.start();
+        }
+    }
+
+    /** 한 건 전송 요청. 결과는 JDA 콜백에서 발송 이력에 남긴다. */
+    void send(NotificationEvent event) {
+        try {
+            discordService.sendDirectMessageNotification(
+                    event.getNotificationType(),
+                    event.getDiscordUserId(),
+                    event.getProductName(),
+                    event.getProductUrl(),
+                    event.getStockStatus(),
+                    () -> {
+                        log.info("Discord 전송 완료: {}", event);
+                        notificationLogService.recordSent(event, NotificationChannel.DISCORD);
+                    },
+                    error -> {
+                        log.error("Discord 전송 실패: {}", error);
+                        notificationLogService.recordFailed(event, NotificationChannel.DISCORD, error);
+                    }
+            );
+        } catch (Exception e) {
+            log.error("Discord 전송 실패: {}", e.getMessage());
+            notificationLogService.recordFailed(event, NotificationChannel.DISCORD, e.getMessage());
         }
     }
 
