@@ -14,7 +14,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
                  ├── Kafka        크롤링 결과 (crawl-results), 알림 이벤트 (notification-events)
                  └── 외부 서비스  Gmail SMTP, CoolSMS, Discord 봇, OAuth2(네이버·구글·디스코드)
 
-[크롤러 (crawlingServer, Python)] ── 컴퓨존 수집 → Kafka(crawl-results) → Spring Boot가 저장
+[크롤러 (crawlingServer, Python)] ── 컴퓨존·아이코다 수집 → Kafka(crawl-results) → Spring Boot가 저장
 ```
 
 상품 데이터 모델은 `product`(판매처와 무관한 모델) 1 ─ N `product_store`(판매처별 URL·재고·현재가) 1 ─ N `price_history`입니다. 배경은 [ADR 0002](docs/adr/0002-product-store-model.md)에 있습니다.
@@ -95,11 +95,11 @@ export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3307/stockradar?serverTimez
 cd crawlingServer
 cp .env.example .env          # CRAWLER_KAFKA_BOOTSTRAP_SERVERS (기본 localhost:9092)
 pip install -r requirements.txt
-python coroutine.py           # 컴퓨존에서 추적 모델 수집 → Kafka 전송 (1회 실행, 앱이 켜져 있어야 저장됨)
+python coroutine.py           # 컴퓨존·아이코다에서 추적 모델 수집 → Kafka 전송 (1회 실행, 앱이 켜져 있어야 저장됨)
 pip install -r requirements-dev.txt && python -m pytest tests   # 파서 테스트
 ```
 
-- 수집 대상은 컴퓨존 그래픽카드이고, 추적 모델은 `targets.py`에 있습니다 (RTX 3050, 5060, 5060 Ti, 5070). 대상 선정 이유는 [ADR 0006](docs/adr/0006-crawl-targets.md)에 있습니다.
+- 수집 대상은 컴퓨존·아이코다 그래픽카드이고, 추적 모델은 `targets.py`에 있습니다 (RTX 3050, 5060, 5060 Ti, 5070). 대상 선정 이유는 [ADR 0006](docs/adr/0006-crawl-targets.md)에 있습니다.
 - 목록을 받는 방법과 파싱은 `compuzone.py`, Kafka 메시지 형식은 `messages.py`에 있습니다. 요청 사이에는 3초 간격을 둡니다.
 - 크롤러는 DB에 직접 쓰지 않습니다. Spring Boot의 `CrawlResultConsumer` → `CrawlIngestService`가 저장하고, 재고 변화 감지는 `ProductStockScheduler`(1분 주기)가 합니다.
 - 품절 상품은 가격이 표시되지 않아, 재고만 0으로 바꾸고 직전 가격을 유지합니다.
