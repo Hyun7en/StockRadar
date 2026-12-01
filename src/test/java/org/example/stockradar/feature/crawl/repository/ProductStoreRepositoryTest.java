@@ -86,9 +86,8 @@ class ProductStoreRepositoryTest {
     }
 
     @Test
-    void 키워드_DTO_조회는_판매처별로_한_줄씩_나온다() {
-        List<ProductResponseDto> dtos = productStoreRepository.findDtosByProductNameKeywords(
-                "rtx 4060ti", "rtx 4060 ti", "rtx4060ti", "4060ti", "4060 ti");
+    void 토큰_DTO_조회는_판매처별로_한_줄씩_나온다() {
+        List<ProductResponseDto> dtos = productStoreRepository.findDtosByProductNameContaining("4060");
 
         assertThat(dtos).extracting(ProductResponseDto::getProductStoreId)
                 .containsExactlyInAnyOrder(storeA.getProductStoreId(), storeB.getProductStoreId());

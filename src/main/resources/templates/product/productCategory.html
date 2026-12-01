@@ -26,137 +26,26 @@
         <!-- GPU 상품 그룹 섹션 -->
         <h2>GPU</h2>
         <div class="row products-group">
-            <!-- 아래 product card 코드를 8개 복사 (한 줄에 4개씩) -->
-            <div class="col-6 col-sm-4 col-md-3">
+            <!-- 추적 모델마다 카드 하나 (TrackedModel) -->
+            <div class="col-6 col-sm-4 col-md-3" th:each="m : ${trackedModels}">
                 <div class="product-default inner-quickview inner-icon">
                     <figure class="img-effect">
-                        <a href="/product/gpu/rtx3050">
-                            <img src="/assets/images/product/rtx3050.jpeg" width="205" height="205"
-                                 alt="rtx3050 GPU Product">
-                            <img src="/assets/images/product/rtx3050.jpeg" width="205" height="205"
-                                 alt="rtx3050 GPU Product">
-                        </a>
-                        <div class="label-group">
-                            <div class="product-label label-hot">HOT</div>
-                            <div class="product-label label-sale">-15%</div>
-                        </div>
-                        <div class="btn-icon-group">
-                            <a href="#" class="btn-icon btn-add-cart product-type-simple">
-                                <i class="icon-shopping-cart"></i>
-                            </a>
-                        </div>
-                        <a href="/assets/images/product/rtx3050.jpeg" class="btn-quickview" title="Quick View">
-                            Quick View
+                        <a th:href="@{/product/gpu/{slug}(slug=${m.slug})}">
+                            <img th:src="${m.name() == 'RTX_3050'} ? @{/assets/images/product/rtx3050.jpeg} : @{/assets/images/main/GPU.jpg}"
+                                 width="205" height="205" th:alt="|${m.displayName} GPU|">
                         </a>
                     </figure>
                     <div class="product-details">
                         <div class="category-wrap">
                             <div class="category-list">
-                                <a href="/product/gpu/rtx3050" class="product-category">GPU</a>
+                                <a th:href="@{/product/gpu/{slug}(slug=${m.slug})}" class="product-category">GPU</a>
                             </div>
                         </div>
                         <h3 class="product-title">
-                            <a href="/product/gpu/rtx3050">NVIDIA GeForce RTX 3050</a>
+                            <a th:href="@{/product/gpu/{slug}(slug=${m.slug})}" th:text="|NVIDIA GeForce ${m.displayName}|">NVIDIA GeForce RTX 5060</a>
                         </h3>
-                        <div class="ratings-container">
-                            <div class="product-ratings">
-                                <span class="ratings" style="width:100%"></span>
-                                <span class="tooltiptext tooltip-top"></span>
-                            </div>
-                        </div>
                         <div class="price-box">
-                            <span class="old-price">$800.00</span>
-                            <span class="product-price">$680.00</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- GPU 상품 아이템 2 -->
-            <div class="col-6 col-sm-4 col-md-3">
-                <!-- 복사 & 붙여넣기로 동일 구조, 제품 정보를 변경 -->
-                <div class="product-default inner-quickview inner-icon">
-                    <figure class="img-effect">
-                        <a href="/product/gpu/rtx3060Ti">
-                            <img src="/assets/images/product/rtx3060ti.jpeg" width="205" height="205"
-                                 alt="rtx3060ti GPU Product">
-                            <img src="/assets/images/product/rtx3060ti.jpeg" width="205" height="205"
-                                 alt="rtx3060ti GPU Product">
-                        </a>
-                        <div class="label-group">
-                            <div class="product-label label-sale">-10%</div>
-                        </div>
-                        <div class="btn-icon-group">
-                            <a href="#" class="btn-icon btn-add-cart product-type-simple">
-                                <i class="icon-shopping-cart"></i>
-                            </a>
-                        </div>
-                        <a href="/product/gpu/rtx3060Ti" class="btn-quickview" title="Quick View">
-                            Quick View
-                        </a>
-                    </figure>
-                    <div class="product-details">
-                        <div class="category-wrap">
-                            <div class="category-list">
-                                <a href="/product/gpu/rtx3060Ti" class="product-category">GPU</a>
-                            </div>
-                        </div>
-                        <h3 class="product-title">
-                            <a href="/product/gpu/rtx3060Ti">NVIDIA GeForce RTX 3060 Ti</a>
-                        </h3>
-                        <div class="ratings-container">
-                            <div class="product-ratings">
-                                <span class="ratings" style="width:90%"></span>
-                                <span class="tooltiptext tooltip-top"></span>
-                            </div>
-                        </div>
-                        <div class="price-box">
-                            <span class="old-price">$700.00</span>
-                            <span class="product-price">$630.00</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- GPU 상품 아이템 4 -->
-            <div class="col-6 col-sm-4 col-md-3">
-                <!-- 제품 카드 내용 복사 -->
-                <div class="product-default inner-quickview inner-icon">
-                    <figure class="img-effect">
-                        <a href="/product/gpu/rtx4060Ti">
-                            <img src="/assets/images/product/rtx4060ti.jpeg" width="205" height="205"
-                                 alt="rtx4060ti GPU Product">
-                            <img src="/assets/images/product/rtx4060ti.jpeg" width="205" height="205"
-                                 alt="rtx4060ti GPU Product">
-                        </a>
-                        <div class="label-group">
-                            <div class="product-label label-sale">-25%</div>
-                        </div>
-                        <div class="btn-icon-group">
-                            <a href="#" class="btn-icon btn-add-cart product-type-simple">
-                                <i class="icon-shopping-cart"></i>
-                            </a>
-                        </div>
-                        <a href="/product/gpu/rtx4060Ti" class="btn-quickview" title="Quick View">
-                            Quick View
-                        </a>
-                    </figure>
-                    <div class="product-details">
-                        <div class="category-wrap">
-                            <div class="category-list">
-                                <a href="/product/gpu/rtx4060Ti" class="product-category">GPU</a>
-                            </div>
-                        </div>
-                        <h3 class="product-title">
-                            <a href="/product/gpu/rtx4060Ti">NVIDIA GeForce RTX 4060 Ti</a>
-                        </h3>
-                        <div class="ratings-container">
-                            <div class="product-ratings">
-                                <span class="ratings" style="width:80%"></span>
-                                <span class="tooltiptext tooltip-top"></span>
-                            </div>
-                        </div>
-                        <div class="price-box">
-                            <span class="old-price">$500.00</span>
-                            <span class="product-price">$400.00</span>
+                            <a class="product-price" th:href="@{/product/gpu/{slug}(slug=${m.slug})}">가격·재고 보기</a>
                         </div>
                     </div>
                 </div>
