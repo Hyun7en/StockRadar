@@ -1,0 +1,69 @@
+package org.example.stockradar.feature.product.controller;
+
+import org.example.stockradar.feature.product.TrackedModel;
+import org.example.stockradar.feature.product.dto.ProductResponseDto;
+import org.example.stockradar.feature.product.service.ProductQueryService;
+import org.example.stockradar.global.exception.ErrorCode;
+import org.example.stockradar.global.exception.GlobalExceptionHandler;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+class ProductControllerTest {
+
+    private final ProductQueryService service = mock(ProductQueryService.class);
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(new ProductController(service))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+    }
+
+    @Test
+    void 모델별_API는_data에_목록을_담는다() throws Exception {
+        given(service.findByModel(TrackedModel.RTX_5060_TI)).willReturn(List.of(
+                new ProductResponseDto(7L, 3L, "지포스 RTX 5060 Ti", 1, 779_000L, LocalDateTime.now(), "https://x/7")));
+
+        mockMvc.perform(get("/product/api/gpu/rtx5060ti"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].productStoreId").value(7))
+                .andExpect(jsonPath("$.data[0].price").value(779000));
+    }
+
+    @Test
+    void 판매_중인_상품이_없으면_빈_목록이다() throws Exception {
+        given(service.findByModel(TrackedModel.RTX_5070)).willReturn(List.of());
+
+        mockMvc.perform(get("/product/api/gpu/rtx5070"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void 추적하지_않는_모델은_404() throws Exception {
+        mockMvc.perform(get("/product/api/gpu/rtx4060ti"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.PRODUCT_NOT_FOUND.getErrorCode()));
+    }
+
+    @Test
+    void 화면은_모델_정보와_함께_통합_템플릿을_쓴다() throws Exception {
+        mockMvc.perform(get("/product/gpu/rtx3050"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("product/gpu/model"))
+                .andExpect(model().attribute("trackedModel", TrackedModel.RTX_3050));
+    }
+}

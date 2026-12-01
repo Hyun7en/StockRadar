@@ -40,6 +40,10 @@ public class CustomDiscordOAuth2UserService implements OAuth2UserService<OAuth2U
         Member member = memberRepository.findByMemberId(email);
         if (member == null) {
             member = new Member(email, "", username, "", Role.MEMBER);
+            member.linkDiscordUserId(id);
+            memberRepository.save(member);
+        } else if (member.linkDiscordUserId(id)) {
+            // Discord DM 알림에 쓸 사용자 ID 저장 (#35)
             memberRepository.save(member);
         }
 

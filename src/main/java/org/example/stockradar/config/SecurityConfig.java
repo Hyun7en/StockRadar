@@ -62,7 +62,9 @@ public class SecurityConfig {
                                 "/", "/error", "/main", "/main/check", "/login", "/signup", "/idInquiry",
                                 "/auth/**", "/password/**",
                                 "/css/**", "/js/**", "/images/**", "/assets/**", "/ajax/**",
-                                "/common/**", "/product/**", "/customerInquiry/**"
+                                "/common/**", "/product/**", "/customerInquiry/**",
+                                // API 문서 (local에서만 켜짐, prod에서는 경로 자체가 없음)
+                                "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"
                         ).permitAll()
                         // 게시판/댓글은 조회만 공개, 작성·수정·삭제는 로그인 필요
                         .requestMatchers(HttpMethod.GET,

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <script type="text/javascript" th:src="@{/assets/js/product/productList.js}" defer></script>
+    <script type="text/javascript" th:src="@{/assets/js/notification/stockTrack.js}" defer></script>
+</head>
+<div class="container" layout:fragment="content">
+    <main class="main" id="product-page" th:data-model-slug="${trackedModel.slug}">
+        <!-- 모델 전환 -->
+        <nav class="mb-3">
+            <ul class="nav nav-pills">
+                <li class="nav-item" th:each="m : ${trackedModels}">
+                    <a class="nav-link" th:classappend="${m == trackedModel} ? 'active'"
+                       th:href="@{/product/gpu/{slug}(slug=${m.slug})}" th:text="${m.displayName}">RTX 5060</a>
+                </li>
+            </ul>
+        </nav>
+
+        <section class="product-header d-flex">
+            <div class="image-container">
+                <img th:src="${trackedModel.name() == 'RTX_3050'} ? @{/assets/images/product/rtx3050.jpeg} : @{/assets/images/main/GPU.jpg}"
+                     th:alt="|NVIDIA ${trackedModel.displayName}|" width="280">
+            </div>
+            <div class="description-container ml-3">
+                <h1 th:text="|NVIDIA ${trackedModel.displayName}|">NVIDIA RTX 5060</h1>
+                <p><strong>재고 및 가격 추적</strong></p>
+                <p>재입고되면 알림을 받으려면 상품의 <strong>Track</strong>을 눌러 관심상품으로 등록하세요.</p>
+                <p>현재 <span id="product-count">0</span>개 상품 추적 중 (출처: 컴퓨존)</p>
+            </div>
+        </section>
+        <section class="alert-settings">
+            <div class="lowest price"></div>
+            <div class="d-flex justify-content-end mb-3">
+                <div class="refresh-info ml-auto" style="cursor:pointer">새로고침</div>
+            </div>
+        </section>
+        <section class="product-list">
+            <table class="table">
+                <thead>
+                <tr>
+                    <th>제품명</th>
+                    <th>재고 상태</th>
+                    <th>최근 가격</th>
+                    <th>알림 설정</th>
+                </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </section>
+    </main>
+</div>
+</html>

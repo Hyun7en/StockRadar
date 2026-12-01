@@ -79,3 +79,23 @@ logging:
     org.springframework.web: DEBUG
     org.example.stockradar: DEBUG
     org.hibernate.SQL: DEBUG
+
+# API 문서: http://localhost:8099/swagger-ui.html (화면 핸들러는 빼고 JSON API만)
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    operations-sorter: alpha
+    tags-sorter: alpha
+  paths-to-match:
+    - /product/api/**
+    - /notification/**
+    - /comment/**
+    - /board/delete
+    - /customerInquiry/api/**
+    - /customerInquiry/submit
+    - /customerInquiryprocessing/api/**
+    - /main/check
+    - /auth/refresh
+
