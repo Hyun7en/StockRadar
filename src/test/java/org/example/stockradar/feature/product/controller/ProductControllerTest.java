@@ -33,13 +33,14 @@ class ProductControllerTest {
     @Test
     void 모델별_API는_data에_목록을_담는다() throws Exception {
         given(service.findByModel(TrackedModel.RTX_5060_TI)).willReturn(List.of(
-                new ProductResponseDto(7L, 3L, "지포스 RTX 5060 Ti", 1, 779_000L, LocalDateTime.now(), "https://x/7")));
+                new ProductResponseDto(7L, 3L, "지포스 RTX 5060 Ti", 1, 779_000L, LocalDateTime.now(), "https://x/7", "아이코다")));
 
         mockMvc.perform(get("/product/api/gpu/rtx5060ti"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].productStoreId").value(7))
-                .andExpect(jsonPath("$.data[0].price").value(779000));
+                .andExpect(jsonPath("$.data[0].price").value(779000))
+                .andExpect(jsonPath("$.data[0].storeName").value("아이코다"));
     }
 
     @Test

@@ -18,7 +18,7 @@ class ProductQueryServiceTest {
     private final ProductQueryService service = new ProductQueryService(repository);
 
     private static ProductResponseDto dto(long id, String name, int availability, Long price) {
-        return new ProductResponseDto(id, id, name, availability, price, LocalDateTime.now(), "https://x/" + id);
+        return new ProductResponseDto(id, id, name, availability, price, LocalDateTime.now(), "https://x/" + id, "컴퓨존");
     }
 
     @Test
