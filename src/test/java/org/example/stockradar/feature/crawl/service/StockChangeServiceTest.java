@@ -8,13 +8,17 @@ import org.example.stockradar.feature.crawl.repository.ProductStoreRepository;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
 import org.example.stockradar.feature.notification.service.NotificationService;
+import org.apache.kafka.common.KafkaException;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.CompletionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.*;
 
 class StockChangeServiceTest {
@@ -75,5 +79,22 @@ class StockChangeServiceTest {
         assertThat(ps.getLastNotifiedAvailability()).isEqualTo(1);
         assertThat(ps.getLastNotifiedAt()).isNotNull();
         verify(productStoreRepository).save(ps);
+    }
+
+    @Test
+    void 알림_발행이_실패하면_상태를_갱신하지_않아_다음_주기에_다시_시도한다() {
+        ProductStore ps = productStore(0, 1);
+        InterestProduct a = mock(InterestProduct.class);
+        given(a.getMember()).willReturn(new Member("a@test.com", "pw", "A", null, Role.MEMBER));
+        given(a.getId()).willReturn(1L);
+        given(interestProductRepository.findWithMemberByProductStoreId(7L)).willReturn(List.of(a));
+        willThrow(new CompletionException(new KafkaException("broker down")))
+                .given(notificationService).sendNotificationEvent(any(), any(), any(), any(), any(), any(), any(), any());
+
+        assertThatThrownBy(() -> service.checkAndNotify(ps)).isInstanceOf(CompletionException.class);
+
+        assertThat(ps.getLastNotifiedAvailability()).isZero();
+        assertThat(ps.getLastNotifiedAt()).isNull();
+        verify(productStoreRepository, never()).save(any());
     }
 }
