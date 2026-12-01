@@ -29,14 +29,16 @@ public class NotificationDispatcherService {
             log.warn("알림 대상 회원 없음: interestProductId={}", event.getInterestProductId());
             return;
         }
-        event.setEmailAddress(member.getMemberId()); // memberId = 이메일 주소
+        // 수신자 정보: 이메일은 회원 아이디(이메일 형식일 때만), 전화번호와 Discord ID는 회원 정보 (#35)
+        event.setEmailAddress(isEmail(member.getMemberId()) ? member.getMemberId() : null);
+        event.setPhoneNumber(blankToNull(member.getMemberPhone()));
+        event.setDiscordUserId(member.getDiscordUserId());
 
         List<NotificationChannel> channels = event.getChannels();
 
         // 채널 설정이 없으면 기본 EMAIL 채널로 처리
         if (channels == null || channels.isEmpty()) {
-            emailQueueService.enqueue(event);
-            return;
+            channels = List.of(NotificationChannel.EMAIL);
         }
 
         // 각 채널별 알림 전송 처리 (모두 큐를 통해 비동기 처리)
@@ -44,12 +46,24 @@ public class NotificationDispatcherService {
             try {
                 switch (channel) {
                     case SMS:
+                        if (event.getPhoneNumber() == null) {
+                            log.info("SMS 건너뜀: 회원 전화번호 없음 (interestProductId={})", event.getInterestProductId());
+                            break;
+                        }
                         smsQueueService.enqueue(event);
                         break;
                     case EMAIL:
+                        if (event.getEmailAddress() == null) {
+                            log.info("이메일 건너뜀: 회원 아이디가 이메일 형식이 아님 (interestProductId={})", event.getInterestProductId());
+                            break;
+                        }
                         emailQueueService.enqueue(event);
                         break;
                     case DISCORD:
+                        if (event.getDiscordUserId() == null) {
+                            log.info("Discord 건너뜀: Discord 계정 미연결 (interestProductId={})", event.getInterestProductId());
+                            break;
+                        }
                         discordQueueService.enqueue(event);
                         break;
                     case WEB_PUSH:
@@ -63,5 +77,13 @@ public class NotificationDispatcherService {
                 log.error("{} 채널 전송 실패: {}", channel, e.getMessage());
             }
         });
+    }
+
+    private static boolean isEmail(String value) {
+        return value != null && value.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

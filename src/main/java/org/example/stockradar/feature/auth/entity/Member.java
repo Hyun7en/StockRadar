@@ -36,6 +36,9 @@ public class Member {
     @Column(name = "member_phone")
     private String memberPhone; // 연락처(선택)
 
+    @Column(name = "discord_user_id", unique = true, length = 32)
+    private String discordUserId; // Discord 로그인 시 저장. DM 알림용 (#35)
+
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false)
     private Role role;  // MEMBER, ADMIN
@@ -69,6 +72,15 @@ public class Member {
     @PreUpdate
     protected void onUpdate() {
         this.lastModifiedAt = LocalDateTime.now();
+    }
+
+    /** Discord 로그인으로 받은 사용자 ID를 연결한다. 바뀐 경우에만 true */
+    public boolean linkDiscordUserId(String discordUserId) {
+        if (discordUserId == null || discordUserId.equals(this.discordUserId)) {
+            return false;
+        }
+        this.discordUserId = discordUserId;
+        return true;
     }
 
     // 편의상 추가한 생성자

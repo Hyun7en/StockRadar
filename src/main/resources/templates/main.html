@@ -132,80 +132,24 @@
 						'nav': true
 					}">
                     <!-- 반복문으로 출력 -->
-                    <div class="product-default appear-animate" data-animation-name="fadeInRightShorter">
+                    <!-- 추적 모델마다 카드 하나 (TrackedModel) -->
+                    <div class="product-default appear-animate" data-animation-name="fadeInRightShorter"
+                         th:each="m : ${T(org.example.stockradar.feature.product.TrackedModel).values()}">
                         <figure>
-                            <a href="/product/gpu/rtx3060Ti">
-                                <img th:src="@{/assets/images/product/rtx3060ti.jpeg}"  width="280" height="280" alt="product">
+                            <a th:href="@{/product/gpu/{slug}(slug=${m.slug})}">
+                                <img th:src="${m.name() == 'RTX_3050'} ? @{/assets/images/product/rtx3050.jpeg} : @{/assets/images/main/GPU.jpg}"
+                                     width="280" height="280" th:alt="${m.displayName}">
                             </a>
-                            <div class="label-group">
-                                <div class="product-label label-hot">HOT</div>
-                            </div>
-                        </figure>
-                        <div class="product-details">
-                            <div class="category-list">
-                                <a href="/product/productCategory" class="product-category">CPU</a>
-                            </div>
-                            <h3 class="product-title">
-                                <a href="/product/gpu/rtx3060Ti">NVIDIA GeForce RTX 3060 Ti</a>
-                            </h3>
-                            <div class="price-box">
-                                <span class="old-price">$700.00</span>
-                                <span class="product-price">$630.00</span>
-                            </div>
-                            <div class="product-action">
-                                <a href="#" class="btn-icon btn-add-cart product-type-simple"><i class="icon-heart"></i><span>관심상품 추가</span></a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="product-default appear-animate" data-animation-name="fadeInRightShorter">
-                        <figure>
-                            <a href="/product/gpu/rtx3050">
-                                <img th:src="@{/assets/images/product/rtx3050.jpeg}" width="280" height="280" alt="product">
-                            </a>
-                            <div class="label-group">
-                                <div class="product-label label-hot">HOT</div>
-                            </div>
                         </figure>
                         <div class="product-details">
                             <div class="category-list">
                                 <a href="/product/productCategory" class="product-category">GPU</a>
                             </div>
                             <h3 class="product-title">
-                                <a href="/product/gpu/rtx3050">NVIDIA GeForce RTX 3050</a>
+                                <a th:href="@{/product/gpu/{slug}(slug=${m.slug})}" th:text="|NVIDIA GeForce ${m.displayName}|">NVIDIA GeForce RTX 5060</a>
                             </h3>
                             <div class="price-box">
-                                <span class="old-price">$800.00</span>
-                                <span class="product-price">$680.00</span>
-                            </div>
-                            <div class="product-action">
-                                <a href="#" class="btn-icon btn-add-cart product-type-simple"><i class="icon-heart"></i><span>관심상품 추가</span></a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="product-default appear-animate" data-animation-name="fadeInRightShorter">
-                        <figure>
-                            <a href="/product/gpu/rtx3060Ti">
-                                <img th:src="@{/assets/images/product/rtx3060ti.jpeg}"  width="280" height="280" alt="product">
-                            </a>
-                            <div class="label-group">
-                                <div class="product-label label-hot">HOT</div>
-                            </div>
-                        </figure>
-                        <div class="product-details">
-                            <div class="category-list">
-                                <a href="/product/productCategory" class="product-category">GPU</a>
-                            </div>
-                            <h3 class="product-title">
-                                <a href="/product/gpu/rtx3060Ti">NVIDIA GeForce RTX 3060 Ti</a>
-                            </h3>
-                            <div class="price-box">
-                                <span class="old-price">$700.00</span>
-                                <span class="product-price">$630.00</span>
-                            </div>
-                            <div class="product-action">
-                                <a href="#" class="btn-icon btn-add-cart product-type-simple"><i class="icon-heart"></i><span>관심상품 추가</span></a>
+                                <a class="product-price" th:href="@{/product/gpu/{slug}(slug=${m.slug})}">가격·재고 보기</a>
                             </div>
                         </div>
                     </div>

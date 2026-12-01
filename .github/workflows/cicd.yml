@@ -46,3 +46,26 @@ jobs:
           name: test-reports
           path: build/reports/tests/test
           retention-days: 7
+
+  # crawlingServer(Python) 파서 테스트. 네트워크·DB 없이 저장된 HTML 샘플로 검증
+  crawler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: crawlingServer
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: crawlingServer/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Test crawler
+        run: python -m pytest -q tests

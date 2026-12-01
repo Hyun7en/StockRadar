@@ -59,6 +59,9 @@ dependencies {
     //MySQL
     runtimeOnly 'com.mysql:mysql-connector-j'
 
+    // API 문서 (Swagger UI). Spring Boot 3.4.2 기준 버전
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.5'
+
     // DB 마이그레이션
     implementation 'org.flywaydb:flyway-core'
     implementation 'org.flywaydb:flyway-mysql'

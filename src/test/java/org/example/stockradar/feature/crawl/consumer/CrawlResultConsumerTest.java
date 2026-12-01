@@ -1,0 +1,46 @@
+package org.example.stockradar.feature.crawl.consumer;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
+import org.example.stockradar.feature.crawl.service.CrawlIngestService;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+class CrawlResultConsumerTest {
+
+    private final CrawlIngestService service = mock(CrawlIngestService.class);
+    private final CrawlResultConsumer consumer = new CrawlResultConsumer(new ObjectMapper(), service);
+
+    @Test
+    void 크롤러가_보낸_JSON을_읽어_저장한다_품절이면_가격은_null() {
+        consumer.listen("""
+                {"store":"컴퓨존","category":"GraphicsCard","productName":"[MSI] 지포스 RTX 5060 벤투스",
+                 "productUrl":"https://www.compuzone.co.kr/product/product_detail.htm?ProductNo=1242692",
+                 "inStock":false,"price":null,"crawledAt":"2026-11-30T14:40:08Z","extra":"무시"}
+                """);
+
+        ArgumentCaptor<CrawlResultMessage> captor = ArgumentCaptor.forClass(CrawlResultMessage.class);
+        verify(service).ingest(captor.capture());
+        assertThat(captor.getValue().inStock()).isFalse();
+        assertThat(captor.getValue().price()).isNull();
+        assertThat(captor.getValue().productName()).isEqualTo("[MSI] 지포스 RTX 5060 벤투스");
+    }
+
+    @Test
+    void 형식이_잘못된_메시지는_저장하지_않고_넘긴다() {
+        consumer.listen("{not json");
+
+        verify(service, never()).ingest(any());
+    }
+
+    @Test
+    void 필수_값이_없으면_저장하지_않는다() {
+        consumer.listen("{\"store\":\"컴퓨존\",\"category\":\"GraphicsCard\",\"productName\":\"x\",\"inStock\":true,\"price\":1}");
+
+        verify(service, never()).ingest(any());
+    }
+}
