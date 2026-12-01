@@ -4,6 +4,7 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.notification.dto.NotificationSettingsDto;
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationService;
+import org.example.stockradar.feature.notification.service.NotificationSettingService;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,13 +23,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class NotificationControllerTest {
 
-    private final NotificationService notificationService = mock(NotificationService.class);
+    private final NotificationSettingService notificationSettingService = mock(NotificationSettingService.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(new NotificationController(
-                        notificationService, mock(InterestProductService.class), mock(MemberRepository.class)))
+                        mock(NotificationService.class), notificationSettingService, mock(InterestProductService.class), mock(MemberRepository.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -36,7 +37,7 @@ class NotificationControllerTest {
     @Test
     void 알림설정_조회는_data에_설정을_담는다() throws Exception {
         NotificationSettingsDto settings = new NotificationSettingsDto();
-        given(notificationService.getNotificationSettings("me")).willReturn(settings);
+        given(notificationSettingService.getNotificationSettings("me")).willReturn(settings);
 
         mockMvc.perform(get("/notification/readSettings")
                         .principal(new UsernamePasswordAuthenticationToken("me", null, List.of())))

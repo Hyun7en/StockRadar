@@ -20,6 +20,7 @@ public class NotificationDispatcherService {
     private final DiscordQueueService discordQueueService;
     private final WebPushService webPushService;
     private final MemberRepository memberRepository;
+    private final NotificationLogService notificationLogService;
 
 
     public void dispatchNotification(NotificationEvent event) {
@@ -33,6 +34,7 @@ public class NotificationDispatcherService {
         event.setEmailAddress(isEmail(member.getMemberId()) ? member.getMemberId() : null);
         event.setPhoneNumber(blankToNull(member.getMemberPhone()));
         event.setDiscordUserId(member.getDiscordUserId());
+        event.setMemberCode(member.getMemberCode());
 
         List<NotificationChannel> channels = event.getChannels();
 
@@ -48,6 +50,7 @@ public class NotificationDispatcherService {
                     case SMS:
                         if (event.getPhoneNumber() == null) {
                             log.info("SMS 건너뜀: 회원 전화번호 없음 (interestProductId={})", event.getInterestProductId());
+                            notificationLogService.recordFailed(event, NotificationChannel.SMS, "수신자 정보 없음: 회원 전화번호 없음");
                             break;
                         }
                         smsQueueService.enqueue(event);
@@ -55,6 +58,7 @@ public class NotificationDispatcherService {
                     case EMAIL:
                         if (event.getEmailAddress() == null) {
                             log.info("이메일 건너뜀: 회원 아이디가 이메일 형식이 아님 (interestProductId={})", event.getInterestProductId());
+                            notificationLogService.recordFailed(event, NotificationChannel.EMAIL, "수신자 정보 없음: 회원 아이디가 이메일 형식이 아님");
                             break;
                         }
                         emailQueueService.enqueue(event);
@@ -62,6 +66,7 @@ public class NotificationDispatcherService {
                     case DISCORD:
                         if (event.getDiscordUserId() == null) {
                             log.info("Discord 건너뜀: Discord 계정 미연결 (interestProductId={})", event.getInterestProductId());
+                            notificationLogService.recordFailed(event, NotificationChannel.DISCORD, "수신자 정보 없음: Discord 계정 미연결");
                             break;
                         }
                         discordQueueService.enqueue(event);
@@ -75,6 +80,7 @@ public class NotificationDispatcherService {
                 }
             } catch (Exception e) {
                 log.error("{} 채널 전송 실패: {}", channel, e.getMessage());
+                notificationLogService.recordFailed(event, channel, e.getMessage());
             }
         });
     }

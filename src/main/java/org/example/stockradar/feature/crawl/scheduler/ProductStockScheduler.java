@@ -205,7 +205,8 @@ public class ProductStockScheduler {
                             newStatus,    // 재고 상태를 텍스트("재고 있음"/"재고 없음")로 전달
                             "stockChange",
                             productStore.getProduct().getProductName(),
-                            productStore.getProductUrl()
+                            productStore.getProductUrl(),
+                            productStoreId
                     );
                 }
             } else {
