@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', function () {
             link.href = lowest.productUrl;
             link.target = '_blank';
             link.rel = 'noopener';
-            link.textContent = `(${lowest.productName})`;
+            link.textContent = `(${lowest.storeName ? lowest.storeName + ' · ' : ''}${lowest.productName})`;
             info.querySelector('.product-name').appendChild(link);
             lowestContainer.appendChild(info);
         } else {
@@ -59,6 +59,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         products.forEach(product => {
             const row = document.createElement('tr');
+
+            const storeCell = document.createElement('td');
+            storeCell.textContent = product.storeName || '-';
+            row.appendChild(storeCell);
 
             const nameCell = document.createElement('td');
             const nameLink = document.createElement('a');
