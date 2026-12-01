@@ -19,7 +19,7 @@ import java.util.Objects;
  * - 품절이라 가격이 없으면 current_price는 직전 값을 유지하고 가격 이력도 남기지 않는다
  * - 가격 이력은 처음이거나 가격이 바뀌었을 때만 남긴다
  *
- * 재고 변화 감지·알림은 여기서 하지 않는다 (ProductStockScheduler가 last_notified_availability와 비교).
+ * 재고 변화 감지·알림은 여기서 하지 않는다 (StockChangeService가 last_notified_availability와 비교).
  */
 @Slf4j
 @Service
