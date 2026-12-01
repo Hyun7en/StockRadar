@@ -34,7 +34,10 @@ public enum ErrorCode {
 
     // 500 Internal Server Error
     INTERNAL_SERVER_ERROR(500, "ERR-005", "서버 오류", "관리자에게 문의하세요."),
-    RESOURCE_SAVE_FAILED(500, "ERR-016", "데이터 저장 실패", "데이터베이스에 데이터를 저장하는 중 오류가 발생했습니다.");
+    RESOURCE_SAVE_FAILED(500, "ERR-016", "데이터 저장 실패", "데이터베이스에 데이터를 저장하는 중 오류가 발생했습니다."),
+
+    // 502 Bad Gateway
+    NOTIFICATION_SEND_FAILED(502, "ERR-024", "알림 발송 실패", "메일·SMS·Discord로 알림을 보내지 못했습니다.");
 
 
     private final int httpStatus;          // HTTP 상태 코드
