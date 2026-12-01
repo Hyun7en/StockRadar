@@ -14,6 +14,8 @@ public interface ProductStoreRepository extends JpaRepository<ProductStore, Long
     @Query("SELECT ps FROM ProductStore ps JOIN FETCH ps.product JOIN FETCH ps.store")
     List<ProductStore> findAllWithProduct();
 
+    Optional<ProductStore> findByProductUrl(String productUrl);
+
     @Query("SELECT ps FROM ProductStore ps JOIN FETCH ps.product WHERE ps.productStoreId = :productStoreId")
     Optional<ProductStore> findWithProductById(@Param("productStoreId") Long productStoreId);
 
