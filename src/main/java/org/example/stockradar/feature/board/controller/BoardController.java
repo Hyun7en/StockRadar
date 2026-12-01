@@ -104,6 +104,7 @@ public class BoardController {
     /**
      * 게시글 삭제 처리
      */
+    @ResponseBody
     @PostMapping("/delete")
     public ResponseEntity<ApiResponse<Map<String, String>>> deleteBoard(@RequestBody BoardDeleteRequestDto request, Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {

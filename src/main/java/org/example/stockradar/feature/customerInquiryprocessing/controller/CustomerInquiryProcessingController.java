@@ -30,6 +30,7 @@ public class CustomerInquiryProcessingController {
         return "customerInquiryprocessing/customerInquiryprocessing";
     }
 
+    @ResponseBody
     @GetMapping("api/customerInquiryprocessing")
     public ResponseEntity<ApiResponse<List<CustomerInquiryProcessingResponseDto>>> getApiCustomerInquiryProcessing() {
         requireAdmin();
@@ -43,6 +44,7 @@ public class CustomerInquiryProcessingController {
         return "customerInquiryprocessing/detail";
     }
 
+    @ResponseBody
     @GetMapping("api/detail/{inquiryId}")
     public ResponseEntity<ApiResponse<CustomerInquiryProcessingResponseDto>> getApiCustomerInquiryDetail(@PathVariable Long inquiryId) {
         requireAdmin();

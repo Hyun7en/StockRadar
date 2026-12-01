@@ -38,6 +38,7 @@ public class CustomerInquiryController {
     }
 
 
+    @ResponseBody
     @GetMapping("/api/check")
     public ResponseEntity<ApiResponse<Void>> customerInquiry(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
@@ -46,6 +47,7 @@ public class CustomerInquiryController {
         return ResponseEntity.ok(ApiResponse.ok(null, "인증 성공"));
     }
 
+    @ResponseBody
     @PostMapping("submit")
     public ResponseEntity<ApiResponse<CustomerInquiryResponseDto>> submitCustomerInquiry(
             @RequestBody CustomerInquiryUserRequestDto requestDto,

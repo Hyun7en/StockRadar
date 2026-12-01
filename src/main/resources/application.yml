@@ -60,6 +60,13 @@ spring:
           writetimeout: 5000
 
 # 비밀값은 전부 환경변수(.env)에서 주입
+# API 문서 (springdoc). 기본은 꺼 두고 local 프로필에서만 켠다
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 jwt:
   secret: ${JWT_SECRET:}
 
