@@ -102,7 +102,7 @@ pip install -r requirements-dev.txt && python -m pytest tests   # 파서 테스�
 
 - 수집 대상은 컴퓨존 그래픽카드이고, 추적 모델은 `targets.py`에 있습니다 (RTX 3050, 5060, 5060 Ti, 5070). 대상 선정 이유는 [ADR 0006](docs/adr/0006-crawl-targets.md)에 있습니다.
 - 목록을 받는 방법과 파싱은 `compuzone.py`, Kafka 메시지 형식은 `messages.py`에 있습니다. 요청 사이에는 3초 간격을 둡니다.
-- 크롤러는 DB에 직접 쓰지 않습니다. Spring Boot의 `CrawlResultConsumer` → `CrawlIngestService`가 저장하고, 재고 변화 감지는 `ProductStockScheduler`(1분 주기)가 합니다.
+- 크롤러는 DB에 직접 쓰지 않습니다. Spring Boot의 `CrawlResultConsumer` → `CrawlIngestService`가 저장하고, 재고 변화 감지는 `StockChangeScheduler`(1분 주기) → `StockChangeService`가 합니다.
 - 품절 상품은 가격이 표시되지 않아, 재고만 0으로 바꾸고 직전 가격을 유지합니다.
 
 ## 브랜치 규칙
