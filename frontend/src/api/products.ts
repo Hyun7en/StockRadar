@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
 
 export type ProductModel = { slug: string; displayName: string }
@@ -32,9 +32,11 @@ export function useProducts(slug: string) {
 
 /** 관심상품 등록 (재고가 바뀌면 알림) */
 export function useTrackProduct() {
+  const client = useQueryClient()
   return useMutation({
     mutationFn: (productStoreId: number) =>
       api<null>('/api/v1/members/me/interests', { method: 'POST', body: JSON.stringify({ productStoreId }) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['interests'] }), // 관심상품 화면이 새 목록을 받도록
   })
 }
 
