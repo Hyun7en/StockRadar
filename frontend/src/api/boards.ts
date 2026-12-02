@@ -1,0 +1,117 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, type Page } from './client'
+
+/** 게시글 (BoardResponseDto). mine: 내가 쓴 글인지 (서버가 계산, 작성자 이메일은 오지 않는다) */
+export type Board = {
+  boardId: number
+  boardTitle: string
+  content: string
+  viewCount: number
+  commentCount: number
+  createdAt: string
+  updatedAt: string | null
+  userName: string
+  mine: boolean
+}
+
+export type Comment = {
+  commentId: number
+  content: string
+  createdAt: string
+  userName: string
+  mine: boolean
+}
+
+export type BoardInput = { boardTitle: string; content: string }
+
+const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
+
+/** 서버 LocalDateTime(2026-12-02T10:15:30) → 2026-12-02 10:15 */
+export const formatDateTime = (value: string) => value.slice(0, 16).replace('T', ' ')
+
+export function useBoards(keyword: string, page: number) {
+  const query = new URLSearchParams({ page: String(page) })
+  if (keyword) query.set('keyword', keyword)
+  return useQuery({
+    queryKey: ['boards', keyword, page],
+    queryFn: () => api<Page<Board>>(`/api/v1/boards?${query}`),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * 상세 조회는 서버에서 조회수를 올린다.
+ * 수정 화면은 상세에서 넘어오며 받아 둔 글을 그대로 쓰도록 keepFresh로 다시 받지 않는다.
+ */
+export function useBoard(boardId: number, { keepFresh = false } = {}) {
+  return useQuery({
+    queryKey: ['board', boardId],
+    queryFn: () => api<Board>(`/api/v1/boards/${boardId}`),
+    staleTime: keepFresh ? Infinity : 0,
+  })
+}
+
+export function useCreateBoard() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: BoardInput) => api<{ boardId: number }>('/api/v1/boards', json('POST', input)),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['boards'] }),
+  })
+}
+
+export function useUpdateBoard(boardId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: BoardInput) => api<Board>(`/api/v1/boards/${boardId}`, json('PUT', input)),
+    onSuccess: (board) => {
+      client.setQueryData(['board', boardId], board)
+      return client.invalidateQueries({ queryKey: ['boards'] })
+    },
+  })
+}
+
+export function useDeleteBoard(boardId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (password: string) => api<null>(`/api/v1/boards/${boardId}`, json('DELETE', { password })),
+    // 상세 캐시는 지우지 않는다: 아직 그려진 상세 화면이 지운 글을 다시 요청하게 된다
+    onSuccess: () => client.invalidateQueries({ queryKey: ['boards'] }),
+  })
+}
+
+export function useComments(boardId: number, page: number) {
+  return useQuery({
+    queryKey: ['comments', boardId, page],
+    queryFn: () => api<Page<Comment>>(`/api/v1/boards/${boardId}/comments?page=${page}`),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** 댓글 수는 게시글을 다시 받지 않고 고친다 (다시 받으면 조회수가 오른다) */
+function useCommentChanged(boardId: number) {
+  const client = useQueryClient()
+  return (delta: number) => {
+    client.setQueryData<Board>(['board', boardId], (board) =>
+      board && { ...board, commentCount: Math.max(board.commentCount + delta, 0) },
+    )
+    client.invalidateQueries({ queryKey: ['boards'] })
+    return client.invalidateQueries({ queryKey: ['comments', boardId] })
+  }
+}
+
+export function useAddComment(boardId: number) {
+  const changed = useCommentChanged(boardId)
+  return useMutation({
+    mutationFn: (content: string) => api<unknown>(`/api/v1/boards/${boardId}/comments`, json('POST', { content })),
+    onSuccess: () => changed(1),
+  })
+}
+
+export function useDeleteComment(boardId: number) {
+  const changed = useCommentChanged(boardId)
+  return useMutation({
+    mutationFn: ({ commentId, password }: { commentId: number; password: string }) =>
+      api<null>(`/api/v1/comments/${commentId}`, json('DELETE', { password })),
+    onSuccess: () => changed(-1),
+  })
+}

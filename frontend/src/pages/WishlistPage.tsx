@@ -8,6 +8,7 @@ import {
   type NotificationSettings,
 } from '../api/interests'
 import { buttonClass, Notice } from '../components/form'
+import Pagination from '../components/Pagination'
 
 export default function WishlistPage() {
   return (
@@ -139,32 +140,7 @@ function InterestTable() {
           ))}
         </tbody>
       </table>
-      {data.totalPages > 1 && (
-        <nav aria-label="페이지" className="flex justify-center gap-1">
-          <PageButton disabled={data.first} onClick={() => setPage(page - 1)}>
-            이전
-          </PageButton>
-          {Array.from({ length: data.totalPages }, (_, i) => (
-            <PageButton key={i} current={i === data.number} onClick={() => setPage(i)}>
-              {i + 1}
-            </PageButton>
-          ))}
-          <PageButton disabled={data.last} onClick={() => setPage(page + 1)}>
-            다음
-          </PageButton>
-        </nav>
-      )}
+      <Pagination page={data} onChange={setPage} />
     </div>
-  )
-}
-
-function PageButton({ current, ...props }: { current?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      type="button"
-      aria-current={current ? 'page' : undefined}
-      className={`rounded border px-3 py-1 disabled:opacity-40 ${current ? 'border-blue-600 bg-blue-600 text-white' : 'bg-white'}`}
-      {...props}
-    />
   )
 }

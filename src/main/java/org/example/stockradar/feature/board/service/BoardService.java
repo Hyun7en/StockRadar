@@ -76,20 +76,22 @@ public class BoardService {
     @Transactional(rollbackFor = Exception.class)
     public BoardResponseDto findBoardResponseDtoByBoardId(Long boardId) {
         // 1) 게시글 상세 정보(DTO) 조회
+        BoardResponseDto dto = findBoard(boardId);
+
+        // 2) viewCount 증가 처리 (엔티티 직접 조회 후 증가, 영속성 컨텍스트가 반영)
+        Board board = boardRepository.findById(boardId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
+        board.incrementViewCount();
+        return dto;
+    }
+
+    /** 조회수를 올리지 않는 상세 조회 (수정 후 응답용) */
+    @Transactional(readOnly = true)
+    public BoardResponseDto findBoard(Long boardId) {
         BoardResponseDto dto = boardRepository.findBoardResponseDtoByBoardId(boardId);
         if (dto == null) {
             throw new BusinessException(ErrorCode.BOARD_NOT_FOUND);
         }
-
-        // 2) viewCount 증가 처리 (엔티티 직접 조회 후 증가)
-        Board board = boardRepository.findById(boardId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
-        // 서비스 계층에서 처리
-        long currentViews = board.getViewCount() == null ? 0 : board.getViewCount();
-        board.incrementViewCount();
-
-        // 3) save 호출 또는 JPA 영속성 컨텍스트에 의해 자동 반영
-        // boardRepository.save(board); // 필요에 따라 호출
         return dto;
     }
 

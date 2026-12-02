@@ -1,5 +1,6 @@
 package org.example.stockradar.feature.board.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
@@ -34,7 +35,7 @@ public class CommentController {
 
     // 댓글 삽입 (Insert)
     @PostMapping("/boards/{boardId}/comments")
-    public ResponseEntity<ApiResponse<CommentRequestDto>> insertComment(@PathVariable Long boardId, @RequestBody CommentRequestDto commentDto, Authentication authentication) {
+    public ResponseEntity<ApiResponse<CommentRequestDto>> insertComment(@PathVariable Long boardId, @Valid @RequestBody CommentRequestDto commentDto, Authentication authentication) {
         commentDto.setBoardId(boardId);
         log.info("Insert comment request: {}", commentDto);
         String memberId = requireLogin(authentication);
@@ -44,9 +45,11 @@ public class CommentController {
 
     // 댓글 목록 조회 (페이징 처리 포함)
     @GetMapping("/boards/{boardId}/comments")
-    public ResponseEntity<ApiResponse<Page<CommentResponseDto>>> getComments(@PathVariable Long boardId, @RequestParam(defaultValue = "0") int page) {
-        Pageable pageable = PageRequest.of(page, 10, Sort.by("createdAt").descending());
-        return ResponseEntity.ok(ApiResponse.ok(commentService.getComments(boardId, pageable)));
+    public ResponseEntity<ApiResponse<Page<CommentResponseDto>>> getComments(@PathVariable Long boardId, @RequestParam(defaultValue = "0") int page,
+                                                                            Authentication authentication) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), 10, Sort.by("createdAt").descending());
+        String viewerId = authentication == null ? null : authentication.getName();
+        return ResponseEntity.ok(ApiResponse.ok(commentService.getComments(boardId, pageable, viewerId)));
     }
 
     /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."} */

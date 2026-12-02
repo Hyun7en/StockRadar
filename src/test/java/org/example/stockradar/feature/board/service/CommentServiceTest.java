@@ -13,9 +13,16 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+
+import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
@@ -58,5 +65,19 @@ class CommentServiceTest {
         assertThatThrownBy(() -> commentService.insertComment(request, "me@test.com"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+    }
+
+    @Test
+    void 조회자가_쓴_댓글만_mine() {
+        Member me = new Member("me@test.com", "hashed", "나", null, Role.MEMBER);
+        Member other = new Member("other@test.com", "hashed", "남", null, Role.MEMBER);
+        given(commentRepository.findByBoardBoardIdAndDeletedAtIsNull(eq(1L), any())).willReturn(new PageImpl<>(List.of(
+                Comments.builder().commentId(1L).content("내 댓글").member(me).build(),
+                Comments.builder().commentId(2L).content("남 댓글").member(other).build())));
+
+        assertThat(commentService.getComments(1L, PageRequest.of(0, 10), "me@test.com").getContent())
+                .extracting("mine").containsExactly(true, false);
+        assertThat(commentService.getComments(1L, PageRequest.of(0, 10), null).getContent())
+                .extracting("mine").containsExactly(false, false);
     }
 }

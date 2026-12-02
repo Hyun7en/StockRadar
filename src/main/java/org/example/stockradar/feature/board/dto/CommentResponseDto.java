@@ -24,5 +24,7 @@ public class CommentResponseDto {
 
     //작성자 정보
     private String userName;
+    /** 요청한 회원이 작성자인지 (삭제 버튼 표시용) */
+    private boolean mine;
 
 }
