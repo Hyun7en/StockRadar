@@ -50,14 +50,14 @@ class CustomerInquiryProcessingControllerTest {
     @Test
     void 관리자가_아니면_403() throws Exception {
         loginAs("user1", "USER");
-        mockMvc.perform(get("/customerInquiryprocessing/api/customerInquiryprocessing"))
+        mockMvc.perform(get("/api/v1/admin/inquiries"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.FORBIDDEN.getErrorCode()));
     }
 
     @Test
     void 비로그인이면_401() throws Exception {
-        mockMvc.perform(get("/customerInquiryprocessing/api/customerInquiryprocessing"))
+        mockMvc.perform(get("/api/v1/admin/inquiries"))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -67,7 +67,7 @@ class CustomerInquiryProcessingControllerTest {
         given(service.getInqueryList()).willReturn(List.of(
                 CustomerInquiryProcessingResponseDto.builder().inquiryId(3L).inquiryTitle("문의").build()));
 
-        mockMvc.perform(get("/customerInquiryprocessing/api/customerInquiryprocessing"))
+        mockMvc.perform(get("/api/v1/admin/inquiries"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].inquiryId").value(3));
@@ -78,7 +78,7 @@ class CustomerInquiryProcessingControllerTest {
         loginAs("admin", "ADMIN");
         given(service.getInquiryById(99L)).willThrow(new BusinessException(ErrorCode.INQUIRY_NOT_FOUND));
 
-        mockMvc.perform(get("/customerInquiryprocessing/api/detail/99"))
+        mockMvc.perform(get("/api/v1/admin/inquiries/99"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.INQUIRY_NOT_FOUND.getErrorCode()));
     }
@@ -87,7 +87,7 @@ class CustomerInquiryProcessingControllerTest {
     void 서비스에서_예상못한_예외가_나면_404가_아니라_500() throws Exception {
         loginAs("admin", "ADMIN");
         given(service.getInqueryList()).willThrow(new IllegalStateException("DB down"));
-        mockMvc.perform(get("/customerInquiryprocessing/api/customerInquiryprocessing"))
+        mockMvc.perform(get("/api/v1/admin/inquiries"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.INTERNAL_SERVER_ERROR.getErrorCode()));
     }

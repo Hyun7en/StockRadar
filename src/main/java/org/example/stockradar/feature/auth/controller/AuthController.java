@@ -14,10 +14,8 @@ import org.example.stockradar.feature.auth.service.CoolsmsService;
 import org.example.stockradar.feature.auth.service.MemberService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
-import org.example.stockradar.global.response.ApiResponse;
 import org.example.stockradar.global.security.RedisRateLimiter;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -202,26 +200,6 @@ public class AuthController {
         return "redirect:/";
     }
 
-    @ResponseBody
-    @PostMapping("/refresh")
-    public ResponseEntity<ApiResponse<Void>> refresh(@CookieValue(value = "SESSION_ID", required = false) String sessionId,
-                                                       HttpServletResponse response) {
-        if (sessionId == null) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "세션이 없습니다.");
-        }
-
-        String memberId = refreshTokenRedisService.getMemberId(sessionId);
-        if (memberId == null) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "세션이 만료되었습니다.");
-        }
-
-        // 새 AccessToken은 HttpOnly 쿠키로만 전달 (응답 본문에 토큰 노출 X)
-        String newAccessToken = jwtTokenProvider.generateAccessToken(memberId);
-        authCookieManager.addCookie(response, AuthCookieManager.ACCESS_TOKEN, newAccessToken,
-                Duration.ofMillis(jwtTokenProvider.getAccessTokenValidity()));
-
-        return ResponseEntity.ok(ApiResponse.ok(null, "refreshed"));
-    }
 
     @GetMapping("/logout")
     public String logout(

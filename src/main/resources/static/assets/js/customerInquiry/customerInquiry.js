@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', async function() {
     try {
-        const response = await fetch('/customerInquiry/api/check', {
+        const response = await fetch('/api/v1/auth/me', {
             method: 'GET',
             headers: {
                 'Content-Type': 'application/json',
@@ -13,15 +13,11 @@ document.addEventListener('DOMContentLoaded', async function() {
         const data = await response.json();
         // console.log('서버 응답:', data); // 디버깅용 로그 추가
 
-        // 응답 상태 코드에 따른 처리
-        if (response.ok) {
-            // 인증 성공 (200 OK)
-            // console.log('인증 성공:', data.message);
+        // 비로그인은 200 + role=GUEST로 온다
+        if (response.ok && data.data && data.data.role !== 'GUEST') {
+            // 인증 성공
         } else {
-            // 인증 실패 (4xx 오류)
-            console.error('인증 실패:', data.message);
-
-            alert(data.message || '인증에 실패했습니다.');
+            alert('로그인 해주세요.');
 
             // 리다이렉트 URL이 있으면 해당 페이지로 이동
             if (data.redirectUrl) {
@@ -56,7 +52,7 @@ document.getElementById('submitButton').addEventListener('click', function(event
 // 함수를 이벤트 핸들러 밖으로 이동
 async function submitInquiry(email, title, category, content) {
     try {
-        const response = await fetch('/customerInquiry/submit', {
+        const response = await fetch('/api/v1/inquiries', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include', // 쿠키 포함 필수

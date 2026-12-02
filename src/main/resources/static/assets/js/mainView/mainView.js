@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', async function() {
     try {
-        const response = await fetch('/main/check', {
+        const response = await fetch('/api/v1/auth/me', {
             method: 'GET',
             headers: {
                 'Content-Type': 'application/json',

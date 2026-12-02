@@ -1,5 +1,5 @@
 function trackProduct(productStoreId) {
-    axios.post('/notification/register', {
+    axios.post('/api/v1/members/me/interests', {
         productStoreId: productStoreId
     })
         .then(response => {

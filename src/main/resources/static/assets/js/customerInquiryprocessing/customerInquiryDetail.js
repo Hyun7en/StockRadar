@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('inquiryId').value = inquiryId;
 
         // API에서 문의 상세 정보 가져오기
-        fetch(`/customerInquiryprocessing/api/detail/${inquiryId}`)
+        fetch(`/api/v1/admin/inquiries/${inquiryId}`)
             .then(response => {
                 if (!response.ok) {
                     throw new Error('네트워크 응답이 올바르지 않습니다');

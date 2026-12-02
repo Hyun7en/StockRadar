@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function fetchProducts() {
-        fetch(`/product/api/gpu/${encodeURIComponent(slug)}`)
+        fetch(`/api/v1/products?model=${encodeURIComponent(slug)}`)
             .then(response => response.json().then(body => ({ ok: response.ok, body })))
             .then(({ ok, body }) => {
                 if (!ok || !body.success) {

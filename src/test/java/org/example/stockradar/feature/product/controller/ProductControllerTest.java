@@ -35,7 +35,7 @@ class ProductControllerTest {
         given(service.findByModel(TrackedModel.RTX_5060_TI)).willReturn(List.of(
                 new ProductResponseDto(7L, 3L, "지포스 RTX 5060 Ti", 1, 779_000L, LocalDateTime.now(), "https://x/7", "아이코다")));
 
-        mockMvc.perform(get("/product/api/gpu/rtx5060ti"))
+        mockMvc.perform(get("/api/v1/products").param("model", "rtx5060ti"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].productStoreId").value(7))
@@ -47,7 +47,7 @@ class ProductControllerTest {
     void 판매_중인_상품이_없으면_빈_목록이다() throws Exception {
         given(service.findByModel(TrackedModel.RTX_5070)).willReturn(List.of());
 
-        mockMvc.perform(get("/product/api/gpu/rtx5070"))
+        mockMvc.perform(get("/api/v1/products").param("model", "rtx5070"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data").isEmpty());
@@ -55,7 +55,7 @@ class ProductControllerTest {
 
     @Test
     void 추적하지_않는_모델은_404() throws Exception {
-        mockMvc.perform(get("/product/api/gpu/rtx4060ti"))
+        mockMvc.perform(get("/api/v1/products").param("model", "rtx4060ti"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.PRODUCT_NOT_FOUND.getErrorCode()));
     }
