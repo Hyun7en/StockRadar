@@ -6,18 +6,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class ViewController {
 
-    // 로그인 폼
-    @GetMapping("/login")
-    public String loginForm() {
-        return "auth/signIn"; // login.html (Thymeleaf)
-    }
-
-    // 회원가입 폼
-    @GetMapping("auth/signUp")
-    public String signupForm() {
-        return "auth/signUp"; // signup.html
-    }
-
     // 메인 페이지
     @GetMapping("/main")
     public String main() {

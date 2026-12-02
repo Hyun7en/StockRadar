@@ -67,6 +67,8 @@ public class SecurityConfig {
                                 // JSON API 중 공개: 로그인 여부 확인(비로그인은 GUEST), 토큰 갱신
                                 "/api/v1/auth/**"
                         ).permitAll()
+                        // 회원가입
+                        .requestMatchers(HttpMethod.POST, "/api/v1/members").permitAll()
                         // 게시판/댓글은 조회만 공개, 작성·수정·삭제는 로그인 필요
                         .requestMatchers(HttpMethod.GET,
                                 "/board/list", "/board/detail", "/board/search",
@@ -86,7 +88,7 @@ public class SecurityConfig {
 
                 .oauth2Login(oauth2 -> oauth2
 
-                        .loginPage("/login") // 커스텀 로그인 페이지
+                        .loginPage("/login") // React 로그인 화면으로 리다이렉트 (LegacyAuthPageController)
                         .userInfoEndpoint(userInfo -> userInfo.userService(routingOAuth2UserService))
                         .successHandler(oAuth2LoginSuccessHandler)
                 )

@@ -23,23 +23,26 @@ public class MemberService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
     private final NotificationSettingRepository notificationSettingRepository;
+    private final PhoneVerificationService phoneVerificationService;
 
     // 회원가입
     public void signUp(MemberSignupDto signupDto) {
         // 중복 체크
-        if (memberRepository.findByMemberId(signupDto.getMemberId()) != null) {
+        if (memberRepository.findByMemberId(signupDto.memberId()) != null) {
             throw new BusinessException(ErrorCode.DUPLICATE_MEMBER);
         }
+        // 이 번호로 SMS 인증을 마쳤는지 (중복 검사 뒤에 써야 중복 오류로 인증이 날아가지 않는다)
+        phoneVerificationService.consumeVerified(signupDto.memberPhone());
 
         // 비밀번호 해싱
-        String hashedPw = passwordEncoder.encode(signupDto.getMemberPw());
+        String hashedPw = passwordEncoder.encode(signupDto.memberPw());
 
         // 엔티티 생성
         Member member = new Member(
-                signupDto.getMemberId(),
+                signupDto.memberId(),
                 hashedPw,
-                signupDto.getUserName(),
-                signupDto.getMemberPhone(),
+                signupDto.userName(),
+                signupDto.memberPhone(),
                 Role.MEMBER  // 회원가입 시 무조건 MEMBER
         );
 

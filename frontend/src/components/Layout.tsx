@@ -1,5 +1,5 @@
-import { Link, NavLink, Outlet } from 'react-router'
-import { isLoggedIn, useMe } from '../api/auth'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { isLoggedIn, useLogout, useMe } from '../api/auth'
 
 const menu = [
   { to: '/', label: '홈' },
@@ -11,6 +11,8 @@ const menu = [
 export default function Layout() {
   const { data: me } = useMe()
   const loggedIn = isLoggedIn(me)
+  const logout = useLogout()
+  const navigate = useNavigate()
 
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900">
@@ -40,6 +42,9 @@ export default function Layout() {
                   <Link to="/wishlist">관심상품</Link>
                   <Link to="/profile">내 정보</Link>
                   {me.role === 'ADMIN' && <Link to="/admin/inquiries">문의 관리</Link>}
+                  <button type="button" onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/') })}>
+                    로그아웃
+                  </button>
                 </>
               ) : (
                 <Link to="/login">로그인</Link>

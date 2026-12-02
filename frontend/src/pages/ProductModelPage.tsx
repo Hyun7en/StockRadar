@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink, useParams } from 'react-router'
+import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
 import { ApiError } from '../api/client'
 import {
@@ -134,15 +134,19 @@ function TrackButton({ productStoreId }: { productStoreId: number }) {
   const { data: me } = useMe()
   const track = useTrackProduct()
   const [notice, setNotice] = useState<string | null>(null)
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  // 로그인 뒤 이 화면으로 돌아온다
+  const goLogin = () => navigate('/login', { state: { from: pathname } })
 
   const onClick = () => {
     if (!isLoggedIn(me)) {
-      setNotice('로그인이 필요합니다.')
+      goLogin()
       return
     }
     track.mutate(productStoreId, {
       onSuccess: () => setNotice('관심상품에 등록했습니다.'),
-      onError: (e) => setNotice(e instanceof ApiError && e.status === 401 ? '로그인이 필요합니다.' : e.message),
+      onError: (e) => (e instanceof ApiError && e.status === 401 ? goLogin() : setNotice(e.message)),
     })
   }
 

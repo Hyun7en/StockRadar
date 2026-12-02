@@ -1,13 +1,12 @@
 package org.example.stockradar.feature.auth.dto;
 
-import lombok.Getter;
-import lombok.Setter;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 
-@Getter
-@Setter
-public class MemberSignupDto {
-    private String memberId;    // 이메일/아이디
-    private String memberPw;    // 비밀번호(평문)
-    private String userName;    // 사용자명
-    private String memberPhone; // 연락처
+/** 회원가입 요청 (POST /api/v1/members). memberPhone은 먼저 SMS 인증을 마친 번호여야 한다 */
+public record MemberSignupDto(
+        @NotBlank @Email String memberId,   // 이메일 = 아이디
+        @NotBlank String memberPw,          // 비밀번호(평문)
+        @NotBlank String userName,
+        @NotBlank String memberPhone) {
 }
