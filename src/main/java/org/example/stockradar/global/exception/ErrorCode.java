@@ -10,9 +10,12 @@ public enum ErrorCode {
     // 400 Bad Request
     INVALID_INPUT(400, "ERR-001", "잘못된 입력", "입력 값이 유효하지 않습니다."),
     PASSWORD_MISMATCH(400, "ERR-017", "비밀번호 불일치", "비밀번호가 일치하지 않습니다."),
+    PHONE_NOT_VERIFIED(400, "ERR-025", "휴대폰 미인증", "휴대폰 인증이 완료되지 않았습니다."),
+    VERIFY_CODE_MISMATCH(400, "ERR-026", "인증번호 불일치", "인증번호가 일치하지 않거나 만료되었습니다."),
 
     // 401 Unauthorized
     UNAUTHORIZED(401, "ERR-002", "인증 실패", "인증 정보가 없거나 유효하지 않습니다."),
+    LOGIN_FAILED(401, "ERR-027", "로그인 실패", "아이디 또는 비밀번호가 올바르지 않습니다."),
 
     // 403 Forbidden
     FORBIDDEN(403, "ERR-003", "접근 거부", "해당 리소스에 대한 접근 권한이 없습니다."),
@@ -31,6 +34,9 @@ public enum ErrorCode {
     // 409 Conflict
     DUPLICATE_MEMBER(409, "ERR-022", "중복 회원", "이미 존재하는 이메일입니다."),
     DUPLICATE_INTEREST_PRODUCT(409, "ERR-023", "중복 관심 상품", "이미 관심 상품으로 등록되어 있습니다."),
+
+    // 429 Too Many Requests
+    TOO_MANY_REQUESTS(429, "ERR-028", "요청 과다", "요청이 너무 많습니다. 잠시 후 다시 시도해주세요."),
 
     // 500 Internal Server Error
     INTERNAL_SERVER_ERROR(500, "ERR-005", "서버 오류", "관리자에게 문의하세요."),

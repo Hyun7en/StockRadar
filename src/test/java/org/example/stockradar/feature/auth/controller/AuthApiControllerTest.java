@@ -3,18 +3,28 @@ package org.example.stockradar.feature.auth.controller;
 import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
 import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
 import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.service.AuthService;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
+import org.example.stockradar.feature.auth.service.PhoneVerificationService;
+import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import jakarta.servlet.http.Cookie;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -24,12 +34,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthApiControllerTest {
 
     private final CustomUserDetailsService userDetailsService = mock(CustomUserDetailsService.class);
+    private final AuthCookieManager cookieManager = mock(AuthCookieManager.class);
+    private final AuthService authService = mock(AuthService.class);
+    private final PhoneVerificationService phoneVerificationService = mock(PhoneVerificationService.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(new AuthApiController(userDetailsService,
-                        mock(JwtTokenProvider.class), mock(RefreshTokenRedisService.class), mock(AuthCookieManager.class)))
+                        mock(JwtTokenProvider.class), mock(RefreshTokenRedisService.class), cookieManager,
+                        authService, phoneVerificationService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -57,5 +71,64 @@ class AuthApiControllerTest {
         mockMvc.perform(post("/api/v1/auth/refresh"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.UNAUTHORIZED.getErrorCode()));
+    }
+
+    @Test
+    void 로그인_성공하면_쿠키_두_개를_붙이고_회원_요약을_준다() throws Exception {
+        given(authService.login("me@test.com", "pw")).willReturn(new AuthService.LoginResult("me@test.com", "MEMBER", "access", "session"));
+
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"memberId\":\"me@test.com\",\"memberPw\":\"pw\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.memberId").value("me@test.com"))
+                .andExpect(jsonPath("$.data.role").value("MEMBER"));
+        verify(cookieManager).addCookie(any(), eq(AuthCookieManager.ACCESS_TOKEN), eq("access"), any());
+        verify(cookieManager).addCookie(any(), eq(AuthCookieManager.SESSION_ID), eq("session"), any());
+    }
+
+    @Test
+    void 로그인_실패는_401_LOGIN_FAILED이고_쿠키가_없다() throws Exception {
+        given(authService.login("me@test.com", "bad")).willThrow(new BusinessException(ErrorCode.LOGIN_FAILED));
+
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"memberId\":\"me@test.com\",\"memberPw\":\"bad\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.LOGIN_FAILED.getErrorCode()));
+        verify(cookieManager, never()).addCookie(any(), any(), any(), any());
+    }
+
+    @Test
+    void 빈_비밀번호는_400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"memberId\":\"me@test.com\",\"memberPw\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
+    }
+
+    @Test
+    void 로그아웃은_세션을_지우고_쿠키_두_개를_지운다() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/logout").cookie(new Cookie("SESSION_ID", "s1")))
+                .andExpect(status().isOk());
+        verify(authService).logout("s1");
+        verify(cookieManager).deleteCookie(any(), eq(AuthCookieManager.SESSION_ID));
+        verify(cookieManager).deleteCookie(any(), eq(AuthCookieManager.ACCESS_TOKEN));
+    }
+
+    @Test
+    void 인증번호_발송은_번호와_클라이언트_IP로() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/sms-codes").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"01012345678\"}").with(r -> { r.setRemoteAddr("10.0.0.1"); return r; }))
+                .andExpect(status().isOk());
+        verify(phoneVerificationService).sendCode("01012345678", "10.0.0.1");
+    }
+
+    @Test
+    void 인증번호가_틀리면_400() throws Exception {
+        willThrow(new BusinessException(ErrorCode.VERIFY_CODE_MISMATCH)).given(phoneVerificationService).verify("01012345678", "000000");
+
+        mockMvc.perform(post("/api/v1/auth/sms-codes/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"01012345678\",\"code\":\"000000\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.VERIFY_CODE_MISMATCH.getErrorCode()));
     }
 }

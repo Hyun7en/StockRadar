@@ -56,15 +56,24 @@ describe('모델별 상품 화면', () => {
     expect(screen.getByRole('link', { name: '상품 목록으로' })).toHaveAttribute('href', '/products')
   })
 
-  it('비로그인은 알림 받기를 누르면 로그인 안내만 하고 등록 요청을 보내지 않는다', async () => {
-    const fetchMock = renderApp('/products/rtx5060', routes(guest))
+  it('비로그인은 알림 받기를 누르면 등록 요청 없이 로그인 화면으로 가고, 로그인하면 돌아온다', async () => {
+    const fetchMock = renderApp('/products/rtx5060', routes(guest, {
+      'POST /api/v1/auth/login': ok(member),
+    }))
 
     const buttons = await screen.findAllByRole('button', { name: '알림 받기' })
     await screen.findByRole('link', { name: '로그인' }) // /me 응답까지 기다림
     await userEvent.click(buttons[0])
 
-    expect(screen.getByRole('status')).toHaveTextContent('로그인이 필요합니다.')
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([url]) => url === '/api/v1/members/me/interests')).toBe(false)
+
+    await userEvent.type(screen.getByLabelText('이메일'), 'user1@test.com')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await screen.findByRole('heading', { name: 'NVIDIA RTX 5060' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '관심상품' })).toBeInTheDocument()
   })
 
   it('회원은 관심상품으로 등록한다', async () => {
