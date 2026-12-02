@@ -19,6 +19,7 @@ docker compose up -d          # 로컬 MySQL·Redis·Kafka
 
 - 기능마다 `develop`에서 브랜치를 딴다 (`main`에서 따지 않는다). 끝나면 `develop`으로 PR → 머지 → 브랜치 삭제. `develop` → `main`은 별도 단계 (머지 후 `v0.x.y` 태그). 자세한 규칙은 ADR 0005.
 - 기본 브랜치는 `develop`. `main`·`develop`은 보호 규칙이 걸려 있어 직접 push(fast-forward 포함)가 거부되고, PR + CI(`build`) 통과가 필요하다. 머지 방식은 Merge만.
+- 버전 태그와 릴리스 페이지는 Claude가 만든다. `develop` → `main` 머지 커밋에 annotated 태그(`git tag -a v0.x.y`)를 붙여 push하고, 같은 태그로 `gh release create --verify-tag` 릴리스 페이지를 만든다. 노트는 이전 태그 이후 머지된 PR을 새 기능 / 버그 수정 / 문서와 기타 / 알려진 문제로 묶고 PR 번호와 compare 링크를 붙인다 (v0.2.0 릴리스 형식).
 - 이슈·PR 생성, 댓글, CI 결과·로그 확인은 Claude가 `gh` CLI로 한다. **머지와 저장소 설정(보호 규칙, 기본 브랜치 등)은 사용자가 한다** — `gh pr merge`는 쓰지 않는다.
 - 이 저장소는 Dubutoto/StockRadar의 포크라서, 새 환경에서는 먼저 `gh repo set-default Hyun7en/StockRadar`로 대상을 고정한다 (안 하면 원본 저장소로 이슈·PR이 갈 수 있음).
 
@@ -50,7 +51,7 @@ org.example.stockradar
     ├── auth/          회원, 로그인(JWT 쿠키), OAuth2, SMS 인증
     ├── crawl/         상품 엔티티(Product, ProductStore, PriceHistory), 재고 스케줄러
     ├── product/       상품 화면·API (제품별 패키지 rtx3050/3060Ti/4060Ti → Step 6에서 통합 예정)
-    ├── notification/  관심상품, 알림 설정, Kafka producer/consumer, 채널별 큐
+    ├── notification/  관심상품, 알림 설정, 채널별 Kafka 토픽으로 발송·이력 기록
     ├── board/         게시판·댓글
     └── CustomerInquiry/, customerInquiryprocessing/  고객문의와 관리자 처리
 ```

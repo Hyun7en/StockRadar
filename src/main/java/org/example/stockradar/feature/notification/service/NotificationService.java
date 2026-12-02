@@ -10,23 +10,20 @@ import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
 import org.example.stockradar.feature.notification.dto.NotificationEvent;
-import org.example.stockradar.feature.notification.dto.NotificationSettingsDto;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
-import org.example.stockradar.feature.notification.entity.NotificationSetting;
-import org.example.stockradar.feature.notification.repository.NotificationSettingRepository;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 
+/** 알림 이벤트를 만들어 Kafka 채널별 토픽으로 발행한다. 설정은 NotificationSettingService, 실제 발송과 이력 기록은 NotificationDeliveryService */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class NotificationService {
 
-    private final NotificationSettingRepository notificationSettingRepository;
+    private final NotificationSettingService notificationSettingService;
     private final MemberRepository memberRepository;
     private final ProductStoreRepository productStoreRepository;
     private final KafkaNotificationProducer kafkaNotificationProducer;
@@ -53,6 +50,7 @@ public class NotificationService {
 
         NotificationEvent event = NotificationEvent.builder()
                 .interestProductId(interestProductId)
+                .productStoreId(productStore.getProductStoreId())
                 .memberId(member.getMemberId())       // 연락처는 consumer에서 memberId로 조회
                 .messageContent("")
                 .channels(channels)
@@ -78,13 +76,15 @@ public class NotificationService {
      * @param notificationType 알림 유형 (예: "stockChange")
      * @param productName      상품 이름
      * @param productUrl       상품 URL
+     * @param productStoreId   판매처 상품 ID (발송 이력 기준)
      */
     @Transactional(rollbackFor = Exception.class)
-    public void sendNotificationEvent(String memberId, Long interestProductId, String messageContent, String stockStatus, String notificationType, String productName, String productUrl) {
-        List<NotificationChannel> channels = getActiveChannels(memberId);
+    public void sendNotificationEvent(String memberId, Long interestProductId, String messageContent, String stockStatus, String notificationType, String productName, String productUrl, Long productStoreId) {
+        List<NotificationChannel> channels = notificationSettingService.getActiveChannels(memberId);
 
         NotificationEvent event = NotificationEvent.builder()
                 .interestProductId(interestProductId)
+                .productStoreId(productStoreId)
                 .memberId(memberId)
                 .messageContent(messageContent) // 메시지 콘텐츠를 직접 전달할 수도 있지만, unified 로직에서 재생성 가능하도록 기본값으로 비워둘 수도 있습니다.
                 .channels(channels)
@@ -96,96 +96,5 @@ public class NotificationService {
 
         kafkaNotificationProducer.sendNotification(event);
         log.info("재고 변경 알림 이벤트 전송: {}", event);
-    }
-
-    /**
-     * 회원의 활성화된 알림 채널 목록을 조회합니다.
-     * 설정이 없거나 활성 채널이 없으면 기본 EMAIL 채널을 반환합니다.
-     *
-     * @param memberId 회원 식별자 (예: 이메일)
-     * @return 활성화된 NotificationChannel 목록
-     */
-    private List<NotificationChannel> getActiveChannels(String memberId) {
-        List<NotificationSetting> settings = notificationSettingRepository.findByMember_MemberId(memberId);
-        List<NotificationChannel> channels = new ArrayList<>();
-        if (settings == null || settings.isEmpty()) {
-            channels.add(NotificationChannel.EMAIL);
-        } else {
-            for (NotificationSetting setting : settings) {
-                if (setting.isEnabled()) {
-                    channels.add(setting.getChannel());
-                }
-            }
-            if (channels.isEmpty()) {
-                channels.add(NotificationChannel.EMAIL);
-            }
-        }
-        return channels;
-    }
-
-    /**
-     * 사용자 알림 채널 설정 업데이트: 기존 설정을 삭제하고, DTO 값에 따라 새롭게 저장합니다.
-     *
-     * @param memberId    회원 식별자
-     * @param settingsDto 알림 설정 DTO
-     */
-    @Transactional(rollbackFor = Exception.class)
-    public void updateSettings(String memberId, NotificationSettingsDto settingsDto) {
-        List<NotificationSetting> existingSettings = notificationSettingRepository.findByMember_MemberId(memberId);
-        if (existingSettings != null && !existingSettings.isEmpty()) {
-            notificationSettingRepository.deleteAll(existingSettings);
-        }
-        Member member = memberRepository.findByMemberId(memberId);
-        List<NotificationSetting> newSettings = new ArrayList<>();
-        newSettings.add(NotificationSetting.builder()
-                .member(member)
-                .channel(NotificationChannel.EMAIL)
-                .enabled(settingsDto.isEmailNotification())
-                .build());
-        newSettings.add(NotificationSetting.builder()
-                .member(member)
-                .channel(NotificationChannel.SMS)
-                .enabled(settingsDto.isSmsNotification())
-                .build());
-        newSettings.add(NotificationSetting.builder()
-                .member(member)
-                .channel(NotificationChannel.DISCORD)
-                .enabled(settingsDto.isDiscordNotification())
-                .build());
-        notificationSettingRepository.saveAll(newSettings);
-        log.info("사용자 {}의 알림 설정 업데이트 완료: {}", memberId, settingsDto);
-    }
-
-    /**
-     * 회원의 알림 설정을 조회하여 NotificationSettingsDto로 반환합니다.
-     * 설정이 없는 경우 기본값(false)을 적용합니다.
-     *
-     * @param memberId 회원 식별자 (예: 이메일)
-     * @return NotificationSettingsDto
-     */
-    @Transactional(readOnly = true)
-    public NotificationSettingsDto getNotificationSettings(String memberId) {
-        List<NotificationSetting> settings = notificationSettingRepository.findByMember_MemberId(memberId);
-        boolean emailNotification = false;
-        boolean smsNotification = false;
-        boolean discordNotification = false;
-        if (settings != null && !settings.isEmpty()) {
-            for (NotificationSetting setting : settings) {
-                if (setting.getChannel() == NotificationChannel.EMAIL) {
-                    emailNotification = setting.isEnabled();
-                } else if (setting.getChannel() == NotificationChannel.SMS) {
-                    smsNotification = setting.isEnabled();
-                } else if (setting.getChannel() == NotificationChannel.DISCORD) {
-                    discordNotification = setting.isEnabled();
-                }
-            }
-        }
-        NotificationSettingsDto dto = NotificationSettingsDto.builder()
-                .emailNotification(emailNotification)
-                .smsNotification(smsNotification)
-                .discordNotification(discordNotification)
-                .build();
-        log.info("회원 {}의 알림 설정 조회 결과: {}", memberId, dto);
-        return dto;
     }
 }

@@ -19,9 +19,12 @@ import java.util.List;
 @AllArgsConstructor
 public class NotificationEvent {
     private Long interestProductId;           // 관심 상품 ID
+    private Long productStoreId;              // 판매처 상품 ID (발송 이력 notification_log 기준)
     private List<NotificationChannel> channels; // 선택된 채널 목록
     @lombok.ToString.Exclude
     private String memberId;                    // 수신 회원 식별자 (연락처는 consumer에서 DB 조회)
+    @JsonIgnore
+    private Long memberCode;                    // 수신 회원 PK (consumer에서 채움, 발송 이력용)
 
     // 연락처(개인정보)는 Kafka 메시지에 싣지 않고(@JsonIgnore), 로그에도 남기지 않음(@ToString.Exclude)
     @JsonIgnore @lombok.ToString.Exclude

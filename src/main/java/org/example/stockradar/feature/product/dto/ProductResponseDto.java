@@ -20,11 +20,13 @@ public class ProductResponseDto {
     private LocalDateTime lastUpdated;
     private Long productId;
     private String productUrl;
+    /** 판매처 이름 (출처 표시용, ADR 0006) */
+    private String storeName;
 
     // 쿼리에서 필요한 생성자 추가
     public ProductResponseDto(Long productStoreId, Long productId, String productName,
                               Integer availability, Long price,
-                              LocalDateTime lastUpdated, String productUrl) {
+                              LocalDateTime lastUpdated, String productUrl, String storeName) {
         this.productStoreId = productStoreId;
         this.productId = productId;
         this.productName = productName;
@@ -32,6 +34,7 @@ public class ProductResponseDto {
         this.price = price;
         this.lastUpdated = lastUpdated;
         this.productUrl = productUrl;
+        this.storeName = storeName;
     }
 
 }

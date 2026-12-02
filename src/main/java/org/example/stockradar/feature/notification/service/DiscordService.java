@@ -1,7 +1,6 @@
 package org.example.stockradar.feature.notification.service;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import net.dv8tion.jda.api.JDA;
 import org.springframework.stereotype.Service;
 
@@ -10,7 +9,6 @@ import org.springframework.stereotype.Service;
  */
 
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class DiscordService {
 
@@ -26,56 +24,30 @@ public class DiscordService {
      * @param stockStatus      재고 상태 (stockChange인 경우 사용, registration이면 빈 문자열)
      */
     public void sendDirectMessageNotification(String notificationType, String userId, String productName, String productUrl, String stockStatus) {
-        if ("stockChange".equalsIgnoreCase(notificationType)) {
-            sendStockChangeAlert(userId, productName, productUrl, stockStatus);
-        } else {
-            sendRegistrationAlert(userId, productName, productUrl);
-        }
-    }
-
-    /**
-     * 관심 상품 등록 완료 DM 알림을 전송합니다.
-     *
-     * @param userId      디스코드 사용자 ID
-     * @param productName 등록된 상품 이름
-     * @param productUrl  등록된 상품 URL
-     */
-    public void sendRegistrationAlert(String userId, String productName, String productUrl) {
-        String messageContent = String.format("**관심 상품 등록 완료**\n상품: **%s**\nURL: <%s>",
-                productName, productUrl);
+        String messageContent = "stockChange".equalsIgnoreCase(notificationType)
+                ? stockChangeMessage(productName, productUrl, stockStatus)
+                : registrationMessage(productName, productUrl);
         sendDirectMessage(userId, messageContent);
     }
 
-    /**
-     * 재고 상태 변경 DM 알림을 전송합니다.
-     *
-     * @param userId      디스코드 사용자 ID
-     * @param productName 변경된 상품 이름
-     * @param productUrl  변경된 상품 URL
-     * @param stockStatus 현재 재고 상태 (예: '재고 있음', '재고 없음')
-     */
-    public void sendStockChangeAlert(String userId, String productName, String productUrl, String stockStatus) {
-        String messageContent = String.format("**재고 상태 변경 알림**\n상품: **%s**\nURL: <%s>\n현재 재고: **%s**",
+    /** 관심 상품 등록 완료 DM 내용 */
+    static String registrationMessage(String productName, String productUrl) {
+        return String.format("**관심 상품 등록 완료**\n상품: **%s**\nURL: <%s>", productName, productUrl);
+    }
+
+    /** 재고 상태 변경 DM 내용 (stockStatus 예: '재고 있음', '재고 없음') */
+    static String stockChangeMessage(String productName, String productUrl, String stockStatus) {
+        return String.format("**재고 상태 변경 알림**\n상품: **%s**\nURL: <%s>\n현재 재고: **%s**",
                 productName, productUrl, stockStatus);
-        sendDirectMessage(userId, messageContent);
     }
 
     /**
-     * 지정된 디스코드 사용자 ID로 DM(Direct Message)을 전송합니다.
-     *
-     * @param userId         디스코드 사용자 ID
-     * @param messageContent 전송할 메시지 내용
+     * 지정된 디스코드 사용자 ID로 DM(Direct Message)을 보낸다.
+     * 발송 결과를 알아야 재시도·이력 기록을 할 수 있으므로 완료될 때까지 기다린다(complete). 실패하면 JDA 예외가 그대로 나간다.
      */
     public void sendDirectMessage(String userId, String messageContent) {
-        jda.retrieveUserById(userId).queue(
-                user -> user.openPrivateChannel().queue(
-                        privateChannel -> privateChannel.sendMessage(messageContent).queue(
-                                success -> log.info("Discord DM 전송 성공: {}", user.getId()),
-                                error -> log.error("Discord DM 전송 실패: {} - {}", user.getId(), error.getMessage())
-                        ),
-                        error -> log.error("Discord DM 전송 실패 (채널 열기): {} - {}", user.getId(), error.getMessage())
-                ),
-                error -> log.error("Discord 사용자 조회 실패: {} - {}", userId, error.getMessage())
-        );
+        jda.retrieveUserById(userId).complete()
+                .openPrivateChannel().complete()
+                .sendMessage(messageContent).complete();
     }
 }

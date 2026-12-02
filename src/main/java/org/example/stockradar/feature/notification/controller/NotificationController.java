@@ -9,6 +9,7 @@ import org.example.stockradar.feature.notification.dto.InterestProductResponseDt
 import org.example.stockradar.feature.notification.dto.NotificationSettingsDto;
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationService;
+import org.example.stockradar.feature.notification.service.NotificationSettingService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.response.ApiResponse;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.*;
 public class NotificationController {
 
     private final NotificationService notificationService;
+    private final NotificationSettingService notificationSettingService;
     private final InterestProductService interestProductService;
     private final MemberRepository memberRepository;
 
@@ -82,7 +84,7 @@ public class NotificationController {
     public ResponseEntity<ApiResponse<Void>> updateSettings(@RequestBody NotificationSettingsDto settingsDto, Authentication authentication) {
         log.info("settingDTo{}", settingsDto);
         String memberId = requireLogin(authentication);
-        notificationService.updateSettings(memberId, settingsDto);
+        notificationSettingService.updateSettings(memberId, settingsDto);
         return ResponseEntity.ok(ApiResponse.ok(null, "알림 설정이 업데이트되었습니다."));
     }
 
@@ -93,7 +95,7 @@ public class NotificationController {
     @GetMapping("/readSettings")
     public ResponseEntity<ApiResponse<NotificationSettingsDto>> readSettings(Authentication authentication) {
         String memberId = requireLogin(authentication);
-        NotificationSettingsDto settings = notificationService.getNotificationSettings(memberId);
+        NotificationSettingsDto settings = notificationSettingService.getNotificationSettings(memberId);
         log.info("settings{}", settings);
         return ResponseEntity.ok(ApiResponse.ok(settings));
     }

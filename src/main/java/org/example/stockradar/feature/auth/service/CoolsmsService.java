@@ -28,8 +28,9 @@ public class CoolsmsService {
      *
      * @param to   수신자 번호
      * @param text 전송할 메시지 내용
+     * @return 전송 성공 여부 (실패 원인은 로그)
      */
-    public void sendSms(String to, String text) {
+    public boolean sendSms(String to, String text) {
         Message message = new Message();
         message.setFrom(sender); // 인증된 발신번호
         message.setTo(to);
@@ -38,8 +39,10 @@ public class CoolsmsService {
         try {
             SingleMessageSentResponse response = this.messageService.sendOne(new SingleMessageSendingRequest(message));
             log.info("CoolSMS 전송 완료: messageId={}", response.getMessageId());
+            return true;
         } catch (Exception e) {
             log.error("CoolSMS 전송 실패: {}", e.getMessage(), e);
+            return false;
         }
     }
 
@@ -50,11 +53,11 @@ public class CoolsmsService {
      * @param productName 등록된 상품 이름
      * @param productUrl  등록된 상품 URL
      */
-    public void sendRegistrationAlert(String to, String productName, String productUrl) {
+    public boolean sendRegistrationAlert(String to, String productName, String productUrl) {
         String messageContent = String.format(
                 "관심 상품 등록 완료\n상품: %s\n상품 URL: %s",
                 productName, productUrl);
-        sendSms(to, messageContent);
+        return sendSms(to, messageContent);
     }
 
     /**
@@ -65,11 +68,11 @@ public class CoolsmsService {
      * @param productUrl  변경된 상품 URL
      * @param stockStatus 현재 재고 상태 (예: '재고 있음', '재고 없음')
      */
-    public void sendStockChangeAlert(String to, String productName, String productUrl, String stockStatus) {
+    public boolean sendStockChangeAlert(String to, String productName, String productUrl, String stockStatus) {
         String messageContent = String.format(
                 "재고 상태 변경 알림\n상품: %s\n상품 URL: %s\n현재 재고 상태: %s",
                 productName, productUrl, stockStatus);
-        sendSms(to, messageContent);
+        return sendSms(to, messageContent);
     }
 
     /**
@@ -81,11 +84,11 @@ public class CoolsmsService {
      * @param productUrl       상품 URL
      * @param stockStatus      재고 상태 (stockChange인 경우 사용, registration이면 빈 문자열)
      */
-    public void sendSmsNotification(String notificationType, String to, String productName, String productUrl, String stockStatus) {
+    public boolean sendSmsNotification(String notificationType, String to, String productName, String productUrl, String stockStatus) {
         if ("stockChange".equalsIgnoreCase(notificationType)) {
-            sendStockChangeAlert(to, productName, productUrl, stockStatus);
+            return sendStockChangeAlert(to, productName, productUrl, stockStatus);
         } else {
-            sendRegistrationAlert(to, productName, productUrl);
+            return sendRegistrationAlert(to, productName, productUrl);
         }
     }
 }
