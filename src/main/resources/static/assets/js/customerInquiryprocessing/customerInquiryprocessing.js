@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', function() {
     fetchCustomerInquiryList();
 
     function fetchCustomerInquiryList() {
-        fetch('/customerInquiryprocessing/api/customerInquiryprocessing')
+        fetch('/api/v1/admin/inquiries')
             .then(response => {
                 if (!response.ok) {
                     throw new Error(`HTTP error! Status: ${response.status}`);

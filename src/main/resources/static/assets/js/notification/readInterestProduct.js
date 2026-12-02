@@ -1,5 +1,5 @@
 function readInterestProduct(page = 0) {
-    axios.get('/notification/read', {
+    axios.get('/api/v1/members/me/interests', {
         params: { page: page }
     })
         .then(response => {
@@ -116,9 +116,7 @@ function readInterestProduct(page = 0) {
 }
 
 function deleteInterestProduct(productStoreId) {
-    axios.post('/notification/delete', {
-        productStoreId: productStoreId
-    })
+    axios.delete(`/api/v1/members/me/interests/${encodeURIComponent(productStoreId)}`)
         .then(response => {
             console.log("관심 상품 삭제 및 알림 삭제 완료:", response.data);
             // 삭제 후, 목록을 다시 로드하여 화면 갱신
@@ -134,8 +132,8 @@ function saveSettings(){
     const sms = document.getElementById("smsNotification").checked;
     const discord = document.getElementById("discordNotification").checked;
 
-    // Axios POST 요청으로 설정 전송
-    axios.post('/notification/saveSettings', {
+    // 설정 전체를 저장 (PUT)
+    axios.put('/api/v1/members/me/notification-settings', {
         emailNotification: email,
         smsNotification: sms,
         discordNotification: discord
@@ -150,7 +148,7 @@ function saveSettings(){
 }
 
 function readSettings(){
-    axios.get('/notification/readSettings')
+    axios.get('/api/v1/members/me/notification-settings')
         .then(response => {
             console.log("알림 설정 데이터:", response.data);
             // 백엔드에서 반환하는 데이터 형식에 따라 아래 코드를 수정하세요.

@@ -12,7 +12,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 import java.util.List;
@@ -21,13 +21,12 @@ import java.util.List;
  * 모델별 상품 화면·API (기존 Rtx3050/Rtx3060Ti/Rtx4060Ti 컨트롤러 3개를 대체)
  */
 @Controller
-@RequestMapping("product")
 @RequiredArgsConstructor
 public class ProductController {
 
     private final ProductQueryService productQueryService;
 
-    @GetMapping("gpu/{slug}")
+    @GetMapping("/product/gpu/{slug}")
     public String gpuPage(@PathVariable String slug, Model model) {
         TrackedModel trackedModel = findModel(slug);
         model.addAttribute("trackedModel", trackedModel);
@@ -37,8 +36,8 @@ public class ProductController {
 
     /** 판매 중인 상품이 없으면 빈 목록을 돌려준다 (화면에서 '판매 중인 상품 없음' 표시) */
     @ResponseBody
-    @GetMapping("api/gpu/{slug}")
-    public ResponseEntity<ApiResponse<List<ProductResponseDto>>> gpuProducts(@PathVariable String slug) {
+    @GetMapping("/api/v1/products")
+    public ResponseEntity<ApiResponse<List<ProductResponseDto>>> gpuProducts(@RequestParam("model") String slug) {
         return ResponseEntity.ok(ApiResponse.ok(productQueryService.findByModel(findModel(slug))));
     }
 

@@ -449,9 +449,9 @@
 <!-- 토큰갱신용 스크립트(근영) -->
 <div sec:authorize="isAuthenticated()">
     <script>
-        // 28분마다 /auth/refresh 엔드포인트 호출 (ACCESS_TOKEN 쿠키 갱신)
+        // 28분마다 /api/v1/auth/refresh 엔드포인트 호출 (ACCESS_TOKEN 쿠키 갱신)
         setInterval(function() {
-            fetch('/auth/refresh', {
+            fetch('/api/v1/auth/refresh', {
                 method: 'POST',
                 credentials: 'include'
             })

@@ -17,6 +17,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -27,7 +28,7 @@ import org.springframework.web.bind.annotation.*;
 
 @Slf4j
 @RestController
-@RequestMapping("/notification")
+@RequestMapping("/api/v1/members/me")
 @RequiredArgsConstructor
 public class NotificationController {
 
@@ -41,7 +42,7 @@ public class NotificationController {
      * 예시: 사용자가 관심 상품을 등록하면 해당 정보를 저장하고,
      * 등록 완료 후 알림 이벤트를 생성하여 선택된 채널로 알림을 발송합니다.
      */
-    @PostMapping("/register")
+    @PostMapping("/interests")
     public ResponseEntity<ApiResponse<Void>> registerInterestProduct(@RequestBody InterestProductRequestDto request, Authentication authentication) {
         String memberId = requireLogin(authentication);
 
@@ -51,14 +52,14 @@ public class NotificationController {
         Long interestProductId = interestProductService.registerInterestProduct(request, member);
         // 관심 상품 등록 후 알림 전송 (비동기 처리)
         notificationService.dispatchNotificationForInterestProduct(interestProductId, request, memberId);
-        return ResponseEntity.ok(ApiResponse.ok(null, "관심 상품 등록 및 알림 전송 요청 완료"));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(null, "관심 상품 등록 및 알림 전송 요청 완료"));
     }
 
     /*
      * 관심 상품 조회
      * 예시: 특정 회원의 관심 상품 목록을 조회합니다.
      */
-    @GetMapping("/read")
+    @GetMapping("/interests")
     public ResponseEntity<ApiResponse<Page<InterestProductResponseDto>>> getInterestProducts(Authentication authentication, @RequestParam(defaultValue = "0") int page) {
         String memberId = requireLogin(authentication);
         Pageable pageable = PageRequest.of(page, 10, Sort.by("createdAt").descending());
@@ -69,10 +70,10 @@ public class NotificationController {
      * 관심 상품 삭제
      * 발송 이력(notification_log)은 판매처 상품 기준이라 함께 지우지 않습니다.
      */
-    @PostMapping("/delete")
-    public ResponseEntity<ApiResponse<Void>> deleteInterestProduct(@RequestBody InterestProductRequestDto request, Authentication authentication) {
+    @DeleteMapping("/interests/{productStoreId}")
+    public ResponseEntity<ApiResponse<Void>> deleteInterestProduct(@PathVariable Long productStoreId, Authentication authentication) {
         String memberId = requireLogin(authentication);
-        interestProductService.deleteInterestProduct(request.getProductStoreId(), memberId);
+        interestProductService.deleteInterestProduct(productStoreId, memberId);
         return ResponseEntity.ok(ApiResponse.ok(null, "관심 상품 삭제 완료"));
     }
 
@@ -80,7 +81,7 @@ public class NotificationController {
      * 사용자 알림 채널 설정
      * 예시: 사용자가 재고 변경을 수신 받을 알림 채널을 설정합니다.
      */
-    @PostMapping("/saveSettings")
+    @PutMapping("/notification-settings")
     public ResponseEntity<ApiResponse<Void>> updateSettings(@RequestBody NotificationSettingsDto settingsDto, Authentication authentication) {
         log.info("settingDTo{}", settingsDto);
         String memberId = requireLogin(authentication);
@@ -92,7 +93,7 @@ public class NotificationController {
      * 사용자 알림 채널 불러오기
      * 예시: 사용자가 설정한 알림 채널을 화면에 고정시키기 위해 사용합니다.
      */
-    @GetMapping("/readSettings")
+    @GetMapping("/notification-settings")
     public ResponseEntity<ApiResponse<NotificationSettingsDto>> readSettings(Authentication authentication) {
         String memberId = requireLogin(authentication);
         NotificationSettingsDto settings = notificationSettingService.getNotificationSettings(memberId);

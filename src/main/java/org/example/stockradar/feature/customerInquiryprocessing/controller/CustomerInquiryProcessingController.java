@@ -19,25 +19,24 @@ import java.util.List;
 
 @Slf4j
 @Controller
-@RequestMapping("customerInquiryprocessing")
 @RequiredArgsConstructor
 public class CustomerInquiryProcessingController {
     private final CustomerInquiryProcessingService service;
     private final CustomUserDetailsService customUserDetailsService;
 
-    @GetMapping("customerInquiryprocessing")
+    @GetMapping("/customerInquiryprocessing/customerInquiryprocessing")
     public String getCustomerInquiryProcessing() {
         return "customerInquiryprocessing/customerInquiryprocessing";
     }
 
     @ResponseBody
-    @GetMapping("api/customerInquiryprocessing")
+    @GetMapping("/api/v1/admin/inquiries")
     public ResponseEntity<ApiResponse<List<CustomerInquiryProcessingResponseDto>>> getApiCustomerInquiryProcessing() {
         requireAdmin();
         return ResponseEntity.ok(ApiResponse.ok(service.getInqueryList()));
     }
 
-    @GetMapping("detail/{inquiryId}")
+    @GetMapping("/customerInquiryprocessing/detail/{inquiryId}")
     public String getCustomerInquiryDetail() {
 
         // 고정된 템플릿 경로 반환
@@ -45,13 +44,13 @@ public class CustomerInquiryProcessingController {
     }
 
     @ResponseBody
-    @GetMapping("api/detail/{inquiryId}")
+    @GetMapping("/api/v1/admin/inquiries/{inquiryId}")
     public ResponseEntity<ApiResponse<CustomerInquiryProcessingResponseDto>> getApiCustomerInquiryDetail(@PathVariable Long inquiryId) {
         requireAdmin();
         return ResponseEntity.ok(ApiResponse.ok(service.getInquiryById(inquiryId)));
     }
 
-    @PostMapping("process")
+    @PostMapping("/customerInquiryprocessing/process")
     public String processCustomerInquiry(
             @RequestParam("inquiryId") Long inquiryId,
             @RequestParam("processingTitle") String processingTitle,

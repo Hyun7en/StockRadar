@@ -10,26 +10,35 @@ import org.example.stockradar.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class NotificationControllerTest {
 
     private final NotificationSettingService notificationSettingService = mock(NotificationSettingService.class);
+    private final NotificationService notificationService = mock(NotificationService.class);
+    private final InterestProductService interestProductService = mock(InterestProductService.class);
+    private final MemberRepository memberRepository = mock(MemberRepository.class);
+    private final UsernamePasswordAuthenticationToken me = new UsernamePasswordAuthenticationToken("me", null, List.of());
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(new NotificationController(
-                        mock(NotificationService.class), notificationSettingService, mock(InterestProductService.class), mock(MemberRepository.class)))
+                        notificationService, notificationSettingService, interestProductService, memberRepository))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -39,7 +48,7 @@ class NotificationControllerTest {
         NotificationSettingsDto settings = new NotificationSettingsDto();
         given(notificationSettingService.getNotificationSettings("me")).willReturn(settings);
 
-        mockMvc.perform(get("/notification/readSettings")
+        mockMvc.perform(get("/api/v1/members/me/notification-settings")
                         .principal(new UsernamePasswordAuthenticationToken("me", null, List.of())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
@@ -48,9 +57,33 @@ class NotificationControllerTest {
 
     @Test
     void 비로그인_관심상품_조회는_401() throws Exception {
-        mockMvc.perform(get("/notification/read"))
+        mockMvc.perform(get("/api/v1/members/me/interests"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.UNAUTHORIZED.getErrorCode()));
+    }
+
+    @Test
+    void 관심상품_등록은_201() throws Exception {
+        mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productStoreId\":7}").principal(me))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true));
+        verify(interestProductService).registerInterestProduct(argThat(r -> r.getProductStoreId() == 7L), any());
+    }
+
+    @Test
+    void 관심상품_삭제는_경로의_판매처_상품_ID로_지운다() throws Exception {
+        mockMvc.perform(delete("/api/v1/members/me/interests/7").principal(me))
+                .andExpect(status().isOk());
+        verify(interestProductService).deleteInterestProduct(7L, "me");
+    }
+
+    @Test
+    void 알림설정_저장은_PUT() throws Exception {
+        mockMvc.perform(put("/api/v1/members/me/notification-settings").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"emailNotification\":true,\"smsNotification\":false,\"discordNotification\":false}").principal(me))
+                .andExpect(status().isOk());
+        verify(notificationSettingService).updateSettings(eq("me"), any());
     }
 }

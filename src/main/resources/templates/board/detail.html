@@ -107,9 +107,8 @@
                 let password = document.getElementById("deletePassword").value;
                 let boardId = document.getElementById("boardId").textContent.trim();
 
-                axios.post('/board/delete', {
-                    password: password,
-                    boardId: boardId
+                axios.delete('/api/v1/boards/' + encodeURIComponent(boardId), {
+                    data: { password: password }
                 })
                     .then(response => {
                         if (response.data.success) {
@@ -129,8 +128,7 @@
                 let boardId = document.getElementById("boardId").textContent.trim();
                 let content = document.getElementById("commentContent").value;
 
-                axios.post('/comment/insert',{
-                    boardId: boardId,
+                axios.post('/api/v1/boards/' + encodeURIComponent(boardId) + '/comments', {
                     content: content
                 })
                     .then(response => {
@@ -149,7 +147,7 @@
             function readComments(page = 0) {
                 let boardId = document.getElementById("boardId").textContent.trim();
 
-                axios.get('/comment/read?boardId=' + boardId + '&page=' + page)
+                axios.get('/api/v1/boards/' + encodeURIComponent(boardId) + '/comments', { params: { page: page } })
                     .then(response => {
                         console.log(response.data);
                         // response.data는 Page 객체 구조를 갖습니다.
@@ -261,9 +259,8 @@
 
                 console.log("commentId: " + commentId);
 
-                axios.post('/comment/delete', {
-                    commentId: commentId,
-                    password: password
+                axios.delete('/api/v1/comments/' + encodeURIComponent(commentId), {
+                    data: { password: password }
                 })
                     .then(response => {
                         if (response.data.success) {

@@ -1,22 +1,10 @@
 package org.example.stockradar.feature.auth.controller;
 
-import org.example.stockradar.feature.auth.dto.ViewResponseDto;
-import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
-import org.example.stockradar.global.response.ApiResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
 
 @Controller
 public class ViewController {
-    @Autowired
-    CustomUserDetailsService customUserDetailsService;
-    private static final Logger logger = LoggerFactory.getLogger(ViewController.class);
 
     // 로그인 폼
     @GetMapping("/login")
@@ -34,28 +22,6 @@ public class ViewController {
     @GetMapping("/main")
     public String main() {
         return "/main";
-    }
-    @ResponseBody
-    @GetMapping("/main/check")
-    public ResponseEntity<ApiResponse<ViewResponseDto>> mainPage(Authentication authentication) {
-        ViewResponseDto viewResponseDto;
-
-        if (authentication != null && authentication.isAuthenticated()) {
-            String memberId = authentication.getName();
-            String role = customUserDetailsService.getMemberRole(memberId);
-            logger.info("User {} has role: {}", memberId, role);
-            viewResponseDto = ViewResponseDto.builder()
-                    .memberId(memberId)
-                    .role(role)
-                    .build();
-        } else {
-            logger.info("Unauthenticated user accessing main page");
-            viewResponseDto = ViewResponseDto.builder()
-                    .role("GUEST")
-                    .build();
-        }
-
-        return ResponseEntity.ok(ApiResponse.ok(viewResponseDto));
     }
 
 

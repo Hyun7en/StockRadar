@@ -9,6 +9,7 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.response.ApiResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -17,12 +18,11 @@ import org.springframework.web.bind.annotation.*;
 
 
 @Controller
-@RequestMapping("customerInquiry")
 @RequiredArgsConstructor
 public class CustomerInquiryController {
     private static final Logger logger = LoggerFactory.getLogger(CustomerInquiryController.class);
     private final CustomerInquiryService service;
-    @GetMapping("customerInquiry")
+    @GetMapping("/customerInquiry/customerInquiry")
     public String customerInquiryPage(Authentication authentication, Model model) {
         if (authentication == null || !authentication.isAuthenticated()) {
 //            logger.warn("인증 실패.");
@@ -38,17 +38,9 @@ public class CustomerInquiryController {
     }
 
 
-    @ResponseBody
-    @GetMapping("/api/check")
-    public ResponseEntity<ApiResponse<Void>> customerInquiry(Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED);
-        }
-        return ResponseEntity.ok(ApiResponse.ok(null, "인증 성공"));
-    }
 
     @ResponseBody
-    @PostMapping("submit")
+    @PostMapping("/api/v1/inquiries")
     public ResponseEntity<ApiResponse<CustomerInquiryResponseDto>> submitCustomerInquiry(
             @RequestBody CustomerInquiryUserRequestDto requestDto,
             Authentication authentication) {
@@ -57,6 +49,6 @@ public class CustomerInquiryController {
         }
 
         CustomerInquiryResponseDto responseDto = service.saveCustomerInquiry(requestDto, authentication.getName());
-        return ResponseEntity.ok(ApiResponse.ok(responseDto, "문의가 성공적으로 접수되었습니다."));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(responseDto, "문의가 성공적으로 접수되었습니다."));
     }
 }

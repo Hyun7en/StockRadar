@@ -2,23 +2,19 @@ package org.example.stockradar.feature.board.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.example.stockradar.feature.board.dto.BoardDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
-import org.example.stockradar.global.response.ApiResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
 
 /**
  * @author Hyun7en
@@ -99,24 +95,6 @@ public class BoardController {
         }
         boardService.updateBoard(boardId, boardRequestDto, authentication.getName());
         return "redirect:/board/detail?boardId=" + boardId;
-    }
-
-    /**
-     * 게시글 삭제 처리
-     */
-    @ResponseBody
-    @PostMapping("/delete")
-    public ResponseEntity<ApiResponse<Map<String, String>>> deleteBoard(@RequestBody BoardDeleteRequestDto request, Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "로그인 해주세요.");
-        }
-
-        boolean isDeleted = boardService.deleteBoard(request.getBoardId(), request.getPassword(), authentication.getName());
-        if (!isDeleted) {
-            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
-        }
-
-        return ResponseEntity.ok(ApiResponse.ok(Map.of("redirectUrl", "/board/list"), "게시글이 삭제되었습니다."));
     }
 
     /**
