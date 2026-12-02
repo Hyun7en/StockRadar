@@ -52,7 +52,7 @@ org.example.stockradar
 └── feature/
     ├── auth/          회원, 로그인(JWT 쿠키), OAuth2, SMS 인증
     ├── crawl/         상품 엔티티(Product, ProductStore, PriceHistory), 재고 스케줄러
-    ├── product/       상품 화면·API (제품별 패키지 rtx3050/3060Ti/4060Ti → Step 6에서 통합 예정)
+    ├── product/       상품 API (추적 모델 TrackedModel, 모델별 판매처 조회). 화면은 frontend/src/pages/Product*
     ├── notification/  관심상품, 알림 설정, 채널별 Kafka 토픽으로 발송·이력 기록
     ├── board/         게시판·댓글
     └── CustomerInquiry/, customerInquiryprocessing/  고객문의와 관리자 처리

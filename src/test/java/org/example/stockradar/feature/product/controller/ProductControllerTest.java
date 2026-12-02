@@ -61,10 +61,11 @@ class ProductControllerTest {
     }
 
     @Test
-    void 화면은_모델_정보와_함께_통합_템플릿을_쓴다() throws Exception {
-        mockMvc.perform(get("/product/gpu/rtx3050"))
+    void 모델_목록은_추적_모델을_slug와_이름으로_준다() throws Exception {
+        mockMvc.perform(get("/api/v1/product-models"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("product/gpu/model"))
-                .andExpect(model().attribute("trackedModel", TrackedModel.RTX_3050));
+                .andExpect(jsonPath("$.data.length()").value(TrackedModel.values().length))
+                .andExpect(jsonPath("$.data[0].slug").value("rtx3050"))
+                .andExpect(jsonPath("$.data[0].displayName").value("RTX 3050"));
     }
 }
