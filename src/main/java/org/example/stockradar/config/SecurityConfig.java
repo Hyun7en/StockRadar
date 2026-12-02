@@ -71,8 +71,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/members").permitAll()
                         // 게시판/댓글은 조회만 공개, 작성·수정·삭제는 로그인 필요
                         .requestMatchers(HttpMethod.GET,
-                                "/board/list", "/board/detail", "/board/search",
-                                "/api/v1/products", "/api/v1/product-models", "/api/v1/boards/*/comments"
+                                "/board/list", "/board/detail",
+                                "/api/v1/products", "/api/v1/product-models",
+                                "/api/v1/boards", "/api/v1/boards/*", "/api/v1/boards/*/comments"
                         ).permitAll()
                         // 관리자 전용
                         .requestMatchers("/customerInquiryprocessing/**", "/api/v1/admin/**").hasRole("ADMIN")

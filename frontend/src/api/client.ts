@@ -6,6 +6,16 @@ type ApiBody<T> = {
   errorCode: string | null
 }
 
+/** Spring Data Page 중 화면이 쓰는 필드 */
+export type Page<T> = {
+  content: T[]
+  number: number
+  totalPages: number
+  totalElements: number
+  first: boolean
+  last: boolean
+}
+
 /** 실패 응답. 화면은 status나 errorCode(ERR-xxx)로 분기한다 */
 export class ApiError extends Error {
   readonly status: number

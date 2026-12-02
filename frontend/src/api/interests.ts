@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './client'
+import { api, type Page } from './client'
 
 /** 관심상품 (InterestProductResponseDto) */
 export type Interest = {
@@ -8,16 +8,6 @@ export type Interest = {
   category: string | null
   productUrl: string
   availability: number
-}
-
-/** Spring Data Page 중 화면이 쓰는 필드 */
-export type Page<T> = {
-  content: T[]
-  number: number
-  totalPages: number
-  totalElements: number
-  first: boolean
-  last: boolean
 }
 
 export type NotificationSettings = {

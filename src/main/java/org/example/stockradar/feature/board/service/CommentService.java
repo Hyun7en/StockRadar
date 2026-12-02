@@ -65,15 +65,17 @@ public class CommentService {
                 .build();
     }
 
-    // 댓글 목록 조회 (페이징 처리, 소프트 삭제된 댓글 제외)
+    // 댓글 목록 조회 (페이징 처리, 소프트 삭제된 댓글 제외). viewerId: 로그인한 회원의 memberId, 비로그인은 null
     @Transactional(readOnly = true)
-    public Page<CommentResponseDto> getComments(Long boardId, Pageable pageable) {
+    public Page<CommentResponseDto> getComments(Long boardId, Pageable pageable, String viewerId) {
         return commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, pageable)
                 .map(comment -> CommentResponseDto.builder()
                         .userName(comment.getMember() != null ? comment.getMember().getUserName() : "anonymous")
                         .commentId(comment.getCommentId())
                         .content(comment.getContent())
                         .createdAt(comment.getCreatedAt())
+                        .mine(viewerId != null && comment.getMember() != null
+                                && viewerId.equals(comment.getMember().getMemberId()))
                         .build());
     }
 

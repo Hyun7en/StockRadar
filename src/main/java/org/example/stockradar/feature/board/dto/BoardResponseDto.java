@@ -1,5 +1,6 @@
 package org.example.stockradar.feature.board.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.*;
 
 import java.time.LocalDateTime;
@@ -8,9 +9,7 @@ import java.time.LocalDateTime;
  * @author Hyun7en
  */
 
-@Builder
 @NoArgsConstructor
-@AllArgsConstructor
 @Data
 public class BoardResponseDto {
 
@@ -21,8 +20,34 @@ public class BoardResponseDto {
     private Long commentCount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
-    // 작성자 정보
+    // 작성자 정보. memberId는 이메일이라 응답에 내보내지 않고 mine 계산에만 쓴다
+    @JsonIgnore
     private Long memberCode;
+    @JsonIgnore
     private String memberId;
     private String userName;
+    /** 요청한 회원이 작성자인지 (수정·삭제 버튼 표시용) */
+    private boolean mine;
+
+    /** BoardRepository의 JPQL 생성자 프로젝션용 */
+    public BoardResponseDto(Long boardId, String boardTitle, String content, Long viewCount, Long commentCount,
+                            LocalDateTime createdAt, LocalDateTime updatedAt,
+                            Long memberCode, String memberId, String userName) {
+        this.boardId = boardId;
+        this.boardTitle = boardTitle;
+        this.content = content;
+        this.viewCount = viewCount;
+        this.commentCount = commentCount;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+        this.memberCode = memberCode;
+        this.memberId = memberId;
+        this.userName = userName;
+    }
+
+    /** viewerId: 로그인한 회원의 memberId, 비로그인은 null */
+    public BoardResponseDto markMine(String viewerId) {
+        this.mine = viewerId != null && viewerId.equals(memberId);
+        return this;
+    }
 }

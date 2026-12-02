@@ -21,7 +21,7 @@ describe('로그인', () => {
     await userEvent.click(screen.getByRole('button', { name: '로그인' }))
 
     expect(await screen.findByRole('link', { name: '관심상품' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'PC 부품 재고·가격을 한곳에서' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'PC 부품 재고·가격을 한곳에서' })).toBeInTheDocument()
     expect(calls(fetchMock, 'POST /api/v1/auth/login')).toEqual([{ memberId: 'user1@test.com', memberPw: 'pw' }])
   })
 

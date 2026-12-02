@@ -18,6 +18,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -41,7 +42,7 @@ class CommentControllerTest {
 
     @Test
     void 댓글_조회는_data에_페이지를_담는다() throws Exception {
-        given(commentService.getComments(eq(1L), any()))
+        given(commentService.getComments(eq(1L), any(), isNull()))
                 .willReturn(new PageImpl<>(List.of(CommentResponseDto.builder().commentId(7L).content("hi").build()), PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/api/v1/boards/1/comments"))
@@ -98,5 +99,23 @@ class CommentControllerTest {
                         .content("{\"password\":\"pw\"}").principal(me))
                 .andExpect(status().isOk());
         verify(commentService).softDeleteComment(argThat(r -> r.getCommentId() == 9L && "pw".equals(r.getPassword())), eq("me"));
+    }
+
+    @Test
+    void 로그인하면_조회자_ID를_넘긴다() throws Exception {
+        given(commentService.getComments(eq(1L), any(), eq("me")))
+                .willReturn(new PageImpl<>(List.of(CommentResponseDto.builder().commentId(7L).mine(true).build()), PageRequest.of(0, 10), 1));
+
+        mockMvc.perform(get("/api/v1/boards/1/comments")
+                        .principal(new UsernamePasswordAuthenticationToken("me", null, List.of())))
+                .andExpect(jsonPath("$.data.content[0].mine").value(true));
+    }
+
+    @Test
+    void 빈_댓글은_400() throws Exception {
+        mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"  \"}")
+                        .principal(new UsernamePasswordAuthenticationToken("me", null, List.of())))
+                .andExpect(status().isBadRequest());
     }
 }
