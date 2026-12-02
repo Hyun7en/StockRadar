@@ -2,47 +2,38 @@ package org.example.stockradar.feature.product.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.product.TrackedModel;
+import org.example.stockradar.feature.product.dto.ProductModelDto;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.example.stockradar.feature.product.service.ProductQueryService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.response.ApiResponse;
 import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Arrays;
 import java.util.List;
 
-/**
- * 모델별 상품 화면·API (기존 Rtx3050/Rtx3060Ti/Rtx4060Ti 컨트롤러 3개를 대체)
- */
-@Controller
+/** 상품 API. 화면은 React(frontend/)에 있다 (ADR 0010) */
+@RestController
 @RequiredArgsConstructor
 public class ProductController {
 
     private final ProductQueryService productQueryService;
 
-    @GetMapping("/product/gpu/{slug}")
-    public String gpuPage(@PathVariable String slug, Model model) {
-        TrackedModel trackedModel = findModel(slug);
-        model.addAttribute("trackedModel", trackedModel);
-        model.addAttribute("trackedModels", TrackedModel.values());
-        return "product/gpu/model";
+    /** 추적 중인 모델 목록 (ADR 0006) */
+    @GetMapping("/api/v1/product-models")
+    public ResponseEntity<ApiResponse<List<ProductModelDto>>> productModels() {
+        return ResponseEntity.ok(ApiResponse.ok(Arrays.stream(TrackedModel.values()).map(ProductModelDto::from).toList()));
     }
 
     /** 판매 중인 상품이 없으면 빈 목록을 돌려준다 (화면에서 '판매 중인 상품 없음' 표시) */
-    @ResponseBody
     @GetMapping("/api/v1/products")
     public ResponseEntity<ApiResponse<List<ProductResponseDto>>> gpuProducts(@RequestParam("model") String slug) {
-        return ResponseEntity.ok(ApiResponse.ok(productQueryService.findByModel(findModel(slug))));
-    }
-
-    private TrackedModel findModel(String slug) {
-        return TrackedModel.fromSlug(slug)
+        TrackedModel model = TrackedModel.fromSlug(slug)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "추적하지 않는 모델입니다: " + slug));
+        return ResponseEntity.ok(ApiResponse.ok(productQueryService.findByModel(model)));
     }
 }
