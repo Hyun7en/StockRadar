@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** 알림 이벤트를 만들어 Kafka(notification-events)로 발행한다. 설정은 NotificationSettingService, 실제 발송과 이력 기록은 NotificationDispatcherService */
+/** 알림 이벤트를 만들어 Kafka 채널별 토픽으로 발행한다. 설정은 NotificationSettingService, 실제 발송과 이력 기록은 NotificationDeliveryService */
 @Service
 @RequiredArgsConstructor
 @Slf4j

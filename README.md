@@ -11,7 +11,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 [브라우저] ── Spring Boot 3.4 (Thymeleaf SSR, REST API)
                  ├── MySQL 8      상품·판매처·회원·게시판 (스키마는 Flyway)
                  ├── Redis        상품 캐시, 세션, 인증번호, rate limit
-                 ├── Kafka        크롤링 결과 (crawl-results), 알림 이벤트 (notification-events)
+                 ├── Kafka        크롤링 결과 (crawl-results), 알림 (notification-email / -sms / -discord)
                  └── 외부 서비스  Gmail SMTP, CoolSMS, Discord 봇, OAuth2(네이버·구글·디스코드)
 
 [크롤러 (crawlingServer, Python)] ── 컴퓨존·아이코다 수집 → Kafka(crawl-results) → Spring Boot가 저장

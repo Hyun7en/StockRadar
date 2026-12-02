@@ -4,12 +4,13 @@ import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerRecord;
-import org.apache.kafka.common.serialization.ByteArraySerializer;
-import org.apache.kafka.common.serialization.StringSerializer;
 import org.apache.kafka.common.serialization.ByteArrayDeserializer;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
 import org.example.stockradar.config.KafkaConsumerConfig;
 import org.example.stockradar.feature.notification.dto.NotificationEvent;
+import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.junit.jupiter.api.AfterEach;
@@ -33,25 +34,26 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.*;
 
-/** 알림 Consumer 실패 처리: 재시도 후 DLQ, 재시도 불가 예외와 깨진 메시지는 바로 DLQ (EmbeddedKafka) */
-@SpringBootTest(classes = {KafkaConsumerConfig.class, KafkaNotificationConsumer.class, KafkaNotificationProducer.class},
+/** 채널별 알림 Consumer 실패 처리: 재시도 후 FAILED 기록과 채널 DLQ, 재시도 불가 예외와 깨진 메시지는 바로 DLQ (EmbeddedKafka) */
+@SpringBootTest(classes = {KafkaConsumerConfig.class, NotificationDeliveryConsumer.class, KafkaNotificationProducer.class},
         properties = {
                 "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}",
                 "spring.kafka.producer.value-serializer=org.springframework.kafka.support.serializer.JsonSerializer",
                 "spring.kafka.consumer.auto-offset-reset=earliest"
         })
 @ImportAutoConfiguration(KafkaAutoConfiguration.class)
-@EmbeddedKafka(partitions = 1, topics = {KafkaNotificationProducer.TOPIC, KafkaConsumerConfig.NOTIFICATION_DLQ_TOPIC})
-class KafkaNotificationConsumerTest {
+@EmbeddedKafka(partitions = 1, topics = {
+        KafkaNotificationProducer.EMAIL_TOPIC, KafkaNotificationProducer.SMS_TOPIC, KafkaNotificationProducer.DISCORD_TOPIC,
+        "dlq-" + KafkaNotificationProducer.EMAIL_TOPIC, "dlq-" + KafkaNotificationProducer.SMS_TOPIC})
+class NotificationDeliveryConsumerTest {
 
     @Autowired KafkaNotificationProducer producer;
     @Autowired EmbeddedKafkaBroker broker;
-    @MockitoBean NotificationDispatcherService dispatcher;
+    @MockitoBean NotificationDeliveryService deliveryService;
 
     private Consumer<String, byte[]> dlq;
 
@@ -60,7 +62,7 @@ class KafkaNotificationConsumerTest {
         Map<String, Object> props = KafkaTestUtils.consumerProps("dlq-test-" + System.nanoTime(), "false", broker);
         props.put("auto.offset.reset", "latest");
         dlq = new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(), new ByteArrayDeserializer()).createConsumer();
-        broker.consumeFromAnEmbeddedTopic(dlq, KafkaConsumerConfig.NOTIFICATION_DLQ_TOPIC);
+        broker.consumeFromEmbeddedTopics(dlq, "dlq-" + KafkaNotificationProducer.EMAIL_TOPIC, "dlq-" + KafkaNotificationProducer.SMS_TOPIC);
     }
 
     @AfterEach
@@ -68,19 +70,20 @@ class KafkaNotificationConsumerTest {
         dlq.close();
     }
 
-    private static NotificationEvent event(long interestProductId) {
+    private static NotificationEvent event(long interestProductId, NotificationChannel... channels) {
         return NotificationEvent.builder().memberId("user@test.com").interestProductId(interestProductId)
+                .channels(List.of(channels))
                 .notificationType("stockChange").productName("RTX 5060").productUrl("https://x").stockStatus("재고 있음")
                 .build();
     }
 
-    /** DLQ에서 marker를 포함한 메시지가 올 때까지 기다린다 */
+    /** DLQ에서 marker를 포함한 메시지가 올 때까지 기다려 "토픽|값" 목록을 돌려준다 */
     private List<String> awaitDlq(String marker) {
         List<String> values = new ArrayList<>();
         long deadline = System.currentTimeMillis() + 30_000;
         while (System.currentTimeMillis() < deadline && values.stream().noneMatch(v -> v.contains(marker))) {
             for (ConsumerRecord<String, byte[]> r : KafkaTestUtils.getRecords(dlq, Duration.ofSeconds(1))) {
-                values.add(new String(r.value(), StandardCharsets.UTF_8));
+                values.add(r.topic() + "|" + new String(r.value(), StandardCharsets.UTF_8));
             }
         }
         return values;
@@ -91,23 +94,37 @@ class KafkaNotificationConsumerTest {
     }
 
     @Test
-    void 처리_중_예외는_재시도한_뒤_DLQ로_보낸다() {
-        willThrow(new IllegalStateException("DB 일시 오류")).given(dispatcher).dispatchNotification(any());
+    void 채널마다_자기_토픽에서_받아_발송한다() {
+        producer.sendNotification(event(100L, NotificationChannel.EMAIL, NotificationChannel.SMS, NotificationChannel.DISCORD));
 
-        producer.sendNotification(event(101L));
-
-        assertThat(awaitDlq("\"interestProductId\":101")).anyMatch(v -> v.contains("\"interestProductId\":101"));
-        verify(dispatcher, times(4)).dispatchNotification(withId(101L));  // 최초 1회 + 재시도 3회
+        verify(deliveryService, timeout(10_000)).deliver(eq(NotificationChannel.EMAIL), withId(100L));
+        verify(deliveryService, timeout(10_000)).deliver(eq(NotificationChannel.SMS), withId(100L));
+        verify(deliveryService, timeout(10_000)).deliver(eq(NotificationChannel.DISCORD), withId(100L));
     }
 
     @Test
-    void BusinessException은_재시도하지_않고_바로_DLQ로_보낸다() {
-        willThrow(new BusinessException(ErrorCode.MEMBER_NOT_FOUND)).given(dispatcher).dispatchNotification(any());
+    void 발송_실패는_재시도한_뒤_FAILED를_남기고_채널_DLQ로_보낸다() {
+        willThrow(new BusinessException(ErrorCode.NOTIFICATION_SEND_FAILED, "메일 서버 전송 실패"))
+                .given(deliveryService).deliver(eq(NotificationChannel.EMAIL), withId(101L));
 
-        producer.sendNotification(event(102L));
+        producer.sendNotification(event(101L, NotificationChannel.EMAIL));
 
-        assertThat(awaitDlq("\"interestProductId\":102")).anyMatch(v -> v.contains("\"interestProductId\":102"));
-        verify(dispatcher, times(1)).dispatchNotification(withId(102L));
+        assertThat(awaitDlq("\"interestProductId\":101"))
+                .anyMatch(v -> v.startsWith("dlq-notification-email|") && v.contains("\"interestProductId\":101"));
+        verify(deliveryService, times(4)).deliver(eq(NotificationChannel.EMAIL), withId(101L));  // 최초 1회 + 재시도 3회
+        verify(deliveryService).recordFailure(eq(NotificationChannel.EMAIL), withId(101L), contains("메일 서버 전송 실패"));
+    }
+
+    @Test
+    void 데이터_문제_4xx_BusinessException은_재시도하지_않고_바로_DLQ로_보낸다() {
+        willThrow(new BusinessException(ErrorCode.MEMBER_NOT_FOUND))
+                .given(deliveryService).deliver(eq(NotificationChannel.SMS), withId(102L));
+
+        producer.sendNotification(event(102L, NotificationChannel.SMS));
+
+        assertThat(awaitDlq("\"interestProductId\":102"))
+                .anyMatch(v -> v.startsWith("dlq-notification-sms|"));
+        verify(deliveryService, times(1)).deliver(eq(NotificationChannel.SMS), withId(102L));
     }
 
     @Test
@@ -115,11 +132,12 @@ class KafkaNotificationConsumerTest {
         // 타입 헤더 없는 깨진 바이트 (JsonSerializer를 거치지 않은 메시지)
         Map<String, Object> props = KafkaTestUtils.producerProps(broker);
         try (Producer<String, byte[]> raw = new DefaultKafkaProducerFactory<>(props, new StringSerializer(), new ByteArraySerializer()).createProducer()) {
-            raw.send(new ProducerRecord<>(KafkaNotificationProducer.TOPIC, "{broken-103".getBytes(StandardCharsets.UTF_8)));
+            raw.send(new ProducerRecord<>(KafkaNotificationProducer.EMAIL_TOPIC, "{broken-103".getBytes(StandardCharsets.UTF_8)));
         }
-        producer.sendNotification(event(104L));
+        producer.sendNotification(event(104L, NotificationChannel.EMAIL));
 
-        assertThat(awaitDlq("broken-103")).anyMatch(v -> v.contains("broken-103"));
-        verify(dispatcher, timeout(10_000)).dispatchNotification(withId(104L));
+        assertThat(awaitDlq("broken-103")).anyMatch(v -> v.equals("dlq-notification-email|{broken-103"));
+        verify(deliveryService, timeout(10_000)).deliver(eq(NotificationChannel.EMAIL), withId(104L));
+        verify(deliveryService, never()).recordFailure(any(), any(), any());
     }
 }
