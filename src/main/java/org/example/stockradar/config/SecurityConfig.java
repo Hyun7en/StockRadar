@@ -2,6 +2,7 @@ package org.example.stockradar.config;
 
 import org.example.stockradar.feature.auth.jwt.JwtAuthenticationFilter;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
+import org.example.stockradar.feature.auth.service.OAuth2LoginFailureHandler;
 import org.example.stockradar.feature.auth.service.OAuth2LoginSuccessHandler;
 import org.example.stockradar.feature.auth.service.RoutingOAuth2UserService;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RoutingOAuth2UserService routingOAuth2UserService;
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
+    private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 
     // 비밀번호 암호화
     @Bean
@@ -94,6 +96,7 @@ public class SecurityConfig {
                         .loginPage("/login") // React 로그인 화면으로 리다이렉트 (LegacyAuthPageController)
                         .userInfoEndpoint(userInfo -> userInfo.userService(routingOAuth2UserService))
                         .successHandler(oAuth2LoginSuccessHandler)
+                        .failureHandler(oAuth2LoginFailureHandler)
                 )
 
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
