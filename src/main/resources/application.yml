@@ -10,6 +10,7 @@ spring:
   application:
     name: stockradar
 
+  # 알림 메일 본문 템플릿용 (화면은 React)
   thymeleaf:
     prefix: classpath:/templates/
     suffix: .html

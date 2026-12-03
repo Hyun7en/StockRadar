@@ -56,3 +56,11 @@ describe('레이아웃 메뉴', () => {
     expect(await screen.findByText('페이지를 찾을 수 없습니다')).toBeInTheDocument()
   })
 })
+
+describe('푸터', () => {
+  it('소개와 개인정보 처리방침으로 간다', async () => {
+    renderAt('/', { memberId: null, role: 'GUEST' })
+    expect(await screen.findByRole('link', { name: '소개' })).toHaveAttribute('href', '/about')
+    expect(screen.getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute('href', '/privacy')
+  })
+})

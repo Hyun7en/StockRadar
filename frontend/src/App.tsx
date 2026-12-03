@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 import Layout from './components/Layout'
 import RequireLogin from './components/RequireLogin'
+import AboutPage from './pages/AboutPage'
 import { AdminInquiryDetailPage, AdminInquiryListPage } from './pages/AdminInquiryPages'
 import BoardDetailPage from './pages/BoardDetailPage'
 import { BoardEditPage, BoardWritePage } from './pages/BoardFormPage'
@@ -12,6 +13,7 @@ import LoginPage from './pages/LoginPage'
 import LogoutPage from './pages/LogoutPage'
 import NotFoundPage from './pages/NotFoundPage'
 import PasswordResetPage from './pages/PasswordResetPage'
+import PrivacyPage from './pages/PrivacyPage'
 import ProductCategoryPage from './pages/ProductCategoryPage'
 import ProductModelPage from './pages/ProductModelPage'
 import ProfilePage from './pages/ProfilePage'
@@ -32,6 +34,8 @@ export default function App() {
         <Route path="logout" element={<LogoutPage />} />
         <Route path="find-id" element={<FindIdPage />} />
         <Route path="password-reset" element={<PasswordResetPage />} />
+        <Route path="about" element={<AboutPage />} />
+        <Route path="privacy" element={<PrivacyPage />} />
         <Route element={<RequireLogin />}>
           <Route path="wishlist" element={<WishlistPage />} />
           <Route path="boards/new" element={<BoardWritePage />} />
