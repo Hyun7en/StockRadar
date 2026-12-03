@@ -5,11 +5,13 @@ import { AdminInquiryDetailPage, AdminInquiryListPage } from './pages/AdminInqui
 import BoardDetailPage from './pages/BoardDetailPage'
 import { BoardEditPage, BoardWritePage } from './pages/BoardFormPage'
 import BoardListPage from './pages/BoardListPage'
+import FindIdPage from './pages/FindIdPage'
 import HomePage from './pages/HomePage'
 import InquiryPage from './pages/InquiryPage'
 import LoginPage from './pages/LoginPage'
 import LogoutPage from './pages/LogoutPage'
 import NotFoundPage from './pages/NotFoundPage'
+import PasswordResetPage from './pages/PasswordResetPage'
 import ProductCategoryPage from './pages/ProductCategoryPage'
 import ProductModelPage from './pages/ProductModelPage'
 import ProfilePage from './pages/ProfilePage'
@@ -28,6 +30,8 @@ export default function App() {
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />
         <Route path="logout" element={<LogoutPage />} />
+        <Route path="find-id" element={<FindIdPage />} />
+        <Route path="password-reset" element={<PasswordResetPage />} />
         <Route element={<RequireLogin />}>
           <Route path="wishlist" element={<WishlistPage />} />
           <Route path="boards/new" element={<BoardWritePage />} />
