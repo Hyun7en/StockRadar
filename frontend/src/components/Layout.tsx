@@ -57,7 +57,15 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t bg-white py-4 text-center text-xs text-gray-500">© StockRadar</footer>
+      <footer className="flex justify-center gap-4 border-t bg-white py-4 text-xs text-gray-500">
+        <span>© StockRadar</span>
+        <Link to="/about" className="hover:underline">
+          소개
+        </Link>
+        <Link to="/privacy" className="hover:underline">
+          개인정보 처리방침
+        </Link>
+      </footer>
     </div>
   )
 }

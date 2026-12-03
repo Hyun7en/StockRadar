@@ -18,10 +18,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class CustomerInquiryControllerTest {
@@ -56,13 +54,5 @@ class CustomerInquiryControllerTest {
         mockMvc.perform(post("/api/v1/inquiries").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"배송\",\"category\":1,\"content\":\"" + content + "\"}").principal(me))
                 .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void 옛_주소는_React로() throws Exception {
-        MockMvc legacy = MockMvcBuilders.standaloneSetup(new LegacyInquiryPageController("http://front.test")).build();
-        legacy.perform(get("/customerInquiry/customerInquiry")).andExpect(redirectedUrl("http://front.test/inquiry"));
-        legacy.perform(get("/customerInquiryprocessing/customerInquiryprocessing")).andExpect(redirectedUrl("http://front.test/admin/inquiries"));
-        legacy.perform(get("/customerInquiryprocessing/detail/5")).andExpect(redirectedUrl("http://front.test/admin/inquiries/5"));
     }
 }

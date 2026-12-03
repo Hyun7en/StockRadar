@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-StockRadar: PC 부품 판매처별 재고·가격 모음 + 재고 변화 알림 서비스. Spring Boot 3.4(Java 17), MySQL·Redis·Kafka, Python 크롤러(`crawlingServer/`). 화면은 Thymeleaf에서 React(`frontend/`)로 옮기는 중 (ADR 0010).
+StockRadar: PC 부품 판매처별 재고·가격 모음 + 재고 변화 알림 서비스. Spring Boot 3.4(Java 17), MySQL·Redis·Kafka, Python 크롤러(`crawlingServer/`). 화면은 React(`frontend/`), 백엔드는 JSON API만 제공한다 (ADR 0010). Thymeleaf는 알림 메일 템플릿(`templates/email-template/`)에만 남아 있다.
 리팩토링 로드맵은 이슈 #1. 지금 진행 단계를 먼저 확인하고 그 범위 안에서 작업한다.
 
 ## 명령
@@ -60,15 +60,13 @@ org.example.stockradar
 frontend/src                React (ADR 0010)
 ├── api/               client.ts(공통 api(): ApiResponse.data 꺼내기, 401 시 토큰 갱신 후 재시도), 영역별 조회 훅
 ├── components/        Layout(메뉴) 등 공통
-└── pages/             화면. 옮기는 영역마다 이슈 #61~#68
+└── pages/             화면
 ```
 
 ## 검증
 
 - 변경 후 `./gradlew clean build`가 통과해야 한다. 버그 수정은 재현 테스트를 먼저 쓴다.
-- 화면·JS를 바꿨으면 `bootTestRun`으로 띄워 실제 페이지를 확인한다 (JS 오류, 404 리소스, 링크).
-- React 화면은 프론트 검증(lint·test·build)에 더해 `npm run dev`로 띄워 백엔드와 같이 확인한다.
-- 화면을 React로 옮길 때는 같은 PR에서 그 영역의 폼 엔드포인트를 `/api/v1`로 바꾸고 해당 Thymeleaf 화면을 지운다 (ADR 0010).
+- 화면을 바꿨으면 프론트 검증(lint·test·build)에 더해 `bootTestRun` + `npm run dev`로 띄워 실제 페이지를 확인한다 (JS 오류, 실패한 요청, 링크).
 
 ## 결정 기록
 
