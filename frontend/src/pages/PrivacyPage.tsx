@@ -1,0 +1,62 @@
+import { Link } from 'react-router'
+import type { ReactNode } from 'react'
+
+/** 개인정보 처리방침 (/privacy). 실제로 저장·전송하는 항목만 적는다 */
+export default function PrivacyPage() {
+  return (
+    <article className="max-w-3xl space-y-6 text-sm leading-relaxed">
+      <h1 className="text-2xl font-bold">개인정보 처리방침</h1>
+
+      <Section title="1. 수집하는 항목">
+        <ul className="list-inside list-disc">
+          <li>회원가입: 이메일(아이디), 비밀번호(암호화해 저장), 이름, 휴대폰 번호</li>
+          <li>소셜 로그인(네이버·구글·Discord): 제공자가 주는 이메일과 이름, Discord는 알림용 사용자 ID</li>
+          <li>서비스 이용 중: 관심상품, 알림 채널 설정, 알림 발송 기록, 게시글·댓글, 고객문의</li>
+        </ul>
+      </Section>
+
+      <Section title="2. 이용 목적">
+        <ul className="list-inside list-disc">
+          <li>로그인과 회원 관리, 휴대폰 본인 확인(회원가입·번호 변경·아이디 찾기)</li>
+          <li>관심상품 재고 알림 발송(이메일·SMS·Discord)</li>
+          <li>비밀번호 재설정 메일, 고객문의 답변</li>
+        </ul>
+      </Section>
+
+      <Section title="3. 처리를 맡기는 곳">
+        <p>알림과 인증 메시지를 보내기 위해 아래 서비스에 받는 사람 정보와 메시지 내용을 전달합니다.</p>
+        <ul className="list-inside list-disc">
+          <li>CoolSMS: SMS 인증번호, 재고 알림 문자</li>
+          <li>Gmail(SMTP): 재고 알림·비밀번호 재설정·문의 답변 메일</li>
+          <li>Discord: 재고 알림 DM</li>
+        </ul>
+      </Section>
+
+      <Section title="4. 보관 기간">
+        <p>회원 정보는 계정이 있는 동안 보관하고, 계정 삭제는 고객문의로 요청할 수 있습니다. 삭제한 게시글은 3개월 뒤 완전히 지웁니다.</p>
+      </Section>
+
+      <Section title="5. 이용자의 권리">
+        <p>
+          <Link to="/profile" className="text-blue-600 hover:underline">
+            내 정보
+          </Link>
+          에서 이름과 휴대폰 번호를 고칠 수 있고, 알림 채널은 관심상품 화면에서 끌 수 있습니다. 그 밖의 요청은{' '}
+          <Link to="/inquiry" className="text-blue-600 hover:underline">
+            고객문의
+          </Link>
+          로 남겨 주세요.
+        </p>
+      </Section>
+    </article>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="text-base font-semibold">{title}</h2>
+      {children}
+    </section>
+  )
+}

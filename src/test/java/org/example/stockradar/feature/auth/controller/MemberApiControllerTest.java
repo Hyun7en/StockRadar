@@ -1,0 +1,108 @@
+package org.example.stockradar.feature.auth.controller;
+
+import org.example.stockradar.feature.auth.dto.MemberSignupDto;
+import org.example.stockradar.feature.auth.dto.ProfileResponse;
+import org.example.stockradar.feature.auth.service.MemberService;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
+import org.example.stockradar.global.exception.GlobalExceptionHandler;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class MemberApiControllerTest {
+
+    private static final String BODY = "{\"memberId\":\"new@test.com\",\"memberPw\":\"pw1234\",\"userName\":\"새회원\",\"memberPhone\":\"01012345678\"}";
+
+    private final MemberService memberService = mock(MemberService.class);
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(new MemberApiController(memberService))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+    }
+
+    @Test
+    void 회원가입은_201() throws Exception {
+        mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true));
+        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw1234", "새회원", "01012345678"));
+    }
+
+    @Test
+    void 이메일_형식이_아니면_400이고_가입하지_않는다() throws Exception {
+        mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("new@test.com", "not-email")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
+        verifyNoInteractions(memberService);
+    }
+
+    @Test
+    void 휴대폰_인증을_안_했으면_400() throws Exception {
+        willThrow(new BusinessException(ErrorCode.PHONE_NOT_VERIFIED)).given(memberService).signUp(any());
+
+        mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.PHONE_NOT_VERIFIED.getErrorCode()));
+    }
+
+    private final UsernamePasswordAuthenticationToken me = new UsernamePasswordAuthenticationToken("me@test.com", null, List.of());
+
+    @Test
+    void 내_정보_조회() throws Exception {
+        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678"));
+
+        mockMvc.perform(get("/api/v1/members/me").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.userName").value("나"))
+                .andExpect(jsonPath("$.data.memberPhone").value("01012345678"));
+    }
+
+    @Test
+    void 내_정보_수정은_수정된_정보를_돌려준다() throws Exception {
+        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null));
+
+        mockMvc.perform(patch("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userName\":\"새이름\",\"memberPhone\":\"\"}").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.userName").value("새이름"))
+                .andExpect(jsonPath("$.message").value("회원정보가 수정되었습니다."));
+        verify(memberService).updateProfile(eq("me@test.com"), argThat(r -> "새이름".equals(r.userName()) && "".equals(r.memberPhone())));
+    }
+
+    @Test
+    void 이름이_비면_400() throws Exception {
+        mockMvc.perform(patch("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userName\":\" \",\"memberPhone\":null}").principal(me))
+                .andExpect(status().isBadRequest());
+        verify(memberService, never()).updateProfile(any(), any());
+    }
+
+    @Test
+    void 비로그인_내_정보는_401() throws Exception {
+        mockMvc.perform(get("/api/v1/members/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.UNAUTHORIZED.getErrorCode()));
+    }
+}

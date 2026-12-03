@@ -1,0 +1,170 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fail, ok, renderApp, type Routes } from '../test/renderApp'
+
+afterEach(() => vi.unstubAllGlobals())
+
+const member = { memberId: 'user1@test.com', role: 'MEMBER' }
+const admin = { memberId: 'admin@test.com', role: 'ADMIN' }
+const asMember: Routes = { 'GET /api/v1/auth/me': ok(member) }
+const asAdmin: Routes = { 'GET /api/v1/auth/me': ok(admin) }
+
+const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
+  fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key)
+const bodies = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
+  calls(fetchMock, key).map(([, init]) => JSON.parse(init!.body as string))
+
+describe('내 정보', () => {
+  const profile = { memberId: 'user1@test.com', userName: '홍길동', memberPhone: '01011112222' }
+  const patch = (init?: RequestInit) => ok({ ...profile, ...JSON.parse(init!.body as string) })
+
+  it('비로그인은 로그인 화면으로 간다', async () => {
+    renderApp('/profile', { 'GET /api/v1/auth/me': ok({ memberId: null, role: 'GUEST' }), 'POST /api/v1/auth/refresh': { status: 401 } })
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
+  })
+
+  it('번호를 그대로 두면 인증 없이 이름만 바꾼다', async () => {
+    const fetchMock = renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok(profile), 'PATCH /api/v1/members/me': patch })
+
+    const name = await screen.findByLabelText('이름')
+    expect(screen.getByLabelText('이메일')).toHaveValue('user1@test.com')
+    expect(screen.getByLabelText('휴대폰 번호')).toHaveValue('01011112222')
+    expect(screen.queryByRole('button', { name: '인증번호 받기' })).not.toBeInTheDocument()
+    await userEvent.clear(name)
+    await userEvent.type(name, '새이름')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByText('회원정보를 수정했습니다.')).toBeInTheDocument()
+    expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ userName: '새이름', memberPhone: '01011112222' }])
+  })
+
+  it('번호를 바꾸면 인증을 마쳐야 저장된다', async () => {
+    const fetchMock = renderApp('/profile', {
+      ...asMember,
+      'GET /api/v1/members/me': ok(profile),
+      'POST /api/v1/auth/sms-codes': ok(null),
+      'POST /api/v1/auth/sms-codes/verify': ok(null),
+      'PATCH /api/v1/members/me': patch,
+    })
+
+    const phone = await screen.findByLabelText('휴대폰 번호')
+    await userEvent.clear(phone)
+    await userEvent.type(phone, '01033334444')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('바꾼 휴대폰 번호를 먼저 인증해 주세요.')
+    expect(calls(fetchMock, 'PATCH /api/v1/members/me')).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('button', { name: '인증번호 받기' }))
+    await userEvent.type(await screen.findByLabelText('인증번호'), '123456')
+    await userEvent.click(screen.getByRole('button', { name: '확인' }))
+    await screen.findByText('휴대폰 인증이 완료되었습니다.')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByText('회원정보를 수정했습니다.')).toBeInTheDocument()
+    expect(bodies(fetchMock, 'POST /api/v1/auth/sms-codes/verify')).toEqual([{ phone: '01033334444', code: '123456' }])
+    expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ userName: '홍길동', memberPhone: '01033334444' }])
+    // 저장 뒤에는 새 번호가 현재 번호라 다시 인증 버튼이 없다
+    expect(screen.getByLabelText('휴대폰 번호')).toHaveValue('01033334444')
+    expect(screen.getByLabelText('휴대폰 번호')).toBeEnabled()
+    expect(screen.queryByRole('button', { name: '인증번호 받기' })).not.toBeInTheDocument()
+  })
+})
+
+describe('고객문의', () => {
+  it('분류·제목·내용을 보내고 접수 번호를 보여 준 뒤 폼을 비운다', async () => {
+    const fetchMock = renderApp('/inquiry', {
+      ...asMember,
+      'POST /api/v1/inquiries': { status: 201, body: { success: true, data: { inquiryId: 12 } } },
+    })
+
+    await userEvent.selectOptions(await screen.findByLabelText('분류'), '결제 관련')
+    await userEvent.type(screen.getByLabelText('제목'), ' 환불 ')
+    await userEvent.type(screen.getByLabelText('내용'), '환불해 주세요')
+    expect(screen.getByText('7/255')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '문의하기' }))
+
+    expect(await screen.findByText('문의가 접수되었습니다 (접수 번호 12).')).toBeInTheDocument()
+    expect(bodies(fetchMock, 'POST /api/v1/inquiries')).toEqual([{ title: '환불', category: 3, content: '환불해 주세요' }])
+    expect(screen.getByLabelText('제목')).toHaveValue('')
+  })
+
+  it('서버 검증 오류를 보여 준다', async () => {
+    renderApp('/inquiry', { ...asMember, 'POST /api/v1/inquiries': fail(400, 'ERR-001', '문의 내용을 입력하세요.') })
+
+    await userEvent.selectOptions(await screen.findByLabelText('분류'), '기타')
+    await userEvent.type(screen.getByLabelText('제목'), '제목')
+    await userEvent.type(screen.getByLabelText('내용'), ' ')
+    await userEvent.click(screen.getByRole('button', { name: '문의하기' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('문의 내용을 입력하세요.')
+  })
+})
+
+describe('관리자 문의 관리', () => {
+  const inquiry = {
+    inquiryId: 5,
+    inquiryTitle: '배송 문의',
+    inquiryCategory: 2,
+    inquiryContent: '언제 오나요?\n급해요',
+    inquiryStatus: 0,
+    createdAt: '2026-12-03T09:30:00',
+    memberEmail: 'user1@test.com',
+  }
+
+  it('회원은 관리자 화면을 볼 수 없고 API도 부르지 않는다', async () => {
+    const fetchMock = renderApp('/admin/inquiries', asMember)
+    expect(await screen.findByRole('alert')).toHaveTextContent('관리자만 볼 수 있는 화면입니다.')
+    expect(calls(fetchMock, 'GET /api/v1/admin/inquiries')).toHaveLength(0)
+  })
+
+  it('목록은 분류 이름과 상세 링크를 보여 준다', async () => {
+    renderApp('/admin/inquiries', { ...asAdmin, 'GET /api/v1/admin/inquiries': ok([inquiry]) })
+
+    expect(await screen.findByRole('link', { name: '배송 문의' })).toHaveAttribute('href', '/admin/inquiries/5')
+    expect(screen.getByText('기술 지원')).toBeInTheDocument()
+    expect(screen.getByText('2026-12-03 09:30')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '문의 관리' })).toBeInTheDocument()
+  })
+
+  it('답변할 문의가 없으면 알려 준다', async () => {
+    renderApp('/admin/inquiries', { ...asAdmin, 'GET /api/v1/admin/inquiries': ok([]) })
+    expect(await screen.findByText('답변할 문의가 없습니다.')).toBeInTheDocument()
+  })
+
+  it('답변을 보내면 답변 완료로 바뀌고 목록을 다시 받는다', async () => {
+    const fetchMock = renderApp('/admin/inquiries/5', {
+      ...asAdmin,
+      'GET /api/v1/admin/inquiries/5': ok(inquiry),
+      'POST /api/v1/admin/inquiries/5/answer': ok(null),
+      'GET /api/v1/admin/inquiries': ok([]),
+    })
+
+    expect(await screen.findByRole('heading', { name: '배송 문의' })).toBeInTheDocument()
+    expect(screen.getByText(/언제 오나요/)).toHaveTextContent('언제 오나요? 급해요')
+    const form = screen.getByRole('form', { name: '답변' })
+    await userEvent.type(within(form).getByLabelText('답변 제목'), '답변드립니다')
+    await userEvent.type(within(form).getByLabelText('답변 내용'), '내일 도착합니다')
+    await userEvent.click(within(form).getByRole('button', { name: '답변 보내기' }))
+
+    expect(await screen.findByText('답변한 문의입니다. 답변은 문의자 이메일로 보냈습니다.')).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: '답변' })).not.toBeInTheDocument()
+    expect(bodies(fetchMock, 'POST /api/v1/admin/inquiries/5/answer')).toEqual([
+      { processingTitle: '답변드립니다', processingContent: '내일 도착합니다' },
+    ])
+  })
+
+  it('이미 답변한 문의는 서버 오류 메시지를 보여 준다', async () => {
+    renderApp('/admin/inquiries/5', {
+      ...asAdmin,
+      'GET /api/v1/admin/inquiries/5': ok(inquiry),
+      'POST /api/v1/admin/inquiries/5/answer': fail(409, 'ERR-029', '이미 답변한 문의입니다.'),
+    })
+
+    const form = await screen.findByRole('form', { name: '답변' })
+    await userEvent.type(within(form).getByLabelText('답변 제목'), '답변')
+    await userEvent.type(within(form).getByLabelText('답변 내용'), '내용')
+    await userEvent.click(within(form).getByRole('button', { name: '답변 보내기' }))
+    expect(await within(form).findByRole('alert')).toHaveTextContent('이미 답변한 문의입니다.')
+  })
+})

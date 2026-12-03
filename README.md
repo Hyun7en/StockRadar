@@ -8,7 +8,9 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 ## 구성
 
 ```
-[브라우저] ── Spring Boot 3.4 (Thymeleaf SSR, REST API)
+[브라우저] ── React (frontend/)
+     │           /api, /oauth2 요청은 같은 주소로 보내고 프록시가 백엔드로 넘김 (ADR 0010)
+     └──────── Spring Boot 3.4 (REST API, 인증)
                  ├── MySQL 8      상품·판매처·회원·게시판 (스키마는 Flyway)
                  ├── Redis        상품 캐시, 세션, 인증번호, rate limit
                  ├── Kafka        크롤링 결과 (crawl-results), 알림 (notification-email / -sms / -discord)
@@ -23,9 +25,9 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 |---|---|
 | 백엔드 | Java 17, Spring Boot 3.4, Spring Security, JPA(Hibernate 6), Flyway |
 | 인프라 | MySQL 8, Redis 7, Kafka 3.8 |
-| 화면 | Thymeleaf, Bootstrap(Porto 템플릿 기반), Axios |
+| 화면 | React, TypeScript, Vite, React Router, TanStack Query, Tailwind |
 | 크롤러 | Python 3, aiohttp, aiomysql |
-| 테스트 | JUnit 5, Mockito, MockMvc, Testcontainers |
+| 테스트 | JUnit 5, Mockito, MockMvc, Testcontainers, Vitest, Testing Library |
 
 ## 로컬 실행
 
@@ -66,11 +68,21 @@ export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3307/stockradar?serverTimez
 ./gradlew bootRun       # 실제 Discord 봇 토큰(DISCORD_BOT_TOKEN)이 있을 때
 ```
 
-- 주소: http://localhost:8099
+- 주소: http://localhost:8099 (JSON API만 제공. 화면은 4번의 프론트에서 봅니다)
 - API 문서(Swagger UI): http://localhost:8099/swagger-ui.html — local 프로필에서만 켜짐. 인증이 필요한 API는 같은 브라우저에서 로그인한 뒤 "Try it out"
 - 프로필은 기본 `local`입니다. 운영은 OS 환경변수 `SPRING_PROFILES_ACTIVE=prod`로 지정합니다.
 - 처음 실행하면 Flyway가 빈 DB에 스키마(`V1__init.sql`)를 만듭니다. 상품은 크롤러가 넣기 전까지 비어 있습니다.
 - `bootTestRun`은 테스트 클래스패스의 `src/test/java/localrun/LocalRunApplication.java`를 실행합니다. 운영 빌드에는 포함되지 않습니다.
+
+### 4. 프론트 실행 (React)
+
+```bash
+cd frontend
+npm install
+npm run dev   # http://localhost:5173
+```
+
+- 개발 서버가 `/api`, `/oauth2`, `/login/oauth2` 요청을 백엔드(기본 http://localhost:8099, `BACKEND_URL`로 변경)로 넘깁니다. 그래서 백엔드(3번)를 먼저 띄워 두어야 합니다.
 
 > 메모리가 4GB 이하인 환경(WSL 등)에서는 앱, docker compose, `./gradlew test`(Testcontainers MySQL을 또 띄움)를 동시에 돌리면 프로세스가 강제 종료될 수 있습니다. 테스트를 돌릴 때는 앱과 compose를 내려 주세요.
 
@@ -82,7 +94,8 @@ export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3307/stockradar?serverTimez
 
 - 대부분 단위 테스트와 MockMvc 테스트입니다.
 - `ProductStoreRepositoryTest`는 Testcontainers로 MySQL 8을 띄워 Flyway 마이그레이션 → `ddl-auto: validate` → 쿼리까지 확인하므로 Docker가 필요합니다.
-- CI(GitHub Actions)는 `main`·`develop`의 push와 PR에서 `./gradlew clean build`(테스트 포함)를 실행합니다.
+- 프론트: `cd frontend && npm run lint && npm test && npm run build`
+- CI(GitHub Actions)는 `main`·`develop`의 push와 PR에서 `./gradlew clean build`(테스트 포함), 프론트 lint·테스트·빌드, 크롤러 테스트를 실행합니다.
 
 ## DB 스키마 (Flyway)
 

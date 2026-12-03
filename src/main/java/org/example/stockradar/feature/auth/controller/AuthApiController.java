@@ -1,0 +1,107 @@
+package org.example.stockradar.feature.auth.controller;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.example.stockradar.feature.auth.dto.LoginRequest;
+import org.example.stockradar.feature.auth.dto.SmsCodeRequest;
+import org.example.stockradar.feature.auth.dto.SmsVerifyRequest;
+import org.example.stockradar.feature.auth.dto.ViewResponseDto;
+import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
+import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
+import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.service.AuthService;
+import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
+import org.example.stockradar.feature.auth.service.PhoneVerificationService;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
+import org.example.stockradar.global.response.ApiResponse;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.Duration;
+
+/** 인증 JSON API (ADR 0008). 인증은 HttpOnly 쿠키(ACCESS_TOKEN, SESSION_ID)로 주고받고 본문에 토큰을 싣지 않는다 */
+@RestController
+@RequestMapping("/api/v1/auth")
+@RequiredArgsConstructor
+public class AuthApiController {
+
+    private final CustomUserDetailsService customUserDetailsService;
+    private final JwtTokenProvider jwtTokenProvider;
+    private final RefreshTokenRedisService refreshTokenRedisService;
+    private final AuthCookieManager authCookieManager;
+    private final AuthService authService;
+    private final PhoneVerificationService phoneVerificationService;
+
+    /** 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST로 돌려준다 (화면이 메뉴를 바꾸는 데 쓴다) */
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<ViewResponseDto>> me(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder().role("GUEST").build()));
+        }
+        String memberId = authentication.getName();
+        return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder()
+                .memberId(memberId)
+                .role(customUserDetailsService.getMemberRole(memberId))
+                .build()));
+    }
+
+    /** 성공하면 쿠키를 붙이고 /me와 같은 형태로 회원 요약을 돌려준다 */
+    @PostMapping("/login")
+    public ResponseEntity<ApiResponse<ViewResponseDto>> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
+        AuthService.LoginResult result = authService.login(request.memberId(), request.memberPw());
+        authCookieManager.addCookie(response, AuthCookieManager.ACCESS_TOKEN, result.accessToken(),
+                Duration.ofMillis(jwtTokenProvider.getAccessTokenValidity()));
+        authCookieManager.addCookie(response, AuthCookieManager.SESSION_ID, result.sessionId(),
+                Duration.ofMillis(jwtTokenProvider.getRefreshTokenValidity()));
+        return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder()
+                .memberId(result.memberId()).role(result.role()).build()));
+    }
+
+    /** 로그인하지 않았어도 쿠키만 지우고 성공 */
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<Void>> logout(@CookieValue(value = "SESSION_ID", required = false) String sessionId,
+                                                    HttpServletResponse response) {
+        authService.logout(sessionId);
+        authCookieManager.deleteCookie(response, AuthCookieManager.SESSION_ID);
+        authCookieManager.deleteCookie(response, AuthCookieManager.ACCESS_TOKEN);
+        return ResponseEntity.ok(ApiResponse.ok(null, "로그아웃되었습니다."));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<ApiResponse<Void>> refresh(@CookieValue(value = "SESSION_ID", required = false) String sessionId,
+                                                     HttpServletResponse response) {
+        if (sessionId == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "세션이 없습니다.");
+        }
+
+        String memberId = refreshTokenRedisService.getMemberId(sessionId);
+        if (memberId == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "세션이 만료되었습니다.");
+        }
+
+        // 새 AccessToken은 HttpOnly 쿠키로만 전달 (응답 본문에 토큰 노출 X)
+        String newAccessToken = jwtTokenProvider.generateAccessToken(memberId);
+        authCookieManager.addCookie(response, AuthCookieManager.ACCESS_TOKEN, newAccessToken,
+                Duration.ofMillis(jwtTokenProvider.getAccessTokenValidity()));
+
+        return ResponseEntity.ok(ApiResponse.ok(null, "refreshed"));
+    }
+
+    /** 회원가입용 인증번호 발송 (3분 유효) */
+    @PostMapping("/sms-codes")
+    public ResponseEntity<ApiResponse<Void>> sendSmsCode(@Valid @RequestBody SmsCodeRequest request, HttpServletRequest httpRequest) {
+        phoneVerificationService.sendCode(request.phone(), httpRequest.getRemoteAddr());
+        return ResponseEntity.ok(ApiResponse.ok(null, "인증번호를 전송했습니다. (3분 내 입력)"));
+    }
+
+    /** 맞으면 이 번호로 10분 안에 가입할 수 있다 */
+    @PostMapping("/sms-codes/verify")
+    public ResponseEntity<ApiResponse<Void>> verifySmsCode(@Valid @RequestBody SmsVerifyRequest request) {
+        phoneVerificationService.verify(request.phone(), request.code());
+        return ResponseEntity.ok(ApiResponse.ok(null, "휴대폰 인증이 완료되었습니다."));
+    }
+}

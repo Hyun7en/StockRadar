@@ -86,13 +86,5 @@ springdoc:
     operations-sorter: alpha
     tags-sorter: alpha
   paths-to-match:
-    - /product/api/**
-    - /notification/**
-    - /comment/**
-    - /board/delete
-    - /customerInquiry/api/**
-    - /customerInquiry/submit
-    - /customerInquiryprocessing/api/**
-    - /main/check
-    - /auth/refresh
+    - /api/**   # JSON API는 모두 /api/v1 아래 (ADR 0008)
 

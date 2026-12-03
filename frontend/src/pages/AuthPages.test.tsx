@@ -1,0 +1,145 @@
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fail, ok, renderApp, type Routes } from '../test/renderApp'
+
+afterEach(() => vi.unstubAllGlobals())
+
+const guest = { memberId: null, role: 'GUEST' }
+const member = { memberId: 'user1@test.com', role: 'MEMBER' }
+const base: Routes = { 'GET /api/v1/auth/me': ok(guest), 'POST /api/v1/auth/refresh': { status: 401 } }
+
+const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
+  fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key).map(([, init]) => JSON.parse(String(init?.body ?? 'null')))
+
+describe('로그인', () => {
+  it('성공하면 홈으로 가고 메뉴가 회원 메뉴로 바뀐다', async () => {
+    const fetchMock = renderApp('/login', { ...base, 'POST /api/v1/auth/login': ok(member) })
+
+    await userEvent.type(await screen.findByLabelText('이메일'), 'user1@test.com')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await screen.findByRole('link', { name: '관심상품' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'PC 부품 재고·가격을 한곳에서' })).toBeInTheDocument()
+    expect(calls(fetchMock, 'POST /api/v1/auth/login')).toEqual([{ memberId: 'user1@test.com', memberPw: 'pw' }])
+  })
+
+  it('실패하면 서버 메시지를 보여 주고 그대로 있다', async () => {
+    renderApp('/login', { ...base, 'POST /api/v1/auth/login': fail(401, 'ERR-027', '아이디 또는 비밀번호가 올바르지 않습니다.') })
+
+    await userEvent.type(await screen.findByLabelText('이메일'), 'user1@test.com')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'bad')
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('아이디 또는 비밀번호가 올바르지 않습니다.')
+    expect(screen.getByRole('heading', { name: '로그인' })).toBeInTheDocument()
+  })
+})
+
+describe('로그아웃', () => {
+  it('메뉴의 로그아웃은 서버에 알리고 비로그인 메뉴로 바꾼다', async () => {
+    const fetchMock = renderApp('/', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })
+
+    await userEvent.click(await screen.findByRole('button', { name: '로그아웃' }))
+
+    expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
+    expect(calls(fetchMock, 'POST /api/v1/auth/logout')).toHaveLength(1)
+  })
+
+  it('/logout 주소(옛 화면 링크)도 로그아웃 후 홈으로', async () => {
+    const fetchMock = renderApp('/logout', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })
+
+    expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
+    expect(calls(fetchMock, 'POST /api/v1/auth/logout').length).toBeGreaterThan(0)
+  })
+})
+
+describe('회원가입', () => {
+  async function fillForm(pwConfirm = 'pw1234') {
+    await userEvent.type(await screen.findByLabelText('이메일'), 'new@test.com')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'pw1234')
+    await userEvent.type(screen.getByLabelText('비밀번호 확인'), pwConfirm)
+    await userEvent.type(screen.getByLabelText('이름'), '새회원')
+    await userEvent.type(screen.getByLabelText('휴대폰 번호'), '01012345678')
+  }
+
+  it('인증번호 발송 → 확인 → 가입하면 로그인 화면에서 완료 안내', async () => {
+    const fetchMock = renderApp('/signup', {
+      ...base,
+      'POST /api/v1/auth/sms-codes': ok(null),
+      'POST /api/v1/auth/sms-codes/verify': ok(null),
+      'POST /api/v1/members': { status: 201, body: { success: true, data: null } },
+    })
+    await fillForm()
+
+    await userEvent.click(screen.getByRole('button', { name: '인증번호 받기' }))
+    await userEvent.type(await screen.findByLabelText('인증번호'), '123456')
+    await userEvent.click(screen.getByRole('button', { name: '확인' }))
+    expect(await screen.findByText('휴대폰 인증이 완료되었습니다.')).toBeInTheDocument()
+    expect(screen.getByLabelText('휴대폰 번호')).toBeDisabled() // 인증 뒤 번호 변경 금지
+
+    await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+
+    expect(await screen.findByText('회원가입이 완료되었습니다. 로그인해 주세요.')).toBeInTheDocument()
+    expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes')).toEqual([{ phone: '01012345678' }])
+    expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes/verify')).toEqual([{ phone: '01012345678', code: '123456' }])
+    expect(calls(fetchMock, 'POST /api/v1/members')).toEqual([
+      { memberId: 'new@test.com', memberPw: 'pw1234', userName: '새회원', memberPhone: '01012345678' },
+    ])
+  })
+
+  it('인증 전에는 가입 요청을 보내지 않고, 인증을 진행하면 그 안내는 사라진다', async () => {
+    const fetchMock = renderApp('/signup', { ...base, 'POST /api/v1/auth/sms-codes': ok(null) })
+    await fillForm()
+
+    await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('휴대폰 인증을 먼저 완료해 주세요.')
+    expect(calls(fetchMock, 'POST /api/v1/members')).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('button', { name: '인증번호 받기' }))
+    await screen.findByLabelText('인증번호')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('비밀번호 확인이 다르면 막는다', async () => {
+    renderApp('/signup', base)
+    await fillForm('different')
+
+    await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호가 서로 다릅니다.')
+  })
+
+  it('인증번호가 틀리면 서버 메시지를 보여 주고 인증되지 않는다', async () => {
+    renderApp('/signup', {
+      ...base,
+      'POST /api/v1/auth/sms-codes': ok(null),
+      'POST /api/v1/auth/sms-codes/verify': fail(400, 'ERR-026', '인증번호가 일치하지 않거나 만료되었습니다.'),
+    })
+    await fillForm()
+
+    await userEvent.click(screen.getByRole('button', { name: '인증번호 받기' }))
+    await userEvent.type(await screen.findByLabelText('인증번호'), '000000')
+    await userEvent.click(screen.getByRole('button', { name: '확인' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('인증번호가 일치하지 않거나 만료되었습니다.')
+    expect(screen.getByLabelText('휴대폰 번호')).toBeEnabled()
+  })
+})
+
+describe('소셜 로그인', () => {
+  it('제공자별 버튼은 백엔드 OAuth2 시작 주소로 간다', async () => {
+    renderApp('/login', base)
+    expect(await screen.findByRole('link', { name: '네이버로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/naver')
+    expect(screen.getByRole('link', { name: '구글로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/google')
+    expect(screen.getByRole('link', { name: '디스코드로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/discord')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('실패하고 돌아오면 안내한다', async () => {
+    renderApp('/login?error=oauth', base)
+    expect(await screen.findByRole('alert')).toHaveTextContent('소셜 로그인에 실패했습니다.')
+  })
+})

@@ -80,10 +80,9 @@ public class CustomerInquiryProcessingService {
 
         CustomerInquiry inquiry = inquiryOptional.get();
 
-        // 처리 상태가 아닌 경우에만 처리
-        if (inquiry.getInquiryStatus() != 0) { // 0 = 미처리 상태라고 가정
-            // 이미 처리된 경우 로그만 남기고 계속 진행
-            log.warn("이미 처리된 문의입니다: {}", inquiryId);
+        // 0 = 미처리. 답변은 문의당 하나라 (inquiry_processing.inquiry_id UNIQUE) 두 번째 답변은 막는다
+        if (inquiry.getInquiryStatus() != 0) {
+            throw new BusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED);
         }
 
         // 문의 상태 업데이트 (1 = 처리 완료 상태로 변경)

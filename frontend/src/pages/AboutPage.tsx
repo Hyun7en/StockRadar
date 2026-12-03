@@ -1,0 +1,36 @@
+import { Link } from 'react-router'
+
+const features = [
+  { title: '판매처별 재고·가격', body: '같은 모델을 파는 여러 판매처의 재고와 현재가를 한 화면에서 비교합니다.' },
+  { title: '재고 알림', body: '관심상품으로 등록한 판매처의 재고가 바뀌면 이메일·SMS·Discord 중 고른 채널로 알려 드립니다.' },
+  { title: '커뮤니티', body: '구매 정보와 후기를 게시판에서 나눌 수 있습니다.' },
+]
+
+/** 서비스 소개 (/about) */
+export default function AboutPage() {
+  return (
+    <section className="space-y-8">
+      <header className="space-y-2">
+        <h1 className="text-2xl font-bold">StockRadar 소개</h1>
+        <p className="text-gray-600">
+          StockRadar는 PC 부품을 판매처별로 모아 재고와 가격을 보여 주고, 재고가 바뀌면 알림을 보내는 서비스입니다.
+        </p>
+      </header>
+      <ul className="grid gap-4 sm:grid-cols-3">
+        {features.map((f) => (
+          <li key={f.title} className="space-y-1 rounded border bg-white p-4">
+            <h2 className="font-semibold">{f.title}</h2>
+            <p className="text-sm text-gray-600">{f.body}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm text-gray-600">
+        궁금한 점은{' '}
+        <Link to="/inquiry" className="text-blue-600 hover:underline">
+          고객문의
+        </Link>
+        로 남겨 주세요.
+      </p>
+    </section>
+  )
+}

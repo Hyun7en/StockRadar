@@ -2,9 +2,11 @@ package org.example.stockradar.config;
 
 import org.example.stockradar.feature.auth.jwt.JwtAuthenticationFilter;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
+import org.example.stockradar.feature.auth.service.OAuth2LoginFailureHandler;
 import org.example.stockradar.feature.auth.service.OAuth2LoginSuccessHandler;
 import org.example.stockradar.feature.auth.service.RoutingOAuth2UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -18,8 +20,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
-import org.springframework.security.web.util.matcher.OrRequestMatcher;
 
 @Configuration
 @RequiredArgsConstructor
@@ -29,6 +29,11 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RoutingOAuth2UserService routingOAuth2UserService;
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
+    private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
+
+    /** React 화면 주소 (app.frontend-url) */
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
 
     // 비밀번호 암호화
     @Bean
@@ -56,43 +61,37 @@ public class SecurityConfig {
                 // .authenticationManager(authenticationManager)
 
                 // CSRF 토큰은 사용하지 않음: 인증 쿠키를 SameSite=Lax로 발급해 교차 사이트 POST에 쿠키가 실리지 않도록 함
+                // 화면은 React(frontend/)가 맡고 백엔드는 JSON API와 OAuth2 로그인만 둔다 (ADR 0010)
                 .authorizeHttpRequests(auth -> auth
-                        // 공개 페이지 / 정적 리소스
                         .requestMatchers(
-                                "/", "/error", "/main", "/main/check", "/login", "/signup", "/idInquiry",
-                                "/auth/**", "/password/**",
-                                "/css/**", "/js/**", "/images/**", "/assets/**", "/ajax/**",
-                                "/common/**", "/product/**", "/customerInquiry/**",
+                                "/error",
                                 // API 문서 (local에서만 켜짐, prod에서는 경로 자체가 없음)
-                                "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"
+                                "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
+                                // 로그인 여부 확인(비로그인은 GUEST)·로그인·토큰 갱신·SMS 인증·아이디 찾기·비밀번호 재설정
+                                "/api/v1/auth/**"
                         ).permitAll()
-                        // 게시판/댓글은 조회만 공개, 작성·수정·삭제는 로그인 필요
+                        // 회원가입
+                        .requestMatchers(HttpMethod.POST, "/api/v1/members").permitAll()
+                        // 상품·게시판·댓글은 조회만 공개, 작성·수정·삭제는 로그인 필요
                         .requestMatchers(HttpMethod.GET,
-                                "/board/list", "/board/detail", "/board/search", "/comment/read"
+                                "/api/v1/products", "/api/v1/product-models",
+                                "/api/v1/boards", "/api/v1/boards/*", "/api/v1/boards/*/comments"
                         ).permitAll()
                         // 관리자 전용
-                        .requestMatchers("/customerInquiryprocessing/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
 
-                // AJAX(JSON) 엔드포인트는 로그인 페이지 리다이렉트 대신 401 반환
-                .exceptionHandling(ex -> ex
-                        .defaultAuthenticationEntryPointFor(
-                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
-                                new OrRequestMatcher(
-                                        new AntPathRequestMatcher("/comment/**"),
-                                        new AntPathRequestMatcher("/board/delete"),
-                                        new AntPathRequestMatcher("/notification/**", HttpMethod.POST.name()),
-                                        new AntPathRequestMatcher("/notification/read"),
-                                        new AntPathRequestMatcher("/notification/readSettings")
-                                ))
-                )
+                // 로그인 화면으로 보낼 백엔드 화면이 없으므로 인증이 없으면 항상 401 (ADR 0008)
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 
+                // 시작: /oauth2/authorization/{id}, 콜백: /login/oauth2/code/{id} (필터가 처리해 위 인가 규칙과 무관)
                 .oauth2Login(oauth2 -> oauth2
-
-                        .loginPage("/login") // 커스텀 로그인 페이지
+                        // 로그인 화면은 React. 지정해 두면 Spring 기본 로그인 화면(/login)을 만들지 않는다
+                        .loginPage(frontendUrl + "/login")
                         .userInfoEndpoint(userInfo -> userInfo.userService(routingOAuth2UserService))
                         .successHandler(oAuth2LoginSuccessHandler)
+                        .failureHandler(oAuth2LoginFailureHandler)
                 )
 
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

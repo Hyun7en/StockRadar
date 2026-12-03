@@ -1,0 +1,114 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fail, ok, renderApp, type Routes } from '../test/renderApp'
+
+afterEach(() => vi.unstubAllGlobals())
+
+const models = [
+  { slug: 'rtx3050', displayName: 'RTX 3050' },
+  { slug: 'rtx5060', displayName: 'RTX 5060' },
+]
+const products = [
+  { productStoreId: 11, productId: 1, productName: '지포스 RTX 5060 A', availability: 1, price: 450000, lastUpdated: null, productUrl: 'https://shop/11', storeName: '컴퓨존' },
+  { productStoreId: 12, productId: 1, productName: '지포스 RTX 5060 B', availability: 0, price: null, lastUpdated: null, productUrl: 'https://shop/12', storeName: '아이코다' },
+]
+const guest = { memberId: null, role: 'GUEST' }
+const member = { memberId: 'user1', role: 'MEMBER' }
+
+function routes(me: unknown, extra: Routes = {}): Routes {
+  return {
+    'GET /api/v1/auth/me': ok(me),
+    'POST /api/v1/auth/refresh': { status: 401 },
+    'GET /api/v1/product-models': ok(models),
+    'GET /api/v1/products?model=rtx5060': ok(products),
+    ...extra,
+  }
+}
+
+describe('모델별 상품 화면', () => {
+  it('판매처별 재고·가격과 최저가를 보여 준다', async () => {
+    renderApp('/products/rtx5060', routes(guest))
+
+    await screen.findByText('지포스 RTX 5060 A')
+    const rows = screen.getAllByRole('row')
+    expect(rows).toHaveLength(3) // 머리글 + 2
+    expect(within(rows[1]).getByText('재고 있음')).toBeInTheDocument()
+    expect(within(rows[2]).getByText('품절')).toBeInTheDocument()
+    expect(within(rows[2]).getByText('가격 정보 없음')).toBeInTheDocument()
+    expect(screen.getByText('재고 있는 상품 중 최저가')).toBeInTheDocument()
+    expect(screen.getAllByText('₩450,000').length).toBeGreaterThan(0)
+    expect(screen.getByRole('heading', { name: 'NVIDIA RTX 5060' })).toBeInTheDocument()
+  })
+
+  it('판매 중인 상품이 없으면 안내한다', async () => {
+    renderApp('/products/rtx5060', routes(guest, { 'GET /api/v1/products?model=rtx5060': ok([]) }))
+
+    expect(await screen.findByText('판매 중인 상품이 없습니다.')).toBeInTheDocument()
+  })
+
+  it('추적하지 않는 모델은 안내 후 목록으로 보낸다', async () => {
+    renderApp('/products/rtx9999', routes(guest, {
+      'GET /api/v1/products?model=rtx9999': fail(404, 'ERR-205', '추적하지 않는 모델입니다: rtx9999'),
+    }))
+
+    expect(await screen.findByText('추적하지 않는 모델입니다.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '상품 목록으로' })).toHaveAttribute('href', '/products')
+  })
+
+  it('비로그인은 알림 받기를 누르면 등록 요청 없이 로그인 화면으로 가고, 로그인하면 돌아온다', async () => {
+    const fetchMock = renderApp('/products/rtx5060', routes(guest, {
+      'POST /api/v1/auth/login': ok(member),
+    }))
+
+    const buttons = await screen.findAllByRole('button', { name: '알림 받기' })
+    await screen.findByRole('link', { name: '로그인' }) // /me 응답까지 기다림
+    await userEvent.click(buttons[0])
+
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([url]) => url === '/api/v1/members/me/interests')).toBe(false)
+
+    await userEvent.type(screen.getByLabelText('이메일'), 'user1@test.com')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await screen.findByRole('heading', { name: 'NVIDIA RTX 5060' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '관심상품' })).toBeInTheDocument()
+  })
+
+  it('회원은 관심상품으로 등록한다', async () => {
+    let sent: unknown
+    renderApp('/products/rtx5060', routes(member, {
+      'POST /api/v1/members/me/interests': (init) => {
+        sent = JSON.parse(String(init?.body))
+        return { status: 201, body: { success: true, data: null } }
+      },
+    }))
+
+    await screen.findByRole('link', { name: '관심상품' })
+    await userEvent.click((await screen.findAllByRole('button', { name: '알림 받기' }))[0])
+
+    expect(await screen.findByRole('status')).toHaveTextContent('관심상품에 등록했습니다.')
+    expect(sent).toEqual({ productStoreId: 11 })
+  })
+
+  it('이미 등록한 상품은 서버 메시지를 보여 준다', async () => {
+    renderApp('/products/rtx5060', routes(member, {
+      'POST /api/v1/members/me/interests': fail(409, 'ERR-023', '이미 관심 상품으로 등록되어 있습니다.'),
+    }))
+
+    await screen.findByRole('link', { name: '관심상품' })
+    await userEvent.click((await screen.findAllByRole('button', { name: '알림 받기' }))[0])
+
+    expect(await screen.findByRole('status')).toHaveTextContent('이미 관심 상품으로 등록되어 있습니다.')
+  })
+})
+
+describe('상품 카테고리 화면', () => {
+  it('추적 모델마다 모델 화면 링크를 보여 준다', async () => {
+    renderApp('/products', routes(guest))
+
+    expect(await screen.findByRole('link', { name: /NVIDIA GeForce RTX 3050/ })).toHaveAttribute('href', '/products/rtx3050')
+    expect(screen.getByRole('link', { name: /NVIDIA GeForce RTX 5060/ })).toHaveAttribute('href', '/products/rtx5060')
+  })
+})

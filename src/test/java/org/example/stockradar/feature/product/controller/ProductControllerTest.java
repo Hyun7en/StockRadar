@@ -35,7 +35,7 @@ class ProductControllerTest {
         given(service.findByModel(TrackedModel.RTX_5060_TI)).willReturn(List.of(
                 new ProductResponseDto(7L, 3L, "지포스 RTX 5060 Ti", 1, 779_000L, LocalDateTime.now(), "https://x/7", "아이코다")));
 
-        mockMvc.perform(get("/product/api/gpu/rtx5060ti"))
+        mockMvc.perform(get("/api/v1/products").param("model", "rtx5060ti"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].productStoreId").value(7))
@@ -47,7 +47,7 @@ class ProductControllerTest {
     void 판매_중인_상품이_없으면_빈_목록이다() throws Exception {
         given(service.findByModel(TrackedModel.RTX_5070)).willReturn(List.of());
 
-        mockMvc.perform(get("/product/api/gpu/rtx5070"))
+        mockMvc.perform(get("/api/v1/products").param("model", "rtx5070"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data").isEmpty());
@@ -55,16 +55,17 @@ class ProductControllerTest {
 
     @Test
     void 추적하지_않는_모델은_404() throws Exception {
-        mockMvc.perform(get("/product/api/gpu/rtx4060ti"))
+        mockMvc.perform(get("/api/v1/products").param("model", "rtx4060ti"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.PRODUCT_NOT_FOUND.getErrorCode()));
     }
 
     @Test
-    void 화면은_모델_정보와_함께_통합_템플릿을_쓴다() throws Exception {
-        mockMvc.perform(get("/product/gpu/rtx3050"))
+    void 모델_목록은_추적_모델을_slug와_이름으로_준다() throws Exception {
+        mockMvc.perform(get("/api/v1/product-models"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("product/gpu/model"))
-                .andExpect(model().attribute("trackedModel", TrackedModel.RTX_3050));
+                .andExpect(jsonPath("$.data.length()").value(TrackedModel.values().length))
+                .andExpect(jsonPath("$.data[0].slug").value("rtx3050"))
+                .andExpect(jsonPath("$.data[0].displayName").value("RTX 3050"));
     }
 }

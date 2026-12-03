@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-StockRadar: PC 부품 판매처별 재고·가격 모음 + 재고 변화 알림 서비스. Spring Boot 3.4(Java 17) + Thymeleaf, MySQL·Redis·Kafka, Python 크롤러(`crawlingServer/`).
+StockRadar: PC 부품 판매처별 재고·가격 모음 + 재고 변화 알림 서비스. Spring Boot 3.4(Java 17), MySQL·Redis·Kafka, Python 크롤러(`crawlingServer/`). 화면은 React(`frontend/`), 백엔드는 JSON API만 제공한다 (ADR 0010). Thymeleaf는 알림 메일 템플릿(`templates/email-template/`)에만 남아 있다.
 리팩토링 로드맵은 이슈 #1. 지금 진행 단계를 먼저 확인하고 그 범위 안에서 작업한다.
 
 ## 명령
@@ -10,6 +10,8 @@ docker compose up -d          # 로컬 MySQL·Redis·Kafka
 ./gradlew bootTestRun         # 앱 실행 (Discord JDA mock, 토큰 불필요) → http://localhost:8099
 ./gradlew test                # 테스트 (ProductStoreRepositoryTest는 Testcontainers라 Docker 필요)
 ./gradlew clean build         # CI와 같은 검증
+cd frontend && npm run dev    # React 개발 서버 → http://localhost:5173 (/api 등은 8099로 프록시)
+cd frontend && npm run lint && npm test && npm run build   # 프론트 검증 (CI와 같음)
 ```
 
 - 실행에 필요한 환경변수는 `.env.example` 참고 (`cp .env.example .env`). 최소: `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`(32바이트 이상), OAuth `*_CLIENT_ID/SECRET`(아무 값이라도).
@@ -50,16 +52,21 @@ org.example.stockradar
 └── feature/
     ├── auth/          회원, 로그인(JWT 쿠키), OAuth2, SMS 인증
     ├── crawl/         상품 엔티티(Product, ProductStore, PriceHistory), 재고 스케줄러
-    ├── product/       상품 화면·API (제품별 패키지 rtx3050/3060Ti/4060Ti → Step 6에서 통합 예정)
+    ├── product/       상품 API (추적 모델 TrackedModel, 모델별 판매처 조회). 화면은 frontend/src/pages/Product*
     ├── notification/  관심상품, 알림 설정, 채널별 Kafka 토픽으로 발송·이력 기록
     ├── board/         게시판·댓글
     └── CustomerInquiry/, customerInquiryprocessing/  고객문의와 관리자 처리
+
+frontend/src                React (ADR 0010)
+├── api/               client.ts(공통 api(): ApiResponse.data 꺼내기, 401 시 토큰 갱신 후 재시도), 영역별 조회 훅
+├── components/        Layout(메뉴) 등 공통
+└── pages/             화면
 ```
 
 ## 검증
 
 - 변경 후 `./gradlew clean build`가 통과해야 한다. 버그 수정은 재현 테스트를 먼저 쓴다.
-- 화면·JS를 바꿨으면 `bootTestRun`으로 띄워 실제 페이지를 확인한다 (JS 오류, 404 리소스, 링크).
+- 화면을 바꿨으면 프론트 검증(lint·test·build)에 더해 `bootTestRun` + `npm run dev`로 띄워 실제 페이지를 확인한다 (JS 오류, 실패한 요청, 링크).
 
 ## 결정 기록
 

@@ -11,5 +11,4 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class CustomerInquiryResponseDto {
     private Long inquiryId;
-    private String redirectUrl;
 }

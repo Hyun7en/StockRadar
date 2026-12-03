@@ -1,0 +1,17 @@
+import { Navigate, Outlet, useLocation } from 'react-router'
+import { isLoggedIn, useMe } from '../api/auth'
+import { Notice } from './form'
+
+/**
+ * 회원 전용 화면 묶음. 비로그인이면 로그인 화면으로 보내고, 로그인 뒤 이 주소로 돌아온다.
+ * admin이면 관리자만 들어온다 (서버도 /api/v1/admin/**을 막으므로 화면은 안내만 한다).
+ */
+export default function RequireLogin({ admin = false }: { admin?: boolean }) {
+  const { data: me } = useMe()
+  const { pathname, search } = useLocation()
+
+  if (!me) return <p className="text-gray-500">불러오는 중…</p>
+  if (!isLoggedIn(me)) return <Navigate to="/login" state={{ from: pathname + search }} replace />
+  if (admin && me.role !== 'ADMIN') return <Notice kind="error">관리자만 볼 수 있는 화면입니다.</Notice>
+  return <Outlet />
+}

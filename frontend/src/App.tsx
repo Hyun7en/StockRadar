@@ -1,0 +1,54 @@
+import { Route, Routes } from 'react-router'
+import Layout from './components/Layout'
+import RequireLogin from './components/RequireLogin'
+import AboutPage from './pages/AboutPage'
+import { AdminInquiryDetailPage, AdminInquiryListPage } from './pages/AdminInquiryPages'
+import BoardDetailPage from './pages/BoardDetailPage'
+import { BoardEditPage, BoardWritePage } from './pages/BoardFormPage'
+import BoardListPage from './pages/BoardListPage'
+import FindIdPage from './pages/FindIdPage'
+import HomePage from './pages/HomePage'
+import InquiryPage from './pages/InquiryPage'
+import LoginPage from './pages/LoginPage'
+import LogoutPage from './pages/LogoutPage'
+import NotFoundPage from './pages/NotFoundPage'
+import PasswordResetPage from './pages/PasswordResetPage'
+import PrivacyPage from './pages/PrivacyPage'
+import ProductCategoryPage from './pages/ProductCategoryPage'
+import ProductModelPage from './pages/ProductModelPage'
+import ProfilePage from './pages/ProfilePage'
+import SignupPage from './pages/SignupPage'
+import WishlistPage from './pages/WishlistPage'
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<HomePage />} />
+        <Route path="products" element={<ProductCategoryPage />} />
+        <Route path="products/:slug" element={<ProductModelPage />} />
+        <Route path="boards" element={<BoardListPage />} />
+        <Route path="boards/:boardId" element={<BoardDetailPage />} />
+        <Route path="login" element={<LoginPage />} />
+        <Route path="signup" element={<SignupPage />} />
+        <Route path="logout" element={<LogoutPage />} />
+        <Route path="find-id" element={<FindIdPage />} />
+        <Route path="password-reset" element={<PasswordResetPage />} />
+        <Route path="about" element={<AboutPage />} />
+        <Route path="privacy" element={<PrivacyPage />} />
+        <Route element={<RequireLogin />}>
+          <Route path="wishlist" element={<WishlistPage />} />
+          <Route path="boards/new" element={<BoardWritePage />} />
+          <Route path="boards/:boardId/edit" element={<BoardEditPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="inquiry" element={<InquiryPage />} />
+        </Route>
+        <Route element={<RequireLogin admin />}>
+          <Route path="admin/inquiries" element={<AdminInquiryListPage />} />
+          <Route path="admin/inquiries/:inquiryId" element={<AdminInquiryDetailPage />} />
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  )
+}

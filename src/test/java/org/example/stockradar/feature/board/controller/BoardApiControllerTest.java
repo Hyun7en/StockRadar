@@ -1,0 +1,151 @@
+package org.example.stockradar.feature.board.controller;
+
+import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.service.BoardService;
+import org.example.stockradar.global.exception.ErrorCode;
+import org.example.stockradar.global.exception.GlobalExceptionHandler;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class BoardApiControllerTest {
+
+    private final BoardService boardService = mock(BoardService.class);
+    private final UsernamePasswordAuthenticationToken me = new UsernamePasswordAuthenticationToken("me@test.com", null, List.of());
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(new BoardApiController(boardService))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+    }
+
+    private BoardResponseDto boardBy(String authorId) {
+        return new BoardResponseDto(3L, "제목", "내용", 5L, 1L, LocalDateTime.now(), null, 1L, authorId, "작성자");
+    }
+
+    @Test
+    void 키워드가_없으면_전체_목록() throws Exception {
+        given(boardService.findBoardListDto(PageRequest.of(1, 10)))
+                .willReturn(new PageImpl<>(List.of(boardBy("a@test.com")), PageRequest.of(1, 10), 11));
+
+        mockMvc.perform(get("/api/v1/boards").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].boardTitle").value("제목"))
+                .andExpect(jsonPath("$.data.totalPages").value(2));
+        verify(boardService, never()).searchBoards(any(), any());
+    }
+
+    @Test
+    void 키워드가_있으면_제목_검색() throws Exception {
+        given(boardService.searchBoards(eq("그래픽"), any())).willReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+        mockMvc.perform(get("/api/v1/boards").param("keyword", " 그래픽 "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(0));
+        verify(boardService, never()).findBoardListDto(any());
+    }
+
+    @Test
+    void 상세는_작성자_이메일_대신_mine을_준다() throws Exception {
+        given(boardService.findBoardResponseDtoByBoardId(3L)).willReturn(boardBy("me@test.com"));
+
+        mockMvc.perform(get("/api/v1/boards/3").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mine").value(true))
+                .andExpect(jsonPath("$.data.userName").value("작성자"))
+                .andExpect(jsonPath("$.data.memberId").doesNotExist())
+                .andExpect(jsonPath("$.data.memberCode").doesNotExist());
+    }
+
+    @Test
+    void 비로그인_상세는_mine이_false() throws Exception {
+        given(boardService.findBoardResponseDtoByBoardId(3L)).willReturn(boardBy("me@test.com"));
+
+        mockMvc.perform(get("/api/v1/boards/3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mine").value(false));
+    }
+
+    @Test
+    void 작성하면_201과_새_게시글_ID() throws Exception {
+        given(boardService.saveBoard(any(), eq("me@test.com"))).willReturn(Board.builder().boardId(9L).build());
+
+        mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"boardTitle\":\"제목\",\"content\":\"내용\"}").principal(me))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.boardId").value(9));
+        verify(boardService).saveBoard(argThat(r -> "제목".equals(r.getBoardTitle()) && "내용".equals(r.getContent())), eq("me@test.com"));
+    }
+
+    @Test
+    void 제목이_비면_400() throws Exception {
+        mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"boardTitle\":\" \",\"content\":\"내용\"}").principal(me))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+        verify(boardService, never()).saveBoard(any(), any());
+    }
+
+    @Test
+    void 비로그인_작성은_401() throws Exception {
+        mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"boardTitle\":\"제목\",\"content\":\"내용\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.UNAUTHORIZED.getErrorCode()));
+    }
+
+    @Test
+    void 수정하면_수정된_게시글을_돌려준다() throws Exception {
+        given(boardService.findBoard(3L)).willReturn(boardBy("me@test.com"));
+
+        mockMvc.perform(put("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"boardTitle\":\"새 제목\",\"content\":\"새 내용\"}").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.boardId").value(3))
+                .andExpect(jsonPath("$.data.mine").value(true));
+        verify(boardService).updateBoard(eq(3L), argThat(r -> "새 제목".equals(r.getBoardTitle())), eq("me@test.com"));
+    }
+
+    @Test
+    void 경로의_게시글_ID와_비밀번호로_지운다() throws Exception {
+        given(boardService.deleteBoard(3L, "pw", "me@test.com")).willReturn(true);
+
+        mockMvc.perform(delete("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"pw\"}").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("게시글이 삭제되었습니다."));
+    }
+
+    @Test
+    void 비밀번호가_틀리면_400() throws Exception {
+        mockMvc.perform(delete("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"wrong\"}").principal(me))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.PASSWORD_MISMATCH.getErrorCode()));
+    }
+}
