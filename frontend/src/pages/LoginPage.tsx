@@ -30,6 +30,14 @@ export default function LoginPage() {
           로그인
         </button>
       </form>
+      <p className="flex justify-center gap-4 text-sm">
+        <Link to="/find-id" className="text-gray-600 hover:underline">
+          아이디 찾기
+        </Link>
+        <Link to="/password-reset" className="text-gray-600 hover:underline">
+          비밀번호 재설정
+        </Link>
+      </p>
       <p className="text-center text-sm text-gray-600">
         계정이 없으신가요?{' '}
         <Link to="/signup" className="text-blue-600 hover:underline">

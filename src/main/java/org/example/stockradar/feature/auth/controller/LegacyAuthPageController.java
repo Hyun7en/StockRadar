@@ -3,6 +3,10 @@ package org.example.stockradar.feature.auth.controller;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 옛 로그인·회원가입·로그아웃 주소를 React 화면으로 넘긴다.
@@ -36,5 +40,21 @@ public class LegacyAuthPageController {
     @GetMapping("/profile")
     public String profile() {
         return "redirect:" + frontendUrl + "/profile";
+    }
+
+    @GetMapping({"/auth/idInquiry", "/idInquiry"})
+    public String findId() {
+        return "redirect:" + frontendUrl + "/find-id";
+    }
+
+    @GetMapping({"/password/pwInquiry", "/auth/pwInquiry"})
+    public String passwordReset() {
+        return "redirect:" + frontendUrl + "/password-reset";
+    }
+
+    /** 이미 보낸 재설정 메일의 옛 링크 */
+    @GetMapping("/password/resetPwForm")
+    public String passwordResetLink(@RequestParam String token) {
+        return "redirect:" + frontendUrl + "/password-reset?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
     }
 }

@@ -17,5 +17,8 @@ class LegacyAuthPageControllerTest {
         mockMvc.perform(get("/auth/signUp")).andExpect(redirectedUrl("http://front.test/signup"));
         mockMvc.perform(get("/auth/logout")).andExpect(redirectedUrl("http://front.test/logout"));
         mockMvc.perform(get("/profile")).andExpect(redirectedUrl("http://front.test/profile"));
+        mockMvc.perform(get("/auth/idInquiry")).andExpect(redirectedUrl("http://front.test/find-id"));
+        mockMvc.perform(get("/password/pwInquiry")).andExpect(redirectedUrl("http://front.test/password-reset"));
+        mockMvc.perform(get("/password/resetPwForm").param("token", "a b")).andExpect(redirectedUrl("http://front.test/password-reset?token=a+b"));
     }
 }

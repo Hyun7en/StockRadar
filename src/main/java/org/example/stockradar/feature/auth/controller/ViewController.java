@@ -11,19 +11,4 @@ public class ViewController {
     public String main() {
         return "/main";
     }
-
-
-
-
-    // 아이디 찾기 폼
-    @GetMapping("auth/idInquiry")
-    public String idInquiryForm() {
-        return "auth/idInquiry"; // idInquiry.html
-    }
-
-    @GetMapping("auth/pwInquiry")
-    public String redirectPwInquiry() {
-        return "redirect:/password/pwInquiry";
-    }
-
 }

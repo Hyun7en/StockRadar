@@ -64,3 +64,12 @@ export const verifySmsCode = (phone: string, code: string) => post<null>('/api/v
 export type SignupForm = { memberId: string; memberPw: string; userName: string; memberPhone: string }
 
 export const signup = (form: SignupForm) => post<null>('/api/v1/members', form)
+
+/** 아이디 찾기: 먼저 같은 번호로 SMS 인증을 마쳐야 한다. 가린 아이디 목록 */
+export const findIds = (phone: string) => post<string[]>('/api/v1/auth/find-id', { phone })
+
+/** 가입 여부와 상관없이 성공한다 (가입 여부를 드러내지 않음) */
+export const sendPasswordResetMail = (email: string) => post<null>('/api/v1/auth/password-reset-mails', { email })
+
+export const resetPassword = (token: string, newPassword: string) =>
+  post<null>('/api/v1/auth/password-reset', { token, newPassword })
