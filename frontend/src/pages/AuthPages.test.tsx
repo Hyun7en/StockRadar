@@ -128,3 +128,18 @@ describe('회원가입', () => {
     expect(screen.getByLabelText('휴대폰 번호')).toBeEnabled()
   })
 })
+
+describe('소셜 로그인', () => {
+  it('제공자별 버튼은 백엔드 OAuth2 시작 주소로 간다', async () => {
+    renderApp('/login', base)
+    expect(await screen.findByRole('link', { name: '네이버로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/naver')
+    expect(screen.getByRole('link', { name: '구글로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/google')
+    expect(screen.getByRole('link', { name: '디스코드로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/discord')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('실패하고 돌아오면 안내한다', async () => {
+    renderApp('/login?error=oauth', base)
+    expect(await screen.findByRole('alert')).toHaveTextContent('소셜 로그인에 실패했습니다.')
+  })
+})

@@ -1,14 +1,23 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useLogin } from '../api/auth'
 import { buttonClass, Field, Notice } from '../components/form'
 
 /** 다른 화면이 넘겨 준 state: from(로그인 뒤 돌아갈 경로), message(가입 완료 안내 등) */
 type LoginState = { from?: string; message?: string } | null
 
+/** 소셜 로그인: 백엔드 OAuth2 시작 주소로 페이지를 옮긴다 (개발 서버·배포 모두 같은 사이트로 프록시, ADR 0010) */
+const socialLogins = [
+  { id: 'naver', label: '네이버로 로그인', className: 'bg-[#03C75A] text-white' },
+  { id: 'google', label: '구글로 로그인', className: 'border bg-white text-gray-800' },
+  { id: 'discord', label: '디스코드로 로그인', className: 'bg-[#5865F2] text-white' },
+]
+
 export default function LoginPage() {
   const navigate = useNavigate()
   const state = useLocation().state as LoginState
+  // 소셜 로그인이 실패하면 백엔드가 /login?error=oauth로 보낸다 (OAuth2LoginFailureHandler)
+  const [params] = useSearchParams()
   const login = useLogin()
   const [memberId, setMemberId] = useState('')
   const [memberPw, setMemberPw] = useState('')
@@ -22,6 +31,7 @@ export default function LoginPage() {
     <section className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-bold">로그인</h1>
       {state?.message && <Notice kind="success">{state.message}</Notice>}
+      {params.get('error') === 'oauth' && <Notice kind="error">소셜 로그인에 실패했습니다. 다시 시도해 주세요.</Notice>}
       <form onSubmit={onSubmit} className="space-y-4">
         <Field label="이메일" type="email" autoComplete="username" required value={memberId} onChange={(e) => setMemberId(e.target.value)} />
         <Field label="비밀번호" type="password" autoComplete="current-password" required value={memberPw} onChange={(e) => setMemberPw(e.target.value)} />
@@ -30,6 +40,14 @@ export default function LoginPage() {
           로그인
         </button>
       </form>
+      <div className="space-y-2">
+        {socialLogins.map(({ id, label, className }) => (
+          // 라우터 이동이 아니라 페이지 이동 (서버가 소셜 로그인 화면으로 리다이렉트)
+          <a key={id} href={`/oauth2/authorization/${id}`} className={`block rounded px-4 py-2 text-center font-medium hover:opacity-90 ${className}`}>
+            {label}
+          </a>
+        ))}
+      </div>
       <p className="flex justify-center gap-4 text-sm">
         <Link to="/find-id" className="text-gray-600 hover:underline">
           아이디 찾기

@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
 import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
 import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
@@ -24,6 +25,10 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
     private final RefreshTokenRedisService refreshTokenRedisService;
     private final AuthCookieManager authCookieManager;
 
+    /** 로그인이 끝나면 돌아갈 React 화면 주소 (app.frontend-url, ADR 0010) */
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
+
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request,
                                         HttpServletResponse response,
@@ -36,7 +41,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         // 2) 모든 소셜(Naver/Discord)에서 "memberId"를 넣어두었으므로
         String memberId = (String) attributes.get("memberId");
         if (memberId == null) {
-            response.sendRedirect("/login?error=NoMemberId");
+            response.sendRedirect(frontendUrl + OAuth2LoginFailureHandler.LOGIN_ERROR_PATH);
             return;
         }
 
@@ -53,7 +58,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         authCookieManager.addCookie(response, AuthCookieManager.SESSION_ID, sessionId,
                 Duration.ofMillis(jwtTokenProvider.getRefreshTokenValidity()));
 
-        // 6) 메인 페이지로 리다이렉트
-        response.sendRedirect("/");
+        // 6) React 홈으로
+        response.sendRedirect(frontendUrl + "/");
     }
 }
