@@ -1,7 +1,10 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { redirectTo } from '../api/redirect'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
+
+vi.mock('../api/redirect', () => ({ redirectTo: vi.fn() }))
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -16,7 +19,7 @@ const bodies = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   calls(fetchMock, key).map(([, init]) => JSON.parse(init!.body as string))
 
 describe('내 정보', () => {
-  const profile = { memberId: 'user1@test.com', userName: '홍길동', memberPhone: '01011112222' }
+  const profile = { memberId: 'user1@test.com', userName: '홍길동', memberPhone: '01011112222', linkedProviders: ['discord'] }
   const patch = (init?: RequestInit) => ok({ ...profile, ...JSON.parse(init!.body as string) })
 
   it('비로그인은 로그인 화면으로 간다', async () => {
@@ -69,6 +72,32 @@ describe('내 정보', () => {
     expect(screen.getByLabelText('휴대폰 번호')).toHaveValue('01033334444')
     expect(screen.getByLabelText('휴대폰 번호')).toBeEnabled()
     expect(screen.queryByRole('button', { name: '인증번호 받기' })).not.toBeInTheDocument()
+  })
+
+  it('연결한 소셜 계정을 보여 주고, 연결을 누르면 제공자 인증 화면으로 간다', async () => {
+    const fetchMock = renderApp('/profile', {
+      ...asMember,
+      'GET /api/v1/members/me': ok(profile),
+      'POST /api/v1/members/me/social-links/naver': ok({ authorizationUrl: '/oauth2/authorization/naver' }),
+    })
+
+    const list = within(await screen.findByRole('list'))
+    expect(list.getByText('연결됨')).toBeInTheDocument()
+    expect(list.queryByRole('button', { name: '디스코드 연결' })).not.toBeInTheDocument()
+    await userEvent.click(list.getByRole('button', { name: '네이버 연결' }))
+
+    await vi.waitFor(() => expect(redirectTo).toHaveBeenCalledWith('/oauth2/authorization/naver'))
+    expect(calls(fetchMock, 'POST /api/v1/members/me/social-links/naver')).toHaveLength(1)
+  })
+
+  it('연결하고 돌아오면 결과를 알린다', async () => {
+    renderApp('/profile?linked=discord', { ...asMember, 'GET /api/v1/members/me': ok(profile) })
+    expect(await screen.findByText('디스코드 계정을 연결했습니다.')).toBeInTheDocument()
+  })
+
+  it('다른 회원에 연결된 소셜 계정이면 알린다', async () => {
+    renderApp('/profile?link_error=already_linked', { ...asMember, 'GET /api/v1/members/me': ok(profile) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('이 소셜 계정은 이미 다른 회원에 연결되어 있습니다.')
   })
 })
 

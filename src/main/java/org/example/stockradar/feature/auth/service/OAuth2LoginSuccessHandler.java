@@ -59,6 +59,12 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
                 Duration.ofMillis(jwtTokenProvider.getRefreshTokenValidity()));
 
         // 6) React 홈으로
-        response.sendRedirect(frontendUrl + "/");
+        authCookieManager.deleteCookie(response, SocialLinkIntentStore.COOKIE);
+        // 내 정보에서 연결을 요청했으면 내 정보로, 아니면 홈으로
+        if (Boolean.TRUE.equals(attributes.get("linking"))) {
+            response.sendRedirect(frontendUrl + "/profile?linked=" + attributes.get("provider"));
+        } else {
+            response.sendRedirect(frontendUrl + "/");
+        }
     }
 }

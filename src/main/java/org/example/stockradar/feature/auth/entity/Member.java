@@ -37,7 +37,13 @@ public class Member {
     private String memberPhone; // 연락처(선택)
 
     @Column(name = "discord_user_id", unique = true, length = 32)
-    private String discordUserId; // Discord 로그인 시 저장. DM 알림용 (#35)
+    private String discordUserId; // 연결한 Discord 계정 ID. 소셜 로그인 식별 + DM 알림용 (#35, #80)
+
+    @Column(name = "google_id", unique = true)
+    private String googleId; // 연결한 Google 계정 ID(sub) (#80)
+
+    @Column(name = "naver_id", unique = true)
+    private String naverId; // 연결한 네이버 계정 ID (#80)
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false)
@@ -74,13 +80,28 @@ public class Member {
         this.lastModifiedAt = LocalDateTime.now();
     }
 
-    /** Discord 로그인으로 받은 사용자 ID를 연결한다. 바뀐 경우에만 true */
-    public boolean linkDiscordUserId(String discordUserId) {
-        if (discordUserId == null || discordUserId.equals(this.discordUserId)) {
-            return false;
+    /** 소셜 계정(제공자 고유 ID)을 연결한다. provider: naver, google, discord */
+    public void linkSocial(String provider, String providerId) {
+        switch (provider) {
+            case "discord" -> this.discordUserId = providerId;
+            case "google" -> this.googleId = providerId;
+            case "naver" -> this.naverId = providerId;
+            default -> throw new IllegalArgumentException("지원하지 않는 소셜 제공자: " + provider);
         }
-        this.discordUserId = discordUserId;
-        return true;
+    }
+
+    /** 연결한 소셜 제공자 목록 (내 정보 화면용) */
+    public List<String> linkedProviders() {
+        List<String> providers = new ArrayList<>();
+        if (naverId != null) providers.add("naver");
+        if (googleId != null) providers.add("google");
+        if (discordUserId != null) providers.add("discord");
+        return providers;
+    }
+
+    /** 비밀번호로 로그인할 수 있는 회원인지 (소셜 로그인으로만 만든 회원은 비밀번호가 비어 있다) */
+    public boolean hasPassword() {
+        return memberPw != null && !memberPw.isBlank();
     }
 
     // 편의상 추가한 생성자
