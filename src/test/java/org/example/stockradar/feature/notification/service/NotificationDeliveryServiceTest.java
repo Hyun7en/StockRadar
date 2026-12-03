@@ -35,7 +35,7 @@ class NotificationDeliveryServiceTest {
 
     private Member member() {
         Member member = new Member("user@test.com", "pw", "유저", "01012345678", Role.MEMBER);
-        member.linkDiscordUserId("123456789012345678");
+        member.linkSocial("discord", "123456789012345678");
         given(memberRepository.findByMemberId("user@test.com")).willReturn(member);
         return member;
     }
@@ -107,12 +107,12 @@ class NotificationDeliveryServiceTest {
     }
 
     @Test
-    void Discord_ID는_바뀐_경우에만_연결을_갱신한다() {
+    void 디스코드를_연결하면_DM_알림_대상_ID가_된다() {
         Member member = new Member("user@test.com", "pw", "유저", null, Role.MEMBER);
 
-        assertThat(member.linkDiscordUserId("111")).isTrue();
-        assertThat(member.linkDiscordUserId("111")).isFalse();
-        assertThat(member.linkDiscordUserId(null)).isFalse();
+        member.linkSocial("discord", "111");
+
         assertThat(member.getDiscordUserId()).isEqualTo("111");
+        assertThat(member.linkedProviders()).containsExactly("discord");
     }
 }

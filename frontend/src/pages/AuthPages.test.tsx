@@ -142,4 +142,9 @@ describe('소셜 로그인', () => {
     renderApp('/login?error=oauth', base)
     expect(await screen.findByRole('alert')).toHaveTextContent('소셜 로그인에 실패했습니다.')
   })
+
+  it('이메일이 기존 계정과 겹치면 로그인 후 연결하라고 안내한다', async () => {
+    renderApp('/login?error=email_exists', base)
+    expect(await screen.findByRole('alert')).toHaveTextContent('같은 이메일로 가입한 계정이 있습니다.')
+  })
 })

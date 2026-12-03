@@ -16,7 +16,7 @@ const socialLogins = [
 export default function LoginPage() {
   const navigate = useNavigate()
   const state = useLocation().state as LoginState
-  // 소셜 로그인이 실패하면 백엔드가 /login?error=oauth로 보낸다 (OAuth2LoginFailureHandler)
+  // 소셜 로그인이 실패하면 백엔드가 /login?error=oauth(또는 email_exists)로 보낸다 (OAuth2LoginFailureHandler)
   const [params] = useSearchParams()
   const login = useLogin()
   const [memberId, setMemberId] = useState('')
@@ -32,6 +32,12 @@ export default function LoginPage() {
       <h1 className="text-2xl font-bold">로그인</h1>
       {state?.message && <Notice kind="success">{state.message}</Notice>}
       {params.get('error') === 'oauth' && <Notice kind="error">소셜 로그인에 실패했습니다. 다시 시도해 주세요.</Notice>}
+      {params.get('error') === 'email_exists' && (
+        <Notice kind="error">
+          같은 이메일로 가입한 계정이 있습니다. 그 계정으로 로그인한 뒤 내 정보에서 소셜 계정을 연결해 주세요. 비밀번호를 모르면 비밀번호
+          재설정을 이용하세요.
+        </Notice>
+      )}
       <form onSubmit={onSubmit} className="space-y-4">
         <Field label="이메일" type="email" autoComplete="username" required value={memberId} onChange={(e) => setMemberId(e.target.value)} />
         <Field label="비밀번호" type="password" autoComplete="current-password" required value={memberPw} onChange={(e) => setMemberPw(e.target.value)} />

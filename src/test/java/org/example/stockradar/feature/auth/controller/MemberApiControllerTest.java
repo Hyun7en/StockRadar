@@ -2,7 +2,9 @@ package org.example.stockradar.feature.auth.controller;
 
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
+import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
 import org.example.stockradar.feature.auth.service.MemberService;
+import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
@@ -24,6 +26,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -32,11 +35,12 @@ class MemberApiControllerTest {
     private static final String BODY = "{\"memberId\":\"new@test.com\",\"memberPw\":\"pw1234\",\"userName\":\"새회원\",\"memberPhone\":\"01012345678\"}";
 
     private final MemberService memberService = mock(MemberService.class);
+    private final SocialLinkIntentStore linkIntents = mock(SocialLinkIntentStore.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new MemberApiController(memberService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new MemberApiController(memberService, linkIntents, new AuthCookieManager(false)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -71,17 +75,18 @@ class MemberApiControllerTest {
 
     @Test
     void 내_정보_조회() throws Exception {
-        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678"));
+        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678", List.of("discord")));
 
         mockMvc.perform(get("/api/v1/members/me").principal(me))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.userName").value("나"))
-                .andExpect(jsonPath("$.data.memberPhone").value("01012345678"));
+                .andExpect(jsonPath("$.data.memberPhone").value("01012345678"))
+                .andExpect(jsonPath("$.data.linkedProviders[0]").value("discord"));
     }
 
     @Test
     void 내_정보_수정은_수정된_정보를_돌려준다() throws Exception {
-        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null));
+        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of()));
 
         mockMvc.perform(patch("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userName\":\"새이름\",\"memberPhone\":\"\"}").principal(me))
@@ -104,5 +109,26 @@ class MemberApiControllerTest {
         mockMvc.perform(get("/api/v1/members/me"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.UNAUTHORIZED.getErrorCode()));
+    }
+
+    @Test
+    void 소셜_연결을_시작하면_연결_쿠키와_제공자_인증_주소를_준다() throws Exception {
+        given(linkIntents.create("me@test.com")).willReturn("link-token");
+
+        mockMvc.perform(post("/api/v1/members/me/social-links/discord").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authorizationUrl").value("/oauth2/authorization/discord"))
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.startsWith("OAUTH_LINK=link-token"),
+                        org.hamcrest.Matchers.containsString("HttpOnly"))));
+    }
+
+    @Test
+    void 모르는_제공자는_400_비로그인은_401() throws Exception {
+        mockMvc.perform(post("/api/v1/members/me/social-links/kakao").principal(me))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/v1/members/me/social-links/discord"))
+                .andExpect(status().isUnauthorized());
+        verify(linkIntents, never()).create(any());
     }
 }
