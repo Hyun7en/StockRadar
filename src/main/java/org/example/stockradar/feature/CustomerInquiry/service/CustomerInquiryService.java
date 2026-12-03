@@ -26,25 +26,16 @@ public class CustomerInquiryService {
         if (member == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
-        try {
-            CustomerInquiry inquiry = CustomerInquiry.builder()
-                    .inquiryTitle(requestDto.getTitle())
-                    .inquiryCategory(requestDto.getCategory())
-                    .inquiryContent(requestDto.getContent())
-                    .inquiryStatus(0)
-                    .member(member) // 회원 정보 설정
-                    .build();
-            Long inquiryId = repository.save(inquiry).getInquiryId();
-
-            return CustomerInquiryResponseDto.builder()
-                    .inquiryId(inquiryId)
-                    .redirectUrl("/customerInquiry/customerInquiry")
-                    .build();
-        }
-        //데이터 저장 실패
-        catch (Exception e) {
-            throw new BusinessException(ErrorCode.RESOURCE_SAVE_FAILED);
-        }
+        CustomerInquiry inquiry = CustomerInquiry.builder()
+                .inquiryTitle(requestDto.getTitle().strip())
+                .inquiryCategory(requestDto.getCategory())
+                .inquiryContent(requestDto.getContent())
+                .inquiryStatus(0)
+                .member(member) // 회원 정보 설정
+                .build();
+        return CustomerInquiryResponseDto.builder()
+                .inquiryId(repository.save(inquiry).getInquiryId())
+                .build();
 
 
     }

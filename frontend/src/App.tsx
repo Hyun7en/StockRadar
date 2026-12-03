@@ -1,15 +1,18 @@
 import { Route, Routes } from 'react-router'
 import Layout from './components/Layout'
 import RequireLogin from './components/RequireLogin'
+import { AdminInquiryDetailPage, AdminInquiryListPage } from './pages/AdminInquiryPages'
 import BoardDetailPage from './pages/BoardDetailPage'
 import { BoardEditPage, BoardWritePage } from './pages/BoardFormPage'
 import BoardListPage from './pages/BoardListPage'
 import HomePage from './pages/HomePage'
+import InquiryPage from './pages/InquiryPage'
 import LoginPage from './pages/LoginPage'
 import LogoutPage from './pages/LogoutPage'
 import NotFoundPage from './pages/NotFoundPage'
 import ProductCategoryPage from './pages/ProductCategoryPage'
 import ProductModelPage from './pages/ProductModelPage'
+import ProfilePage from './pages/ProfilePage'
 import SignupPage from './pages/SignupPage'
 import WishlistPage from './pages/WishlistPage'
 
@@ -29,6 +32,12 @@ export default function App() {
           <Route path="wishlist" element={<WishlistPage />} />
           <Route path="boards/new" element={<BoardWritePage />} />
           <Route path="boards/:boardId/edit" element={<BoardEditPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="inquiry" element={<InquiryPage />} />
+        </Route>
+        <Route element={<RequireLogin admin />}>
+          <Route path="admin/inquiries" element={<AdminInquiryListPage />} />
+          <Route path="admin/inquiries/:inquiryId" element={<AdminInquiryDetailPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

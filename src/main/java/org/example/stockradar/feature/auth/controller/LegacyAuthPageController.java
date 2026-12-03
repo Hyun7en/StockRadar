@@ -32,4 +32,9 @@ public class LegacyAuthPageController {
     public String logout() {
         return "redirect:" + frontendUrl + "/logout";
     }
+
+    @GetMapping("/profile")
+    public String profile() {
+        return "redirect:" + frontendUrl + "/profile";
+    }
 }

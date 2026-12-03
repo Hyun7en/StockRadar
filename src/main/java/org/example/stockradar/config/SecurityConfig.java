@@ -61,7 +61,9 @@ public class SecurityConfig {
                                 "/", "/error", "/main", "/login", "/signup", "/idInquiry",
                                 "/auth/**", "/password/**",
                                 "/css/**", "/js/**", "/images/**", "/assets/**", "/ajax/**",
-                                "/common/**", "/product/**", "/customerInquiry/**",
+                                "/common/**", "/product/**",
+                                // 옛 화면 주소: React로 리다이렉트만 한다. 로그인·권한 확인은 React 화면과 API가 한다 (#68에서 제거)
+                                "/profile", "/notification/wishlist", "/customerInquiry/**", "/customerInquiryprocessing/**",
                                 // API 문서 (local에서만 켜짐, prod에서는 경로 자체가 없음)
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
                                 // JSON API 중 공개: 로그인 여부 확인(비로그인은 GUEST), 토큰 갱신
@@ -76,7 +78,7 @@ public class SecurityConfig {
                                 "/api/v1/boards", "/api/v1/boards/*", "/api/v1/boards/*/comments"
                         ).permitAll()
                         // 관리자 전용
-                        .requestMatchers("/customerInquiryprocessing/**", "/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
 
