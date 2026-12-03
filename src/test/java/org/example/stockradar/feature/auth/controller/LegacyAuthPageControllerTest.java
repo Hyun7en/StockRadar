@@ -16,5 +16,6 @@ class LegacyAuthPageControllerTest {
         mockMvc.perform(get("/login")).andExpect(redirectedUrl("http://front.test/login"));
         mockMvc.perform(get("/auth/signUp")).andExpect(redirectedUrl("http://front.test/signup"));
         mockMvc.perform(get("/auth/logout")).andExpect(redirectedUrl("http://front.test/logout"));
+        mockMvc.perform(get("/profile")).andExpect(redirectedUrl("http://front.test/profile"));
     }
 }

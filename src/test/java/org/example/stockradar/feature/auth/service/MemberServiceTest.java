@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
+import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
@@ -10,6 +11,7 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -54,5 +56,52 @@ class MemberServiceTest {
         assertThatThrownBy(() -> service.signUp(dto))
                 .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.DUPLICATE_MEMBER);
         verifyNoInteractions(phone);
+    }
+
+    private Member existing() {
+        Member member = new Member("me@test.com", "hashed", "나", "01011112222", Role.MEMBER);
+        given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
+        return member;
+    }
+
+    @Test
+    void 번호가_같으면_인증_없이_이름만_바꾼다() {
+        Member member = existing();
+
+        service.updateProfile("me@test.com", new ProfileUpdateRequest(" 새이름 ", "01011112222"));
+
+        assertThat(member.getUserName()).isEqualTo("새이름");
+        verify(phone, never()).consumeVerified(any());
+    }
+
+    @Test
+    void 번호를_바꾸면_그_번호의_인증을_쓴다() {
+        Member member = existing();
+
+        service.updateProfile("me@test.com", new ProfileUpdateRequest("나", "01033334444"));
+
+        verify(phone).consumeVerified("01033334444");
+        assertThat(member.getMemberPhone()).isEqualTo("01033334444");
+    }
+
+    @Test
+    void 인증하지_않은_번호로는_못_바꾼다() {
+        Member member = existing();
+        willThrow(new BusinessException(ErrorCode.PHONE_NOT_VERIFIED)).given(phone).consumeVerified("01033334444");
+
+        assertThatThrownBy(() -> service.updateProfile("me@test.com", new ProfileUpdateRequest("다른이름", "01033334444")))
+                .extracting("errorCode").isEqualTo(ErrorCode.PHONE_NOT_VERIFIED);
+        assertThat(member.getMemberPhone()).isEqualTo("01011112222");
+        assertThat(member.getUserName()).isEqualTo("나");
+    }
+
+    @Test
+    void 번호를_비우면_인증_없이_지운다() {
+        Member member = existing();
+
+        service.updateProfile("me@test.com", new ProfileUpdateRequest("나", " "));
+
+        assertThat(member.getMemberPhone()).isNull();
+        verify(phone, never()).consumeVerified(any());
     }
 }

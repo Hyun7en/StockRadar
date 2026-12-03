@@ -1,10 +1,14 @@
 package org.example.stockradar.feature.auth.service;
 
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
+import org.example.stockradar.feature.auth.dto.ProfileResponse;
+import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.util.StringUtils;
+import org.springframework.transaction.annotation.Transactional;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.example.stockradar.feature.notification.entity.NotificationSetting;
 import org.example.stockradar.feature.notification.repository.NotificationSettingRepository;
@@ -24,6 +28,32 @@ public class MemberService {
     private final PasswordEncoder passwordEncoder;
     private final NotificationSettingRepository notificationSettingRepository;
     private final PhoneVerificationService phoneVerificationService;
+
+    @Transactional(readOnly = true)
+    public ProfileResponse getProfile(String memberId) {
+        return ProfileResponse.from(findMember(memberId));
+    }
+
+    /** 이름은 그대로 바꾸고, 휴대폰 번호는 바뀔 때만 SMS 인증을 확인한다 (알림 문자가 남의 번호로 가지 않게) */
+    @Transactional
+    public ProfileResponse updateProfile(String memberId, ProfileUpdateRequest request) {
+        Member member = findMember(memberId);
+        String phone = StringUtils.hasText(request.memberPhone()) ? request.memberPhone().strip() : null;
+        if (phone != null && !phone.equals(member.getMemberPhone())) {
+            phoneVerificationService.consumeVerified(phone);
+        }
+        member.setUserName(request.userName().strip());
+        member.setMemberPhone(phone);
+        return ProfileResponse.from(member);
+    }
+
+    private Member findMember(String memberId) {
+        Member member = memberRepository.findByMemberId(memberId);
+        if (member == null) {
+            throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
+        }
+        return member;
+    }
 
     // 회원가입
     public void signUp(MemberSignupDto signupDto) {

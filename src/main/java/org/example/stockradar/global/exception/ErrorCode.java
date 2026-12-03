@@ -34,13 +34,13 @@ public enum ErrorCode {
     // 409 Conflict
     DUPLICATE_MEMBER(409, "ERR-022", "중복 회원", "이미 존재하는 이메일입니다."),
     DUPLICATE_INTEREST_PRODUCT(409, "ERR-023", "중복 관심 상품", "이미 관심 상품으로 등록되어 있습니다."),
+    INQUIRY_ALREADY_ANSWERED(409, "ERR-029", "답변 완료 문의", "이미 답변한 문의입니다."),
 
     // 429 Too Many Requests
     TOO_MANY_REQUESTS(429, "ERR-028", "요청 과다", "요청이 너무 많습니다. 잠시 후 다시 시도해주세요."),
 
     // 500 Internal Server Error
     INTERNAL_SERVER_ERROR(500, "ERR-005", "서버 오류", "관리자에게 문의하세요."),
-    RESOURCE_SAVE_FAILED(500, "ERR-016", "데이터 저장 실패", "데이터베이스에 데이터를 저장하는 중 오류가 발생했습니다."),
 
     // 502 Bad Gateway
     NOTIFICATION_SEND_FAILED(502, "ERR-024", "알림 발송 실패", "메일·SMS·Discord로 알림을 보내지 못했습니다.");
