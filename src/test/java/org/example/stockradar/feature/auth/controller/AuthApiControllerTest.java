@@ -75,7 +75,7 @@ class AuthApiControllerTest {
 
     @Test
     void 로그인_성공하면_쿠키_두_개를_붙이고_회원_요약을_준다() throws Exception {
-        given(authService.login("me@test.com", "pw")).willReturn(new AuthService.LoginResult("me@test.com", "MEMBER", "access", "session"));
+        given(authService.login("me@test.com", "pw", "127.0.0.1")).willReturn(new AuthService.LoginResult("me@test.com", "MEMBER", "access", "session"));
 
         mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"memberId\":\"me@test.com\",\"memberPw\":\"pw\"}"))
@@ -88,7 +88,7 @@ class AuthApiControllerTest {
 
     @Test
     void 로그인_실패는_401_LOGIN_FAILED이고_쿠키가_없다() throws Exception {
-        given(authService.login("me@test.com", "bad")).willThrow(new BusinessException(ErrorCode.LOGIN_FAILED));
+        given(authService.login("me@test.com", "bad", "127.0.0.1")).willThrow(new BusinessException(ErrorCode.LOGIN_FAILED));
 
         mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"memberId\":\"me@test.com\",\"memberPw\":\"bad\"}"))

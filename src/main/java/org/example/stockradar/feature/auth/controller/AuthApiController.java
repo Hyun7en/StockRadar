@@ -51,8 +51,9 @@ public class AuthApiController {
 
     /** 성공하면 쿠키를 붙이고 /me와 같은 형태로 회원 요약을 돌려준다 */
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<ViewResponseDto>> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
-        AuthService.LoginResult result = authService.login(request.memberId(), request.memberPw());
+    public ResponseEntity<ApiResponse<ViewResponseDto>> login(@Valid @RequestBody LoginRequest request,
+                                                              HttpServletRequest httpRequest, HttpServletResponse response) {
+        AuthService.LoginResult result = authService.login(request.memberId(), request.memberPw(), httpRequest.getRemoteAddr());
         authCookieManager.addCookie(response, AuthCookieManager.ACCESS_TOKEN, result.accessToken(),
                 Duration.ofMillis(jwtTokenProvider.getAccessTokenValidity()));
         authCookieManager.addCookie(response, AuthCookieManager.SESSION_ID, result.sessionId(),
