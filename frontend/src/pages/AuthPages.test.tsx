@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
@@ -56,6 +56,16 @@ describe('로그아웃', () => {
 })
 
 describe('회원가입', () => {
+  const verifyRoutes: Routes = {
+    'POST /api/v1/auth/email-codes': ok(null),
+    'POST /api/v1/auth/email-codes/verify': ok(null),
+    'POST /api/v1/auth/sms-codes': ok(null),
+    'POST /api/v1/auth/sms-codes/verify': ok(null),
+  }
+
+  // 이메일·휴대폰 인증 칸은 같은 모양이라, 칸(입력 이름)으로 범위를 좁혀 누른다
+  const box = (label: string) => within(screen.getByLabelText(label).closest('div.rounded') as HTMLElement)
+
   async function fillForm(pwConfirm = 'pw123456') {
     await userEvent.type(await screen.findByLabelText('이메일'), 'new@test.com')
     await userEvent.type(screen.getByLabelText('비밀번호'), 'pw123456')
@@ -64,24 +74,30 @@ describe('회원가입', () => {
     await userEvent.type(screen.getByLabelText('휴대폰 번호'), '01012345678')
   }
 
-  it('인증번호 발송 → 확인 → 가입하면 로그인 화면에서 완료 안내', async () => {
-    const fetchMock = renderApp('/signup', {
-      ...base,
-      'POST /api/v1/auth/sms-codes': ok(null),
-      'POST /api/v1/auth/sms-codes/verify': ok(null),
-      'POST /api/v1/members': { status: 201, body: { success: true, data: null } },
-    })
+  async function verifyBy(label: string, done: string, code = '123456') {
+    await userEvent.click(box(label).getByRole('button', { name: '인증번호 받기' }))
+    await userEvent.type(await box(label).findByLabelText('인증번호'), code)
+    await userEvent.click(box(label).getByRole('button', { name: '확인' }))
+    if (done) expect(await screen.findByText(done)).toBeInTheDocument()
+  }
+
+  const verifyEmail = () => verifyBy('이메일', '이메일 인증이 완료되었습니다.')
+  const verifyPhone = () => verifyBy('휴대폰 번호', '휴대폰 인증이 완료되었습니다.')
+
+  it('메일 인증 → 휴대폰 인증 → 가입하면 로그인 화면에서 완료 안내', async () => {
+    const fetchMock = renderApp('/signup', { ...base, ...verifyRoutes, 'POST /api/v1/members': { status: 201, body: { success: true, data: null } } })
     await fillForm()
 
-    await userEvent.click(screen.getByRole('button', { name: '인증번호 받기' }))
-    await userEvent.type(await screen.findByLabelText('인증번호'), '123456')
-    await userEvent.click(screen.getByRole('button', { name: '확인' }))
-    expect(await screen.findByText('휴대폰 인증이 완료되었습니다.')).toBeInTheDocument()
+    await verifyEmail()
+    expect(screen.getByLabelText('이메일')).toBeDisabled() // 인증 뒤 이메일 변경 금지
+    await verifyPhone()
     expect(screen.getByLabelText('휴대폰 번호')).toBeDisabled() // 인증 뒤 번호 변경 금지
 
     await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
 
     expect(await screen.findByText('회원가입이 완료되었습니다. 로그인해 주세요.')).toBeInTheDocument()
+    expect(calls(fetchMock, 'POST /api/v1/auth/email-codes')).toEqual([{ email: 'new@test.com' }])
+    expect(calls(fetchMock, 'POST /api/v1/auth/email-codes/verify')).toEqual([{ email: 'new@test.com', code: '123456' }])
     expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes')).toEqual([{ phone: '01012345678' }])
     expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes/verify')).toEqual([{ phone: '01012345678', code: '123456' }])
     expect(calls(fetchMock, 'POST /api/v1/members')).toEqual([
@@ -89,18 +105,39 @@ describe('회원가입', () => {
     ])
   })
 
-  it('인증 전에는 가입 요청을 보내지 않고, 인증을 진행하면 그 안내는 사라진다', async () => {
-    const fetchMock = renderApp('/signup', { ...base, 'POST /api/v1/auth/sms-codes': ok(null) })
+  it('메일 인증 전에는 가입 요청을 보내지 않고, 인증을 진행하면 그 안내는 사라진다', async () => {
+    const fetchMock = renderApp('/signup', { ...base, ...verifyRoutes })
     await fillForm()
+
+    await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('이메일 인증을 먼저 완료해 주세요.')
+    expect(calls(fetchMock, 'POST /api/v1/members')).toHaveLength(0)
+
+    await userEvent.click(box('이메일').getByRole('button', { name: '인증번호 받기' }))
+    expect(await screen.findByText('인증번호를 메일로 보냈습니다. 10분 안에 입력해 주세요.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('휴대폰 인증 전에는 가입 요청을 보내지 않는다', async () => {
+    const fetchMock = renderApp('/signup', { ...base, ...verifyRoutes })
+    await fillForm()
+    await verifyEmail()
 
     await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('휴대폰 인증을 먼저 완료해 주세요.')
     expect(calls(fetchMock, 'POST /api/v1/members')).toHaveLength(0)
+  })
 
-    await userEvent.click(screen.getByRole('button', { name: '인증번호 받기' }))
-    await screen.findByLabelText('인증번호')
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  it('이미 가입한 이메일이면 인증번호를 받을 때 알려 준다', async () => {
+    renderApp('/signup', { ...base, 'POST /api/v1/auth/email-codes': fail(409, 'ERR-022', '이미 존재하는 이메일입니다.') })
+    await fillForm()
+
+    await userEvent.click(box('이메일').getByRole('button', { name: '인증번호 받기' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('이미 존재하는 이메일입니다.')
+    expect(screen.getByLabelText('이메일')).toBeEnabled()
   })
 
   it('비밀번호 확인이 다르면 막는다', async () => {
@@ -114,19 +151,12 @@ describe('회원가입', () => {
 
   it('비밀번호 규칙을 안내하고, 서버가 거절하면 그 메시지를 보여 준다', async () => {
     const rule = '비밀번호는 영문·숫자·특수문자 8~72자로, 영문과 숫자를 하나 이상 넣어 주세요. (공백·한글 불가)'
-    renderApp('/signup', {
-      ...base,
-      'POST /api/v1/auth/sms-codes': ok(null),
-      'POST /api/v1/auth/sms-codes/verify': ok(null),
-      'POST /api/v1/members': fail(400, 'ERR-001', rule),
-    })
+    renderApp('/signup', { ...base, ...verifyRoutes, 'POST /api/v1/members': fail(400, 'ERR-001', rule) })
     expect(await screen.findByText(/영문·숫자·특수문자 8~72자/)).toBeInTheDocument()
     expect(screen.getByLabelText('비밀번호')).toHaveAttribute('maxLength', '72')
     await fillForm()
-    await userEvent.click(screen.getByRole('button', { name: '인증번호 받기' }))
-    await userEvent.type(await screen.findByLabelText('인증번호'), '123456')
-    await userEvent.click(screen.getByRole('button', { name: '확인' }))
-    await screen.findByText('휴대폰 인증이 완료되었습니다.')
+    await verifyEmail()
+    await verifyPhone()
 
     await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(rule)
@@ -140,9 +170,7 @@ describe('회원가입', () => {
     })
     await fillForm()
 
-    await userEvent.click(screen.getByRole('button', { name: '인증번호 받기' }))
-    await userEvent.type(await screen.findByLabelText('인증번호'), '000000')
-    await userEvent.click(screen.getByRole('button', { name: '확인' }))
+    await verifyBy('휴대폰 번호', '', '000000')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('인증번호가 일치하지 않거나 만료되었습니다.')
     expect(screen.getByLabelText('휴대폰 번호')).toBeEnabled()

@@ -24,8 +24,9 @@ class MemberServiceTest {
     private final MemberRepository memberRepository = mock(MemberRepository.class);
     private final NotificationSettingRepository settings = mock(NotificationSettingRepository.class);
     private final PhoneVerificationService phone = mock(PhoneVerificationService.class);
+    private final EmailVerificationService email = mock(EmailVerificationService.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final MemberService service = new MemberService(memberRepository, encoder, settings, phone);
+    private final MemberService service = new MemberService(memberRepository, encoder, settings, phone, email);
 
     private final MemberSignupDto dto = new MemberSignupDto("new@test.com", "pw", "새회원", "01012345678");
 
@@ -35,6 +36,7 @@ class MemberServiceTest {
 
         service.signUp(dto);
 
+        verify(email).consumeVerified("new@test.com");
         verify(phone).consumeVerified("01012345678");
         verify(memberRepository).save(any(Member.class));
         verify(settings).saveAll(anyList());
@@ -50,12 +52,21 @@ class MemberServiceTest {
     }
 
     @Test
+    void 메일_인증을_안_한_이메일이면_저장하지_않는다() {
+        willThrow(new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED)).given(email).consumeVerified("new@test.com");
+
+        assertThatThrownBy(() -> service.signUp(dto))
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.EMAIL_NOT_VERIFIED);
+        verify(memberRepository, never()).save(any());
+    }
+
+    @Test
     void 이미_있는_아이디면_인증을_쓰지_않고_409() {
         given(memberRepository.findByMemberId("new@test.com")).willReturn(new Member("new@test.com", "h", "a", "010", Role.MEMBER));
 
         assertThatThrownBy(() -> service.signUp(dto))
                 .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.DUPLICATE_MEMBER);
-        verifyNoInteractions(phone);
+        verifyNoInteractions(phone, email);
     }
 
     private Member existing() {
