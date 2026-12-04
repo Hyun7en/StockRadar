@@ -61,6 +61,11 @@ export const sendSmsCode = (phone: string) => post<null>('/api/v1/auth/sms-codes
 
 export const verifySmsCode = (phone: string, code: string) => post<null>('/api/v1/auth/sms-codes/verify', { phone, code })
 
+/** 가입용 이메일 소유 확인 (#82) */
+export const sendEmailCode = (email: string) => post<null>('/api/v1/auth/email-codes', { email })
+
+export const verifyEmailCode = (email: string, code: string) => post<null>('/api/v1/auth/email-codes/verify', { email, code })
+
 export type SignupForm = { memberId: string; memberPw: string; userName: string; memberPhone: string }
 
 export const signup = (form: SignupForm) => post<null>('/api/v1/members', form)

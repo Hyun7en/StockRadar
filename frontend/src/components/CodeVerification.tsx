@@ -1,0 +1,107 @@
+import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
+import { sendEmailCode, sendSmsCode, verifyEmailCode, verifySmsCode } from '../api/auth'
+import { buttonClass, Field, Notice } from './form'
+
+const KINDS = {
+  phone: {
+    label: '휴대폰 번호',
+    input: { type: 'tel', placeholder: '01012345678' },
+    send: sendSmsCode,
+    verify: verifySmsCode,
+    sent: '인증번호를 보냈습니다. 3분 안에 입력해 주세요.',
+    done: '휴대폰 인증이 완료되었습니다.',
+  },
+  email: {
+    label: '이메일',
+    input: { type: 'email', autoComplete: 'username' },
+    send: sendEmailCode,
+    verify: verifyEmailCode,
+    sent: '인증번호를 메일로 보냈습니다. 10분 안에 입력해 주세요.',
+    done: '이메일 인증이 완료되었습니다.',
+  },
+}
+
+type Props = {
+  value: string
+  onChange: (value: string) => void
+  verified: boolean
+  onVerified: () => void
+  /** 인증번호 발송·확인에 성공할 때마다 (이전 안내 지우기 등) */
+  onProgress?: () => void
+  needed?: boolean
+  required?: boolean
+}
+
+/**
+ * 휴대폰 번호·이메일 + 인증번호 확인(입력 → 인증번호 발송 → 확인).
+ * 서버는 인증한 값과 저장할 값을 대조하므로, 인증 뒤에는 값을 바꿀 수 없게 막는다.
+ * needed=false면(번호를 그대로 두는 경우 등) 인증 버튼 없이 입력 칸만 보여 준다.
+ */
+export default function CodeVerification({
+  kind,
+  value,
+  onChange,
+  verified,
+  onVerified,
+  onProgress,
+  needed = true,
+  required = false,
+}: Props & { kind: keyof typeof KINDS }) {
+  const k = KINDS[kind]
+  const [code, setCode] = useState('')
+  const send = useMutation({ mutationFn: () => k.send(value), onSuccess: () => onProgress?.() })
+  const verify = useMutation({
+    mutationFn: () => k.verify(value, code),
+    onSuccess: () => {
+      onVerified()
+      onProgress?.()
+    },
+  })
+  const showCode = needed && send.isSuccess && !verified
+
+  return (
+    <div className="space-y-2 rounded border bg-white p-3">
+      <div className="flex items-end gap-2">
+        <div className="flex-1">
+          <Field
+            label={k.label}
+            {...k.input}
+            required={required}
+            disabled={verified}
+            value={value}
+            onChange={(e) => {
+              send.reset()
+              verify.reset()
+              onChange(e.target.value)
+            }}
+          />
+        </div>
+        {needed && (
+          <button type="button" disabled={verified || !value || send.isPending} onClick={() => send.mutate()} className={buttonClass}>
+            인증번호 받기
+          </button>
+        )}
+      </div>
+      {showCode && (
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <Field label="인증번호" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
+          </div>
+          <button type="button" disabled={!code || verify.isPending} onClick={() => verify.mutate()} className={buttonClass}>
+            확인
+          </button>
+        </div>
+      )}
+      {showCode && !verify.error && <Notice kind="success">{k.sent}</Notice>}
+      {verified && <Notice kind="success">{k.done}</Notice>}
+      {send.error && <Notice kind="error">{send.error.message}</Notice>}
+      {verify.error && !verified && <Notice kind="error">{verify.error.message}</Notice>}
+    </div>
+  )
+}
+
+/** 기존 화면(가입·아이디 찾기·내 정보)이 쓰는 휴대폰 인증 */
+export function PhoneVerification({ phone, onPhoneChange, ...rest }: Omit<Props, 'value' | 'onChange'> & { phone: string; onPhoneChange: (phone: string) => void }) {
+  return <CodeVerification kind="phone" value={phone} onChange={onPhoneChange} {...rest} />
+}

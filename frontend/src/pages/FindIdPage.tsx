@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { findIds } from '../api/auth'
 import { buttonClass, Notice } from '../components/form'
-import PhoneVerification from '../components/PhoneVerification'
+import { PhoneVerification } from '../components/CodeVerification'
 
 /** 아이디 찾기: 가입할 때 쓴 번호를 SMS로 인증하면 가린 아이디(이메일)를 보여 준다 */
 export default function FindIdPage() {

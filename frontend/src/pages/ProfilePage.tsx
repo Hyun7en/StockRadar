@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useProfile, useStartSocialLink, useUpdateProfile, type Profile } from '../api/members'
 import { buttonClass, Field, Notice } from '../components/form'
-import PhoneVerification from '../components/PhoneVerification'
+import { PhoneVerification } from '../components/CodeVerification'
 
 /** 내 정보: 이름과 휴대폰 번호를 바꾼다. 번호를 바꿀 때만 새 번호로 SMS 인증을 받는다 */
 export default function ProfilePage() {
