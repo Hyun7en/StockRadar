@@ -56,9 +56,9 @@ describe('로그아웃', () => {
 })
 
 describe('회원가입', () => {
-  async function fillForm(pwConfirm = 'pw1234') {
+  async function fillForm(pwConfirm = 'pw123456') {
     await userEvent.type(await screen.findByLabelText('이메일'), 'new@test.com')
-    await userEvent.type(screen.getByLabelText('비밀번호'), 'pw1234')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'pw123456')
     await userEvent.type(screen.getByLabelText('비밀번호 확인'), pwConfirm)
     await userEvent.type(screen.getByLabelText('이름'), '새회원')
     await userEvent.type(screen.getByLabelText('휴대폰 번호'), '01012345678')
@@ -85,7 +85,7 @@ describe('회원가입', () => {
     expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes')).toEqual([{ phone: '01012345678' }])
     expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes/verify')).toEqual([{ phone: '01012345678', code: '123456' }])
     expect(calls(fetchMock, 'POST /api/v1/members')).toEqual([
-      { memberId: 'new@test.com', memberPw: 'pw1234', userName: '새회원', memberPhone: '01012345678' },
+      { memberId: 'new@test.com', memberPw: 'pw123456', userName: '새회원', memberPhone: '01012345678' },
     ])
   })
 
@@ -110,6 +110,26 @@ describe('회원가입', () => {
     await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호가 서로 다릅니다.')
+  })
+
+  it('비밀번호 규칙을 안내하고, 서버가 거절하면 그 메시지를 보여 준다', async () => {
+    const rule = '비밀번호는 영문·숫자·특수문자 8~72자로, 영문과 숫자를 하나 이상 넣어 주세요. (공백·한글 불가)'
+    renderApp('/signup', {
+      ...base,
+      'POST /api/v1/auth/sms-codes': ok(null),
+      'POST /api/v1/auth/sms-codes/verify': ok(null),
+      'POST /api/v1/members': fail(400, 'ERR-001', rule),
+    })
+    expect(await screen.findByText(/영문·숫자·특수문자 8~72자/)).toBeInTheDocument()
+    expect(screen.getByLabelText('비밀번호')).toHaveAttribute('maxLength', '72')
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: '인증번호 받기' }))
+    await userEvent.type(await screen.findByLabelText('인증번호'), '123456')
+    await userEvent.click(screen.getByRole('button', { name: '확인' }))
+    await screen.findByText('휴대폰 인증이 완료되었습니다.')
+
+    await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(rule)
   })
 
   it('인증번호가 틀리면 서버 메시지를 보여 주고 인증되지 않는다', async () => {

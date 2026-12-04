@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { resetPassword, sendPasswordResetMail } from '../api/auth'
-import { buttonClass, Field, Notice } from '../components/form'
+import { buttonClass, Field, Notice, passwordHint } from '../components/form'
 
 /** 비밀번호 재설정: 링크(?token=)로 들어오면 새 비밀번호 입력, 아니면 재설정 메일 요청 */
 export default function PasswordResetPage() {
@@ -75,7 +75,8 @@ function NewPasswordForm({ token }: { token: string }) {
       }}
       className="space-y-4"
     >
-      <Field label="새 비밀번호" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+      <Field label="새 비밀번호" type="password" autoComplete="new-password" required maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
+      <p className="text-xs text-gray-500">{passwordHint}</p>
       <Field label="새 비밀번호 확인" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       {(formError || reset.error) && <Notice kind="error">{formError ?? reset.error?.message}</Notice>}
       <button type="submit" disabled={reset.isPending} className={`${buttonClass} w-full`}>

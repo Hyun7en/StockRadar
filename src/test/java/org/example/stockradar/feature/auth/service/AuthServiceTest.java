@@ -63,4 +63,21 @@ class AuthServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
         verifyNoInteractions(memberRepository);
     }
+
+    @Test
+    void 비밀번호가_72바이트를_넘으면_앞_72바이트가_같아도_로그인되지_않는다() {
+        // CVE-2025-22228: BCrypt가 72바이트 뒤를 무시해 다른 비밀번호로 로그인되던 문제 (#81)
+        // 6.4.4+ 업그레이드만으로는 matches가 막히지 않아 앱의 인코더로 확인한다
+        org.example.stockradar.global.security.StrictBCryptPasswordEncoder bcrypt =
+                new org.example.stockradar.global.security.StrictBCryptPasswordEncoder();
+        String base = "a".repeat(72);
+        Member stored = new Member("long@test.com", bcrypt.encode(base), "나", null, Role.MEMBER);
+        given(memberRepository.findByMemberId("long@test.com")).willReturn(stored);
+        AuthService real = new AuthService(memberRepository, bcrypt, jwt, sessions, rateLimiter);
+
+        assertThatThrownBy(() -> real.login("long@test.com", base + "different"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.LOGIN_FAILED);
+    }
 }

@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class MemberApiControllerTest {
 
-    private static final String BODY = "{\"memberId\":\"new@test.com\",\"memberPw\":\"pw1234\",\"userName\":\"새회원\",\"memberPhone\":\"01012345678\"}";
+    private static final String BODY = "{\"memberId\":\"new@test.com\",\"memberPw\":\"pw123456\",\"userName\":\"새회원\",\"memberPhone\":\"01012345678\"}";
 
     private final MemberService memberService = mock(MemberService.class);
     private final SocialLinkIntentStore linkIntents = mock(SocialLinkIntentStore.class);
@@ -50,7 +50,7 @@ class MemberApiControllerTest {
         mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true));
-        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw1234", "새회원", "01012345678"));
+        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678"));
     }
 
     @Test
@@ -59,6 +59,17 @@ class MemberApiControllerTest {
                         .content(BODY.replace("new@test.com", "not-email")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
+        verifyNoInteractions(memberService);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"short1a", "onlyletters", "12345678", "has space1", "한글비밀번호1a",
+            "a1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})
+    void 비밀번호_규칙에_맞지_않으면_400이고_가입하지_않는다(String pw) throws Exception {
+        mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("pw123456", pw)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("8~72자")));
         verifyNoInteractions(memberService);
     }
 
