@@ -22,3 +22,6 @@ export function Notice({ kind, children }: { kind: 'error' | 'success'; children
 }
 
 export const buttonClass = 'rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50'
+
+/** 새 비밀번호 규칙 안내 (서버 PasswordPolicy와 같은 내용, #81) */
+export const passwordHint = '영문·숫자·특수문자 8~72자, 영문과 숫자를 하나 이상 넣어 주세요. (공백·한글 불가)'

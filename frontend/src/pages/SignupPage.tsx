@@ -2,14 +2,15 @@ import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { signup } from '../api/auth'
-import { buttonClass, Field, Notice } from '../components/form'
-import PhoneVerification from '../components/PhoneVerification'
+import { buttonClass, Field, Notice, passwordHint } from '../components/form'
+import CodeVerification, { PhoneVerification } from '../components/CodeVerification'
 
-/** 회원가입: 휴대폰 인증을 마친 번호로만 가입된다 (PhoneVerification) */
+/** 회원가입: 메일 인증을 마친 이메일과 휴대폰 인증을 마친 번호로만 가입된다 (CodeVerification) */
 export default function SignupPage() {
   const navigate = useNavigate()
   const [form, setForm] = useState({ memberId: '', memberPw: '', memberPwConfirm: '', userName: '', memberPhone: '' })
   const [verified, setVerified] = useState(false)
+  const [emailVerified, setEmailVerified] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
   const submit = useMutation({
@@ -25,6 +26,10 @@ export default function SignupPage() {
       setFormError('비밀번호가 서로 다릅니다.')
       return
     }
+    if (!emailVerified) {
+      setFormError('이메일 인증을 먼저 완료해 주세요.')
+      return
+    }
     if (!verified) {
       setFormError('휴대폰 인증을 먼저 완료해 주세요.')
       return
@@ -37,8 +42,17 @@ export default function SignupPage() {
     <section className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-bold">회원가입</h1>
       <form onSubmit={onSubmit} className="space-y-4">
-        <Field label="이메일" type="email" autoComplete="username" required value={form.memberId} onChange={set('memberId')} />
-        <Field label="비밀번호" type="password" autoComplete="new-password" required value={form.memberPw} onChange={set('memberPw')} />
+        <CodeVerification
+          kind="email"
+          value={form.memberId}
+          onChange={(memberId) => setForm({ ...form, memberId })}
+          verified={emailVerified}
+          onVerified={() => setEmailVerified(true)}
+          onProgress={() => setFormError(null)}
+          required
+        />
+        <Field label="비밀번호" type="password" autoComplete="new-password" required maxLength={72} value={form.memberPw} onChange={set('memberPw')} />
+        <p className="text-xs text-gray-500">{passwordHint}</p>
         <Field label="비밀번호 확인" type="password" autoComplete="new-password" required value={form.memberPwConfirm} onChange={set('memberPwConfirm')} />
         <Field label="이름" required value={form.userName} onChange={set('userName')} />
 

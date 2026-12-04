@@ -2,7 +2,9 @@ package org.example.stockradar.feature.auth.service;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -11,13 +13,19 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/** 소셜 로그인 실패(사용자가 동의 취소, 제공자 오류 등) → React 로그인 화면에서 안내 */
+/**
+ * 소셜 로그인 실패(사용자가 동의 취소, 제공자 오류, 이메일이 기존 회원과 겹침 등) → React 화면에서 안내.
+ * 내 정보에서 연결을 요청한 경우는 내 정보 화면으로 돌려보낸다 (#80)
+ */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class OAuth2LoginFailureHandler implements AuthenticationFailureHandler {
 
     /** React LoginPage가 이 쿼리를 보고 실패 안내를 띄운다 */
     static final String LOGIN_ERROR_PATH = "/login?error=oauth";
+
+    private final AuthCookieManager authCookieManager;
 
     @Value("${app.frontend-url}")
     private String frontendUrl;
@@ -29,6 +37,14 @@ public class OAuth2LoginFailureHandler implements AuthenticationFailureHandler {
         String code = exception instanceof OAuth2AuthenticationException oauth
                 ? oauth.getError().getErrorCode() : exception.getClass().getSimpleName();
         log.warn("소셜 로그인 실패: {}", code);
-        response.sendRedirect(frontendUrl + LOGIN_ERROR_PATH);
+        if (SocialLinkIntentStore.hasIntent(request)) {
+            authCookieManager.deleteCookie(response, SocialLinkIntentStore.COOKIE);
+            String reason = SocialLoginService.ALREADY_LINKED.equals(code) ? code : "failed";
+            response.sendRedirect(frontendUrl + "/profile?link_error=" + reason);
+        } else if (SocialLoginService.EMAIL_EXISTS.equals(code)) {
+            response.sendRedirect(frontendUrl + "/login?error=" + SocialLoginService.EMAIL_EXISTS);
+        } else {
+            response.sendRedirect(frontendUrl + LOGIN_ERROR_PATH);
+        }
     }
 }

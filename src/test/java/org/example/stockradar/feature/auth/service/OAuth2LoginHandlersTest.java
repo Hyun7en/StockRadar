@@ -30,7 +30,7 @@ class OAuth2LoginHandlersTest {
     private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
     private final OAuth2LoginSuccessHandler success =
             new OAuth2LoginSuccessHandler(jwt, sessions, new AuthCookieManager(false));
-    private final OAuth2LoginFailureHandler failure = new OAuth2LoginFailureHandler();
+    private final OAuth2LoginFailureHandler failure = new OAuth2LoginFailureHandler(new AuthCookieManager(false));
 
     {
         ReflectionTestUtils.setField(success, "frontendUrl", "http://front.test");
@@ -80,5 +80,41 @@ class OAuth2LoginHandlersTest {
         MockHttpServletResponse other = new MockHttpServletResponse();
         failure.onAuthenticationFailure(new MockHttpServletRequest(), other, new BadCredentialsException("x"));
         assertThat(other.getRedirectedUrl()).isEqualTo("http://front.test/login?error=oauth");
+    }
+
+    @Test
+    void 내_정보에서_연결했으면_연결_쿠키를_지우고_내_정보로() throws Exception {
+        given(jwt.generateAccessToken("me@test.com")).willReturn("access");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        success.onAuthenticationSuccess(new MockHttpServletRequest(), response,
+                socialLogin(Map.of("id", "d-1", "memberId", "me@test.com", "provider", "discord", "linking", true)));
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://front.test/profile?linked=discord");
+        assertThat(response.getHeaders("Set-Cookie")).anyMatch(c -> c.startsWith("OAUTH_LINK=;") && c.contains("Max-Age=0"));
+    }
+
+    @Test
+    void 이메일이_기존_회원과_겹치면_로그인_화면에서_안내() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        failure.onAuthenticationFailure(new MockHttpServletRequest(), response,
+                new OAuth2AuthenticationException(new OAuth2Error(SocialLoginService.EMAIL_EXISTS)));
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://front.test/login?error=email_exists");
+    }
+
+    @Test
+    void 연결_중_실패하면_내_정보로_돌아가_이유를_알린다() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new jakarta.servlet.http.Cookie("OAUTH_LINK", "t"));
+
+        MockHttpServletResponse linked = new MockHttpServletResponse();
+        failure.onAuthenticationFailure(request, linked,
+                new OAuth2AuthenticationException(new OAuth2Error(SocialLoginService.ALREADY_LINKED)));
+        assertThat(linked.getRedirectedUrl()).isEqualTo("http://front.test/profile?link_error=already_linked");
+        assertThat(linked.getHeaders("Set-Cookie")).anyMatch(c -> c.startsWith("OAUTH_LINK=;"));
+
+        MockHttpServletResponse denied = new MockHttpServletResponse();
+        failure.onAuthenticationFailure(request, denied, new OAuth2AuthenticationException(new OAuth2Error("access_denied")));
+        assertThat(denied.getRedirectedUrl()).isEqualTo("http://front.test/profile?link_error=failed");
     }
 }

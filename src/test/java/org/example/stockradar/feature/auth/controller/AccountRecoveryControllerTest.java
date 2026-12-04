@@ -64,17 +64,25 @@ class AccountRecoveryControllerTest {
 
     @Test
     void 비밀번호_재설정() throws Exception {
-        postJson("/api/v1/auth/password-reset", "{\"token\":\"tok\",\"newPassword\":\"newpw\"}")
+        postJson("/api/v1/auth/password-reset", "{\"token\":\"tok\",\"newPassword\":\"newpw123\"}")
                 .andExpect(status().isOk());
-        verify(service).resetPassword("tok", "newpw");
+        verify(service).resetPassword("tok", "newpw123");
     }
 
     @Test
     void 만료된_링크는_400_ERR_030() throws Exception {
-        willThrow(new BusinessException(ErrorCode.INVALID_RESET_TOKEN)).given(service).resetPassword("old", "newpw");
+        willThrow(new BusinessException(ErrorCode.INVALID_RESET_TOKEN)).given(service).resetPassword("old", "newpw123");
 
-        postJson("/api/v1/auth/password-reset", "{\"token\":\"old\",\"newPassword\":\"newpw\"}")
+        postJson("/api/v1/auth/password-reset", "{\"token\":\"old\",\"newPassword\":\"newpw123\"}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("ERR-030"));
+    }
+
+    @Test
+    void 새_비밀번호가_규칙에_맞지_않으면_400() throws Exception {
+        postJson("/api/v1/auth/password-reset", "{\"token\":\"tok\",\"newPassword\":\"short\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("8~72자")));
+        verifyNoInteractions(service);
     }
 }

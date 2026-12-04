@@ -28,6 +28,7 @@ public class MemberService {
     private final PasswordEncoder passwordEncoder;
     private final NotificationSettingRepository notificationSettingRepository;
     private final PhoneVerificationService phoneVerificationService;
+    private final EmailVerificationService emailVerificationService;
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(String memberId) {
@@ -61,7 +62,8 @@ public class MemberService {
         if (memberRepository.findByMemberId(signupDto.memberId()) != null) {
             throw new BusinessException(ErrorCode.DUPLICATE_MEMBER);
         }
-        // 이 번호로 SMS 인증을 마쳤는지 (중복 검사 뒤에 써야 중복 오류로 인증이 날아가지 않는다)
+        // 이 이메일과 번호로 인증을 마쳤는지 (중복 검사 뒤에 써야 중복 오류로 인증이 날아가지 않는다)
+        emailVerificationService.consumeVerified(signupDto.memberId());
         phoneVerificationService.consumeVerified(signupDto.memberPhone());
 
         // 비밀번호 해싱

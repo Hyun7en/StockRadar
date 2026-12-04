@@ -2,11 +2,12 @@ package org.example.stockradar.feature.auth.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
-/** 회원가입 요청 (POST /api/v1/members). memberPhone은 먼저 SMS 인증을 마친 번호여야 한다 */
+/** 회원가입 요청 (POST /api/v1/members). memberId는 메일 인증, memberPhone은 SMS 인증을 먼저 마쳐야 한다 */
 public record MemberSignupDto(
         @NotBlank @Email String memberId,   // 이메일 = 아이디
-        @NotBlank String memberPw,          // 비밀번호(평문)
+        @NotBlank @Pattern(regexp = PasswordPolicy.PATTERN, message = PasswordPolicy.MESSAGE) String memberPw, // 비밀번호(평문)
         @NotBlank String userName,
         @NotBlank String memberPhone) {
 }

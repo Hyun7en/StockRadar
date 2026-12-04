@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.example.stockradar.feature.auth.dto.EmailCodeRequest;
+import org.example.stockradar.feature.auth.dto.EmailVerifyRequest;
 import org.example.stockradar.feature.auth.dto.LoginRequest;
 import org.example.stockradar.feature.auth.dto.SmsCodeRequest;
 import org.example.stockradar.feature.auth.dto.SmsVerifyRequest;
@@ -13,6 +15,7 @@ import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
 import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
 import org.example.stockradar.feature.auth.service.AuthService;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
+import org.example.stockradar.feature.auth.service.EmailVerificationService;
 import org.example.stockradar.feature.auth.service.PhoneVerificationService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -35,6 +38,7 @@ public class AuthApiController {
     private final AuthCookieManager authCookieManager;
     private final AuthService authService;
     private final PhoneVerificationService phoneVerificationService;
+    private final EmailVerificationService emailVerificationService;
 
     /** 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST로 돌려준다 (화면이 메뉴를 바꾸는 데 쓴다) */
     @GetMapping("/me")
@@ -51,8 +55,9 @@ public class AuthApiController {
 
     /** 성공하면 쿠키를 붙이고 /me와 같은 형태로 회원 요약을 돌려준다 */
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<ViewResponseDto>> login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
-        AuthService.LoginResult result = authService.login(request.memberId(), request.memberPw());
+    public ResponseEntity<ApiResponse<ViewResponseDto>> login(@Valid @RequestBody LoginRequest request,
+                                                              HttpServletRequest httpRequest, HttpServletResponse response) {
+        AuthService.LoginResult result = authService.login(request.memberId(), request.memberPw(), httpRequest.getRemoteAddr());
         authCookieManager.addCookie(response, AuthCookieManager.ACCESS_TOKEN, result.accessToken(),
                 Duration.ofMillis(jwtTokenProvider.getAccessTokenValidity()));
         authCookieManager.addCookie(response, AuthCookieManager.SESSION_ID, result.sessionId(),
@@ -103,5 +108,19 @@ public class AuthApiController {
     public ResponseEntity<ApiResponse<Void>> verifySmsCode(@Valid @RequestBody SmsVerifyRequest request) {
         phoneVerificationService.verify(request.phone(), request.code());
         return ResponseEntity.ok(ApiResponse.ok(null, "휴대폰 인증이 완료되었습니다."));
+    }
+
+    /** 회원가입용 이메일 인증번호 발송 (10분 유효, #82) */
+    @PostMapping("/email-codes")
+    public ResponseEntity<ApiResponse<Void>> sendEmailCode(@Valid @RequestBody EmailCodeRequest request, HttpServletRequest httpRequest) {
+        emailVerificationService.sendCode(request.email(), httpRequest.getRemoteAddr());
+        return ResponseEntity.ok(ApiResponse.ok(null, "인증번호를 메일로 보냈습니다. (10분 내 입력)"));
+    }
+
+    /** 맞으면 이 이메일로 10분 안에 가입할 수 있다 */
+    @PostMapping("/email-codes/verify")
+    public ResponseEntity<ApiResponse<Void>> verifyEmailCode(@Valid @RequestBody EmailVerifyRequest request) {
+        emailVerificationService.verify(request.email(), request.code());
+        return ResponseEntity.ok(ApiResponse.ok(null, "이메일 인증이 완료되었습니다."));
     }
 }

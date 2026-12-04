@@ -23,10 +23,50 @@ class AuthServiceTest {
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final JwtTokenProvider jwt = mock(JwtTokenProvider.class);
     private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
-    private final RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
+    private final FakeRateLimiter rateLimiter = new FakeRateLimiter();
     private final AuthService service = new AuthService(memberRepository, encoder, jwt, sessions, rateLimiter);
 
     private final Member member = new Member("me@test.com", "hash", "나", "01012345678", Role.MEMBER);
+
+    private static final String IP = "203.0.113.10";
+    private static final String ATTACKER = "198.51.100.66";
+
+    private static ErrorCode errorOf(Runnable login) {
+        try {
+            login.run();
+            return null;
+        } catch (BusinessException e) {
+            return e.getErrorCode();
+        }
+    }
+
+    /** 메모리에서 세는 RedisRateLimiter (만료는 보지 않는다) */
+    static class FakeRateLimiter extends RedisRateLimiter {
+        private final java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+
+        FakeRateLimiter() {
+            super(null);
+        }
+
+        @Override
+        public boolean tryAcquire(String key, int limit, java.time.Duration window) {
+            return counts.merge(key, 1, Integer::sum) <= limit;
+        }
+
+        @Override
+        public boolean isBlocked(String key, int limit) {
+            return count(key) >= limit;
+        }
+
+        @Override
+        public void reset(String key) {
+            counts.remove(key);
+        }
+
+        int count(String key) {
+            return counts.getOrDefault(key, 0);
+        }
+    }
 
     @Test
     void 비밀번호가_맞으면_세션을_저장하고_토큰을_준다() {
@@ -34,12 +74,11 @@ class AuthServiceTest {
         given(encoder.matches("pw", "hash")).willReturn(true);
         given(jwt.generateAccessToken("me@test.com")).willReturn("access");
 
-        AuthService.LoginResult result = service.login("me@test.com", "pw");
+        AuthService.LoginResult result = service.login("me@test.com", "pw", IP);
 
         assertThat(result.role()).isEqualTo("MEMBER");
         assertThat(result.accessToken()).isEqualTo("access");
         verify(sessions).saveSession(eq(result.sessionId()), eq("me@test.com"), anyLong());
-        verify(rateLimiter).reset("LOGIN_FAIL:me@test.com");
     }
 
     @Test
@@ -47,20 +86,92 @@ class AuthServiceTest {
         given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
         given(encoder.matches("bad", "hash")).willReturn(false);
 
-        assertThatThrownBy(() -> service.login("me@test.com", "bad"))
-                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.LOGIN_FAILED);
-        assertThatThrownBy(() -> service.login("nobody@test.com", "bad"))
-                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.LOGIN_FAILED);
-        verify(rateLimiter).tryAcquire(eq("LOGIN_FAIL:me@test.com"), anyInt(), any());
+        assertThat(errorOf(() -> service.login("me@test.com", "bad", IP))).isEqualTo(ErrorCode.LOGIN_FAILED);
+        assertThat(errorOf(() -> service.login("nobody@test.com", "bad", IP))).isEqualTo(ErrorCode.LOGIN_FAILED);
+        assertThat(rateLimiter.count("LOGIN_FAIL:me@test.com")).isEqualTo(1);
         verify(sessions, never()).saveSession(any(), any(), anyLong());
     }
 
-    @Test
-    void 실패가_쌓이면_비밀번호를_보지_않고_429() {
-        given(rateLimiter.isBlocked(eq("LOGIN_FAIL:me@test.com"), anyInt())).willReturn(true);
+    // --- 로그인 실패 제한 (#83) ---
 
-        assertThatThrownBy(() -> service.login("me@test.com", "pw"))
-                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
-        verifyNoInteractions(memberRepository);
+    @Test
+    void 다른_IP에서_실패가_쌓여도_내_IP에서는_로그인된다() {
+        given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
+        given(encoder.matches("bad", "hash")).willReturn(false);
+        given(encoder.matches("pw", "hash")).willReturn(true);
+
+        for (int i = 0; i < 10; i++) {
+            try { service.login("me@test.com", "bad", ATTACKER); } catch (BusinessException ignored) { }
+        }
+
+        assertThat(service.login("me@test.com", "pw", IP).memberId()).isEqualTo("me@test.com");
+    }
+
+    @Test
+    void 같은_IP에서_한_계정에_5번_틀리면_그_IP는_비밀번호를_보지_않고_429() {
+        given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
+        given(encoder.matches("bad", "hash")).willReturn(false);
+
+        for (int i = 0; i < 5; i++) {
+            assertThat(errorOf(() -> service.login("me@test.com", "bad", ATTACKER))).isEqualTo(ErrorCode.LOGIN_FAILED);
+        }
+        clearInvocations(encoder);
+
+        assertThat(errorOf(() -> service.login("me@test.com", "pw", ATTACKER))).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        verifyNoInteractions(encoder);
+    }
+
+    @Test
+    void 한_IP가_여러_계정에_20번_틀리면_그_IP는_다른_계정도_429() {
+        given(encoder.matches(any(), any())).willReturn(false);
+        for (int i = 0; i < 20; i++) {
+            String id = "user" + i + "@test.com";
+            assertThat(errorOf(() -> service.login(id, "bad", ATTACKER))).isEqualTo(ErrorCode.LOGIN_FAILED);
+        }
+
+        assertThat(errorOf(() -> service.login("me@test.com", "pw", ATTACKER))).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void 여러_IP에서_한_계정에_50번_틀리면_그_계정은_잠시_429() {
+        given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
+        given(encoder.matches("bad", "hash")).willReturn(false);
+        for (int i = 0; i < 50; i++) {
+            String ip = "10.0." + (i / 4) + "." + i;
+            assertThat(errorOf(() -> service.login("me@test.com", "bad", ip))).isEqualTo(ErrorCode.LOGIN_FAILED);
+        }
+
+        assertThat(errorOf(() -> service.login("me@test.com", "pw", IP))).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void 로그인에_성공하면_그_IP의_이_계정_실패_기록을_지운다() {
+        given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
+        given(encoder.matches("bad", "hash")).willReturn(false);
+        given(encoder.matches("pw", "hash")).willReturn(true);
+        for (int i = 0; i < 4; i++) {
+            try { service.login("me@test.com", "bad", IP); } catch (BusinessException ignored) { }
+        }
+
+        service.login("me@test.com", "pw", IP);
+
+        assertThat(rateLimiter.count("LOGIN_FAIL:me@test.com:" + IP)).isZero();
+    }
+
+    @Test
+    void 비밀번호가_72바이트를_넘으면_앞_72바이트가_같아도_로그인되지_않는다() {
+        // CVE-2025-22228: BCrypt가 72바이트 뒤를 무시해 다른 비밀번호로 로그인되던 문제 (#81)
+        // 6.4.4+ 업그레이드만으로는 matches가 막히지 않아 앱의 인코더로 확인한다
+        org.example.stockradar.global.security.StrictBCryptPasswordEncoder bcrypt =
+                new org.example.stockradar.global.security.StrictBCryptPasswordEncoder();
+        String base = "a".repeat(72);
+        Member stored = new Member("long@test.com", bcrypt.encode(base), "나", null, Role.MEMBER);
+        given(memberRepository.findByMemberId("long@test.com")).willReturn(stored);
+        AuthService real = new AuthService(memberRepository, bcrypt, jwt, sessions, rateLimiter);
+
+        assertThatThrownBy(() -> real.login("long@test.com", base + "different", IP))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.LOGIN_FAILED);
     }
 }
