@@ -1,5 +1,10 @@
 package org.example.stockradar.feature.auth.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import org.example.stockradar.config.OpenApiConfig;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Set;
 
 /** 회원 API (ADR 0008) */
+@Tag(name = "회원", description = "회원가입, 내 정보, 소셜 계정 연결")
 @RestController
 @RequestMapping("/api/v1/members")
 @RequiredArgsConstructor
@@ -31,18 +37,24 @@ public class MemberApiController {
     private final SocialLinkIntentStore linkIntentStore;
     private final AuthCookieManager authCookieManager;
 
-    /** 회원가입. 먼저 /api/v1/auth/sms-codes/verify로 같은 번호를 인증해야 한다 */
+    /** 회원가입. 먼저 /api/v1/auth/email-codes/verify와 /api/v1/auth/sms-codes/verify로 같은 이메일·번호를 인증해야 한다 */
+    @Operation(summary = "회원가입 (메일·SMS 인증을 먼저 마쳐야 함)")
+    @ResponseStatus(HttpStatus.CREATED) // 문서에 201로 보이게 (실제 상태는 ResponseEntity가 정함)
     @PostMapping
     public ResponseEntity<ApiResponse<Void>> signup(@Valid @RequestBody MemberSignupDto request) {
         memberService.signUp(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(null, "회원가입이 완료되었습니다."));
     }
 
+    @Operation(summary = "내 정보 조회")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<ProfileResponse>> me(Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.ok(memberService.getProfile(requireLogin(authentication))));
     }
 
+    @Operation(summary = "내 정보 수정 (휴대폰 번호를 바꾸면 SMS 인증 필요)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @PatchMapping("/me")
     public ResponseEntity<ApiResponse<ProfileResponse>> updateMe(@Valid @RequestBody ProfileUpdateRequest request,
                                                                  Authentication authentication) {
@@ -54,6 +66,8 @@ public class MemberApiController {
      * 소셜 계정 연결 시작 (#80). 연결 요청 쿠키를 주고 제공자 인증 주소를 돌려준다.
      * 화면은 그 주소로 이동하고, 인증이 끝나면 /profile?linked={provider}로 돌아온다
      */
+    @Operation(summary = "소셜 계정 연결 시작 (연결 쿠키와 제공자 인증 주소)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @PostMapping("/me/social-links/{provider}")
     public ResponseEntity<ApiResponse<SocialLinkResponse>> startSocialLink(@PathVariable String provider,
                                                                           Authentication authentication,

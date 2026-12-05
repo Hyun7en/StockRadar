@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-StockRadar: PC 부품 판매처별 재고·가격 모음 + 재고 변화 알림 서비스. Spring Boot 3.4(Java 17), MySQL·Redis·Kafka, Python 크롤러(`crawlingServer/`). 화면은 React(`frontend/`), 백엔드는 JSON API만 제공한다 (ADR 0010). Thymeleaf는 알림 메일 템플릿(`templates/email-template/`)에만 남아 있다.
+StockRadar: PC 부품 판매처별 재고·가격 모음 + 재고 변화 알림 서비스. Spring Boot 4.2(Java 17), MySQL·Redis·Kafka, Python 크롤러(`crawlingServer/`). 화면은 React(`frontend/`), 백엔드는 JSON API만 제공한다 (ADR 0010). Thymeleaf는 알림 메일 템플릿(`templates/email-template/`)에만 남아 있다.
 리팩토링 로드맵은 이슈 #1. 지금 진행 단계를 먼저 확인하고 그 범위 안에서 작업한다.
 
 ## 명령

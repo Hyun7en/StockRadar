@@ -38,5 +38,5 @@
 - 배포할 때 프론트 호스팅이 프록시를 지원해야 한다 (Vercel rewrites 등). 다른 도메인에 따로 띄우는 순간 위 대안 1의 작업이 필요해진다.
 - OAuth2 로그인 후 이동 주소(성공·실패)와 비밀번호 재설정 메일 링크는 프론트 주소(`app.frontend-url`)로 보낸다 (#66, #67).
 - CI는 백엔드 빌드에 더해 프론트 lint·테스트·빌드를 돈다.
-- 배포 전 확인: 프록시를 거치면 백엔드가 보는 `request.getRemoteAddr()`가 프록시 주소가 된다. IP 기준 rate limit(SMS 발송·아이디 찾기·비밀번호 재설정)이 모든 사용자를 한 IP로 세지 않도록, 믿을 프록시의 `X-Forwarded-For`를 쓰게 설정해야 한다.
+- 배포 전 확인: 프록시를 거치면 백엔드가 보는 `request.getRemoteAddr()`가 프록시 주소가 된다. IP 기준 rate limit(SMS 발송·아이디 찾기·비밀번호 재설정)이 모든 사용자를 한 IP로 세지 않도록, 믿을 프록시의 `X-Forwarded-For`를 쓰게 설정해야 한다. → #91에서 Vercel의 `x-real-ip`를 Caddy가 `X-Forwarded-For`로 넘기게 했다 ([docs/deploy.md](../deploy.md)).
 - 배포 전 확인: 소셜 로그인 콜백(`/login/oauth2/code/*`)도 프론트 도메인으로 받아 프록시해야 로그인 쿠키가 프론트 도메인에 붙는다. prod의 `DOMAIN`(redirect-uri)을 프론트 도메인으로 두고, 각 OAuth 콘솔의 redirect URI도 같게 맞춘다. 로컬은 Vite 프록시가 Host를 백엔드로 바꿔 콜백이 `localhost:8099`로 오지만, 쿠키는 포트를 가리지 않아 5173에서도 그대로 쓰인다.

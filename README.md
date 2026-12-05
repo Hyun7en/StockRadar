@@ -10,7 +10,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 ```
 [브라우저] ── React (frontend/)
      │           /api, /oauth2 요청은 같은 주소로 보내고 프록시가 백엔드로 넘김 (ADR 0010)
-     └──────── Spring Boot 3.4 (REST API, 인증)
+     └──────── Spring Boot 4.2 (REST API, 인증)
                  ├── MySQL 8      상품·판매처·회원·게시판 (스키마는 Flyway)
                  ├── Redis        상품 캐시, 세션, 인증번호, rate limit
                  ├── Kafka        크롤링 결과 (crawl-results), 알림 (notification-email / -sms / -discord)
@@ -23,7 +23,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 
 | 영역 | 기술 |
 |---|---|
-| 백엔드 | Java 17, Spring Boot 3.4, Spring Security, JPA(Hibernate 6), Flyway |
+| 백엔드 | Java 17, Spring Boot 4.2, Spring Security 7, JPA(Hibernate 7), Flyway, Jackson 3 |
 | 인프라 | MySQL 8, Redis 7, Kafka 3.8 |
 | 화면 | React, TypeScript, Vite, React Router, TanStack Query, Tailwind |
 | 크롤러 | Python 3, aiohttp, aiomysql |
@@ -126,3 +126,4 @@ pip install -r requirements-dev.txt && python -m pytest tests   # 파서 테스�
 
 - [CLAUDE.md](CLAUDE.md): 이 저장소에서 작업할 때 지키는 규칙 (Claude Code용이지만 사람에게도 유효)
 - [docs/adr](docs/adr): 주요 설계 결정 기록
+- [docs/deploy.md](docs/deploy.md): 운영 배포 (Vercel + VM 한 대의 docker compose)

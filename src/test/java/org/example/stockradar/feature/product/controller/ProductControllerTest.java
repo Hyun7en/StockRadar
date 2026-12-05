@@ -61,6 +61,13 @@ class ProductControllerTest {
     }
 
     @Test
+    void model_파라미터가_없으면_500이_아니라_400() throws Exception {
+        mockMvc.perform(get("/api/v1/products"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
+    }
+
+    @Test
     void 모델_목록은_추적_모델을_slug와_이름으로_준다() throws Exception {
         mockMvc.perform(get("/api/v1/product-models"))
                 .andExpect(status().isOk())
