@@ -1,0 +1,11 @@
+.git
+.gradle
+build
+logs
+*.log
+.env
+.idea
+.vscode
+frontend
+crawlingServer
+docs

@@ -2,6 +2,9 @@ package org.example.stockradar.feature.notification.service;
 
 import lombok.RequiredArgsConstructor;
 import net.dv8tion.jda.api.JDA;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
@@ -12,7 +15,8 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class DiscordService {
 
-    private final JDA jda;
+    /** 봇 토큰이 없으면 JDA 빈이 없다 (JdaConfig). 그때는 디스코드 발송만 실패하고 앱은 뜬다 */
+    private final ObjectProvider<JDA> jda;
 
     /**
      * 알림 유형에 따라 Discord 메시지를 생성하고 전송합니다.
@@ -46,7 +50,11 @@ public class DiscordService {
      * 발송 결과를 알아야 재시도·이력 기록을 할 수 있으므로 완료될 때까지 기다린다(complete). 실패하면 JDA 예외가 그대로 나간다.
      */
     public void sendDirectMessage(String userId, String messageContent) {
-        jda.retrieveUserById(userId).complete()
+        JDA bot = jda.getIfAvailable();
+        if (bot == null) {
+            throw new BusinessException(ErrorCode.NOTIFICATION_SEND_FAILED, "디스코드 봇이 설정되지 않았습니다.");
+        }
+        bot.retrieveUserById(userId).complete()
                 .openPrivateChannel().complete()
                 .sendMessage(messageContent).complete();
     }
