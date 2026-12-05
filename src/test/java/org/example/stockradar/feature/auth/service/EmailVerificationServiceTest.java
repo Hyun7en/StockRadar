@@ -12,6 +12,8 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.mail.MailSendException;
 
+import java.time.Duration;
+
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
@@ -92,7 +94,7 @@ class EmailVerificationServiceTest {
 
         assertThatThrownBy(() -> service.verify(EMAIL, "000000"))
                 .extracting(EmailVerificationServiceTest::code).isEqualTo(ErrorCode.VERIFY_CODE_MISMATCH);
-        verify(values, never()).set(eq("EMAIL_VERIFIED:" + EMAIL), anyString(), any());
+        verify(values, never()).set(eq("EMAIL_VERIFIED:" + EMAIL), anyString(), any(Duration.class));
     }
 
     @Test

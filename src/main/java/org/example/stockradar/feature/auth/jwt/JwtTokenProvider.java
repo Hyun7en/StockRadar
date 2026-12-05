@@ -6,7 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
-import java.security.Key;
+import javax.crypto.SecretKey;
 import java.util.Date;
 
 @Component
@@ -15,7 +15,7 @@ public class JwtTokenProvider {
     private final long ACCESS_TOKEN_VALIDITY = 1000L * 60 * 30;       // 30분
     private final long REFRESH_TOKEN_VALIDITY = 1000L * 60 * 60 * 24; // 1일
 
-    private final Key key;
+    private final SecretKey key;
 
     // 서명 키는 환경변수 JWT_SECRET 으로만 주입 (HS256 → 32바이트 이상)
     public JwtTokenProvider(@Value("${jwt.secret}") String secret) {
@@ -27,16 +27,16 @@ public class JwtTokenProvider {
 
     public String generateAccessToken(String memberId) {
         return Jwts.builder()
-                .setSubject(memberId)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + ACCESS_TOKEN_VALIDITY))
-                .signWith(key, SignatureAlgorithm.HS256)
+                .subject(memberId)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + ACCESS_TOKEN_VALIDITY))
+                .signWith(key, Jwts.SIG.HS256) // 키 길이와 무관하게 기존과 같은 HS256
                 .compact();
     }
 
     public boolean validateToken(String token) {
         try {
-            Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token);
+            Jwts.parser().verifyWith(key).build().parseSignedClaims(token);
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
@@ -44,11 +44,11 @@ public class JwtTokenProvider {
     }
 
     public String getMemberIdFromToken(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(key)
+        return Jwts.parser()
+                .verifyWith(key)
                 .build()
-                .parseClaimsJws(token)
-                .getBody()
+                .parseSignedClaims(token)
+                .getPayload()
                 .getSubject();
     }
 

@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
+import java.time.Duration;
+
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.*;
@@ -75,7 +77,7 @@ class PhoneVerificationServiceTest {
 
         assertThatThrownBy(() -> service.verify(PHONE, "000000"))
                 .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.VERIFY_CODE_MISMATCH);
-        verify(values, never()).set(eq("PHONE_VERIFIED:" + PHONE), anyString(), any());
+        verify(values, never()).set(eq("PHONE_VERIFIED:" + PHONE), anyString(), any(Duration.class));
     }
 
     @Test

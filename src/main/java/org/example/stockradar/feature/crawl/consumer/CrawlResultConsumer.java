@@ -1,13 +1,13 @@
 package org.example.stockradar.feature.crawl.consumer;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
 import org.example.stockradar.feature.crawl.service.CrawlIngestService;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 크롤러 수집 결과(crawl-results)를 받아 저장한다.
@@ -30,7 +30,7 @@ public class CrawlResultConsumer {
         CrawlResultMessage message;
         try {
             message = objectMapper.readValue(payload, CrawlResultMessage.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("crawl-results 메시지 형식 오류, 건너뜀: {}", e.getOriginalMessage());
             return;
         }
