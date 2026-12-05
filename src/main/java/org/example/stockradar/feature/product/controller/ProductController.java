@@ -1,5 +1,7 @@
 package org.example.stockradar.feature.product.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.product.TrackedModel;
 import org.example.stockradar.feature.product.dto.ProductModelDto;
@@ -17,6 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /** 상품 API. 화면은 React(frontend/)에 있다 (ADR 0010) */
+@Tag(name = "상품", description = "추적 모델과 판매처별 재고·가격 (공개)")
 @RestController
 @RequiredArgsConstructor
 public class ProductController {
@@ -24,12 +27,14 @@ public class ProductController {
     private final ProductQueryService productQueryService;
 
     /** 추적 중인 모델 목록 (ADR 0006) */
+    @Operation(summary = "추적 중인 모델 목록")
     @GetMapping("/api/v1/product-models")
     public ResponseEntity<ApiResponse<List<ProductModelDto>>> productModels() {
         return ResponseEntity.ok(ApiResponse.ok(Arrays.stream(TrackedModel.values()).map(ProductModelDto::from).toList()));
     }
 
     /** 판매 중인 상품이 없으면 빈 목록을 돌려준다 (화면에서 '판매 중인 상품 없음' 표시) */
+    @Operation(summary = "모델별 판매처 재고·가격")
     @GetMapping("/api/v1/products")
     public ResponseEntity<ApiResponse<List<ProductResponseDto>>> gpuProducts(@RequestParam("model") String slug) {
         TrackedModel model = TrackedModel.fromSlug(slug)

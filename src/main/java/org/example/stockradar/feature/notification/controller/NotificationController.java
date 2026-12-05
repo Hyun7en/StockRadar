@@ -1,5 +1,10 @@
 package org.example.stockradar.feature.notification.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import org.example.stockradar.config.OpenApiConfig;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.entity.Member;
@@ -27,6 +32,8 @@ import org.springframework.web.bind.annotation.*;
  */
 
 @Slf4j
+@Tag(name = "관심상품·알림", description = "관심상품 등록·조회·삭제와 채널별 알림 설정 (로그인 필요)")
+@SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
 @RestController
 @RequestMapping("/api/v1/members/me")
 @RequiredArgsConstructor
@@ -42,6 +49,8 @@ public class NotificationController {
      * 예시: 사용자가 관심 상품을 등록하면 해당 정보를 저장하고,
      * 등록 완료 후 알림 이벤트를 생성하여 선택된 채널로 알림을 발송합니다.
      */
+    @Operation(summary = "관심상품 등록 (등록 알림 메일 발송)")
+    @ResponseStatus(HttpStatus.CREATED) // 문서에 201로 보이게 (실제 상태는 ResponseEntity가 정함)
     @PostMapping("/interests")
     public ResponseEntity<ApiResponse<Void>> registerInterestProduct(@RequestBody InterestProductRequestDto request, Authentication authentication) {
         String memberId = requireLogin(authentication);
@@ -59,6 +68,7 @@ public class NotificationController {
      * 관심 상품 조회
      * 예시: 특정 회원의 관심 상품 목록을 조회합니다.
      */
+    @Operation(summary = "내 관심상품 목록")
     @GetMapping("/interests")
     public ResponseEntity<ApiResponse<Page<InterestProductResponseDto>>> getInterestProducts(Authentication authentication, @RequestParam(defaultValue = "0") int page) {
         String memberId = requireLogin(authentication);
@@ -70,6 +80,7 @@ public class NotificationController {
      * 관심 상품 삭제
      * 발송 이력(notification_log)은 판매처 상품 기준이라 함께 지우지 않습니다.
      */
+    @Operation(summary = "관심상품 삭제")
     @DeleteMapping("/interests/{productStoreId}")
     public ResponseEntity<ApiResponse<Void>> deleteInterestProduct(@PathVariable Long productStoreId, Authentication authentication) {
         String memberId = requireLogin(authentication);
@@ -81,6 +92,7 @@ public class NotificationController {
      * 사용자 알림 채널 설정
      * 예시: 사용자가 재고 변경을 수신 받을 알림 채널을 설정합니다.
      */
+    @Operation(summary = "알림 채널 설정 저장")
     @PutMapping("/notification-settings")
     public ResponseEntity<ApiResponse<Void>> updateSettings(@RequestBody NotificationSettingsDto settingsDto, Authentication authentication) {
         log.info("settingDTo{}", settingsDto);
@@ -93,6 +105,7 @@ public class NotificationController {
      * 사용자 알림 채널 불러오기
      * 예시: 사용자가 설정한 알림 채널을 화면에 고정시키기 위해 사용합니다.
      */
+    @Operation(summary = "알림 채널 설정 조회")
     @GetMapping("/notification-settings")
     public ResponseEntity<ApiResponse<NotificationSettingsDto>> readSettings(Authentication authentication) {
         String memberId = requireLogin(authentication);
