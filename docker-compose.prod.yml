@@ -1,0 +1,98 @@
+# 운영 배포 (#91): VM 한 대에 백엔드 전체를 띄운다. 프론트는 Vercel (ADR 0010, docs/deploy.md).
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# 같은 폴더의 .env를 읽는다 (.env.example 참고). 외부로 열리는 포트는 Caddy의 80·443뿐이다.
+# 브라우저 → Vercel(DOMAIN) → Caddy(BACKEND_DOMAIN, HTTPS) → app:8099
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:mysql://mysql:3306/stockradar?characterEncoding=UTF-8&serverTimezone=Asia/Seoul
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      KAFKA_BROKER: kafka:9092
+      # 화면 주소 = Vercel 도메인. 소셜 로그인 후 이동, 비밀번호 재설정 링크에 쓴다
+      FRONTEND_URL: https://${DOMAIN}
+    mem_limit: 1g
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      kafka:
+        condition: service_started
+
+  crawler:
+    build: ./crawlingServer
+    restart: unless-stopped
+    environment:
+      CRAWLER_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      CRAWL_INTERVAL_SECONDS: ${CRAWL_INTERVAL_SECONDS:-600}
+    mem_limit: 256m
+    depends_on:
+      - kafka
+      - app
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: stockradar
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    mem_limit: 128m
+
+  # KRaft 단일 노드. 크롤링 결과·알림 메시지만 오가므로 데이터 볼륨은 두지 않는다
+  kafka:
+    image: apache/kafka:3.8.0
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xmx256m -Xms256m
+    mem_limit: 640m
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      BACKEND_DOMAIN: ${BACKEND_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - app
+
+volumes:
+  mysql-data:
+  caddy-data:

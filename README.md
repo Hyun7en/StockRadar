@@ -126,3 +126,4 @@ pip install -r requirements-dev.txt && python -m pytest tests   # 파서 테스�
 
 - [CLAUDE.md](CLAUDE.md): 이 저장소에서 작업할 때 지키는 규칙 (Claude Code용이지만 사람에게도 유효)
 - [docs/adr](docs/adr): 주요 설계 결정 기록
+- [docs/deploy.md](docs/deploy.md): 운영 배포 (Vercel + VM 한 대의 docker compose)
