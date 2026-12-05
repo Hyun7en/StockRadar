@@ -5,6 +5,7 @@ import org.example.stockradar.global.response.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -39,8 +40,9 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(ErrorCode.INVALID_INPUT, message));
     }
 
-    /** 본문 JSON 파싱 실패, 파라미터 타입 불일치 등 클라이언트 입력 오류 */
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    /** 본문 JSON 파싱 실패, 파라미터 타입 불일치·누락 등 클라이언트 입력 오류 */
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class})
     public ResponseEntity<ApiResponse<Void>> handleMalformedRequest(Exception ex) {
         log.warn("Malformed request: {}", ex.getMessage());
         return ResponseEntity.status(ErrorCode.INVALID_INPUT.getHttpStatus())

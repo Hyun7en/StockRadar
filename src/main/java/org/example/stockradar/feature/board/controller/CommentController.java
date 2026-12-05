@@ -1,5 +1,10 @@
 package org.example.stockradar.feature.board.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import org.example.stockradar.config.OpenApiConfig;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +31,7 @@ import org.springframework.web.bind.annotation.*;
 
 //RestController 사용해서 해보기
 @Slf4j
+@Tag(name = "댓글", description = "조회는 공개, 작성·삭제는 로그인 필요")
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -34,6 +40,9 @@ public class CommentController {
     private final CommentService commentService;
 
     // 댓글 삽입 (Insert)
+    @Operation(summary = "댓글 작성")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @ResponseStatus(HttpStatus.CREATED) // 문서에 201로 보이게 (실제 상태는 ResponseEntity가 정함)
     @PostMapping("/boards/{boardId}/comments")
     public ResponseEntity<ApiResponse<CommentRequestDto>> insertComment(@PathVariable Long boardId, @Valid @RequestBody CommentRequestDto commentDto, Authentication authentication) {
         commentDto.setBoardId(boardId);
@@ -44,6 +53,7 @@ public class CommentController {
     }
 
     // 댓글 목록 조회 (페이징 처리 포함)
+    @Operation(summary = "댓글 목록")
     @GetMapping("/boards/{boardId}/comments")
     public ResponseEntity<ApiResponse<Page<CommentResponseDto>>> getComments(@PathVariable Long boardId, @RequestParam(defaultValue = "0") int page,
                                                                             Authentication authentication) {
@@ -53,6 +63,8 @@ public class CommentController {
     }
 
     /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."} */
+    @Operation(summary = "댓글 삭제 (작성자, 비밀번호 확인)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @DeleteMapping("/comments/{commentId}")
     public ResponseEntity<ApiResponse<Void>> softDeleteComment(@PathVariable Long commentId, @RequestBody CommentDeleteRequestDto request, Authentication authentication) {
         request.setCommentId(commentId);
