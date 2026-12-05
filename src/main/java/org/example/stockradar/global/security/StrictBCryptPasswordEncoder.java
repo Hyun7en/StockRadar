@@ -13,11 +13,12 @@ public class StrictBCryptPasswordEncoder extends BCryptPasswordEncoder {
 
     public static final int MAX_BYTES = 72;
 
+    /** Spring Security 7부터 matches는 final이고 null 검사 뒤 이 메서드를 부른다 */
     @Override
-    public boolean matches(CharSequence rawPassword, String encodedPassword) {
-        if (rawPassword != null && rawPassword.toString().getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
+    protected boolean matchesNonNull(String rawPassword, String encodedPassword) {
+        if (rawPassword.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
             return false;
         }
-        return super.matches(rawPassword, encodedPassword);
+        return super.matchesNonNull(rawPassword, encodedPassword);
     }
 }

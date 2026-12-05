@@ -1,10 +1,10 @@
 package org.example.stockradar.feature.crawl.consumer;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
 import org.example.stockradar.feature.crawl.service.CrawlIngestService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,7 +13,7 @@ import static org.mockito.Mockito.*;
 class CrawlResultConsumerTest {
 
     private final CrawlIngestService service = mock(CrawlIngestService.class);
-    private final CrawlResultConsumer consumer = new CrawlResultConsumer(new ObjectMapper(), service);
+    private final CrawlResultConsumer consumer = new CrawlResultConsumer(JsonMapper.builder().build(), service);
 
     @Test
     void 크롤러가_보낸_JSON을_읽어_저장한다_품절이면_가격은_null() {

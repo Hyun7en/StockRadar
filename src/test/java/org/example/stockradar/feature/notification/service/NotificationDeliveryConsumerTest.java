@@ -18,7 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
+import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
@@ -42,7 +42,7 @@ import static org.mockito.Mockito.*;
 @SpringBootTest(classes = {KafkaConsumerConfig.class, NotificationDeliveryConsumer.class, KafkaNotificationProducer.class},
         properties = {
                 "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}",
-                "spring.kafka.producer.value-serializer=org.springframework.kafka.support.serializer.JsonSerializer",
+                "spring.kafka.producer.value-serializer=org.springframework.kafka.support.serializer.JacksonJsonSerializer",
                 "spring.kafka.consumer.auto-offset-reset=earliest"
         })
 @ImportAutoConfiguration(KafkaAutoConfiguration.class)
@@ -59,7 +59,7 @@ class NotificationDeliveryConsumerTest {
 
     @BeforeEach
     void subscribeDlq() {
-        Map<String, Object> props = KafkaTestUtils.consumerProps("dlq-test-" + System.nanoTime(), "false", broker);
+        Map<String, Object> props = KafkaTestUtils.consumerProps(broker, "dlq-test-" + System.nanoTime(), false);
         props.put("auto.offset.reset", "latest");
         dlq = new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(), new ByteArrayDeserializer()).createConsumer();
         broker.consumeFromEmbeddedTopics(dlq, "dlq-" + KafkaNotificationProducer.EMAIL_TOPIC, "dlq-" + KafkaNotificationProducer.SMS_TOPIC);
@@ -129,7 +129,7 @@ class NotificationDeliveryConsumerTest {
 
     @Test
     void JSON이_깨진_메시지는_원본_그대로_DLQ로_보내고_다음_메시지를_처리한다() {
-        // 타입 헤더 없는 깨진 바이트 (JsonSerializer를 거치지 않은 메시지)
+        // 타입 헤더 없는 깨진 바이트 (JacksonJsonSerializer를 거치지 않은 메시지)
         Map<String, Object> props = KafkaTestUtils.producerProps(broker);
         try (Producer<String, byte[]> raw = new DefaultKafkaProducerFactory<>(props, new StringSerializer(), new ByteArraySerializer()).createProducer()) {
             raw.send(new ProducerRecord<>(KafkaNotificationProducer.EMAIL_TOPIC, "{broken-103".getBytes(StandardCharsets.UTF_8)));
