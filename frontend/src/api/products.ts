@@ -1,19 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './client'
+import { api, type Schemas } from './client'
 
-export type ProductModel = { slug: string; displayName: string }
+export type ProductModel = Schemas['ProductModelDto']
 
-/** 판매처별 상품 (ProductResponseDto). 품절이면 price가 null일 수 있다 */
-export type Product = {
-  productStoreId: number
-  productId: number
-  productName: string | null
-  availability: number | null
-  price: number | null
-  lastUpdated: string | null
-  productUrl: string
-  storeName: string | null
-}
+/** 판매처별 상품. 품절이면 price가 null일 수 있다 */
+export type Product = Schemas['ProductResponseDto']
 
 export function useProductModels() {
   return useQuery({

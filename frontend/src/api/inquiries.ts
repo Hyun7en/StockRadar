@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './client'
+import { api, type Schemas } from './client'
 
 /** 문의 카테고리 (CustomerInquiryUserRequestDto.category) */
 export const INQUIRY_CATEGORIES: Record<number, string> = {
@@ -12,25 +12,17 @@ export const INQUIRY_CATEGORIES: Record<number, string> = {
 
 export const categoryLabel = (category: number) => INQUIRY_CATEGORIES[category] ?? '기타'
 
-export type InquiryInput = { title: string; category: number; content: string }
+export type InquiryInput = Schemas['CustomerInquiryUserRequestDto']
 
-/** 관리자용 문의 (CustomerInquiryProcessingResponseDto). inquiryStatus: 0 미처리, 1 답변 완료 */
-export type AdminInquiry = {
-  inquiryId: number
-  inquiryTitle: string
-  inquiryCategory: number
-  inquiryContent: string | null
-  inquiryStatus: number
-  createdAt: string
-  memberEmail: string
-}
+/** 관리자용 문의. inquiryStatus: 0 미처리, 1 답변 완료 */
+export type AdminInquiry = Schemas['CustomerInquiryProcessingResponseDto']
 
-export type AnswerInput = { processingTitle: string; processingContent: string }
+export type AnswerInput = Schemas['CustomerInquiryProcessingRequestDto']
 
 export function useSubmitInquiry() {
   return useMutation({
     mutationFn: (input: InquiryInput) =>
-      api<{ inquiryId: number }>('/api/v1/inquiries', { method: 'POST', body: JSON.stringify(input) }),
+      api<Schemas['CustomerInquiryResponseDto']>('/api/v1/inquiries', { method: 'POST', body: JSON.stringify(input) }),
   })
 }
 

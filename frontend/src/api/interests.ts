@@ -1,20 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type Page } from './client'
+import { api, type Page, type Schemas } from './client'
 
-/** 관심상품 (InterestProductResponseDto) */
-export type Interest = {
-  productStoreId: number
-  productName: string
-  category: string | null
-  productUrl: string
-  availability: number
-}
+export type Interest = Schemas['InterestProductResponseDto']
 
-export type NotificationSettings = {
-  emailNotification: boolean
-  smsNotification: boolean
-  discordNotification: boolean
-}
+export type NotificationSettings = Schemas['NotificationSettingsDto']
 
 export function useInterests(page: number) {
   return useQuery({

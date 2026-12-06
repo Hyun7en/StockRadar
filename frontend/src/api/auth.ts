@@ -1,10 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError } from './client'
+import { api, ApiError, type Schemas } from './client'
 
-export type Me = {
-  memberId: string | null
-  role: 'GUEST' | 'MEMBER' | 'ADMIN'
-}
+export type Me = Schemas['ViewResponseDto']
 
 export const GUEST: Me = { memberId: null, role: 'GUEST' }
 
@@ -40,7 +37,7 @@ const post = <T>(path: string, body?: unknown) =>
 export function useLogin() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (form: { memberId: string; memberPw: string }) => post<Me>('/api/v1/auth/login', form),
+    mutationFn: (form: Schemas['LoginRequest']) => post<Me>('/api/v1/auth/login', form),
     onSuccess: (me) => client.setQueryData(['me'], me),
   })
 }
@@ -66,7 +63,7 @@ export const sendEmailCode = (email: string) => post<null>('/api/v1/auth/email-c
 
 export const verifyEmailCode = (email: string, code: string) => post<null>('/api/v1/auth/email-codes/verify', { email, code })
 
-export type SignupForm = { memberId: string; memberPw: string; userName: string; memberPhone: string }
+export type SignupForm = Schemas['MemberSignupDto']
 
 export const signup = (form: SignupForm) => post<null>('/api/v1/members', form)
 
