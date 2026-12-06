@@ -97,6 +97,17 @@ npm run dev   # http://localhost:5173
 - 프론트: `cd frontend && npm run lint && npm test && npm run build`
 - CI(GitHub Actions)는 `main`·`develop`의 push와 PR에서 `./gradlew clean build`(테스트 포함), 프론트 lint·테스트·빌드, 크롤러 테스트를 실행합니다.
 
+## 프론트 API 타입 (OpenAPI 생성)
+
+프론트의 API 응답·요청 타입은 백엔드 DTO에서 자동 생성합니다. 백엔드 DTO를 바꿨으면:
+
+```bash
+./gradlew test --tests '*OpenApiSpecTest'   # frontend/openapi.json 갱신 (./gradlew build에도 포함)
+cd frontend && npm run gen:api              # openapi.json → src/api/schema.d.ts
+```
+
+두 파일을 함께 커밋합니다. 프론트 코드는 `Schemas['ProductResponseDto']`처럼 생성된 타입을 씁니다 (`src/api/client.ts`). 필드가 바뀌면 `npm run build`에서 타입 오류가 나고, CI는 커밋된 두 파일이 코드와 다르면 실패합니다.
+
 ## DB 스키마 (Flyway)
 
 - 스키마는 `src/main/resources/db/migration`의 Flyway 파일이 관리하고, 앱은 `ddl-auto: validate`로 엔티티와 스키마가 맞는지만 확인합니다. 어긋나면 기동이 실패합니다.

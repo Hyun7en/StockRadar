@@ -1,3 +1,11 @@
+import type { components } from './schema'
+
+/**
+ * 백엔드 DTO 타입. `npm run gen:api`가 openapi.json(백엔드 OpenApiSpecTest가 만든다)에서 생성한다 (#96).
+ * 키는 Java 클래스 이름. 백엔드가 필드를 바꾸면 여기서 타입 오류가 난다
+ */
+export type Schemas = components['schemas']
+
 /** 백엔드 공통 응답 형식 (global/response/ApiResponse) */
 type ApiBody<T> = {
   success: boolean
@@ -6,15 +14,8 @@ type ApiBody<T> = {
   errorCode: string | null
 }
 
-/** Spring Data Page 중 화면이 쓰는 필드 */
-export type Page<T> = {
-  content: T[]
-  number: number
-  totalPages: number
-  totalElements: number
-  first: boolean
-  last: boolean
-}
+/** Spring Data Page. 모양은 생성된 Page 스키마를 따르고 content만 제네릭으로 둔다 */
+export type Page<T> = Omit<Schemas['PageBoardResponseDto'], 'content'> & { content: T[] }
 
 /** 실패 응답. 화면은 status나 errorCode(ERR-xxx)로 분기한다 */
 export class ApiError extends Error {
