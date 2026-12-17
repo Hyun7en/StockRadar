@@ -2,8 +2,24 @@
 
 PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여 주고, 관심상품의 재고가 바뀌면 이메일·SMS·Discord로 알려 주는 서비스입니다.
 
-> 지금은 리팩토링 중입니다. 진행 상황과 로드맵은 [이슈 #1](https://github.com/Hyun7en/StockRadar/issues/1)을 참고하세요.
-> 처음 만들 때의 프로젝트 소개(기간, 역할, 화면, 트러블슈팅)는 [README_LEGACY.md](README_LEGACY.md)에 있습니다.
+## 프로젝트 이력
+
+- **원본**: 신세계 I&C 팀 프로젝트, 3인, 2025.02.20 ~ 2025.03.25 ([README_LEGACY.md](README_LEGACY.md))
+- **내 담당**: Kafka·Docker 알림 시스템, 커뮤니티(게시판·댓글). 2025년 커밋 중 내 커밋 107개 / 전체 202개 (머지 커밋 제외)
+- **수료 후**: 혼자 리팩토링 중. 진행 상황과 로드맵은 [이슈 #1](https://github.com/Hyun7en/StockRadar/issues/1)
+
+### 수료 후 단독 리팩토링
+
+| 문제 | 해결 | PR |
+|---|---|---|
+| DB 비밀번호·OAuth secret·메일/SMS 키·JWT 키가 설정 파일과 코드에 하드코딩 | 전부 환경변수로 옮기고 `.env.example` 제공, JWT 키는 32바이트 미만이면 기동 실패 | [#5](https://github.com/Hyun7en/StockRadar/pull/5) ([28cd694](https://github.com/Hyun7en/StockRadar/commit/28cd694)) |
+| 예외 클래스·응답 형식이 제각각이고 `catch (Exception)`이 DB 장애를 404로 바꿔 던짐 | `BusinessException(ErrorCode)` 하나와 `ApiResponse<T>` 응답으로 통일 | [#10](https://github.com/Hyun7en/StockRadar/pull/10) ([0d5534c](https://github.com/Hyun7en/StockRadar/commit/0d5534c)) |
+| Kafka 알림 Consumer가 예외를 로그만 남기고 삼켜 실패한 알림이 사라짐 | 1초 간격 3회 재시도 후 DLQ, 역직렬화 실패 메시지도 원본 그대로 DLQ | [#52](https://github.com/Hyun7en/StockRadar/pull/52) |
+| 채널별 발송이 메모리 `BlockingQueue`라 서버 재시작 시 대기 중인 알림 유실 | 이메일·SMS·Discord 채널별 Kafka 토픽과 채널별 DLQ로 전환 | [#57](https://github.com/Hyun7en/StockRadar/pull/57) |
+| Thymeleaf·jQuery 화면과 API가 한 서버에 섞여 있음 | React·TypeScript로 화면을 옮기고 백엔드는 JSON API만 제공 | [#69](https://github.com/Hyun7en/StockRadar/pull/69) ~ [#77](https://github.com/Hyun7en/StockRadar/pull/77) |
+| Spring Boot 3.4 OSS 지원 종료 | Spring Boot 4.2(Security 7, Jackson 3), jjwt·JDA·Gradle 함께 업그레이드 | [#94](https://github.com/Hyun7en/StockRadar/pull/94) |
+
+과거 커밋에 노출됐던 키는 모두 폐기·재발급했고 비밀값은 환경변수로 옮겼습니다.
 
 ## 구성
 
