@@ -1,17 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './client'
+import { api, type Schemas } from './client'
 import { redirectTo } from './redirect'
 
-/** 내 정보 (ProfileResponse) */
-export type Profile = {
-  memberId: string
-  userName: string
-  memberPhone: string | null
-  /** 연결한 소셜 계정: naver, google, discord */
-  linkedProviders: string[]
-}
+/** 내 정보. linkedProviders: 연결한 소셜 계정 (naver, google, discord) */
+export type Profile = Schemas['ProfileResponse']
 
-export type ProfileInput = { userName: string; memberPhone: string }
+export type ProfileInput = Schemas['ProfileUpdateRequest']
 
 export function useProfile() {
   return useQuery({ queryKey: ['profile'], queryFn: () => api<Profile>('/api/v1/members/me') })
@@ -33,7 +27,7 @@ export function useUpdateProfile() {
 export function useStartSocialLink() {
   return useMutation({
     mutationFn: (provider: string) =>
-      api<{ authorizationUrl: string }>(`/api/v1/members/me/social-links/${provider}`, { method: 'POST' }),
+      api<Schemas['SocialLinkResponse']>(`/api/v1/members/me/social-links/${provider}`, { method: 'POST' }),
     onSuccess: ({ authorizationUrl }) => redirectTo(authorizationUrl),
   })
 }

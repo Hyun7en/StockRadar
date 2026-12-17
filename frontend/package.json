@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "pregen:api": "npm ci --prefix tools/openapi --no-audit --no-fund",
+    "gen:api": "tools/openapi/node_modules/.bin/openapi-typescript openapi.json -o src/api/schema.d.ts --properties-required-by-default"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

@@ -12,6 +12,7 @@ docker compose up -d          # 로컬 MySQL·Redis·Kafka
 ./gradlew clean build         # CI와 같은 검증
 cd frontend && npm run dev    # React 개발 서버 → http://localhost:5173 (/api 등은 8099로 프록시)
 cd frontend && npm run lint && npm test && npm run build   # 프론트 검증 (CI와 같음)
+cd frontend && npm run gen:api   # 백엔드 DTO 변경 후: openapi.json → src/api/schema.d.ts (#96)
 ```
 
 - 실행에 필요한 환경변수는 `.env.example` 참고 (`cp .env.example .env`). 최소: `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`(32바이트 이상), OAuth `*_CLIENT_ID/SECRET`(아무 값이라도).
@@ -40,6 +41,7 @@ cd frontend && npm run lint && npm test && npm run build   # 프론트 검증 (C
 - **JSON 응답**: `ResponseEntity<ApiResponse<T>>` (`global/response/ApiResponse`). 성공 `ApiResponse.ok(data[, message])`, 실패는 예외로 던지면 `GlobalExceptionHandler`가 `{success:false, message, errorCode}`로 만든다. 프론트 JS는 성공 데이터를 `body.data`에서 읽는다.
 - **스키마**: Flyway(`src/main/resources/db/migration`)가 관리, 앱은 `ddl-auto: validate`. 이미 적용된 `V*.sql`은 수정하지 말고 새 버전 파일을 추가한다. 엔티티를 바꾸면 마이그레이션도 같이 바꾸고 `ProductStoreRepositoryTest`(Testcontainers)로 검증.
 - **상품 모델**: `product`(모델) 1 ─ N `product_store`(판매처별 URL·재고·현재가) 1 ─ N `price_history`. 관심상품과 알림은 `product_store` 단위 (`productStoreId`).
+- **프론트 API 타입**: 손으로 쓰지 않고 생성된 `Schemas['DTO이름']`(`frontend/src/api/client.ts`)을 쓴다. 응답 DTO를 바꾸면 `./gradlew test`(OpenApiSpecTest가 `frontend/openapi.json`을 다시 씀) → `npm run gen:api` → 두 파일을 함께 커밋. null이 올 수 있는 응답 필드는 `@Schema(nullable = true)`를 단다 (없으면 TS에서 non-null로 생성됨).
 - **트랜잭션 밖(스케줄러·@Async)에서 지연 로딩 금지**: 필요한 연관은 fetch join으로 조회한다 (예: `InterestProductRepository.findWithMemberByProductStoreId`).
 - 로그에 이메일·전화번호·토큰 같은 개인정보를 남기지 않는다.
 

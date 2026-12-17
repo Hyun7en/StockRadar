@@ -1,0 +1,9 @@
+{
+  "name": "openapi-typegen",
+  "private": true,
+  "description": "openapi.json → src/api/schema.d.ts (#96). openapi-typescript는 TypeScript 5의 JS API가 필요해서, TypeScript 7을 쓰는 앱과 따로 설치한다",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

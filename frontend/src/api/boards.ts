@@ -1,28 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type Page } from './client'
+import { api, type Page, type Schemas } from './client'
 
-/** 게시글 (BoardResponseDto). mine: 내가 쓴 글인지 (서버가 계산, 작성자 이메일은 오지 않는다) */
-export type Board = {
-  boardId: number
-  boardTitle: string
-  content: string
-  viewCount: number
-  commentCount: number
-  createdAt: string
-  updatedAt: string | null
-  userName: string
-  mine: boolean
-}
+/** 게시글. mine: 내가 쓴 글인지 (서버가 계산, 작성자 이메일은 오지 않는다) */
+export type Board = Schemas['BoardResponseDto']
 
-export type Comment = {
-  commentId: number
-  content: string
-  createdAt: string
-  userName: string
-  mine: boolean
-}
+export type Comment = Schemas['CommentResponseDto']
 
-export type BoardInput = { boardTitle: string; content: string }
+export type BoardInput = Schemas['BoardRequestDto']
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
 

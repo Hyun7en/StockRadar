@@ -1,5 +1,6 @@
 package org.example.stockradar.feature.board.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.*;
 
@@ -19,6 +20,7 @@ public class BoardResponseDto {
     private Long viewCount;
     private Long commentCount;
     private LocalDateTime createdAt;
+    @Schema(nullable = true)
     private LocalDateTime updatedAt;
     // 작성자 정보. memberId는 이메일이라 응답에 내보내지 않고 mine 계산에만 쓴다
     @JsonIgnore
