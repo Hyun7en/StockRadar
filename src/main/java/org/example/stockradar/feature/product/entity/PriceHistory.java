@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.crawl.entity;
+package org.example.stockradar.feature.product.entity;
 
 import jakarta.persistence.*;
 import lombok.*;

@@ -1,9 +1,9 @@
-package org.example.stockradar.feature.crawl.service;
+package org.example.stockradar.feature.product.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.stockradar.feature.crawl.entity.ProductStore;
-import org.example.stockradar.feature.crawl.repository.ProductStoreRepository;
+import org.example.stockradar.feature.product.entity.ProductStore;
+import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
 import org.example.stockradar.feature.notification.service.NotificationService;
