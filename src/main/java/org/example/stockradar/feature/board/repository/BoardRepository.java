@@ -5,6 +5,7 @@ import org.example.stockradar.feature.board.entity.Board;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
@@ -34,6 +35,14 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
             "WHERE b.boardId = :boardId " +
             "AND b.deletedAt IS NULL")
     BoardResponseDto findBoardResponseDtoByBoardId(@Param("boardId") Long boardId);
+
+    /**
+     * 조회수 +1 (#101). DB에서 원자적으로 올려 동시 조회에도 유실이 없고,
+     * 엔티티 @PreUpdate를 거치지 않아 조회만으로 updatedAt(수정 시각)이 바뀌지 않는다
+     */
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Board b SET b.viewCount = b.viewCount + 1 WHERE b.boardId = :boardId AND b.deletedAt IS NULL")
+    int incrementViewCount(@Param("boardId") Long boardId);
 
     // 검색: 제목에 keyword가 포함된 결과를 DTO로 반환
     @Query("SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +

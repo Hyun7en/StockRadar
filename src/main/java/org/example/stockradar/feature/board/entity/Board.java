@@ -87,11 +87,6 @@ public class Board {
         boardContent.linkBoard(this);
     }
 
-    // 조회수 증가 로직
-    public void incrementViewCount() {
-        this.viewCount = (this.viewCount == null) ? 1L : this.viewCount + 1L;
-    }
-
     // 댓글 수 증가
     public void incrementCommentCount() {
         this.commentCount++;
