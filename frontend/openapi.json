@@ -155,7 +155,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                  "$ref" : "#/components/schemas/ApiResponseInquiryAnswerResultDto"
                 }
               }
             },
@@ -435,6 +435,14 @@
     "/api/v1/auth/me" : {
       "get" : {
         "operationId" : "me_1",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "SESSION_ID",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -1808,6 +1816,23 @@
           }
         }
       },
+      "ApiResponseInquiryAnswerResultDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/InquiryAnswerResultDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseListCustomerInquiryProcessingResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -2298,6 +2323,14 @@
         },
         "required" : [ "phone" ]
       },
+      "InquiryAnswerResultDto" : {
+        "type" : "object",
+        "properties" : {
+          "mailSent" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "InterestProductRequestDto" : {
         "type" : "object",
         "properties" : {
@@ -2703,6 +2736,9 @@
         "properties" : {
           "memberId" : {
             "type" : [ "string", "null" ]
+          },
+          "refreshable" : {
+            "type" : "boolean"
           },
           "role" : {
             "type" : "string",

@@ -37,7 +37,7 @@ public class CommentService {
     @Transactional(rollbackFor = Exception.class)
     public CommentRequestDto insertComment(CommentRequestDto commentRequestDto, String memberId) {
         // boardId를 이용해 Board 엔터티 조회
-        Board board = boardRepository.findById(commentRequestDto.getBoardId())
+        Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(commentRequestDto.getBoardId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
 
         // 전달받은 memberId를 이용해 Member 엔터티 조회
@@ -46,6 +46,9 @@ public class CommentService {
             throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
         }
 
+        // 댓글 수를 먼저 올린다 (#107): 게시글 행 배타 락을 먼저 잡아야 아래 INSERT의 FK 확인과 엇갈려 데드락이 나지 않는다
+        boardRepository.incrementCommentCount(board.getBoardId());
+
         // Comments 엔터티 생성 (setter 없이 빌더 패턴과 도메인 메서드 활용)
         Comments comment = Comments.builder()
                 .content(commentRequestDto.getContent())
@@ -53,9 +56,6 @@ public class CommentService {
                 .member(member)
                 .createdAt(LocalDateTime.now())
                 .build();
-
-        // 댓글 추가 후 게시글의 댓글 수 증가
-        board.incrementCommentCount();
 
         Comments savedComment = commentRepository.save(comment);
 
@@ -86,7 +86,7 @@ public class CommentService {
         String password = request.getPassword();
 
         // commentId에 해당하는 댓글 조회
-        Comments comment = commentRepository.findById(commentId)
+        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
 
         // 작성자 본인만 삭제 가능 (로그인한 memberId와 작성자 일치 + 비밀번호 재확인)
@@ -101,10 +101,8 @@ public class CommentService {
         comment.softDelete();
         commentRepository.save(comment);
 
-        // 댓글 삭제 후 게시글의 댓글 수 감소
-        Board board = comment.getBoard();
-        board.decrementCommentCount();
-        boardRepository.save(board);
+        // 댓글 삭제 후 게시글의 댓글 수 감소 (#107: 쿼리로 줄여 게시글 수정 시각이 바뀌지 않게)
+        boardRepository.decrementCommentCount(comment.getBoard().getBoardId());
 
         return true;
     }

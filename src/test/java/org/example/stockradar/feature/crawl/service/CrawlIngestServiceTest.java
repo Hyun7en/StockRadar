@@ -1,8 +1,8 @@
 package org.example.stockradar.feature.crawl.service;
 
 import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
-import org.example.stockradar.feature.crawl.entity.ProductStore;
-import org.example.stockradar.feature.crawl.repository.*;
+import org.example.stockradar.feature.product.entity.ProductStore;
+import org.example.stockradar.feature.product.repository.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;

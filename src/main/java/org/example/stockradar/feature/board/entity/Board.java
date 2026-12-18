@@ -87,23 +87,6 @@ public class Board {
         boardContent.linkBoard(this);
     }
 
-    // 조회수 증가 로직
-    public void incrementViewCount() {
-        this.viewCount = (this.viewCount == null) ? 1L : this.viewCount + 1L;
-    }
-
-    // 댓글 수 증가
-    public void incrementCommentCount() {
-        this.commentCount++;
-    }
-
-    // 댓글 수 감소
-    public void decrementCommentCount() {
-        if (this.commentCount > 0) {
-            this.commentCount--;
-        }
-    }
-
     public void softDelete() {
         this.deletedAt = LocalDateTime.now();  //현재 시간으로 삭제 처리
     }

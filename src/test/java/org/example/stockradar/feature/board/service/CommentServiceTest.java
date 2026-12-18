@@ -39,7 +39,7 @@ class CommentServiceTest {
 
     @Test
     void 없는_댓글_삭제는_COMMENT_NOT_FOUND() {
-        given(commentRepository.findById(1L)).willReturn(Optional.empty());
+        given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> commentService.softDeleteComment(deleteRequest(1L), "me@test.com"))
                 .isInstanceOf(BusinessException.class)
@@ -49,7 +49,7 @@ class CommentServiceTest {
     @Test
     void 작성자가_아니면_NOT_AUTHOR() {
         Member author = new Member("author@test.com", "hashed", "작성자", null, Role.MEMBER);
-        given(commentRepository.findById(1L))
+        given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L))
                 .willReturn(Optional.of(Comments.builder().commentId(1L).member(author).build()));
 
         assertThatThrownBy(() -> commentService.softDeleteComment(deleteRequest(1L), "other@test.com"))
@@ -59,7 +59,7 @@ class CommentServiceTest {
 
     @Test
     void 없는_게시글에_댓글_작성은_BOARD_NOT_FOUND() {
-        given(boardRepository.findById(9L)).willReturn(Optional.empty());
+        given(boardRepository.findByBoardIdAndDeletedAtIsNull(9L)).willReturn(Optional.empty());
         CommentRequestDto request = CommentRequestDto.builder().boardId(9L).content("내용").build();
 
         assertThatThrownBy(() -> commentService.insertComment(request, "me@test.com"))

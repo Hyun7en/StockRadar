@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingRequestDto;
+import org.example.stockradar.feature.customerInquiryprocessing.dto.InquiryAnswerResultDto;
 import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingResponseDto;
 import org.example.stockradar.feature.customerInquiryprocessing.service.CustomerInquiryProcessingService;
 import org.example.stockradar.global.exception.BusinessException;
@@ -45,11 +46,12 @@ public class CustomerInquiryProcessingController {
 
     @Operation(summary = "문의 답변 (답변 메일 발송)")
     @PostMapping("/api/v1/admin/inquiries/{inquiryId}/answer")
-    public ResponseEntity<ApiResponse<Void>> answerInquiry(@PathVariable Long inquiryId,
+    public ResponseEntity<ApiResponse<InquiryAnswerResultDto>> answerInquiry(@PathVariable Long inquiryId,
                                                            @Valid @RequestBody CustomerInquiryProcessingRequestDto requestDto) {
         requireAdmin();
-        service.processInquiry(inquiryId, requestDto);
-        return ResponseEntity.ok(ApiResponse.ok(null, "답변을 등록했습니다."));
+        boolean mailSent = service.processInquiry(inquiryId, requestDto);
+        return ResponseEntity.ok(ApiResponse.ok(new InquiryAnswerResultDto(mailSent),
+                mailSent ? "답변을 등록했습니다." : "답변은 등록했지만 문의자에게 메일을 보내지 못했습니다."));
     }
 
     private void requireAdmin() {

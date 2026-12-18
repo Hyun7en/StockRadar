@@ -41,6 +41,18 @@ describe('모델별 상품 화면', () => {
     expect(screen.getByRole('heading', { name: 'NVIDIA RTX 5060' })).toBeInTheDocument()
   })
 
+  it.each([
+    ['비로그인', guest],
+    ['로그인', member],
+  ])('%s: 로그인 확인(auth/me)은 화면당 한 번만 요청한다 (#106)', async (_, me) => {
+    const fetchMock = renderApp('/products/rtx5060', routes(me))
+
+    await screen.findByText('지포스 RTX 5060 A')
+    await new Promise((r) => setTimeout(r, 50)) // 행이 생긴 뒤 붙는 구독의 재요청까지 기다린다
+    const meCalls = fetchMock.mock.calls.filter(([url]) => url === '/api/v1/auth/me')
+    expect(meCalls).toHaveLength(1)
+  })
+
   it('판매 중인 상품이 없으면 안내한다', async () => {
     renderApp('/products/rtx5060', routes(guest, { 'GET /api/v1/products?model=rtx5060': ok([]) }))
 

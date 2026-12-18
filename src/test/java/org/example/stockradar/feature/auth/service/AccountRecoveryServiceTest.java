@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
 import org.example.stockradar.feature.auth.entity.Member;
+import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.global.exception.BusinessException;
@@ -39,8 +40,9 @@ class AccountRecoveryServiceTest {
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final RedisRateLimiter limiter = mock(RedisRateLimiter.class);
+    private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
     private final AccountRecoveryService service =
-            new AccountRecoveryService(members, phone, mail, redis, encoder, limiter);
+            new AccountRecoveryService(members, phone, mail, redis, encoder, limiter, sessions);
 
     @BeforeEach
     void setUp() {
@@ -100,7 +102,7 @@ class AccountRecoveryServiceTest {
     }
 
     @Test
-    void 토큰이_맞으면_비밀번호를_바꾸고_로그인_잠금을_푼다() {
+    void 토큰이_맞으면_비밀번호를_바꾸고_로그인_잠금을_풀고_모든_세션을_끊는다() {
         Member me = member("me@test.com");
         given(values.getAndDelete("PW_RESET:tok")).willReturn("me@test.com");
         given(members.findByMemberId("me@test.com")).willReturn(me);
@@ -110,6 +112,7 @@ class AccountRecoveryServiceTest {
 
         assertThat(me.getMemberPw()).isEqualTo("new-hash");
         verify(limiter).reset("LOGIN_FAIL:me@test.com");
+        verify(sessions).deleteAllSessions("me@test.com"); // 다른 기기 로그인도 끊는다 (#111)
     }
 
     @Test
@@ -118,6 +121,6 @@ class AccountRecoveryServiceTest {
 
         assertThatThrownBy(() -> service.resetPassword("used", "newpw"))
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_RESET_TOKEN);
-        verifyNoInteractions(encoder);
+        verifyNoInteractions(encoder, sessions);
     }
 }

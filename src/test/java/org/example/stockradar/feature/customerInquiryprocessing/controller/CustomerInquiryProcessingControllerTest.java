@@ -105,11 +105,24 @@ class CustomerInquiryProcessingControllerTest {
     @Test
     void 관리자가_답변을_등록한다() throws Exception {
         loginAs("admin", "ADMIN");
+        given(service.processInquiry(eq(3L), any())).willReturn(true);
 
         mockMvc.perform(post("/api/v1/admin/inquiries/3/answer").contentType(MediaType.APPLICATION_JSON).content(ANSWER))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mailSent").value(true))
                 .andExpect(jsonPath("$.message").value("답변을 등록했습니다."));
         verify(service).processInquiry(eq(3L), argThat(r -> "답변".equals(r.getProcessingTitle()) && "내용".equals(r.getProcessingContent())));
+    }
+
+    @Test
+    void 메일이_실패해도_답변은_등록되고_실패를_알린다() throws Exception {
+        loginAs("admin", "ADMIN");
+        given(service.processInquiry(eq(3L), any())).willReturn(false);
+
+        mockMvc.perform(post("/api/v1/admin/inquiries/3/answer").contentType(MediaType.APPLICATION_JSON).content(ANSWER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mailSent").value(false))
+                .andExpect(jsonPath("$.message").value("답변은 등록했지만 문의자에게 메일을 보내지 못했습니다."));
     }
 
     @Test

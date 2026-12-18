@@ -1,9 +1,9 @@
-package org.example.stockradar.feature.crawl.repository;
+package org.example.stockradar.feature.product.repository;
 
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
-import org.example.stockradar.feature.crawl.entity.*;
+import org.example.stockradar.feature.product.entity.*;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;

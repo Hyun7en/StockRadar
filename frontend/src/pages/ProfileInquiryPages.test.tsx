@@ -165,7 +165,7 @@ describe('관리자 문의 관리', () => {
     const fetchMock = renderApp('/admin/inquiries/5', {
       ...asAdmin,
       'GET /api/v1/admin/inquiries/5': ok(inquiry),
-      'POST /api/v1/admin/inquiries/5/answer': ok(null),
+      'POST /api/v1/admin/inquiries/5/answer': ok({ mailSent: true }),
       'GET /api/v1/admin/inquiries': ok([]),
     })
 
@@ -181,6 +181,23 @@ describe('관리자 문의 관리', () => {
     expect(bodies(fetchMock, 'POST /api/v1/admin/inquiries/5/answer')).toEqual([
       { processingTitle: '답변드립니다', processingContent: '내일 도착합니다' },
     ])
+  })
+
+  it('메일이 실패해도 답변은 등록되고, 메일이 가지 않았다고 알린다 (#110)', async () => {
+    renderApp('/admin/inquiries/5', {
+      ...asAdmin,
+      'GET /api/v1/admin/inquiries/5': ok(inquiry),
+      'POST /api/v1/admin/inquiries/5/answer': ok({ mailSent: false }),
+      'GET /api/v1/admin/inquiries': ok([]),
+    })
+
+    const form = await screen.findByRole('form', { name: '답변' })
+    await userEvent.type(within(form).getByLabelText('답변 제목'), '답변')
+    await userEvent.type(within(form).getByLabelText('답변 내용'), '내용')
+    await userEvent.click(within(form).getByRole('button', { name: '답변 보내기' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('답변은 등록했지만 문의자에게 메일을 보내지 못했습니다.')
+    expect(screen.queryByRole('form', { name: '답변' })).not.toBeInTheDocument()
   })
 
   it('이미 답변한 문의는 서버 오류 메시지를 보여 준다', async () => {

@@ -3,7 +3,7 @@ package org.example.stockradar.feature.notification.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
-import org.example.stockradar.feature.crawl.repository.ProductStoreRepository;
+import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.example.stockradar.feature.notification.dto.NotificationEvent;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.example.stockradar.feature.notification.entity.NotificationLog;

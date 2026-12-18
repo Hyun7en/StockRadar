@@ -39,12 +39,13 @@ class AuthApiControllerTest {
     private final AuthService authService = mock(AuthService.class);
     private final PhoneVerificationService phoneVerificationService = mock(PhoneVerificationService.class);
     private final EmailVerificationService emailVerificationService = mock(EmailVerificationService.class);
+    private final RefreshTokenRedisService refreshTokenRedisService = mock(RefreshTokenRedisService.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(new AuthApiController(userDetailsService,
-                        mock(JwtTokenProvider.class), mock(RefreshTokenRedisService.class), cookieManager,
+                        mock(JwtTokenProvider.class), refreshTokenRedisService, cookieManager,
                         authService, phoneVerificationService, emailVerificationService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -55,7 +56,24 @@ class AuthApiControllerTest {
         mockMvc.perform(get("/api/v1/auth/me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.role").value("GUEST"))
-                .andExpect(jsonPath("$.data.memberId").doesNotExist());
+                .andExpect(jsonPath("$.data.memberId").doesNotExist())
+                .andExpect(jsonPath("$.data.refreshable").value(false));
+    }
+
+    @Test
+    void 비로그인이어도_유효한_세션이_있으면_갱신_가능() throws Exception {
+        given(refreshTokenRedisService.getMemberId("s1")).willReturn("me");
+
+        mockMvc.perform(get("/api/v1/auth/me").cookie(new Cookie("SESSION_ID", "s1")))
+                .andExpect(jsonPath("$.data.role").value("GUEST"))
+                .andExpect(jsonPath("$.data.refreshable").value(true));
+    }
+
+    @Test
+    void 세션_쿠키가_있어도_만료됐으면_갱신_불가() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/me").cookie(new Cookie("SESSION_ID", "gone")))
+                .andExpect(jsonPath("$.data.role").value("GUEST"))
+                .andExpect(jsonPath("$.data.refreshable").value(false));
     }
 
     @Test

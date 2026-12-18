@@ -1,7 +1,7 @@
 package org.example.stockradar.feature.product.service;
 
 import lombok.RequiredArgsConstructor;
-import org.example.stockradar.feature.crawl.repository.ProductStoreRepository;
+import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.example.stockradar.feature.product.TrackedModel;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.springframework.stereotype.Service;
