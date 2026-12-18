@@ -12,6 +12,8 @@ import org.example.stockradar.feature.auth.service.SmtpMailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Optional;
 
@@ -33,6 +35,7 @@ class CustomerInquiryProcessingServiceTest {
     void setUp() {
         ReflectionTestUtils.setField(service, "mailService", mail);
         ReflectionTestUtils.setField(service, "processingRepository", processings);
+        ReflectionTestUtils.setField(service, "transactionTemplate", new TransactionTemplate(mock(PlatformTransactionManager.class)));
     }
 
     private CustomerInquiry inquiry(int status) {
@@ -46,8 +49,7 @@ class CustomerInquiryProcessingServiceTest {
     void 답변하면_처리완료로_바꾸고_문의자에게_메일() {
         CustomerInquiry inquiry = inquiry(0);
 
-        service.processInquiry(1L, answer);
-
+        assertThat(service.processInquiry(1L, answer)).isTrue();
         assertThat(inquiry.getInquiryStatus()).isEqualTo(1);
         verify(processings).save(any());
         verify(mail).sendMail("user@test.com", "답변", "내용");

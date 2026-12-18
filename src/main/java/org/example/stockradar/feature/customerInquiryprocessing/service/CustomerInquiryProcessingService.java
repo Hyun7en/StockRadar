@@ -12,8 +12,9 @@ import org.example.stockradar.feature.customerInquiryprocessing.repository.Custo
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +31,9 @@ public class CustomerInquiryProcessingService {
 
     @Autowired
     private CustomerInquiryProcessingRepository processingRepository;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     public List<CustomerInquiryProcessingResponseDto> getInqueryList() {
         // 상태가 0인 미처리 문의만 조회
@@ -69,16 +73,25 @@ public class CustomerInquiryProcessingService {
                 .build();
     }
 
-    @Transactional
-    public void processInquiry(Long inquiryId, CustomerInquiryProcessingRequestDto requestDto) {
-        // 문의 ID로 엔티티 조회
-        Optional<CustomerInquiry> inquiryOptional = customerInquiryRepository.findById(inquiryId);
-
-        if (inquiryOptional.isEmpty()) {
-            throw new BusinessException(ErrorCode.INQUIRY_NOT_FOUND);
+    /**
+     * 답변을 저장하고 커밋한 뒤에 문의자에게 메일을 보낸다.
+     * 메일이 실패해도 답변은 남기고 false를 돌려준다 (#110: 메일 실패로 답변까지 롤백되던 문제).
+     */
+    public boolean processInquiry(Long inquiryId, CustomerInquiryProcessingRequestDto requestDto) {
+        String memberEmail = transactionTemplate.execute(status -> saveAnswer(inquiryId, requestDto));
+        try {
+            mailService.sendMail(memberEmail, requestDto.getProcessingTitle(), requestDto.getProcessingContent());
+            return true;
+        } catch (MailException e) {
+            log.warn("문의 {} 답변 메일 발송 실패: {}", inquiryId, e.getClass().getSimpleName()); // 메시지에 주소가 들어갈 수 있어 남기지 않는다
+            return false;
         }
+    }
 
-        CustomerInquiry inquiry = inquiryOptional.get();
+    /** 답변 저장과 처리 완료 표시. 메일 받을 주소(회원 ID)를 돌려준다 */
+    private String saveAnswer(Long inquiryId, CustomerInquiryProcessingRequestDto requestDto) {
+        CustomerInquiry inquiry = customerInquiryRepository.findById(inquiryId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INQUIRY_NOT_FOUND));
 
         // 0 = 미처리. 답변은 문의당 하나라 (inquiry_processing.inquiry_id UNIQUE) 두 번째 답변은 막는다
         if (inquiry.getInquiryStatus() != 0) {
@@ -98,14 +111,6 @@ public class CustomerInquiryProcessingService {
 
         processingRepository.save(processing);
 
-        // 이메일 전송
-        String memberEmail = inquiry.getMember().getMemberId(); // 이메일 주소
-
-        mailService.sendMail(
-                memberEmail,
-                requestDto.getProcessingTitle(),
-                requestDto.getProcessingContent()
-        );
-
+        return inquiry.getMember().getMemberId(); // 이메일 주소
     }
 }

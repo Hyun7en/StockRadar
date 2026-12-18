@@ -155,7 +155,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                  "$ref" : "#/components/schemas/ApiResponseInquiryAnswerResultDto"
                 }
               }
             },
@@ -1808,6 +1808,23 @@
           }
         }
       },
+      "ApiResponseInquiryAnswerResultDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/InquiryAnswerResultDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseListCustomerInquiryProcessingResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -2297,6 +2314,14 @@
           }
         },
         "required" : [ "phone" ]
+      },
+      "InquiryAnswerResultDto" : {
+        "type" : "object",
+        "properties" : {
+          "mailSent" : {
+            "type" : "boolean"
+          }
+        }
       },
       "InterestProductRequestDto" : {
         "type" : "object",
