@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.customerInquiryprocessing.dto;
+package org.example.stockradar.feature.inquiry.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;

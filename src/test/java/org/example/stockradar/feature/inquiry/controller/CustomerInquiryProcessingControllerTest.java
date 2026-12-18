@@ -1,8 +1,8 @@
-package org.example.stockradar.feature.customerInquiryprocessing.controller;
+package org.example.stockradar.feature.inquiry.controller;
 
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
-import org.example.stockradar.feature.customerInquiryprocessing.service.CustomerInquiryProcessingService;
-import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingResponseDto;
+import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingResponseDto;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;

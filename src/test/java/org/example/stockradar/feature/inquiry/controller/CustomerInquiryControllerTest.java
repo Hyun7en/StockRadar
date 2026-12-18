@@ -1,7 +1,7 @@
-package org.example.stockradar.feature.CustomerInquiry.controller;
+package org.example.stockradar.feature.inquiry.controller;
 
-import org.example.stockradar.feature.CustomerInquiry.dto.CustomerInquiryResponseDto;
-import org.example.stockradar.feature.CustomerInquiry.service.CustomerInquiryService;
+import org.example.stockradar.feature.inquiry.dto.CustomerInquiryResponseDto;
+import org.example.stockradar.feature.inquiry.service.CustomerInquiryService;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;

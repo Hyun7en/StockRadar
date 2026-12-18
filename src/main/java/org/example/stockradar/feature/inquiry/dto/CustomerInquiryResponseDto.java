@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.CustomerInquiry.dto;
+package org.example.stockradar.feature.inquiry.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;

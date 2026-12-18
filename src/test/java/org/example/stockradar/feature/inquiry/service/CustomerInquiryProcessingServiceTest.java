@@ -1,11 +1,11 @@
-package org.example.stockradar.feature.customerInquiryprocessing.service;
+package org.example.stockradar.feature.inquiry.service;
 
-import org.example.stockradar.feature.CustomerInquiry.entity.CustomerInquiry;
-import org.example.stockradar.feature.CustomerInquiry.repository.CustomerInquiryRepository;
+import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
+import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
-import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingRequestDto;
-import org.example.stockradar.feature.customerInquiryprocessing.repository.CustomerInquiryProcessingRepository;
+import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
+import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.feature.auth.service.SmtpMailService;
