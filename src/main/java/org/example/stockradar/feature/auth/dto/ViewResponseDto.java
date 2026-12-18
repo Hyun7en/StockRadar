@@ -16,4 +16,6 @@ public class ViewResponseDto {
     private String memberId;
     @Schema(allowableValues = {"GUEST", "MEMBER", "ADMIN"})
     private String role;
+    /** GUEST인데 유효한 SESSION_ID가 있어 /auth/refresh로 다시 로그인 상태가 될 수 있으면 true (#105) */
+    private boolean refreshable;
 }

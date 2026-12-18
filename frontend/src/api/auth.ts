@@ -3,16 +3,16 @@ import { api, ApiError, type Schemas } from './client'
 
 export type Me = Schemas['ViewResponseDto']
 
-export const GUEST: Me = { memberId: null, role: 'GUEST' }
+export const GUEST: Me = { memberId: null, role: 'GUEST', refreshable: false }
 
 /**
  * 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST (AuthApiController#me).
- * ACCESS_TOKEN이 만료돼도 GUEST로 오므로, 그때는 SESSION_ID로 한 번 갱신해 보고 다시 묻는다.
- * 세션이 없는 진짜 비로그인이면 갱신이 401로 끝나고 GUEST를 그대로 쓴다.
+ * ACCESS_TOKEN이 만료돼도 GUEST로 오는데, 세션이 살아 있으면 refreshable=true라서 그때만 한 번 갱신하고 다시 묻는다.
+ * 세션이 없는 진짜 비로그인은 갱신을 부르지 않는다 (#105: 페이지마다 401이 찍히던 문제).
  */
 export async function fetchMe(): Promise<Me> {
   const me = await api<Me>('/api/v1/auth/me')
-  if (me.role !== 'GUEST') return me
+  if (me.role !== 'GUEST' || !me.refreshable) return me
   try {
     await api<null>('/api/v1/auth/refresh', { method: 'POST' })
   } catch (e) {

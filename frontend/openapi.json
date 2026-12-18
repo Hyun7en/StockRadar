@@ -435,6 +435,14 @@
     "/api/v1/auth/me" : {
       "get" : {
         "operationId" : "me_1",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "SESSION_ID",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -2703,6 +2711,9 @@
         "properties" : {
           "memberId" : {
             "type" : [ "string", "null" ]
+          },
+          "refreshable" : {
+            "type" : "boolean"
           },
           "role" : {
             "type" : "string",
