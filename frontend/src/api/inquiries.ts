@@ -42,7 +42,10 @@ export function useAnswerInquiry(inquiryId: number) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (input: AnswerInput) =>
-      api<null>(`/api/v1/admin/inquiries/${inquiryId}/answer`, { method: 'POST', body: JSON.stringify(input) }),
+      api<Schemas['InquiryAnswerResultDto']>(`/api/v1/admin/inquiries/${inquiryId}/answer`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
     onSuccess: () => {
       client.setQueryData<AdminInquiry>(['admin-inquiry', inquiryId], (inquiry) => inquiry && { ...inquiry, inquiryStatus: 1 })
       return client.invalidateQueries({ queryKey: ['admin-inquiries'] })

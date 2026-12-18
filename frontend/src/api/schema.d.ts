@@ -498,6 +498,12 @@ export interface components {
             message: string;
             success: boolean;
         };
+        ApiResponseInquiryAnswerResultDto: {
+            data: components["schemas"]["InquiryAnswerResultDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponseListCustomerInquiryProcessingResponseDto: {
             data: components["schemas"]["CustomerInquiryProcessingResponseDto"][];
             errorCode: string;
@@ -674,6 +680,9 @@ export interface components {
         };
         FindIdRequest: {
             phone: string;
+        };
+        InquiryAnswerResultDto: {
+            mailSent: boolean;
         };
         InterestProductRequestDto: {
             /** Format: int64 */
@@ -935,7 +944,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "*/*": components["schemas"]["ApiResponseInquiryAnswerResultDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */

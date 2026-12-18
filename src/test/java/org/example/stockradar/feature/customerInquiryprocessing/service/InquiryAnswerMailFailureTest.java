@@ -1,0 +1,67 @@
+package org.example.stockradar.feature.customerInquiryprocessing.service;
+
+import org.example.stockradar.feature.CustomerInquiry.entity.CustomerInquiry;
+import org.example.stockradar.feature.CustomerInquiry.repository.CustomerInquiryRepository;
+import org.example.stockradar.feature.auth.entity.Member;
+import org.example.stockradar.feature.auth.entity.Role;
+import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.auth.service.SmtpMailService;
+import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingRequestDto;
+import org.example.stockradar.feature.customerInquiryprocessing.repository.CustomerInquiryProcessingRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
+import org.springframework.mail.MailSendException;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mysql.MySQLContainer;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.willThrow;
+
+/**
+ * 답변 메일이 실패해도 답변은 남아야 한다 (#110). 롤백 여부를 보려고 실제 MySQL에서 서비스 트랜잭션을 커밋시킨다.
+ */
+@Testcontainers
+@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+@Import(CustomerInquiryProcessingService.class)
+class InquiryAnswerMailFailureTest {
+
+    @Container
+    @ServiceConnection
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+
+    @MockitoBean SmtpMailService mailService;
+
+    @Autowired CustomerInquiryProcessingService service;
+    @Autowired CustomerInquiryRepository inquiryRepository;
+    @Autowired CustomerInquiryProcessingRepository processingRepository;
+    @Autowired MemberRepository memberRepository;
+
+    @Test
+    void 메일이_실패해도_답변은_저장되고_실패를_알린다() {
+        Member member = memberRepository.save(new Member(UUID.randomUUID() + "@test.com", "pw", "문의자", null, Role.MEMBER));
+        Long inquiryId = inquiryRepository.save(CustomerInquiry.builder()
+                .inquiryCategory(1).inquiryTitle("문의").inquiryContent("내용").inquiryStatus(0).member(member)
+                .build()).getInquiryId();
+        willThrow(new MailSendException("smtp down")).given(mailService).sendMail(anyString(), anyString(), anyString());
+
+        boolean mailSent = service.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변", "답변 내용"));
+
+        assertThat(mailSent).isFalse();
+        assertThat(inquiryRepository.findById(inquiryId).orElseThrow().getInquiryStatus()).isEqualTo(1);
+        assertThat(processingRepository.findAll())
+                .anyMatch(p -> p.getCustomerInquiry().getInquiryId().equals(inquiryId) && p.getProcessingTitle().equals("답변"));
+    }
+}

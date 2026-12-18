@@ -58,6 +58,8 @@ export function AdminInquiryDetailPage() {
 
 function AdminInquiryDetail({ inquiryId }: { inquiryId: number }) {
   const { data: inquiry, isPending, error } = useAdminInquiry(inquiryId)
+  // 답변하면 폼이 사라지므로 결과(메일 발송 여부)는 여기서 들고 있는다 (#110)
+  const answer = useAnswerInquiry(inquiryId)
 
   return (
     <section className="space-y-6">
@@ -77,7 +79,9 @@ function AdminInquiryDetail({ inquiryId }: { inquiryId: number }) {
           </header>
           <p className="whitespace-pre-wrap break-words">{inquiry.inquiryContent}</p>
           {inquiry.inquiryStatus === 0 ? (
-            <AnswerForm inquiryId={inquiryId} />
+            <AnswerForm answer={answer} />
+          ) : answer.data?.mailSent === false ? (
+            <Notice kind="error">답변은 등록했지만 문의자에게 메일을 보내지 못했습니다. 문의자에게 따로 알려 주세요.</Notice>
           ) : (
             <Notice kind="success">답변한 문의입니다. 답변은 문의자 이메일로 보냈습니다.</Notice>
           )}
@@ -87,8 +91,7 @@ function AdminInquiryDetail({ inquiryId }: { inquiryId: number }) {
   )
 }
 
-function AnswerForm({ inquiryId }: { inquiryId: number }) {
-  const answer = useAnswerInquiry(inquiryId)
+function AnswerForm({ answer }: { answer: ReturnType<typeof useAnswerInquiry> }) {
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
 
