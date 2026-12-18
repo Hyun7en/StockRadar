@@ -10,11 +10,15 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * @author Hyun7en
  */
 public interface BoardRepository extends JpaRepository<Board, Long> {
+    /** 지운 글은 없는 것으로 본다 (#112) */
+    Optional<Board> findByBoardIdAndDeletedAtIsNull(Long boardId);
+
 
     // 목록 조회: 모든 Board를 DTO로 반환 (목록 페이지용)
     @Query("SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
