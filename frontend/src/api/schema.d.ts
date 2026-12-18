@@ -823,6 +823,7 @@ export interface components {
         };
         ViewResponseDto: {
             memberId: string | null;
+            refreshable: boolean;
             /** @enum {string} */
             role: "GUEST" | "MEMBER" | "ADMIN";
         };
@@ -1170,7 +1171,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                SESSION_ID?: string;
+            };
         };
         requestBody?: never;
         responses: {

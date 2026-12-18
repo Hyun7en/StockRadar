@@ -43,12 +43,17 @@ public class AuthApiController {
     private final PhoneVerificationService phoneVerificationService;
     private final EmailVerificationService emailVerificationService;
 
-    /** 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST로 돌려준다 (화면이 메뉴를 바꾸는 데 쓴다) */
+    /**
+     * 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST로 돌려준다 (화면이 메뉴를 바꾸는 데 쓴다).
+     * ACCESS_TOKEN만 만료되고 세션은 살아 있으면 refreshable=true라서, 화면은 그때만 /refresh를 부른다 (#105)
+     */
     @Operation(summary = "로그인 여부와 권한 (비로그인은 GUEST)")
     @GetMapping("/me")
-    public ResponseEntity<ApiResponse<ViewResponseDto>> me(Authentication authentication) {
+    public ResponseEntity<ApiResponse<ViewResponseDto>> me(Authentication authentication,
+                                                           @CookieValue(value = "SESSION_ID", required = false) String sessionId) {
         if (authentication == null || !authentication.isAuthenticated()) {
-            return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder().role("GUEST").build()));
+            boolean refreshable = sessionId != null && refreshTokenRedisService.getMemberId(sessionId) != null;
+            return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder().role("GUEST").refreshable(refreshable).build()));
         }
         String memberId = authentication.getName();
         return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder()
