@@ -44,6 +44,19 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     @Query("UPDATE Board b SET b.viewCount = b.viewCount + 1 WHERE b.boardId = :boardId AND b.deletedAt IS NULL")
     int incrementViewCount(@Param("boardId") Long boardId);
 
+    /**
+     * 댓글 수 +1 (#107). 조회수와 같은 이유로 DB에서 원자적으로 올리고 @PreUpdate(updatedAt)를 거치지 않는다.
+     * 게시글 행에 배타 락을 먼저 잡으므로, 댓글 INSERT(FK 확인 공유 락)보다 먼저 호출해야 동시 작성 시 데드락이 나지 않는다
+     */
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Board b SET b.commentCount = b.commentCount + 1 WHERE b.boardId = :boardId")
+    int incrementCommentCount(@Param("boardId") Long boardId);
+
+    /** 댓글 수 −1 (#107). 0 아래로는 내리지 않는다 */
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Board b SET b.commentCount = b.commentCount - 1 WHERE b.boardId = :boardId AND b.commentCount > 0")
+    int decrementCommentCount(@Param("boardId") Long boardId);
+
     // 검색: 제목에 keyword가 포함된 결과를 DTO로 반환
     @Query("SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
             "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode,m.memberId, m.userName) " +

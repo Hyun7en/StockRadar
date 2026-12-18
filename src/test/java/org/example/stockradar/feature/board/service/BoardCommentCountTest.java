@@ -1,0 +1,131 @@
+package org.example.stockradar.feature.board.service;
+
+import org.example.stockradar.feature.auth.entity.Member;
+import org.example.stockradar.feature.auth.entity.Role;
+import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.board.dto.BoardRequestDto;
+import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
+import org.example.stockradar.feature.board.dto.CommentRequestDto;
+import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.repository.BoardRepository;
+import org.example.stockradar.feature.board.repository.CommentRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mysql.MySQLContainer;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+
+/**
+ * 댓글 수와 게시글 수정 시각 (#107). 실제 MySQL에서 서비스 트랜잭션이 커밋되도록 테스트 트랜잭션을 끈다.
+ * 클래스 안의 테스트는 각자 회원·게시글을 새로 만들어 서로 영향을 주지 않는다.
+ */
+@Testcontainers
+@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+@Import({BoardService.class, CommentService.class})
+class BoardCommentCountTest {
+
+    @Container
+    @ServiceConnection
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+
+    @MockitoBean PasswordEncoder passwordEncoder;
+
+    @Autowired BoardService boardService;
+    @Autowired CommentService commentService;
+    @Autowired BoardRepository boardRepository;
+    @Autowired CommentRepository commentRepository;
+    @Autowired MemberRepository memberRepository;
+
+    private String newMember() {
+        String memberId = UUID.randomUUID() + "@test.com";
+        memberRepository.save(new Member(memberId, "pw", "작성자", null, Role.MEMBER));
+        return memberId;
+    }
+
+    private Long newBoard(String memberId) {
+        return boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
+    }
+
+    private void comment(Long boardId, String memberId) {
+        commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content("댓글").build(), memberId);
+    }
+
+    private Board board(Long boardId) {
+        return boardRepository.findById(boardId).orElseThrow();
+    }
+
+    @Test
+    void 댓글을_달면_댓글_수만_오르고_게시글_수정_시각은_생기지_않는다() {
+        String memberId = newMember();
+        Long boardId = newBoard(memberId);
+
+        comment(boardId, memberId);
+
+        assertThat(board(boardId).getCommentCount()).isEqualTo(1L);
+        assertThat(board(boardId).getUpdatedAt()).isNull();
+    }
+
+    @Test
+    void 댓글을_지우면_댓글_수만_내려가고_게시글_수정_시각은_생기지_않는다() {
+        String memberId = newMember();
+        Long boardId = newBoard(memberId);
+        comment(boardId, memberId);
+        Long commentId = commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, PageRequest.of(0, 10))
+                .getContent().get(0).getCommentId();
+        given(passwordEncoder.matches(any(), any())).willReturn(true);
+
+        boolean deleted = commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId);
+
+        assertThat(deleted).isTrue();
+        assertThat(board(boardId).getCommentCount()).isZero();
+        assertThat(board(boardId).getUpdatedAt()).isNull();
+    }
+
+    @Test
+    void 동시에_댓글을_달아도_댓글_수가_맞다() throws Exception {
+        String memberId = newMember();
+        Long boardId = newBoard(memberId);
+        int requests = 20;
+
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Callable<Void>> comments = new ArrayList<>();
+            for (int i = 0; i < requests; i++) {
+                comments.add(() -> {
+                    comment(boardId, memberId);
+                    return null;
+                });
+            }
+            for (Future<Void> f : pool.invokeAll(comments)) {
+                f.get(); // 예외가 있으면 여기서 실패
+            }
+        } finally {
+            pool.shutdown();
+        }
+
+        assertThat(board(boardId).getCommentCount()).isEqualTo(requests);
+    }
+}
