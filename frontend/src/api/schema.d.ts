@@ -542,20 +542,20 @@ export interface components {
             message: string;
             success: boolean;
         };
-        ApiResponsePageBoardResponseDto: {
-            data: components["schemas"]["PageBoardResponseDto"];
+        ApiResponsePageResponseBoardResponseDto: {
+            data: components["schemas"]["PageResponseBoardResponseDto"];
             errorCode: string;
             message: string;
             success: boolean;
         };
-        ApiResponsePageCommentResponseDto: {
-            data: components["schemas"]["PageCommentResponseDto"];
+        ApiResponsePageResponseCommentResponseDto: {
+            data: components["schemas"]["PageResponseCommentResponseDto"];
             errorCode: string;
             message: string;
             success: boolean;
         };
-        ApiResponsePageInterestProductResponseDto: {
-            data: components["schemas"]["PageInterestProductResponseDto"];
+        ApiResponsePageResponseInterestProductResponseDto: {
+            data: components["schemas"]["PageResponseInterestProductResponseDto"];
             errorCode: string;
             message: string;
             success: boolean;
@@ -713,70 +713,44 @@ export interface components {
             emailNotification: boolean;
             smsNotification: boolean;
         };
-        PageBoardResponseDto: {
+        PageResponseBoardResponseDto: {
             content: components["schemas"]["BoardResponseDto"][];
-            empty: boolean;
             first: boolean;
             last: boolean;
             /** Format: int32 */
             number: number;
             /** Format: int32 */
-            numberOfElements: number;
-            pageable: components["schemas"]["PageableObject"];
-            /** Format: int32 */
             size: number;
-            sort: components["schemas"]["SortObject"];
             /** Format: int64 */
             totalElements: number;
             /** Format: int32 */
             totalPages: number;
         };
-        PageCommentResponseDto: {
+        PageResponseCommentResponseDto: {
             content: components["schemas"]["CommentResponseDto"][];
-            empty: boolean;
             first: boolean;
             last: boolean;
             /** Format: int32 */
             number: number;
             /** Format: int32 */
-            numberOfElements: number;
-            pageable: components["schemas"]["PageableObject"];
-            /** Format: int32 */
             size: number;
-            sort: components["schemas"]["SortObject"];
             /** Format: int64 */
             totalElements: number;
             /** Format: int32 */
             totalPages: number;
         };
-        PageInterestProductResponseDto: {
+        PageResponseInterestProductResponseDto: {
             content: components["schemas"]["InterestProductResponseDto"][];
-            empty: boolean;
             first: boolean;
             last: boolean;
             /** Format: int32 */
             number: number;
             /** Format: int32 */
-            numberOfElements: number;
-            pageable: components["schemas"]["PageableObject"];
-            /** Format: int32 */
             size: number;
-            sort: components["schemas"]["SortObject"];
             /** Format: int64 */
             totalElements: number;
             /** Format: int32 */
             totalPages: number;
-        };
-        PageableObject: {
-            /** Format: int64 */
-            offset: number;
-            /** Format: int32 */
-            pageNumber: number;
-            /** Format: int32 */
-            pageSize: number;
-            paged: boolean;
-            sort: components["schemas"]["SortObject"];
-            unpaged: boolean;
         };
         PasswordResetMailRequest: {
             /** Format: email */
@@ -824,11 +798,6 @@ export interface components {
         };
         SocialLinkResponse: {
             authorizationUrl: string;
-        };
-        SortObject: {
-            empty: boolean;
-            sorted: boolean;
-            unsorted: boolean;
         };
         ViewResponseDto: {
             memberId: string | null;
@@ -1441,7 +1410,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePageBoardResponseDto"];
+                    "*/*": components["schemas"]["ApiResponsePageResponseBoardResponseDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
@@ -1653,7 +1622,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePageCommentResponseDto"];
+                    "*/*": components["schemas"]["ApiResponsePageResponseCommentResponseDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
@@ -1945,7 +1914,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePageInterestProductResponseDto"];
+                    "*/*": components["schemas"]["ApiResponsePageResponseInterestProductResponseDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
