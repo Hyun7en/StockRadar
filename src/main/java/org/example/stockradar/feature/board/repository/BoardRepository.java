@@ -10,11 +10,15 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * @author Hyun7en
  */
 public interface BoardRepository extends JpaRepository<Board, Long> {
+    /** 지운 글은 없는 것으로 본다 (#112) */
+    Optional<Board> findByBoardIdAndDeletedAtIsNull(Long boardId);
+
 
     // 목록 조회: 모든 Board를 DTO로 반환 (목록 페이지용)
     @Query("SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
@@ -52,8 +56,11 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     @Query("UPDATE Board b SET b.commentCount = b.commentCount + 1 WHERE b.boardId = :boardId")
     int incrementCommentCount(@Param("boardId") Long boardId);
 
-    /** 댓글 수 −1 (#107). 0 아래로는 내리지 않는다 */
-    @Modifying(clearAutomatically = true)
+    /**
+     * 댓글 수 −1 (#107). 0 아래로는 내리지 않는다.
+     * 앞서 바꾼 댓글(softDelete)을 먼저 flush한다. 안 하면 clear로 그 변경이 버려진다 (#116)
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Board b SET b.commentCount = b.commentCount - 1 WHERE b.boardId = :boardId AND b.commentCount > 0")
     int decrementCommentCount(@Param("boardId") Long boardId);
 
