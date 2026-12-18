@@ -37,7 +37,7 @@ public class CommentService {
     @Transactional(rollbackFor = Exception.class)
     public CommentRequestDto insertComment(CommentRequestDto commentRequestDto, String memberId) {
         // boardId를 이용해 Board 엔터티 조회
-        Board board = boardRepository.findById(commentRequestDto.getBoardId())
+        Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(commentRequestDto.getBoardId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
 
         // 전달받은 memberId를 이용해 Member 엔터티 조회
@@ -86,7 +86,7 @@ public class CommentService {
         String password = request.getPassword();
 
         // commentId에 해당하는 댓글 조회
-        Comments comment = commentRepository.findById(commentId)
+        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
 
         // 작성자 본인만 삭제 가능 (로그인한 memberId와 작성자 일치 + 비밀번호 재확인)

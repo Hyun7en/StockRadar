@@ -9,6 +9,8 @@ import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -33,6 +35,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 
@@ -100,8 +103,39 @@ class BoardCommentCountTest {
         boolean deleted = commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId);
 
         assertThat(deleted).isTrue();
+        assertThat(commentRepository.findById(commentId).orElseThrow().getDeletedAt()).isNotNull(); // 삭제가 실제로 저장된다
         assertThat(board(boardId).getCommentCount()).isZero();
         assertThat(board(boardId).getUpdatedAt()).isNull();
+    }
+
+    @Test
+    void 이미_지운_댓글은_다시_지울_수_없고_댓글_수도_그대로다() {
+        String memberId = newMember();
+        Long boardId = newBoard(memberId);
+        comment(boardId, memberId);
+        comment(boardId, memberId);
+        Long commentId = commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, PageRequest.of(0, 10))
+                .getContent().get(0).getCommentId();
+        given(passwordEncoder.matches(any(), any())).willReturn(true);
+        commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId);
+
+        assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
+        assertThat(board(boardId).getCommentCount()).isEqualTo(1L);
+    }
+
+    @Test
+    void 지운_게시글에는_댓글을_달_수_없다() {
+        String memberId = newMember();
+        Long boardId = newBoard(memberId);
+        given(passwordEncoder.matches(any(), any())).willReturn(true);
+        boardService.deleteBoard(boardId, "pw", memberId);
+
+        assertThatThrownBy(() -> comment(boardId, memberId))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+        assertThat(board(boardId).getCommentCount()).isZero();
     }
 
     @Test
