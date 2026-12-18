@@ -3,8 +3,8 @@ package org.example.stockradar.feature.crawl.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
-import org.example.stockradar.feature.crawl.entity.*;
-import org.example.stockradar.feature.crawl.repository.*;
+import org.example.stockradar.feature.product.entity.*;
+import org.example.stockradar.feature.product.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

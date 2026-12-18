@@ -1,6 +1,6 @@
-package org.example.stockradar.feature.crawl.repository;
+package org.example.stockradar.feature.product.repository;
 
-import org.example.stockradar.feature.crawl.entity.ProductStore;
+import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;

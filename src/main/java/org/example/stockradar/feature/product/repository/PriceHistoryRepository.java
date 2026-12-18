@@ -1,6 +1,6 @@
-package org.example.stockradar.feature.crawl.repository;
+package org.example.stockradar.feature.product.repository;
 
-import org.example.stockradar.feature.crawl.entity.PriceHistory;
+import org.example.stockradar.feature.product.entity.PriceHistory;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;

@@ -1,8 +1,8 @@
-package org.example.stockradar.feature.crawl.scheduler;
+package org.example.stockradar.feature.product.scheduler;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.stockradar.feature.crawl.repository.PriceHistoryRepository;
+import org.example.stockradar.feature.product.repository.PriceHistoryRepository;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;

@@ -3,7 +3,7 @@ package org.example.stockradar.feature.notification.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.stockradar.feature.auth.entity.Member;
-import org.example.stockradar.feature.crawl.entity.ProductStore;
+import org.example.stockradar.feature.product.entity.ProductStore;
 import java.time.LocalDateTime;
 
 /**
