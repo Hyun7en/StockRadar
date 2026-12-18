@@ -70,19 +70,15 @@ public class BoardService {
     }
 
     /**
-     * 게시글 상세 조회 (DTO 프로젝션 사용)
-     * 조회 시 viewCount 증가 로직을 함께 처리
+     * 게시글 상세 조회 (DTO 프로젝션 사용). 조회수를 올린 뒤 읽어서 응답에 이번 조회가 반영된다 (#101)
      */
     @Transactional(rollbackFor = Exception.class)
     public BoardResponseDto findBoardResponseDtoByBoardId(Long boardId) {
-        // 1) 게시글 상세 정보(DTO) 조회
-        BoardResponseDto dto = findBoard(boardId);
-
-        // 2) viewCount 증가 처리 (엔티티 직접 조회 후 증가, 영속성 컨텍스트가 반영)
-        Board board = boardRepository.findById(boardId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
-        board.incrementViewCount();
-        return dto;
+        // 없거나 지운 글이면 0행
+        if (boardRepository.incrementViewCount(boardId) == 0) {
+            throw new BusinessException(ErrorCode.BOARD_NOT_FOUND);
+        }
+        return findBoard(boardId);
     }
 
     /** 조회수를 올리지 않는 상세 조회 (수정 후 응답용) */
