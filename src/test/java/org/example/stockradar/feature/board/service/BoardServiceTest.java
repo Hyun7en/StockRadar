@@ -32,7 +32,7 @@ class BoardServiceTest {
 
     @Test
     void 없는_게시글_삭제는_BOARD_NOT_FOUND() {
-        given(boardRepository.findById(1L)).willReturn(Optional.empty());
+        given(boardRepository.findByBoardIdAndDeletedAtIsNull(1L)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> boardService.deleteBoard(1L, "pw", "me@test.com"))
                 .isInstanceOf(BusinessException.class)
@@ -41,7 +41,7 @@ class BoardServiceTest {
 
     @Test
     void 작성자가_아니면_NOT_AUTHOR() {
-        given(boardRepository.findById(1L)).willReturn(Optional.of(boardWrittenBy("author@test.com")));
+        given(boardRepository.findByBoardIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(boardWrittenBy("author@test.com")));
 
         assertThatThrownBy(() -> boardService.deleteBoard(1L, "pw", "other@test.com"))
                 .isInstanceOf(BusinessException.class)
@@ -50,7 +50,7 @@ class BoardServiceTest {
 
     @Test
     void 비밀번호가_틀리면_false() {
-        given(boardRepository.findById(1L)).willReturn(Optional.of(boardWrittenBy("me@test.com")));
+        given(boardRepository.findByBoardIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(boardWrittenBy("me@test.com")));
         given(passwordEncoder.matches(any(), any())).willReturn(false);
 
         assertThat(boardService.deleteBoard(1L, "wrong", "me@test.com")).isFalse();

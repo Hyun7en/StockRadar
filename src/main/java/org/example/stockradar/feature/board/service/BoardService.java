@@ -96,7 +96,7 @@ public class BoardService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Board updateBoard(Long boardId, BoardRequestDto boardRequestDto, String memberId) {
-        Board board = boardRepository.findById(boardId)
+        Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
         checkOwner(board, memberId);
 
@@ -115,7 +115,7 @@ public class BoardService {
      */
     @Transactional(rollbackFor = Exception.class)
     public boolean deleteBoard(Long boardId, String password, String memberId) {
-        Board board = boardRepository.findById(boardId)
+        Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
         checkOwner(board, memberId);
         Member member = board.getMember();
