@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router'
-import { isLoggedIn, useMe } from '../api/auth'
+import { isLoggedIn, type Me } from '../api/auth'
 import { ApiError } from '../api/client'
 import {
   formatWon,
@@ -131,7 +132,9 @@ function ProductRow({ product }: { product: Product }) {
 }
 
 function TrackButton({ productStoreId }: { productStoreId: number }) {
-  const { data: me } = useMe()
+  // 로그인 여부는 누를 때만 필요해서 캐시에서 읽는다. 행마다 useMe()로 구독하면, 목록이 그려진 뒤 붙는
+  // 구독 때문에 auth/me를 한 번 더 요청한다 (#106). me는 Layout이 화면을 열 때 받아 둔다
+  const client = useQueryClient()
   const track = useTrackProduct()
   const [notice, setNotice] = useState<string | null>(null)
   const navigate = useNavigate()
@@ -140,7 +143,7 @@ function TrackButton({ productStoreId }: { productStoreId: number }) {
   const goLogin = () => navigate('/login', { state: { from: pathname } })
 
   const onClick = () => {
-    if (!isLoggedIn(me)) {
+    if (!isLoggedIn(client.getQueryData<Me>(['me']))) {
       goLogin()
       return
     }
