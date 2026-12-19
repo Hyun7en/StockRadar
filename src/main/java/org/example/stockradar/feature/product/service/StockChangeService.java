@@ -7,14 +7,18 @@ import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
 import org.example.stockradar.feature.notification.service.NotificationService;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
 /**
  * 판매처 상품의 재고 변화(마지막으로 알린 재고 상태 last_notified_availability와 현재 재고 비교)를 감지해
- * 관심 등록한 회원에게 알림 이벤트를 보낸다. 실행 주기는 StockChangeScheduler가 정한다.
+ * 관심 등록한 회원에게 알림 이벤트를 보낸다.
+ * 수집 결과를 저장한 직후(CrawlResultConsumer) 부르고, 발행에 실패한 상품은 StockChangeScheduler가 다시 부른다 (ADR 0015).
  */
 @Service
 @RequiredArgsConstructor
@@ -28,21 +32,22 @@ public class StockChangeService {
     /**
      * 주어진 제품의 DB에 저장된 마지막 알림 전송 상태와 현재 재고 상태를 비교하여,
      * 변경된 경우 알림 이벤트를 생성 및 전송하고, DB의 lastNotifiedAvailability를 업데이트합니다.
-     * 연관(product)은 호출하는 쪽에서 fetch join으로 읽어 온 상태여야 한다 (트랜잭션 밖 지연 로딩 금지).
-     * @param productStore 대상 판매처 상품
+     * 행을 잠그고 확인하므로 동시에 불려도 한 번만 알린다. 발행이 실패하면 예외와 함께 되돌려져 다음 주기에 다시 시도한다.
+     * @param productStoreId 대상 판매처 상품 ID
      * @return 재고 상태가 바뀌어 알림 처리를 했으면 true (관심 등록한 회원이 없어도 true)
      */
-    public boolean checkAndNotify(ProductStore productStore) {
+    @Transactional(rollbackFor = Exception.class)
+    public boolean checkAndNotify(Long productStoreId) {
+        ProductStore productStore = productStoreRepository.findByIdForUpdate(productStoreId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
         // DB에 저장된 마지막 알림 전송 시의 재고 상태
         Integer oldAvailability = productStore.getLastNotifiedAvailability();
         // DB의 현재 재고 상태 (예: 0: 재고 없음, 1: 재고 있음)
         Integer newAvailability = productStore.getAvailability();
-        Long productStoreId = productStore.getProductStoreId();
 
         // 최초 알림 전송 전(초기 로딩)인 경우, 알림 전송 없이 상태만 업데이트
         if (oldAvailability == null) {
             productStore.setLastNotifiedAvailability(newAvailability);
-            productStoreRepository.save(productStore);
             log.info("판매처 상품 ID {} 최초 알림 상태 설정: {}", productStoreId, newAvailability);
             return false;
         }
@@ -78,7 +83,6 @@ public class StockChangeService {
             // 마지막 알림 전송 상태 업데이트
             productStore.setLastNotifiedAvailability(newAvailability);
             productStore.setLastNotifiedAt(LocalDateTime.now());
-            productStoreRepository.save(productStore);
             return true;
         }
         return false;

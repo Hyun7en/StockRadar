@@ -2,15 +2,18 @@ package org.example.stockradar.feature.product.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 
 /**
  * 판매처별 상품: URL, 재고, 현재가, 마지막 알림 상태. (기존 stock_status + price 통합)
+ * 수집(재고·가격)과 알림(마지막 알림 상태)이 같은 행을 따로 바꾸므로, 바뀐 컬럼만 저장해 서로 덮어쓰지 않게 한다.
  */
 @Getter
 @Setter
 @Entity
+@DynamicUpdate
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

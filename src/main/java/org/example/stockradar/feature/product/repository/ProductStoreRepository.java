@@ -1,8 +1,10 @@
 package org.example.stockradar.feature.product.repository;
 
+import jakarta.persistence.LockModeType;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,8 +14,15 @@ import java.util.Optional;
 
 public interface ProductStoreRepository extends JpaRepository<ProductStore, Long> {
 
-    @Query("SELECT ps FROM ProductStore ps JOIN FETCH ps.product JOIN FETCH ps.store")
-    List<ProductStore> findAllWithProduct();
+    /** 현재 재고가 마지막으로 알린 재고와 다른 상품 (아직 기준 상태가 없는 상품 포함) */
+    @Query("SELECT ps.productStoreId FROM ProductStore ps " +
+            "WHERE ps.lastNotifiedAvailability IS NULL OR ps.lastNotifiedAvailability <> ps.availability")
+    List<Long> findIdsWithStockChange();
+
+    /** 같은 상품을 동시에 처리해 알림이 두 번 가지 않도록 행을 잠근다 */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT ps FROM ProductStore ps WHERE ps.productStoreId = :productStoreId")
+    Optional<ProductStore> findByIdForUpdate(@Param("productStoreId") Long productStoreId);
 
     Optional<ProductStore> findByProductUrl(String productUrl);
 
