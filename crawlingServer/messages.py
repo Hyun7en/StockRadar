@@ -12,6 +12,15 @@ Spring Boot의 CrawlResultConsumer가 같은 형식을 읽는다. 필드를 바�
   "price": 779000,                       # 품절이면 null (판매처가 가격을 보여 주지 않음)
   "crawledAt": "2026-11-30T14:40:08Z"
 }
+
+목록 메시지 (토픽: crawl-snapshots, 키: store). 모델 하나의 목록을 끝까지 읽었을 때만 보낸다.
+Spring Boot의 CrawlSnapshotConsumer가 이 목록에 없는 상품을 "사라진 상품"으로 센다 (ADR 0014).
+
+{
+  "store": "컴퓨존",
+  "model": "RTX 5060 Ti",                # targets.py의 이름 = TrackedModel.displayName
+  "productUrls": ["https://www.compuzone.co.kr/product/product_detail.htm?ProductNo=1234579"]
+}
 """
 import json
 from datetime import datetime, timezone
@@ -28,6 +37,10 @@ def to_message(item, store, category, crawled_at=None):
         "price": item.price,
         "crawledAt": crawled_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+
+
+def to_snapshot(items, store, model):
+    return {"store": store, "model": model, "productUrls": [item.url for item in items]}
 
 
 def serialize(message):

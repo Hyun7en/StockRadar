@@ -37,6 +37,6 @@ public class NotificationEvent {
     // 추가 정보
     private String productName;                 // 상품 이름
     private String productUrl;                  // 상품 URL
-    private String stockStatus;                 // 재고 상태 (재고 변경 알림 시 사용)
-    private String notificationType;            // 알림 유형 ("registration", "stockChange" 등)
+    private String stockStatus;                 // 재고 변경이면 재고 상태, 목표가이면 "850,000원 (목표가 860,000원)"
+    private String notificationType;            // 알림 유형 ("registration", "stockChange", "targetPrice")
 }

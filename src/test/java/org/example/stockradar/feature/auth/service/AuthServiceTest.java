@@ -74,11 +74,11 @@ class AuthServiceTest {
         given(encoder.matches("pw", "hash")).willReturn(true);
         given(jwt.generateAccessToken("me@test.com")).willReturn("access");
 
-        AuthService.LoginResult result = service.login("me@test.com", "pw", IP);
+        AuthService.LoginResult result = service.login("me@test.com", "pw", false, IP);
 
         assertThat(result.role()).isEqualTo("MEMBER");
         assertThat(result.accessToken()).isEqualTo("access");
-        verify(sessions).saveSession(eq(result.sessionId()), eq("me@test.com"), anyLong());
+        verify(sessions).saveSession(result.sessionId(), "me@test.com", false);
     }
 
     @Test
@@ -86,10 +86,20 @@ class AuthServiceTest {
         given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
         given(encoder.matches("bad", "hash")).willReturn(false);
 
-        assertThat(errorOf(() -> service.login("me@test.com", "bad", IP))).isEqualTo(ErrorCode.LOGIN_FAILED);
-        assertThat(errorOf(() -> service.login("nobody@test.com", "bad", IP))).isEqualTo(ErrorCode.LOGIN_FAILED);
+        assertThat(errorOf(() -> service.login("me@test.com", "bad", false, IP))).isEqualTo(ErrorCode.LOGIN_FAILED);
+        assertThat(errorOf(() -> service.login("nobody@test.com", "bad", false, IP))).isEqualTo(ErrorCode.LOGIN_FAILED);
         assertThat(rateLimiter.count("LOGIN_FAIL:me@test.com")).isEqualTo(1);
-        verify(sessions, never()).saveSession(any(), any(), anyLong());
+        verify(sessions, never()).saveSession(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void 로그인_상태_유지를_고르면_유지_세션으로_저장한다() {
+        given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
+        given(encoder.matches("pw", "hash")).willReturn(true);
+
+        AuthService.LoginResult result = service.login("me@test.com", "pw", true, IP);
+
+        verify(sessions).saveSession(result.sessionId(), "me@test.com", true);
     }
 
     // --- 로그인 실패 제한 (#83) ---
@@ -101,10 +111,10 @@ class AuthServiceTest {
         given(encoder.matches("pw", "hash")).willReturn(true);
 
         for (int i = 0; i < 10; i++) {
-            try { service.login("me@test.com", "bad", ATTACKER); } catch (BusinessException ignored) { }
+            try { service.login("me@test.com", "bad", false, ATTACKER); } catch (BusinessException ignored) { }
         }
 
-        assertThat(service.login("me@test.com", "pw", IP).memberId()).isEqualTo("me@test.com");
+        assertThat(service.login("me@test.com", "pw", false, IP).memberId()).isEqualTo("me@test.com");
     }
 
     @Test
@@ -113,11 +123,11 @@ class AuthServiceTest {
         given(encoder.matches("bad", "hash")).willReturn(false);
 
         for (int i = 0; i < 5; i++) {
-            assertThat(errorOf(() -> service.login("me@test.com", "bad", ATTACKER))).isEqualTo(ErrorCode.LOGIN_FAILED);
+            assertThat(errorOf(() -> service.login("me@test.com", "bad", false, ATTACKER))).isEqualTo(ErrorCode.LOGIN_FAILED);
         }
         clearInvocations(encoder);
 
-        assertThat(errorOf(() -> service.login("me@test.com", "pw", ATTACKER))).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        assertThat(errorOf(() -> service.login("me@test.com", "pw", false, ATTACKER))).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
         verifyNoInteractions(encoder);
     }
 
@@ -126,10 +136,10 @@ class AuthServiceTest {
         given(encoder.matches(any(), any())).willReturn(false);
         for (int i = 0; i < 20; i++) {
             String id = "user" + i + "@test.com";
-            assertThat(errorOf(() -> service.login(id, "bad", ATTACKER))).isEqualTo(ErrorCode.LOGIN_FAILED);
+            assertThat(errorOf(() -> service.login(id, "bad", false, ATTACKER))).isEqualTo(ErrorCode.LOGIN_FAILED);
         }
 
-        assertThat(errorOf(() -> service.login("me@test.com", "pw", ATTACKER))).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        assertThat(errorOf(() -> service.login("me@test.com", "pw", false, ATTACKER))).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
     }
 
     @Test
@@ -138,10 +148,10 @@ class AuthServiceTest {
         given(encoder.matches("bad", "hash")).willReturn(false);
         for (int i = 0; i < 50; i++) {
             String ip = "10.0." + (i / 4) + "." + i;
-            assertThat(errorOf(() -> service.login("me@test.com", "bad", ip))).isEqualTo(ErrorCode.LOGIN_FAILED);
+            assertThat(errorOf(() -> service.login("me@test.com", "bad", false, ip))).isEqualTo(ErrorCode.LOGIN_FAILED);
         }
 
-        assertThat(errorOf(() -> service.login("me@test.com", "pw", IP))).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        assertThat(errorOf(() -> service.login("me@test.com", "pw", false, IP))).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
     }
 
     @Test
@@ -150,10 +160,10 @@ class AuthServiceTest {
         given(encoder.matches("bad", "hash")).willReturn(false);
         given(encoder.matches("pw", "hash")).willReturn(true);
         for (int i = 0; i < 4; i++) {
-            try { service.login("me@test.com", "bad", IP); } catch (BusinessException ignored) { }
+            try { service.login("me@test.com", "bad", false, IP); } catch (BusinessException ignored) { }
         }
 
-        service.login("me@test.com", "pw", IP);
+        service.login("me@test.com", "pw", false, IP);
 
         assertThat(rateLimiter.count("LOGIN_FAIL:me@test.com:" + IP)).isZero();
     }
@@ -169,7 +179,7 @@ class AuthServiceTest {
         given(memberRepository.findByMemberId("long@test.com")).willReturn(stored);
         AuthService real = new AuthService(memberRepository, bcrypt, jwt, sessions, rateLimiter);
 
-        assertThatThrownBy(() -> real.login("long@test.com", base + "different", IP))
+        assertThatThrownBy(() -> real.login("long@test.com", base + "different", false, IP))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.LOGIN_FAILED);

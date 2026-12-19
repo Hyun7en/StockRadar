@@ -2,15 +2,18 @@ package org.example.stockradar.feature.product.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 
 /**
  * 판매처별 상품: URL, 재고, 현재가, 마지막 알림 상태. (기존 stock_status + price 통합)
+ * 수집(재고·가격)과 알림(마지막 알림 상태)이 같은 행을 따로 바꾸므로, 바뀐 컬럼만 저장해 서로 덮어쓰지 않게 한다.
  */
 @Getter
 @Setter
 @Entity
+@DynamicUpdate
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -49,4 +52,16 @@ public class ProductStore {
 
     @Column(name = "last_notified_at")
     private LocalDateTime lastNotifiedAt;
+
+    /** 판매처 목록에서 연속으로 보이지 않은 횟수. 다시 수집되면 0 (ADR 0014) */
+    @Builder.Default
+    @Column(name = "missing_count", nullable = false)
+    private int missingCount = 0;
+
+    /** 한두 번 빠진 것은 목록 순서가 바뀐 탓일 수 있어, 이만큼 연속으로 없을 때만 사라진 것으로 본다 */
+    public static final int VANISHED_AFTER = 3;
+
+    public boolean isVanished() {
+        return missingCount >= VANISHED_AFTER;
+    }
 }

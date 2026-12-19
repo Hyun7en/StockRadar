@@ -22,6 +22,19 @@ export function useDeleteInterest() {
   })
 }
 
+/** 목표가(원)를 정한다. null이면 끈다 */
+export function useSetTargetPrice(productStoreId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (targetPrice: number | null) =>
+      api<null>(`/api/v1/members/me/interests/${productStoreId}/target-price`, {
+        method: 'PUT',
+        body: JSON.stringify({ targetPrice }),
+      }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['interests'] }),
+  })
+}
+
 export function useNotificationSettings() {
   return useQuery({
     queryKey: ['notification-settings'],

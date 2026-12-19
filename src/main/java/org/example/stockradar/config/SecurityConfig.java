@@ -4,6 +4,7 @@ import org.example.stockradar.feature.auth.jwt.JwtAuthenticationFilter;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.auth.service.OAuth2LoginFailureHandler;
 import org.example.stockradar.feature.auth.service.OAuth2LoginSuccessHandler;
+import org.example.stockradar.feature.auth.service.RememberLoginRequestResolver;
 import org.example.stockradar.feature.auth.service.RoutingOAuth2UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,6 +29,7 @@ public class SecurityConfig {
     private final CustomUserDetailsService customUserDetailsService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RoutingOAuth2UserService routingOAuth2UserService;
+    private final RememberLoginRequestResolver rememberLoginRequestResolver;
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
     private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 
@@ -89,6 +91,7 @@ public class SecurityConfig {
                 .oauth2Login(oauth2 -> oauth2
                         // 로그인 화면은 React. 지정해 두면 Spring 기본 로그인 화면(/login)을 만들지 않는다
                         .loginPage(frontendUrl + "/login")
+                        .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(rememberLoginRequestResolver))
                         .userInfoEndpoint(userInfo -> userInfo.userService(routingOAuth2UserService))
                         .successHandler(oAuth2LoginSuccessHandler)
                         .failureHandler(oAuth2LoginFailureHandler)

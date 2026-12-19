@@ -46,7 +46,7 @@ public class CommentController {
     @PostMapping("/boards/{boardId}/comments")
     public ResponseEntity<ApiResponse<CommentRequestDto>> insertComment(@PathVariable Long boardId, @Valid @RequestBody CommentRequestDto commentDto, Authentication authentication) {
         commentDto.setBoardId(boardId);
-        log.info("Insert comment request: {}", commentDto);
+        log.info("Insert comment request: boardId={}", boardId);
         String memberId = requireLogin(authentication);
         CommentRequestDto savedComment = commentService.insertComment(commentDto, memberId);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(savedComment));
@@ -62,7 +62,7 @@ public class CommentController {
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(commentService.getComments(boardId, pageable, viewerId))));
     }
 
-    /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."} */
+    /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."}. 비밀번호가 없는 소셜 회원은 null */
     @Operation(summary = "댓글 삭제 (작성자, 비밀번호 확인)")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @DeleteMapping("/comments/{commentId}")

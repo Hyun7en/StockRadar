@@ -1,0 +1,29 @@
+import { expect, test as base, type Page } from '@playwright/test'
+
+export const member = { id: 'e2e@example.com', password: 'E2e-pass1!' }
+export const product = 'E2E 지포스 RTX 5070 테스트 12GB'
+
+/** 테스트가 통과해도 JS 오류나 실패한 요청이 있으면 실패로 본다 */
+export const test = base.extend<{ noErrors: void }>({
+  noErrors: [
+    async ({ page }, use) => {
+      const problems: string[] = []
+      page.on('pageerror', (e) => problems.push(`JS 오류: ${e}`))
+      page.on('console', (m) => m.type() === 'error' && problems.push(`콘솔: ${m.text()}`))
+      page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.request().method()} ${r.url()}`))
+      await use()
+      expect(problems).toEqual([])
+    },
+    { auto: true },
+  ],
+})
+
+export { expect }
+
+/** 로그인 화면에서 로그인한다 */
+export async function login(page: Page) {
+  await page.getByLabel('이메일').fill(member.id)
+  await page.getByLabel('비밀번호', { exact: true }).fill(member.password)
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible()
+}

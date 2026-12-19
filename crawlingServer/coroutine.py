@@ -15,7 +15,7 @@ from aiokafka import AIOKafkaProducer
 import compuzone
 import icoda
 import messages
-from config import KAFKA_BOOTSTRAP_SERVERS, CRAWL_RESULTS_TOPIC
+from config import KAFKA_BOOTSTRAP_SERVERS, CRAWL_RESULTS_TOPIC, CRAWL_SNAPSHOTS_TOPIC
 from targets import TRACKED_MODELS
 
 STORES = [compuzone, icoda]  # 각 모듈: STORE_NAME, CATEGORY_NAME, collect_model
@@ -55,11 +55,12 @@ async def main():
                     if index > 0:
                         await asyncio.sleep(compuzone.REQUEST_INTERVAL_SECONDS)
                     try:
-                        items = await store.collect_model(session, model)
+                        collected = await store.collect_model(session, model)
                     except Exception as e:
                         failed_models += 1
                         logger.error("%s '%s' 수집 실패: %s", store.STORE_NAME, model, e)
                         continue
+                    items = collected.items
                     in_stock = sum(1 for item in items if item.in_stock)
                     logger.info("%s '%s' %d건 (재고 있음 %d, 품절 %d)", store.STORE_NAME, model, len(items), in_stock, len(items) - in_stock)
                     for item in items:
@@ -67,6 +68,12 @@ async def main():
                         # 키를 상품 URL로 두어 같은 상품의 메시지가 순서대로 처리되게 한다
                         await producer.send_and_wait(CRAWL_RESULTS_TOPIC, value=message, key=item.url)
                         sent += 1
+                    # 일부만 읽은 목록을 보내면 못 읽은 상품이 사라진 것으로 보이므로, 끝까지 읽었을 때만 보낸다 (#150)
+                    if collected.complete:
+                        snapshot = messages.to_snapshot(items, store.STORE_NAME, model)
+                        await producer.send_and_wait(CRAWL_SNAPSHOTS_TOPIC, value=snapshot, key=store.STORE_NAME)
+                    else:
+                        logger.warning("%s '%s' 목록을 끝까지 읽지 못해 사라진 상품 확인을 건너뜀", store.STORE_NAME, model)
     finally:
         await producer.stop()
 

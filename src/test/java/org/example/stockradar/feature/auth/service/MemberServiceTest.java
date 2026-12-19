@@ -4,17 +4,21 @@ import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
+import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.notification.repository.NotificationSettingRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
+import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.*;
@@ -26,7 +30,9 @@ class MemberServiceTest {
     private final PhoneVerificationService phone = mock(PhoneVerificationService.class);
     private final EmailVerificationService email = mock(EmailVerificationService.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final MemberService service = new MemberService(memberRepository, encoder, settings, phone, email);
+    private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
+    private final RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
+    private final MemberService service = new MemberService(memberRepository, encoder, settings, phone, email, sessions, rateLimiter);
 
     private final MemberSignupDto dto = new MemberSignupDto("new@test.com", "pw", "새회원", "01012345678");
 
@@ -114,5 +120,68 @@ class MemberServiceTest {
 
         assertThat(member.getMemberPhone()).isNull();
         verify(phone, never()).consumeVerified(any());
+    }
+
+    // --- 비밀번호 변경과 소셜 연결 해제 (#166) ---
+
+    @Test
+    void 현재_비밀번호가_맞으면_바꾸고_지금_기기만_남긴다() {
+        Member member = existing();
+        given(encoder.matches("old-pw1", "hashed")).willReturn(true);
+        given(encoder.encode("new-pw1")).willReturn("new-hashed");
+
+        service.changePassword("me@test.com", "old-pw1", "new-pw1", "this-session");
+
+        assertThat(member.getMemberPw()).isEqualTo("new-hashed");
+        verify(sessions).deleteOtherSessions("me@test.com", "this-session");
+    }
+
+    @Test
+    void 현재_비밀번호가_틀리면_바꾸지_않고_실패를_센다() {
+        Member member = existing();
+
+        assertThatThrownBy(() -> service.changePassword("me@test.com", "wrong", "new-pw1", "this-session"))
+                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+        assertThat(member.getMemberPw()).isEqualTo("hashed");
+        verify(rateLimiter).tryAcquire(eq("PW_CONFIRM_FAIL:me@test.com"), anyInt(), any());
+        verifyNoInteractions(sessions);
+    }
+
+    @Test
+    void 여러_번_틀렸으면_맞는_비밀번호도_잠시_막는다() {
+        existing();
+        given(encoder.matches("old-pw1", "hashed")).willReturn(true);
+        given(rateLimiter.isBlocked(eq("PW_CONFIRM_FAIL:me@test.com"), anyInt())).willReturn(true);
+
+        assertThatThrownBy(() -> service.changePassword("me@test.com", "old-pw1", "new-pw1", "this-session"))
+                .extracting("errorCode").isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        verifyNoInteractions(sessions);
+    }
+
+    /** 소셜 로그인으로만 가입한 회원 (비밀번호가 비어 있다) */
+    private Member socialOnly(String... providers) {
+        Member member = new Member("social@test.com", "", "소셜", "", Role.MEMBER);
+        for (String provider : providers) member.linkSocial(provider, provider + "-id");
+        given(memberRepository.findByMemberId("social@test.com")).willReturn(member);
+        return member;
+    }
+
+    @Test
+    void 비밀번호가_있으면_소셜_계정을_모두_해제할_수_있다() {
+        Member member = existing();
+        member.linkSocial("naver", "naver-id");
+
+        assertThat(service.unlinkSocial("me@test.com", "naver").linkedProviders()).isEmpty();
+        assertThat(member.getNaverId()).isNull();
+    }
+
+    @Test
+    void 비밀번호가_없으면_마지막_소셜_계정은_해제할_수_없다() {
+        Member member = socialOnly("naver", "google");
+
+        assertThat(service.unlinkSocial("social@test.com", "naver").linkedProviders()).containsExactly("google");
+        assertThatThrownBy(() -> service.unlinkSocial("social@test.com", "google"))
+                .extracting("errorCode").isEqualTo(ErrorCode.LAST_LOGIN_METHOD);
+        assertThat(member.getGoogleId()).isEqualTo("google-id");
     }
 }

@@ -1,11 +1,14 @@
 package org.example.stockradar.feature.notification.repository;
 
+import jakarta.persistence.LockModeType;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -24,7 +27,21 @@ public interface InterestProductRepository extends JpaRepository<InterestProduct
 
     Optional<InterestProduct> findByMember_MemberIdAndProductStore_ProductStoreId(String memberId, Long productStoreId);
 
+    /** 목표가를 정한 관심상품. 알리는 동안 회원이 목표가를 바꿔 서로 덮어쓰지 않도록 잠근다 (#162) */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT ip FROM InterestProduct ip WHERE ip.productStore.productStoreId = :productStoreId AND ip.targetPrice IS NOT NULL")
+    List<InterestProduct> findWithTargetPriceForUpdate(@Param("productStoreId") Long productStoreId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT ip FROM InterestProduct ip WHERE ip.member.memberId = :memberId AND ip.productStore.productStoreId = :productStoreId")
+    Optional<InterestProduct> findForUpdate(@Param("memberId") String memberId, @Param("productStoreId") Long productStoreId);
+
     // 트랜잭션 밖(스케줄러)에서 회원 정보를 읽으므로 member를 함께 조회한다
     @Query("SELECT ip FROM InterestProduct ip JOIN FETCH ip.member WHERE ip.productStore.productStoreId = :productStoreId")
     List<InterestProduct> findWithMemberByProductStoreId(@Param("productStoreId") Long productStoreId);
+
+    /** 탈퇴 (#167) */
+    @Modifying
+    @Query("DELETE FROM InterestProduct e WHERE e.member.memberCode = :memberCode")
+    void deleteByMemberCode(@Param("memberCode") Long memberCode);
 }

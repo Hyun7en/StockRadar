@@ -72,7 +72,7 @@ class CustomerInquiryProcessingControllerTest {
     @Test
     void 관리자_목록조회는_data에_목록을_담는다() throws Exception {
         loginAs("admin", "ADMIN");
-        given(service.getInqueryList()).willReturn(List.of(
+        given(service.getInquiryList()).willReturn(List.of(
                 CustomerInquiryProcessingResponseDto.builder().inquiryId(3L).inquiryTitle("문의").build()));
 
         mockMvc.perform(get("/api/v1/admin/inquiries"))
@@ -94,7 +94,7 @@ class CustomerInquiryProcessingControllerTest {
     @Test
     void 서비스에서_예상못한_예외가_나면_404가_아니라_500() throws Exception {
         loginAs("admin", "ADMIN");
-        given(service.getInqueryList()).willThrow(new IllegalStateException("DB down"));
+        given(service.getInquiryList()).willThrow(new IllegalStateException("DB down"));
         mockMvc.perform(get("/api/v1/admin/inquiries"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.INTERNAL_SERVER_ERROR.getErrorCode()));

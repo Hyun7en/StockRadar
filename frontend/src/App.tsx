@@ -19,6 +19,7 @@ import ProductModelPage from './pages/ProductModelPage'
 import ProfilePage from './pages/ProfilePage'
 import SignupPage from './pages/SignupPage'
 import WishlistPage from './pages/WishlistPage'
+import WithdrawPage from './pages/WithdrawPage'
 
 export default function App() {
   return (
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="boards/new" element={<BoardWritePage />} />
           <Route path="boards/:boardId/edit" element={<BoardEditPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="profile/withdraw" element={<WithdrawPage />} />
           <Route path="inquiry" element={<InquiryPage />} />
         </Route>
         <Route element={<RequireLogin admin />}>

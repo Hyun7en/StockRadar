@@ -19,7 +19,7 @@ const bodies = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   calls(fetchMock, key).map(([, init]) => JSON.parse(init!.body as string))
 
 describe('내 정보', () => {
-  const profile = { memberId: 'user1@test.com', userName: '홍길동', memberPhone: '01011112222', linkedProviders: ['discord'] }
+  const profile = { memberId: 'user1@test.com', userName: '홍길동', memberPhone: '01011112222', linkedProviders: ['discord'], hasPassword: true }
   const patch = (init?: RequestInit) => ok({ ...profile, ...JSON.parse(init!.body as string) })
 
   it('비로그인은 로그인 화면으로 간다', async () => {
@@ -98,6 +98,102 @@ describe('내 정보', () => {
   it('다른 회원에 연결된 소셜 계정이면 알린다', async () => {
     renderApp('/profile?link_error=already_linked', { ...asMember, 'GET /api/v1/members/me': ok(profile) })
     expect(await screen.findByRole('alert')).toHaveTextContent('이 소셜 계정은 이미 다른 회원에 연결되어 있습니다.')
+  })
+
+  it('현재 비밀번호를 확인하고 새 비밀번호로 바꾼다', async () => {
+    const fetchMock = renderApp('/profile', {
+      ...asMember,
+      'GET /api/v1/members/me': ok(profile),
+      'PUT /api/v1/members/me/password': (init) =>
+        JSON.parse(init!.body as string).currentPassword === 'old-pw12' ? ok(null) : fail(400, 'ERR-017', '현재 비밀번호가 올바르지 않습니다.'),
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: '비밀번호 변경' }))
+    const form = within(screen.getByRole('form', { name: '비밀번호 변경' }))
+    await userEvent.type(form.getByLabelText('현재 비밀번호'), 'wrong')
+    await userEvent.type(form.getByLabelText('새 비밀번호'), 'new-pw12')
+    await userEvent.type(form.getByLabelText('새 비밀번호 확인'), 'new-pw13')
+    await userEvent.click(form.getByRole('button', { name: '바꾸기' }))
+    expect(form.getByRole('alert')).toHaveTextContent('새 비밀번호가 서로 다릅니다.')
+    expect(calls(fetchMock, 'PUT /api/v1/members/me/password')).toHaveLength(0)
+
+    await userEvent.type(form.getByLabelText('새 비밀번호 확인'), '{Backspace}2')
+    await userEvent.click(form.getByRole('button', { name: '바꾸기' }))
+    expect(await form.findByText('현재 비밀번호가 올바르지 않습니다.')).toBeInTheDocument()
+
+    await userEvent.clear(form.getByLabelText('현재 비밀번호'))
+    await userEvent.type(form.getByLabelText('현재 비밀번호'), 'old-pw12')
+    await userEvent.click(form.getByRole('button', { name: '바꾸기' }))
+    expect(await screen.findByText(/비밀번호를 바꿨습니다/)).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: '비밀번호 변경' })).not.toBeInTheDocument()
+    expect(bodies(fetchMock, 'PUT /api/v1/members/me/password').at(-1)).toEqual({ currentPassword: 'old-pw12', newPassword: 'new-pw12' })
+  })
+
+  it('소셜 계정 연결을 해제하면 다시 연결할 수 있다', async () => {
+    renderApp('/profile?linked=discord', {
+      ...asMember,
+      'GET /api/v1/members/me': ok(profile),
+      'DELETE /api/v1/members/me/social-links/discord': ok({ ...profile, linkedProviders: [] }),
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: '디스코드 연결 해제' }))
+    expect(await screen.findByText('디스코드 계정 연결을 해제했습니다.')).toBeInTheDocument()
+    expect(screen.queryByText('디스코드 계정을 연결했습니다.')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '디스코드 연결' })).toBeInTheDocument()
+  })
+
+  it('비밀번호가 없는 회원은 만드는 방법을 안내받고, 마지막 소셜 계정은 해제할 수 없다', async () => {
+    renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok({ ...profile, hasPassword: false }) })
+
+    expect(await screen.findByRole('link', { name: '재설정 메일' })).toHaveAttribute('href', '/password-reset')
+    expect(screen.queryByRole('button', { name: '비밀번호 변경' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '디스코드 연결 해제' })).not.toBeInTheDocument()
+    expect(screen.getByText(/마지막 소셜 계정은 해제할 수 없습니다/)).toBeInTheDocument()
+  })
+})
+
+describe('회원 탈퇴', () => {
+  const profile = { memberId: 'user1@test.com', userName: '홍길동', memberPhone: null, linkedProviders: ['naver'], hasPassword: true }
+
+  it('내용을 확인하고 비밀번호가 맞아야 탈퇴되고, 끝나면 페이지를 새로 연다', async () => {
+    const fetchMock = renderApp('/profile', {
+      ...asMember,
+      'GET /api/v1/members/me': ok(profile),
+      'DELETE /api/v1/members/me': (init) =>
+        JSON.parse(init!.body as string).password === 'my-pw12' ? ok(null) : fail(400, 'ERR-017', '현재 비밀번호가 올바르지 않습니다.'),
+    })
+
+    await userEvent.click(await screen.findByRole('link', { name: '회원 탈퇴' }))
+    await userEvent.type(await screen.findByLabelText('비밀번호'), 'wrong')
+    expect(screen.getByRole('button', { name: '탈퇴하기' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: /user1@test.com 계정을 탈퇴합니다/ }))
+    await userEvent.click(screen.getByRole('button', { name: '탈퇴하기' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('현재 비밀번호가 올바르지 않습니다.')
+    expect(redirectTo).not.toHaveBeenCalledWith('/login?withdrawn=true')
+
+    await userEvent.clear(screen.getByLabelText('비밀번호'))
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'my-pw12')
+    await userEvent.click(screen.getByRole('button', { name: '탈퇴하기' }))
+    await vi.waitFor(() => expect(redirectTo).toHaveBeenCalledWith('/login?withdrawn=true'))
+    expect(bodies(fetchMock, 'DELETE /api/v1/members/me')).toEqual([{ password: 'wrong' }, { password: 'my-pw12' }])
+  })
+
+  it('비밀번호가 없는 회원은 동의만 하고 탈퇴한다', async () => {
+    const fetchMock = renderApp('/profile/withdraw', {
+      ...asMember,
+      'GET /api/v1/members/me': ok({ ...profile, hasPassword: false }),
+      'DELETE /api/v1/members/me': ok(null),
+    })
+
+    await userEvent.click(await screen.findByRole('checkbox'))
+    expect(screen.queryByLabelText('비밀번호')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '탈퇴하기' }))
+    await vi.waitFor(() => expect(bodies(fetchMock, 'DELETE /api/v1/members/me')).toEqual([{ password: null }]))
+  })
+
+  it('탈퇴하고 열린 로그인 화면에서 결과를 알린다', async () => {
+    renderApp('/login?withdrawn=true', { 'GET /api/v1/auth/me': ok({ memberId: null, role: 'GUEST' }) })
+    expect(await screen.findByText(/탈퇴했습니다/)).toBeInTheDocument()
   })
 })
 

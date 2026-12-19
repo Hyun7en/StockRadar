@@ -67,11 +67,8 @@ public class AuthApiController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<ViewResponseDto>> login(@Valid @RequestBody LoginRequest request,
                                                               HttpServletRequest httpRequest, HttpServletResponse response) {
-        AuthService.LoginResult result = authService.login(request.memberId(), request.memberPw(), httpRequest.getRemoteAddr());
-        authCookieManager.addCookie(response, AuthCookieManager.ACCESS_TOKEN, result.accessToken(),
-                Duration.ofMillis(jwtTokenProvider.getAccessTokenValidity()));
-        authCookieManager.addCookie(response, AuthCookieManager.SESSION_ID, result.sessionId(),
-                Duration.ofMillis(jwtTokenProvider.getRefreshTokenValidity()));
+        AuthService.LoginResult result = authService.login(request.memberId(), request.memberPw(), request.rememberMe(), httpRequest.getRemoteAddr());
+        authCookieManager.addLoginCookies(response, result.accessToken(), result.sessionId(), request.rememberMe());
         return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder()
                 .memberId(result.memberId()).role(result.role()).build()));
     }
@@ -102,8 +99,13 @@ public class AuthApiController {
 
         // 새 AccessToken은 HttpOnly 쿠키로만 전달 (응답 본문에 토큰 노출 X)
         String newAccessToken = jwtTokenProvider.generateAccessToken(memberId);
-        authCookieManager.addCookie(response, AuthCookieManager.ACCESS_TOKEN, newAccessToken,
-                Duration.ofMillis(jwtTokenProvider.getAccessTokenValidity()));
+        authCookieManager.addCookie(response, AuthCookieManager.ACCESS_TOKEN, newAccessToken, AuthCookieManager.UNTIL_BROWSER_CLOSES);
+
+        // "로그인 상태 유지"를 고른 세션은 쓸 때마다 늘어난다. 쿠키도 같은 수명으로 다시 준다 (#164)
+        Duration extended = refreshTokenRedisService.extendIfRemembered(sessionId);
+        if (extended != null) {
+            authCookieManager.addCookie(response, AuthCookieManager.SESSION_ID, sessionId, extended);
+        }
 
         return ResponseEntity.ok(ApiResponse.ok(null, "refreshed"));
     }

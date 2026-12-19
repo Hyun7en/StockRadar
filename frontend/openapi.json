@@ -1273,6 +1273,56 @@
       }
     },
     "/api/v1/members/me" : {
+      "delete" : {
+        "operationId" : "withdraw",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WithdrawRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "회원 탈퇴 (비밀번호 확인, 모든 기기 로그아웃)",
+        "tags" : [ "회원" ]
+      },
       "get" : {
         "operationId" : "me",
         "responses" : {
@@ -1517,6 +1567,67 @@
         "tags" : [ "관심상품·알림" ]
       }
     },
+    "/api/v1/members/me/interests/{productStoreId}/target-price" : {
+      "put" : {
+        "operationId" : "changeTargetPrice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productStoreId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TargetPriceRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "관심상품 목표가 설정 (null이면 끔)",
+        "tags" : [ "관심상품·알림" ]
+      }
+    },
     "/api/v1/members/me/notification-settings" : {
       "get" : {
         "operationId" : "readSettings",
@@ -1609,7 +1720,115 @@
         "tags" : [ "관심상품·알림" ]
       }
     },
+    "/api/v1/members/me/password" : {
+      "put" : {
+        "operationId" : "changePassword",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "SESSION_ID",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordChangeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "비밀번호 변경 (현재 비밀번호 확인, 다른 기기는 로그아웃)",
+        "tags" : [ "회원" ]
+      }
+    },
     "/api/v1/members/me/social-links/{provider}" : {
+      "delete" : {
+        "operationId" : "unlinkSocial",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "provider",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "소셜 계정 연결 해제 (비밀번호가 없으면 마지막 하나는 해제할 수 없음)",
+        "tags" : [ "회원" ]
+      },
       "post" : {
         "operationId" : "startSocialLink",
         "parameters" : [ {
@@ -2425,6 +2644,10 @@
           "category" : {
             "type" : [ "string", "null" ]
           },
+          "currentPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
           "productName" : {
             "type" : "string"
           },
@@ -2437,6 +2660,10 @@
           },
           "stale" : {
             "type" : "boolean"
+          },
+          "targetPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
           }
         }
       },
@@ -2450,6 +2677,9 @@
           "memberPw" : {
             "type" : "string",
             "minLength" : 1
+          },
+          "rememberMe" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "memberId", "memberPw" ]
@@ -2591,6 +2821,21 @@
           }
         }
       },
+      "PasswordChangeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "currentPassword" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "newPassword" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^(?=.*[A-Za-z])(?=.*[0-9])[\\x21-\\x7E]{8,72}$"
+          }
+        },
+        "required" : [ "currentPassword", "newPassword" ]
+      },
       "PasswordResetMailRequest" : {
         "type" : "object",
         "properties" : {
@@ -2706,6 +2951,9 @@
       "ProfileResponse" : {
         "type" : "object",
         "properties" : {
+          "hasPassword" : {
+            "type" : "boolean"
+          },
           "linkedProviders" : {
             "type" : "array",
             "items" : {
@@ -2783,6 +3031,17 @@
           }
         }
       },
+      "TargetPriceRequestDto" : {
+        "type" : "object",
+        "properties" : {
+          "targetPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "maximum" : 100000000,
+            "minimum" : 1
+          }
+        }
+      },
       "ViewResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -2795,6 +3054,14 @@
           "role" : {
             "type" : "string",
             "enum" : [ "GUEST", "MEMBER", "ADMIN" ]
+          }
+        }
+      },
+      "WithdrawRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : [ "string", "null" ]
           }
         }
       }

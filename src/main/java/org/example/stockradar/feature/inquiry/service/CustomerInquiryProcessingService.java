@@ -11,7 +11,6 @@ import org.example.stockradar.feature.inquiry.entity.CustomerInquiryProcessing;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,20 +24,14 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class CustomerInquiryProcessingService {
-    public final CustomerInquiryRepository customerInquiryRepository;
-
-    @Autowired
-    private SmtpMailService mailService;
-
-    @Autowired
-    private CustomerInquiryProcessingRepository processingRepository;
-
-    @Autowired
-    private TransactionTemplate transactionTemplate;
+    private final CustomerInquiryRepository customerInquiryRepository;
+    private final SmtpMailService mailService;
+    private final CustomerInquiryProcessingRepository processingRepository;
+    private final TransactionTemplate transactionTemplate;
 
     // 문의자(member)를 지연 로딩하므로 트랜잭션 안에서 읽는다 (#129: open-in-view 끔)
     @Transactional(readOnly = true)
-    public List<CustomerInquiryProcessingResponseDto> getInqueryList() {
+    public List<CustomerInquiryProcessingResponseDto> getInquiryList() {
         // 상태가 0인 미처리 문의만 조회
         List<CustomerInquiry> inquiries = customerInquiryRepository.findByInquiryStatus(0);
 

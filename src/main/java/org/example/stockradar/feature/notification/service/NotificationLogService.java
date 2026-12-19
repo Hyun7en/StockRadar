@@ -55,7 +55,11 @@ public class NotificationLogService {
     }
 
     private static NotificationType toType(String notificationType) {
-        return "stockChange".equalsIgnoreCase(notificationType) ? NotificationType.STOCK_CHANGE : NotificationType.REGISTRATION;
+        return switch (notificationType) {
+            case "stockChange" -> NotificationType.STOCK_CHANGE;
+            case "targetPrice" -> NotificationType.TARGET_PRICE;
+            default -> NotificationType.REGISTRATION;
+        };
     }
 
     private static String truncate(String message) {

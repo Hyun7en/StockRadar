@@ -49,3 +49,6 @@ BOOT-INF/
 .env.*
 !.env.example
 crawlingServer/.env
+
+### 운영 DB 백업 (회원 정보 포함) ###
+backups/

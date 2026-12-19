@@ -10,7 +10,7 @@
 <body>
 <div class="container">
     <!-- 조건에 따라 헤더 내용 변경 -->
-    <div class="header" th:text="${notificationType == 'stockChange' ? '관심 상품 재고 상태 변경 알림' : '관심 상품 등록 완료'}"></div>
+    <div class="header" th:text="${notificationType == 'stockChange' ? '관심 상품 재고 상태 변경 알림' : (notificationType == 'targetPrice' ? '관심 상품 목표가 도달 알림' : '관심 상품 등록 완료')}"></div>
     <div class="content">
         <div th:if="${notificationType == 'stockChange'}">
             안녕하세요,<br/>
@@ -20,7 +20,15 @@
             현재 재고 상태: <span th:text="${stockStatus}"></span><br/>
             감사합니다.
         </div>
-        <div th:if="${notificationType != 'stockChange'}">
+        <div th:if="${notificationType == 'targetPrice'}">
+            안녕하세요,<br/>
+            관심 상품이 정해 두신 목표가 이하가 되었습니다.<br/>
+            상품 이름: <span th:text="${productName}"></span><br/>
+            상품 URL: <a th:href="${interestProductUrl}" th:text="${interestProductUrl}"></a><br/>
+            현재 가격: <span th:text="${stockStatus}"></span><br/>
+            가격과 재고는 판매처 사정에 따라 바뀔 수 있습니다.
+        </div>
+        <div th:if="${notificationType != 'stockChange' and notificationType != 'targetPrice'}">
             안녕하세요, 귀하의 관심 상품 등록이 성공적으로 완료되었습니다.<br/>
             등록된 상품 이름: <span th:text="${productName}"></span><br/>
             등록된 상품 URL: <a th:href="${interestProductUrl}" th:text="${interestProductUrl}"></a>

@@ -15,7 +15,7 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import List, Optional
 
-from compuzone import filter_model, USER_AGENT, REQUEST_INTERVAL_SECONDS
+from compuzone import Collected, filter_model, USER_AGENT, REQUEST_INTERVAL_SECONDS
 
 logger = logging.getLogger(__name__)
 
@@ -119,14 +119,15 @@ async def fetch_page(session, keyword: str, spno: str, page: int) -> dict:
         return await response.json(content_type=None)
 
 
-async def collect_model(session, model: str, max_pages: int = 5) -> List[ListingItem]:
+async def collect_model(session, model: str, max_pages: int = 5) -> Collected:
     """모델 하나의 그래픽카드를 모은다. 요청 사이에는 REQUEST_INTERVAL_SECONDS만큼 쉰다."""
     spno = await fetch_spno(session, model)
     if not spno:
         logger.warning("아이코다 '%s' 검색 결과 없음: 페이지 구조가 바뀌었거나 판매가 없음", model)
-        return []
+        return Collected([], complete=False)
 
     collected = []
+    reached_end = False
     for page in range(1, max_pages + 1):
         await asyncio.sleep(REQUEST_INTERVAL_SECONDS)
         data = await fetch_page(session, model, spno, page)
@@ -134,7 +135,8 @@ async def collect_model(session, model: str, max_pages: int = 5) -> List[Listing
         collected.extend(filter_model(page_items, model))
         total = int(data.get("total") or 0)
         if len(page_items) < PAGE_SIZE or page * PAGE_SIZE >= total:
+            reached_end = True
             break
     if not collected:
         logger.warning("아이코다 '%s' 수집 결과 0건: 응답 형식이 바뀌었거나 판매가 없음", model)
-    return collected
+    return Collected(collected, complete=reached_end and bool(collected))

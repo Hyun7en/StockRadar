@@ -19,6 +19,9 @@ import java.util.List;
 @Table(name = "member")
 public class Member {
 
+    /** 탈퇴한 회원이 남긴 글의 작성자 이름 (#167) */
+    public static final String WITHDRAWN_NAME = "탈퇴한 회원";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "member_code")
@@ -88,6 +91,10 @@ public class Member {
             case "naver" -> this.naverId = providerId;
             default -> throw new IllegalArgumentException("지원하지 않는 소셜 제공자: " + provider);
         }
+    }
+
+    public void unlinkSocial(String provider) {
+        linkSocial(provider, null);
     }
 
     /** 연결한 소셜 제공자 목록 (내 정보 화면용) */

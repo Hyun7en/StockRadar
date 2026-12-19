@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
+    "e2e": "playwright test",
     "preview": "vite preview",
     "pregen:api": "npm ci --prefix tools/openapi --no-audit --no-fund",
     "gen:api": "tools/openapi/node_modules/.bin/openapi-typescript openapi.json -o src/api/schema.d.ts --properties-required-by-default"
@@ -20,6 +21,7 @@
     "recharts": "^3.11.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

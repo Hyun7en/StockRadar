@@ -77,7 +77,7 @@ class ProductStoreRepositoryTest {
 
     @Test
     void 한_상품에_판매처_N개가_붙는다() {
-        List<ProductStore> all = productStoreRepository.findAllWithProduct();
+        List<ProductStore> all = productStoreRepository.findAll();
 
         assertThat(all).hasSize(3);
         assertThat(all).filteredOn(ps -> ps.getProduct().getProductId().equals(rtx4060ti.getProductId()))
@@ -146,5 +146,19 @@ class ProductStoreRepositoryTest {
         assertThat(deleted).isEqualTo(1);
         assertThat(priceHistoryRepository.findByProductStore_ProductStoreIdOrderByRecordedAtAsc(ps.getProductStoreId()))
                 .extracting(PriceHistory::getPrice).containsExactly(569_000L);
+    }
+
+    @Test
+    void 알린_재고와_현재_재고가_다른_상품만_재시도_대상이다() {
+        productStoreRepository.findAll().forEach(ps -> ps.setLastNotifiedAvailability(ps.getAvailability()));
+        em.flush();
+        assertThat(productStoreRepository.findIdsWithStockChange()).isEmpty();
+
+        em.find(ProductStore.class, storeA.getProductStoreId()).setLastNotifiedAvailability(0);
+        em.find(ProductStore.class, storeB.getProductStoreId()).setLastNotifiedAvailability(null);
+        em.flush();
+
+        assertThat(productStoreRepository.findIdsWithStockChange())
+                .containsExactlyInAnyOrder(storeA.getProductStoreId(), storeB.getProductStoreId());
     }
 }

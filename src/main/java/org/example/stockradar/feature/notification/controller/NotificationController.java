@@ -5,13 +5,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.example.stockradar.config.OpenApiConfig;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
 import org.example.stockradar.feature.notification.dto.InterestProductResponseDto;
 import org.example.stockradar.feature.notification.dto.NotificationSettingsDto;
+import org.example.stockradar.feature.notification.dto.TargetPriceRequestDto;
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationService;
 import org.example.stockradar.feature.notification.service.NotificationSettingService;
@@ -31,7 +32,6 @@ import org.springframework.web.bind.annotation.*;
  * @author Hyun7en
  */
 
-@Slf4j
 @Tag(name = "관심상품·알림", description = "관심상품 등록·조회·삭제와 채널별 알림 설정 (로그인 필요)")
 @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
 @RestController
@@ -76,6 +76,14 @@ public class NotificationController {
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(interestProductService.getInterestProductsByMemberId(memberId, pageable))));
     }
 
+    @Operation(summary = "관심상품 목표가 설정 (null이면 끔)")
+    @PutMapping("/interests/{productStoreId}/target-price")
+    public ResponseEntity<ApiResponse<Void>> changeTargetPrice(@PathVariable Long productStoreId, @Valid @RequestBody TargetPriceRequestDto request,
+                                                               Authentication authentication) {
+        interestProductService.changeTargetPrice(productStoreId, requireLogin(authentication), request.targetPrice());
+        return ResponseEntity.ok(ApiResponse.ok(null, "목표가를 저장했습니다."));
+    }
+
     /*
      * 관심 상품 삭제
      * 발송 이력(notification_log)은 판매처 상품 기준이라 함께 지우지 않습니다.
@@ -95,7 +103,6 @@ public class NotificationController {
     @Operation(summary = "알림 채널 설정 저장")
     @PutMapping("/notification-settings")
     public ResponseEntity<ApiResponse<Void>> updateSettings(@RequestBody NotificationSettingsDto settingsDto, Authentication authentication) {
-        log.info("settingDTo{}", settingsDto);
         String memberId = requireLogin(authentication);
         notificationSettingService.updateSettings(memberId, settingsDto);
         return ResponseEntity.ok(ApiResponse.ok(null, "알림 설정이 업데이트되었습니다."));
@@ -110,7 +117,6 @@ public class NotificationController {
     public ResponseEntity<ApiResponse<NotificationSettingsDto>> readSettings(Authentication authentication) {
         String memberId = requireLogin(authentication);
         NotificationSettingsDto settings = notificationSettingService.getNotificationSettings(memberId);
-        log.info("settings{}", settings);
         return ResponseEntity.ok(ApiResponse.ok(settings));
     }
 

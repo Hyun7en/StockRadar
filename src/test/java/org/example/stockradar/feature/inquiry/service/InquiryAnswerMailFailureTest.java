@@ -74,7 +74,7 @@ class InquiryAnswerMailFailureTest {
                 .inquiryCategory(1).inquiryTitle("문의").inquiryContent("내용").inquiryStatus(0).member(member)
                 .build()).getInquiryId();
 
-        var list = service.getInqueryList();
+        var list = service.getInquiryList();
         var detail = service.getInquiryById(inquiryId);
 
         assertThat(list).anyMatch(dto -> dto.getInquiryId().equals(inquiryId) && dto.getMemberEmail().equals(member.getMemberId()));

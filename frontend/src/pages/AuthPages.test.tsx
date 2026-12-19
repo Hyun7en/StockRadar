@@ -22,7 +22,23 @@ describe('로그인', () => {
 
     expect(await screen.findByRole('link', { name: '관심상품' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'PC 부품 재고·가격을 한곳에서' })).toBeInTheDocument()
-    expect(calls(fetchMock, 'POST /api/v1/auth/login')).toEqual([{ memberId: 'user1@test.com', memberPw: 'pw' }])
+    expect(calls(fetchMock, 'POST /api/v1/auth/login')).toEqual([{ memberId: 'user1@test.com', memberPw: 'pw', rememberMe: false }])
+  })
+
+  it('로그인 상태 유지는 기본이 꺼짐이고, 체크하면 일반 로그인과 소셜 로그인에 모두 적용된다', async () => {
+    const fetchMock = renderApp('/login', { ...base, 'POST /api/v1/auth/login': ok(member) })
+    const remember = await screen.findByRole('checkbox', { name: /로그인 상태 유지/ })
+    expect(remember).not.toBeChecked()
+    expect(remember).toHaveAccessibleDescription(/공용 PC에서는 쓰지 마세요/)
+
+    await userEvent.click(remember)
+    expect(screen.getByRole('link', { name: '네이버로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/naver?remember=true')
+
+    await userEvent.type(screen.getByLabelText('이메일'), 'user1@test.com')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+    await screen.findByRole('link', { name: '관심상품' })
+    expect(calls(fetchMock, 'POST /api/v1/auth/login')).toEqual([{ memberId: 'user1@test.com', memberPw: 'pw', rememberMe: true }])
   })
 
   it('실패하면 서버 메시지를 보여 주고 그대로 있다', async () => {

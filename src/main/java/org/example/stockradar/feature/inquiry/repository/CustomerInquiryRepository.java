@@ -3,6 +3,9 @@ package org.example.stockradar.feature.inquiry.repository;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -14,4 +17,8 @@ public interface CustomerInquiryRepository extends JpaRepository<CustomerInquiry
     @EntityGraph(attributePaths = "member")
     List<CustomerInquiry> findByInquiryStatus(int inquiryStatus);
 
+    /** 탈퇴 (#167) */
+    @Modifying
+    @Query("DELETE FROM CustomerInquiry e WHERE e.member.memberCode = :memberCode")
+    void deleteByMemberCode(@Param("memberCode") Long memberCode);
 }

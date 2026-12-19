@@ -34,7 +34,7 @@ public class CustomerInquiryProcessingController {
     @GetMapping("/api/v1/admin/inquiries")
     public ResponseEntity<ApiResponse<List<CustomerInquiryProcessingResponseDto>>> getApiCustomerInquiryProcessing() {
         requireAdmin();
-        return ResponseEntity.ok(ApiResponse.ok(service.getInqueryList()));
+        return ResponseEntity.ok(ApiResponse.ok(service.getInquiryList()));
     }
 
     @Operation(summary = "문의 상세")
