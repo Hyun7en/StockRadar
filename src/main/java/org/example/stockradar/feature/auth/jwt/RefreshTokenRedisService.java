@@ -5,28 +5,54 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 /**
  * SESSION_ID(랜덤 UUID, HttpOnly 쿠키) → memberId 매핑을 Redis에 저장.
  * SESSION_ID 자체가 refresh token 역할을 하며, 로그아웃 시 삭제로 즉시 무효화됨.
  * 회원별 세션 목록(MEMBER_SESSIONS:<memberId>)도 함께 두어 비밀번호 재설정 때 모든 기기를 끊는다 (#111).
+ * "로그인 상태 유지"를 고른 세션만 오래 산다 (ADR 0016). 그 표시(SESSION_REMEMBER:<id>)는 30일 뒤 사라지고, 그때가 세션의 끝이다.
  */
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenRedisService {
 
     private static final String SESSION = "SESSION:";
+    private static final String REMEMBER = "SESSION_REMEMBER:";
     private static final String MEMBER_SESSIONS = "MEMBER_SESSIONS:";
+
+    /** 유지를 고르지 않은 세션. 브라우저를 닫지 않아도 여기서 끝난다 */
+    static final Duration SESSION_TTL = Duration.ofDays(1);
+    /** 유지를 고른 세션. 쓸 때마다 다시 이만큼 늘어난다 */
+    static final Duration REMEMBER_TTL = Duration.ofDays(14);
+    /** 유지를 고른 세션도 처음 로그인부터 이만큼 지나면 다시 로그인한다 */
+    static final Duration REMEMBER_MAX = Duration.ofDays(30);
 
     private final RedisTemplate<String, String> redisTemplate;
 
-    public void saveSession(String sessionId, String memberId, long validityMillis) {
-        Duration ttl = Duration.ofMillis(validityMillis);
-        redisTemplate.opsForValue().set(SESSION + sessionId, memberId, ttl);
-        // 목록은 마지막 로그인만큼 산다. 이미 만료된 세션 ID가 남아 있어도 지울 때 없는 키라 문제없다
+    public void saveSession(String sessionId, String memberId, boolean remember) {
+        redisTemplate.opsForValue().set(SESSION + sessionId, memberId, remember ? REMEMBER_TTL : SESSION_TTL);
+        if (remember) {
+            redisTemplate.opsForValue().set(REMEMBER + sessionId, "1", REMEMBER_MAX);
+        }
+        // 목록은 어느 세션보다도 오래 살아야 모든 기기를 끊을 수 있다. 이미 만료된 세션 ID가 남아 있어도 지울 때 없는 키라 문제없다
         redisTemplate.opsForSet().add(MEMBER_SESSIONS + memberId, sessionId);
-        redisTemplate.expire(MEMBER_SESSIONS + memberId, ttl);
+        redisTemplate.expire(MEMBER_SESSIONS + memberId, REMEMBER_MAX);
+    }
+
+    /**
+     * 유지를 고른 세션이면 다시 14일로 늘리고(처음 로그인부터 30일까지) 쿠키에 줄 수명을 돌려준다.
+     * 고르지 않은 세션은 늘리지 않고 null
+     */
+    public Duration extendIfRemembered(String sessionId) {
+        Long untilMax = redisTemplate.getExpire(REMEMBER + sessionId, TimeUnit.MILLISECONDS);
+        if (untilMax == null || untilMax <= 0) return null;
+        Duration ttl = Duration.ofMillis(Math.min(REMEMBER_TTL.toMillis(), untilMax));
+        redisTemplate.expire(SESSION + sessionId, ttl); // 그사이 로그아웃됐으면 없는 키라 되살아나지 않는다
+        return ttl;
     }
 
     public String getMemberId(String sessionId) {
@@ -35,6 +61,7 @@ public class RefreshTokenRedisService {
 
     public void deleteRefreshToken(String sessionId) {
         String memberId = redisTemplate.opsForValue().getAndDelete(SESSION + sessionId);
+        redisTemplate.delete(REMEMBER + sessionId);
         if (memberId != null) {
             redisTemplate.opsForSet().remove(MEMBER_SESSIONS + memberId, sessionId);
         }
@@ -44,7 +71,8 @@ public class RefreshTokenRedisService {
     public void deleteAllSessions(String memberId) {
         Set<String> sessionIds = redisTemplate.opsForSet().members(MEMBER_SESSIONS + memberId);
         if (sessionIds != null && !sessionIds.isEmpty()) {
-            redisTemplate.delete(sessionIds.stream().map(id -> SESSION + id).toList());
+            List<String> keys = sessionIds.stream().flatMap(id -> Stream.of(SESSION + id, REMEMBER + id)).toList();
+            redisTemplate.delete(keys);
         }
         redisTemplate.delete(MEMBER_SESSIONS + memberId);
     }

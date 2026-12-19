@@ -12,8 +12,7 @@ import java.util.Date;
 @Component
 public class JwtTokenProvider {
 
-    private final long ACCESS_TOKEN_VALIDITY = 1000L * 60 * 30;       // 30분
-    private final long REFRESH_TOKEN_VALIDITY = 1000L * 60 * 60 * 24; // 1일
+    private final long ACCESS_TOKEN_VALIDITY = 1000L * 60 * 30; // 30분
 
     private final SecretKey key;
 
@@ -50,14 +49,5 @@ public class JwtTokenProvider {
                 .parseSignedClaims(token)
                 .getPayload()
                 .getSubject();
-    }
-
-    //  RefreshToken의 유효기간 반환 메서드 추가
-    public long getRefreshTokenValidity() {
-        return REFRESH_TOKEN_VALIDITY;
-    }
-
-    public long getAccessTokenValidity() {
-        return ACCESS_TOKEN_VALIDITY;
     }
 }

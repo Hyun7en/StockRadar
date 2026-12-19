@@ -2519,6 +2519,9 @@
           "memberPw" : {
             "type" : "string",
             "minLength" : 1
+          },
+          "rememberMe" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "memberId", "memberPw" ]

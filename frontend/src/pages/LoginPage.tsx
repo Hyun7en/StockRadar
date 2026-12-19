@@ -21,10 +21,11 @@ export default function LoginPage() {
   const login = useLogin()
   const [memberId, setMemberId] = useState('')
   const [memberPw, setMemberPw] = useState('')
+  const [rememberMe, setRememberMe] = useState(false)
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    login.mutate({ memberId, memberPw }, { onSuccess: () => navigate(state?.from ?? '/', { replace: true }) })
+    login.mutate({ memberId, memberPw, rememberMe }, { onSuccess: () => navigate(state?.from ?? '/', { replace: true }) })
   }
 
   return (
@@ -41,6 +42,13 @@ export default function LoginPage() {
       <form onSubmit={onSubmit} className="space-y-4">
         <Field label="이메일" type="email" autoComplete="username" required value={memberId} onChange={(e) => setMemberId(e.target.value)} />
         <Field label="비밀번호" type="password" autoComplete="current-password" required value={memberPw} onChange={(e) => setMemberPw(e.target.value)} />
+        <label className="flex gap-2">
+          <input type="checkbox" className="mt-1 size-4 shrink-0" aria-describedby="remember-hint" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
+          <span className="text-sm">
+            <span className="block">로그인 상태 유지</span>
+            <span id="remember-hint" className="text-gray-600">14일 유지됩니다. 공용 PC에서는 쓰지 마세요.</span>
+          </span>
+        </label>
         {login.error && <Notice kind="error">{login.error.message}</Notice>}
         <button type="submit" disabled={login.isPending} className={`${buttonClass} w-full`}>
           로그인
@@ -49,7 +57,7 @@ export default function LoginPage() {
       <div className="space-y-2">
         {socialLogins.map(({ id, label, className }) => (
           // 라우터 이동이 아니라 페이지 이동 (서버가 소셜 로그인 화면으로 리다이렉트)
-          <a key={id} href={`/oauth2/authorization/${id}`} className={`block rounded px-4 py-2 text-center font-medium hover:opacity-90 ${className}`}>
+          <a key={id} href={`/oauth2/authorization/${id}${rememberMe ? '?remember=true' : ''}`} className={`block rounded px-4 py-2 text-center font-medium hover:opacity-90 ${className}`}>
             {label}
           </a>
         ))}

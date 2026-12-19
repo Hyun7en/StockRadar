@@ -8,6 +8,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
+import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
@@ -18,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -45,8 +46,6 @@ class OAuth2LoginHandlersTest {
     @Test
     void 성공하면_쿠키를_굽고_React_홈으로() throws Exception {
         given(jwt.generateAccessToken("me@test.com")).willReturn("access");
-        given(jwt.getAccessTokenValidity()).willReturn(60_000L);
-        given(jwt.getRefreshTokenValidity()).willReturn(600_000L);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         success.onAuthenticationSuccess(new MockHttpServletRequest(), response,
@@ -55,8 +54,33 @@ class OAuth2LoginHandlersTest {
         assertThat(response.getRedirectedUrl()).isEqualTo("http://front.test/");
         assertThat(response.getHeaders("Set-Cookie"))
                 .anyMatch(c -> c.startsWith("ACCESS_TOKEN=access") && c.contains("HttpOnly"))
-                .anyMatch(c -> c.startsWith("SESSION_ID="));
-        verify(sessions).saveSession(anyString(), eq("me@test.com"), anyLong());
+                .anyMatch(c -> c.startsWith("SESSION_ID=") && !c.contains("Max-Age")); // 브라우저를 닫으면 지워진다 (#164)
+        verify(sessions).saveSession(anyString(), eq("me@test.com"), eq(false));
+    }
+
+    @Test
+    void 로그인_상태_유지를_고르고_시작했으면_14일_쿠키를_준다() throws Exception {
+        given(jwt.generateAccessToken("me@test.com")).willReturn("access");
+        RememberLoginRequestResolver resolver = new RememberLoginRequestResolver(new InMemoryClientRegistrationRepository(
+                CommonOAuth2Provider.GOOGLE.getBuilder("google").clientId("id").clientSecret("secret").build()));
+        MockHttpServletRequest start = new MockHttpServletRequest("GET", "/oauth2/authorization/google");
+        start.setServletPath("/oauth2/authorization/google");
+        start.setParameter("remember", "true");
+        assertThat(resolver.resolve(start)).isNotNull();
+
+        // 콜백은 같은 브라우저(같은 HTTP 세션)로 돌아온다
+        MockHttpServletRequest callback = new MockHttpServletRequest();
+        callback.setSession(start.getSession());
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        success.onAuthenticationSuccess(callback, response, socialLogin(Map.of("id", "g-1", "memberId", "me@test.com")));
+
+        assertThat(response.getHeaders("Set-Cookie")).anyMatch(c -> c.startsWith("SESSION_ID=") && c.contains("Max-Age=1209600;"));
+        verify(sessions).saveSession(anyString(), eq("me@test.com"), eq(true));
+
+        // 체크를 끄고 다시 시작하면 앞선 선택이 남지 않는다
+        start.removeParameter("remember");
+        resolver.resolve(start);
+        assertThat(RememberLoginRequestResolver.isRemembered(callback)).isFalse();
     }
 
     @Test
@@ -83,15 +107,16 @@ class OAuth2LoginHandlersTest {
     }
 
     @Test
-    void 내_정보에서_연결했으면_연결_쿠키를_지우고_내_정보로() throws Exception {
-        given(jwt.generateAccessToken("me@test.com")).willReturn("access");
+    void 내_정보에서_연결했으면_로그인_쿠키는_그대로_두고_내_정보로() throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         success.onAuthenticationSuccess(new MockHttpServletRequest(), response,
                 socialLogin(Map.of("id", "d-1", "memberId", "me@test.com", "provider", "discord", "linking", true)));
 
         assertThat(response.getRedirectedUrl()).isEqualTo("http://front.test/profile?linked=discord");
-        assertThat(response.getHeaders("Set-Cookie")).anyMatch(c -> c.startsWith("OAUTH_LINK=;") && c.contains("Max-Age=0"));
+        // 새 로그인 쿠키를 주면 유지 중인 로그인이 풀린다 (#164)
+        assertThat(response.getHeaders("Set-Cookie")).singleElement().asString().startsWith("OAUTH_LINK=;").contains("Max-Age=0");
+        verifyNoInteractions(sessions);
     }
 
     @Test
