@@ -57,7 +57,7 @@ org.example.stockradar
     ├── product/       상품 도메인: 엔티티(Product, ProductStore, PriceHistory 등), 재고 변화 감지·스케줄러, 상품 API(TrackedModel). 화면은 frontend/src/pages/Product*
     ├── notification/  관심상품, 알림 설정, 채널별 Kafka 토픽으로 발송·이력 기록
     ├── board/         게시판·댓글
-    └── CustomerInquiry/, customerInquiryprocessing/  고객문의와 관리자 처리
+    └── inquiry/       고객문의 접수와 관리자 답변
 
 frontend/src                React (ADR 0010)
 ├── api/               client.ts(공통 api(): ApiResponse.data 꺼내기, 401 시 토큰 갱신 후 재시도), 영역별 조회 훅

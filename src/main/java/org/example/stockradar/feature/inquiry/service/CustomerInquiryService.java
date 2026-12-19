@@ -1,10 +1,10 @@
-package org.example.stockradar.feature.CustomerInquiry.service;
+package org.example.stockradar.feature.inquiry.service;
 
 import lombok.RequiredArgsConstructor;
-import org.example.stockradar.feature.CustomerInquiry.dto.CustomerInquiryResponseDto;
-import org.example.stockradar.feature.CustomerInquiry.dto.CustomerInquiryUserRequestDto;
-import org.example.stockradar.feature.CustomerInquiry.entity.CustomerInquiry;
-import org.example.stockradar.feature.CustomerInquiry.repository.CustomerInquiryRepository;
+import org.example.stockradar.feature.inquiry.dto.CustomerInquiryResponseDto;
+import org.example.stockradar.feature.inquiry.dto.CustomerInquiryUserRequestDto;
+import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
+import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.global.exception.BusinessException;

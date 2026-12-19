@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.customerInquiryprocessing.controller;
+package org.example.stockradar.feature.inquiry.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -8,10 +8,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
-import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingRequestDto;
-import org.example.stockradar.feature.customerInquiryprocessing.dto.InquiryAnswerResultDto;
-import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingResponseDto;
-import org.example.stockradar.feature.customerInquiryprocessing.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerResultDto;
+import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingResponseDto;
+import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.response.ApiResponse;
