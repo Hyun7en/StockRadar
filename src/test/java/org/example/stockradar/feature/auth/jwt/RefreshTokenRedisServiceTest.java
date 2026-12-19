@@ -136,4 +136,23 @@ class RefreshTokenRedisServiceTest {
         assertThat(sessions.getMemberId("cafe-" + me)).isNull();
         assertThat(template.hasKey("SESSION_REMEMBER:home-" + me)).isFalse();
     }
+
+    @Test
+    void 지금_쓰는_세션만_남기고_끊을_수_있다() {
+        String me = UUID.randomUUID() + "@test.com";
+        sessions.saveSession("this-" + me, me, true);
+        sessions.saveSession("home-" + me, me, true);
+        sessions.saveSession("cafe-" + me, me, false);
+
+        sessions.deleteOtherSessions(me, "this-" + me);
+
+        assertThat(sessions.getMemberId("home-" + me)).isNull();
+        assertThat(sessions.getMemberId("cafe-" + me)).isNull();
+        assertThat(template.hasKey("SESSION_REMEMBER:home-" + me)).isFalse();
+        assertThat(sessions.getMemberId("this-" + me)).isEqualTo(me);
+        assertThat(sessions.extendIfRemembered("this-" + me)).isNotNull();
+        // 남긴 세션은 목록에도 남아 다음 비밀번호 재설정 때 끊긴다
+        sessions.deleteAllSessions(me);
+        assertThat(sessions.getMemberId("this-" + me)).isNull();
+    }
 }

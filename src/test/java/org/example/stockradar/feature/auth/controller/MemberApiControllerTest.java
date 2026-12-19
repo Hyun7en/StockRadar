@@ -10,6 +10,7 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import jakarta.servlet.http.Cookie;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
@@ -23,9 +24,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -86,18 +89,19 @@ class MemberApiControllerTest {
 
     @Test
     void 내_정보_조회() throws Exception {
-        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678", List.of("discord")));
+        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678", List.of("discord"), true));
 
         mockMvc.perform(get("/api/v1/members/me").principal(me))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.userName").value("나"))
                 .andExpect(jsonPath("$.data.memberPhone").value("01012345678"))
-                .andExpect(jsonPath("$.data.linkedProviders[0]").value("discord"));
+                .andExpect(jsonPath("$.data.linkedProviders[0]").value("discord"))
+                .andExpect(jsonPath("$.data.hasPassword").value(true));
     }
 
     @Test
     void 내_정보_수정은_수정된_정보를_돌려준다() throws Exception {
-        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of()));
+        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of(), true));
 
         mockMvc.perform(patch("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userName\":\"새이름\",\"memberPhone\":\"\"}").principal(me))
@@ -141,5 +145,36 @@ class MemberApiControllerTest {
         mockMvc.perform(post("/api/v1/members/me/social-links/discord"))
                 .andExpect(status().isUnauthorized());
         verify(linkIntents, never()).create(any());
+    }
+
+    @Test
+    void 비밀번호를_바꿀_때_지금_쓰는_세션을_넘긴다() throws Exception {
+        mockMvc.perform(put("/api/v1/members/me/password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"old-pw12\",\"newPassword\":\"new-pw12\"}")
+                        .cookie(new Cookie("SESSION_ID", "this-session")).principal(me))
+                .andExpect(status().isOk());
+        verify(memberService).changePassword("me@test.com", "old-pw12", "new-pw12", "this-session");
+    }
+
+    @Test
+    void 새_비밀번호가_규칙에_맞지_않거나_비로그인이면_바꾸지_않는다() throws Exception {
+        mockMvc.perform(put("/api/v1/members/me/password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"old-pw12\",\"newPassword\":\"short\"}").principal(me))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/v1/members/me/password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"old-pw12\",\"newPassword\":\"new-pw12\"}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(memberService);
+    }
+
+    @Test
+    void 소셜_연결을_해제하면_남은_연결을_돌려준다() throws Exception {
+        given(memberService.unlinkSocial("me@test.com", "naver")).willReturn(new ProfileResponse("me@test.com", "나", null, List.of("google"), false));
+
+        mockMvc.perform(delete("/api/v1/members/me/social-links/naver").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.linkedProviders[0]").value("google"));
+        mockMvc.perform(delete("/api/v1/members/me/social-links/kakao").principal(me))
+                .andExpect(status().isBadRequest());
     }
 }

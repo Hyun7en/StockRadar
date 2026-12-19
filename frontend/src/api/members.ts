@@ -20,6 +20,22 @@ export function useUpdateProfile() {
   })
 }
 
+/** 성공하면 다른 기기는 로그아웃되고 지금 쓰는 로그인은 유지된다 (#166) */
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (input: Schemas['PasswordChangeRequest']) =>
+      api<null>('/api/v1/members/me/password', { method: 'PUT', body: JSON.stringify(input) }),
+  })
+}
+
+export function useUnlinkSocial() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (provider: string) => api<Profile>(`/api/v1/members/me/social-links/${provider}`, { method: 'DELETE' }),
+    onSuccess: (profile) => client.setQueryData(['profile'], profile),
+  })
+}
+
 /**
  * 소셜 계정 연결 시작 (#80): 서버가 연결 요청 쿠키를 주면 제공자 인증 화면으로 페이지를 옮긴다.
  * 인증이 끝나면 서버가 /profile?linked={provider} (실패 시 ?link_error=)로 돌려보낸다

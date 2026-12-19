@@ -90,6 +90,10 @@ public class Member {
         }
     }
 
+    public void unlinkSocial(String provider) {
+        linkSocial(provider, null);
+    }
+
     /** 연결한 소셜 제공자 목록 (내 정보 화면용) */
     public List<String> linkedProviders() {
         List<String> providers = new ArrayList<>();

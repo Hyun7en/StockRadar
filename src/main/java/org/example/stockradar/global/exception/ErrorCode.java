@@ -37,6 +37,7 @@ public enum ErrorCode {
     DUPLICATE_MEMBER(409, "ERR-022", "중복 회원", "이미 존재하는 이메일입니다."),
     DUPLICATE_INTEREST_PRODUCT(409, "ERR-023", "중복 관심 상품", "이미 관심 상품으로 등록되어 있습니다."),
     INQUIRY_ALREADY_ANSWERED(409, "ERR-029", "답변 완료 문의", "이미 답변한 문의입니다."),
+    LAST_LOGIN_METHOD(409, "ERR-032", "마지막 로그인 방법", "로그인할 수 있는 방법이 이 소셜 계정뿐이라 해제할 수 없습니다. 비밀번호를 먼저 만들어 주세요."),
 
     // 429 Too Many Requests
     TOO_MANY_REQUESTS(429, "ERR-028", "요청 과다", "요청이 너무 많습니다. 잠시 후 다시 시도해주세요."),
