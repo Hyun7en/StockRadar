@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import org.example.stockradar.feature.product.StockFreshness;
+
 import java.time.LocalDateTime;
 
 @Data
@@ -24,6 +26,8 @@ public class ProductResponseDto {
     private Long price;
     @Schema(nullable = true)
     private LocalDateTime lastUpdated;
+    /** 오래 확인되지 않아 재고를 믿을 수 없으면 true (#142) */
+    private boolean stale;
     private Long productId;
     private String productUrl;
     /** 판매처 이름 (출처 표시용, ADR 0006) */
@@ -40,6 +44,7 @@ public class ProductResponseDto {
         this.availability = availability;
         this.price = price;
         this.lastUpdated = lastUpdated;
+        this.stale = StockFreshness.isStale(lastUpdated);
         this.productUrl = productUrl;
         this.storeName = storeName;
     }

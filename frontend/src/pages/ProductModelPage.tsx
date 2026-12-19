@@ -5,9 +5,10 @@ import { isLoggedIn, type Me } from '../api/auth'
 import { ApiError } from '../api/client'
 import {
   formatWon,
-  isInStock,
+  lastChecked,
   lowestInStock,
   modelImage,
+  stockLabel,
   useProductModels,
   useProducts,
   useTrackProduct,
@@ -18,7 +19,7 @@ import PriceHistoryPanel from '../components/PriceHistoryPanel'
 export default function ProductModelPage() {
   const { slug = '' } = useParams()
   const { data: models } = useProductModels()
-  const { data: products, isPending, error, refetch, isFetching, dataUpdatedAt } = useProducts(slug)
+  const { data: products, isPending, error, refetch, isFetching } = useProducts(slug)
   const model = models?.find((m) => m.slug === slug)
 
   if (error instanceof ApiError && error.status === 404) {
@@ -33,6 +34,7 @@ export default function ProductModelPage() {
   }
 
   const lowest = products && lowestInStock(products)
+  const checkedAt = products && lastChecked(products)
 
   return (
     <section className="space-y-6">
@@ -75,7 +77,7 @@ export default function ProductModelPage() {
           <p className="text-gray-500">{products ? '재고 있는 상품이 없습니다.' : ''}</p>
         )}
         <button type="button" onClick={() => refetch()} disabled={isFetching} className="self-start whitespace-nowrap text-sm text-gray-600 hover:text-blue-600 sm:self-auto">
-          {isFetching ? '불러오는 중…' : `마지막 업데이트 ${new Date(dataUpdatedAt).toLocaleTimeString('ko-KR')} · 새로고침`}
+          {isFetching ? '불러오는 중…' : `${checkedAt ? `${checkedAt} 재고 확인 · ` : ''}새로고침`}
         </button>
       </div>
 
@@ -114,7 +116,7 @@ function ProductTable({ products, isPending, error }: { products?: Product[]; is
 }
 
 function ProductRow({ product }: { product: Product }) {
-  const inStock = isInStock(product)
+  const stock = stockLabel(product)
   const [open, setOpen] = useState(false)
   const panelId = `price-history-${product.productStoreId}`
   return (
@@ -128,7 +130,7 @@ function ProductRow({ product }: { product: Product }) {
             {product.productName ?? '제품명 없음'}
           </a>
         </td>
-        <td className={`whitespace-nowrap p-2 font-semibold ${inStock ? 'text-green-600' : 'text-red-600'}`}>{inStock ? '재고 있음' : '품절'}</td>
+        <td className={`whitespace-nowrap p-2 font-semibold ${stock.className}`}>{stock.text}</td>
         <td className="p-2">
           {product.price ? (
             <>

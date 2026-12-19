@@ -722,6 +722,7 @@ export interface components {
             /** Format: int64 */
             productStoreId: number;
             productUrl: string;
+            stale: boolean;
         };
         LoginRequest: {
             memberId: string;
@@ -817,6 +818,7 @@ export interface components {
             /** Format: int64 */
             productStoreId: number;
             productUrl: string;
+            stale: boolean;
             storeName: string | null;
         };
         ProfileResponse: {

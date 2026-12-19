@@ -32,9 +32,9 @@ public class ProductQueryService {
     /** 이력 보관 기간과 같다 (ADR 0013) */
     private static final int MAX_HISTORY_DAYS = 365;
 
-    /** 재고 있는 상품 먼저, 그 안에서 가격 낮은 순. 가격 없는(품절) 상품은 뒤로 */
+    /** 재고 있는 상품 먼저(확인 안 된 상품은 뒤로), 그 안에서 가격 낮은 순. 가격 없는(품절) 상품은 뒤로 */
     private static final Comparator<ProductResponseDto> DISPLAY_ORDER = Comparator
-            .comparing((ProductResponseDto p) -> p.getAvailability() == null || p.getAvailability() <= 0)
+            .comparing((ProductResponseDto p) -> p.getAvailability() == null || p.getAvailability() <= 0 || p.isStale())
             .thenComparing(ProductResponseDto::getPrice, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final ProductStoreRepository productStoreRepository;

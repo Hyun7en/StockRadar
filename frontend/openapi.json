@@ -2434,6 +2434,9 @@
           },
           "productUrl" : {
             "type" : "string"
+          },
+          "stale" : {
+            "type" : "boolean"
           }
         }
       },
@@ -2691,6 +2694,9 @@
           },
           "productUrl" : {
             "type" : "string"
+          },
+          "stale" : {
+            "type" : "boolean"
           },
           "storeName" : {
             "type" : [ "string", "null" ]

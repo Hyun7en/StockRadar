@@ -51,6 +51,19 @@ class ProductQueryServiceTest {
     }
 
     @Test
+    void 두_시간_넘게_확인되지_않은_상품은_재고가_있어도_뒤로_간다() {
+        LocalDateTime now = LocalDateTime.now();
+        given(repository.findDtosByProductNameContaining("5060")).willReturn(List.of(
+                new ProductResponseDto(1L, 1L, "지포스 RTX 5060 A", 1, 500_000L, now.minusHours(3), "https://x/1", "컴퓨존"),
+                new ProductResponseDto(2L, 2L, "지포스 RTX 5060 B", 1, 700_000L, now.minusHours(1), "https://x/2", "컴퓨존")));
+
+        List<ProductResponseDto> result = service.findByModel(TrackedModel.RTX_5060);
+
+        assertThat(result).extracting(ProductResponseDto::getProductStoreId).containsExactly(2L, 1L);
+        assertThat(result).extracting(ProductResponseDto::isStale).containsExactly(false, true);
+    }
+
+    @Test
     void 기간_전의_마지막_값이_기간_시작_값이_된다() {
         LocalDateTime now = LocalDateTime.now();
         given(repository.findById(1L)).willReturn(Optional.of(ProductStore.builder().currentPrice(700_000L).availability(1).build()));

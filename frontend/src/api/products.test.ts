@@ -6,6 +6,7 @@ const p = (id: number, availability: number, price: number | null): Product => (
   productId: 1,
   productName: `상품${id}`,
   availability,
+  stale: false,
   price,
   lastUpdated: null,
   productUrl: `https://x/${id}`,
