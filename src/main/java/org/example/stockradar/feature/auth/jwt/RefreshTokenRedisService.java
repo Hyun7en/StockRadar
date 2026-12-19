@@ -69,11 +69,16 @@ public class RefreshTokenRedisService {
 
     /** 이 회원의 모든 세션을 끊는다. 이미 발급된 ACCESS_TOKEN(무상태 JWT)은 만료(30분)까지 남는다 */
     public void deleteAllSessions(String memberId) {
+        deleteOtherSessions(memberId, null);
+    }
+
+    /** 지금 쓰는 세션만 남기고 끊는다. currentSessionId가 null이면 모두 끊는다 (#166) */
+    public void deleteOtherSessions(String memberId, String currentSessionId) {
         Set<String> sessionIds = redisTemplate.opsForSet().members(MEMBER_SESSIONS + memberId);
-        if (sessionIds != null && !sessionIds.isEmpty()) {
-            List<String> keys = sessionIds.stream().flatMap(id -> Stream.of(SESSION + id, REMEMBER + id)).toList();
-            redisTemplate.delete(keys);
-        }
-        redisTemplate.delete(MEMBER_SESSIONS + memberId);
+        if (sessionIds == null) return;
+        List<String> others = sessionIds.stream().filter(id -> !id.equals(currentSessionId)).toList();
+        if (others.isEmpty()) return;
+        redisTemplate.delete(others.stream().flatMap(id -> Stream.of(SESSION + id, REMEMBER + id)).toList());
+        redisTemplate.opsForSet().remove(MEMBER_SESSIONS + memberId, others.toArray());
     }
 }

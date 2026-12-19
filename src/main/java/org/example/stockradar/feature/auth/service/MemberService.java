@@ -5,6 +5,7 @@ import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
+import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.util.StringUtils;
@@ -14,9 +15,11 @@ import org.example.stockradar.feature.notification.entity.NotificationSetting;
 import org.example.stockradar.feature.notification.repository.NotificationSettingRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
+import org.example.stockradar.global.security.RedisRateLimiter;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,11 +27,16 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MemberService {
 
+    private static final int CONFIRM_MAX_FAILURES = 5;
+    private static final Duration CONFIRM_WINDOW = Duration.ofMinutes(15);
+
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
     private final NotificationSettingRepository notificationSettingRepository;
     private final PhoneVerificationService phoneVerificationService;
     private final EmailVerificationService emailVerificationService;
+    private final RefreshTokenRedisService refreshTokenRedisService;
+    private final RedisRateLimiter rateLimiter;
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(String memberId) {
@@ -46,6 +54,40 @@ public class MemberService {
         member.setUserName(request.userName().strip());
         member.setMemberPhone(phone);
         return ProfileResponse.from(member);
+    }
+
+    /** 비밀번호를 바꾸고, 유출돼서 바꾼 경우를 위해 지금 쓰는 기기만 남기고 로그아웃시킨다 (#166) */
+    @Transactional
+    public void changePassword(String memberId, String currentPassword, String newPassword, String currentSessionId) {
+        Member member = confirmPassword(memberId, currentPassword);
+        member.setMemberPw(passwordEncoder.encode(newPassword));
+        refreshTokenRedisService.deleteOtherSessions(memberId, currentSessionId);
+    }
+
+    /** 비밀번호가 없는 회원의 마지막 소셜 계정은 끊지 않는다. 끊으면 다시 로그인할 방법이 없다 (#166) */
+    @Transactional
+    public ProfileResponse unlinkSocial(String memberId, String provider) {
+        Member member = findMember(memberId);
+        if (!member.hasPassword() && member.linkedProviders().equals(List.of(provider))) {
+            throw new BusinessException(ErrorCode.LAST_LOGIN_METHOD);
+        }
+        member.unlinkSocial(provider);
+        return ProfileResponse.from(member);
+    }
+
+    /** 로그인한 회원이 본인인지 비밀번호로 다시 확인한다. 로그인된 채로 둔 화면에서 비밀번호를 맞히지 못하게 실패를 센다 */
+    private Member confirmPassword(String memberId, String password) {
+        Member member = findMember(memberId);
+        String key = "PW_CONFIRM_FAIL:" + memberId;
+        if (rateLimiter.isBlocked(key, CONFIRM_MAX_FAILURES)) {
+            throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS, "비밀번호를 여러 번 틀렸습니다. 잠시 후 다시 시도해주세요.");
+        }
+        if (!passwordEncoder.matches(password, member.getMemberPw())) {
+            rateLimiter.tryAcquire(key, CONFIRM_MAX_FAILURES, CONFIRM_WINDOW);
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "현재 비밀번호가 올바르지 않습니다.");
+        }
+        rateLimiter.reset(key);
+        return member;
     }
 
     private Member findMember(String memberId) {

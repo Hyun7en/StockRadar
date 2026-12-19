@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
+import org.example.stockradar.feature.auth.dto.PasswordChangeRequest;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
@@ -62,6 +63,16 @@ public class MemberApiController {
         return ResponseEntity.ok(ApiResponse.ok(profile, "회원정보가 수정되었습니다."));
     }
 
+    @Operation(summary = "비밀번호 변경 (현재 비밀번호 확인, 다른 기기는 로그아웃)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @PutMapping("/me/password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(@Valid @RequestBody PasswordChangeRequest request,
+                                                            @CookieValue(value = AuthCookieManager.SESSION_ID, required = false) String sessionId,
+                                                            Authentication authentication) {
+        memberService.changePassword(requireLogin(authentication), request.currentPassword(), request.newPassword(), sessionId);
+        return ResponseEntity.ok(ApiResponse.ok(null, "비밀번호를 바꿨습니다."));
+    }
+
     /**
      * 소셜 계정 연결 시작 (#80). 연결 요청 쿠키를 주고 제공자 인증 주소를 돌려준다.
      * 화면은 그 주소로 이동하고, 인증이 끝나면 /profile?linked={provider}로 돌아온다
@@ -73,14 +84,27 @@ public class MemberApiController {
                                                                           Authentication authentication,
                                                                           HttpServletResponse response) {
         String memberId = requireLogin(authentication);
-        if (!SOCIAL_PROVIDERS.contains(provider)) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "지원하지 않는 소셜 계정입니다.");
-        }
+        requireProvider(provider);
         authCookieManager.addCookie(response, SocialLinkIntentStore.COOKIE, linkIntentStore.create(memberId), SocialLinkIntentStore.TTL);
         return ResponseEntity.ok(ApiResponse.ok(new SocialLinkResponse("/oauth2/authorization/" + provider)));
     }
 
+    @Operation(summary = "소셜 계정 연결 해제 (비밀번호가 없으면 마지막 하나는 해제할 수 없음)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @DeleteMapping("/me/social-links/{provider}")
+    public ResponseEntity<ApiResponse<ProfileResponse>> unlinkSocial(@PathVariable String provider, Authentication authentication) {
+        String memberId = requireLogin(authentication);
+        requireProvider(provider);
+        return ResponseEntity.ok(ApiResponse.ok(memberService.unlinkSocial(memberId, provider), "소셜 계정 연결을 해제했습니다."));
+    }
+
     public record SocialLinkResponse(String authorizationUrl) {
+    }
+
+    private static void requireProvider(String provider) {
+        if (!SOCIAL_PROVIDERS.contains(provider)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "지원하지 않는 소셜 계정입니다.");
+        }
     }
 
     private String requireLogin(Authentication authentication) {
