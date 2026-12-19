@@ -1,0 +1,76 @@
+import { expect, login, member, product, test } from './fixtures.ts'
+
+test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('navigation').getByRole('link', { name: '상품', exact: true }).click()
+  await page.getByRole('link', { name: /RTX 5070/ }).click()
+
+  const row = page.getByRole('row').filter({ hasText: product })
+  await expect(row).toContainText('재고 있음')
+  await expect(row).toContainText('890,000')
+
+  await row.getByRole('button', { name: '가격 추이' }).click()
+  await expect(page.locator('.recharts-line path').first()).toBeVisible()
+})
+
+test('비로그인으로 관심상품을 열면 로그인한 뒤 그 화면으로 돌아온다', async ({ page }) => {
+  await page.goto('/wishlist')
+  await expect(page).toHaveURL(/\/login$/)
+  await login(page)
+  await expect(page).toHaveURL(/\/wishlist$/)
+  await expect(page.getByRole('heading', { name: '관심상품', exact: true })).toBeVisible()
+})
+
+test('관심상품을 등록하고 지운다', async ({ page }) => {
+  await page.goto('/login')
+  await login(page)
+
+  await page.goto('/products/rtx5070')
+  await page.getByRole('row').filter({ hasText: product }).getByRole('button', { name: '알림 받기' }).click()
+  await expect(page.getByText('관심상품에 등록했습니다.')).toBeVisible()
+
+  await page.getByRole('link', { name: '관심상품' }).click()
+  const row = page.getByRole('row').filter({ hasText: product })
+  await expect(row).toContainText('그래픽카드')
+  await row.getByRole('button', { name: '삭제' }).click()
+  await expect(row).toHaveCount(0)
+})
+
+test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) => {
+  const title = `E2E 글 ${Date.now()}`
+  await page.goto('/login')
+  await login(page)
+
+  await page.goto('/boards')
+  await page.getByRole('link', { name: '글쓰기' }).click()
+  await page.getByLabel('제목').fill(title)
+  await page.getByLabel('내용').fill('본문입니다')
+  await page.getByRole('button', { name: '저장' }).click()
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
+
+  await page.getByLabel('댓글').fill('댓글입니다')
+  await page.getByRole('button', { name: '댓글 등록' }).click()
+  await expect(page.getByRole('heading', { name: '댓글 1개' })).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: '댓글입니다' })).toBeVisible()
+
+  await page.goto('/boards')
+  await page.getByLabel('제목 검색').fill(title)
+  await page.getByRole('button', { name: '검색' }).click()
+  await page.getByRole('link', { name: title }).click()
+
+  await page.getByRole('article').getByRole('button', { name: '삭제' }).first().click()
+  const confirm = page.getByRole('form', { name: '게시글 삭제' })
+  await confirm.getByLabel('비밀번호 확인').fill(member.password)
+  await confirm.getByRole('button', { name: '삭제 확인' }).click()
+  await expect(page).toHaveURL(/\/boards$/)
+  await expect(page.getByRole('link', { name: title })).toHaveCount(0)
+})
+
+test('휴대폰 폭에서 화면이 옆으로 넘치지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const path of ['/', '/products', '/products/rtx5070', '/boards', '/login', '/signup']) {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390)
+  }
+})
