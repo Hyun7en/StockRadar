@@ -56,7 +56,15 @@ class BoardApiControllerTest {
         mockMvc.perform(get("/api/v1/boards").param("page", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[0].boardTitle").value("제목"))
-                .andExpect(jsonPath("$.data.totalPages").value(2));
+                .andExpect(jsonPath("$.data.totalPages").value(2))
+                // 화면이 쓰는 필드만 고정된 모양으로 (#127): PageImpl을 그대로 내보내지 않는다
+                .andExpect(jsonPath("$.data.number").value(1))
+                .andExpect(jsonPath("$.data.size").value(10))
+                .andExpect(jsonPath("$.data.totalElements").value(11))
+                .andExpect(jsonPath("$.data.first").value(false))
+                .andExpect(jsonPath("$.data.last").value(true))
+                .andExpect(jsonPath("$.data.pageable").doesNotExist())
+                .andExpect(jsonPath("$.data.sort").doesNotExist());
         verify(boardService, never()).searchBoards(any(), any());
     }
 

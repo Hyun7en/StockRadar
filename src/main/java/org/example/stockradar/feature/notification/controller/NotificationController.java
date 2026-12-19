@@ -18,7 +18,7 @@ import org.example.stockradar.feature.notification.service.NotificationSettingSe
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.response.ApiResponse;
-import org.springframework.data.domain.Page;
+import org.example.stockradar.global.response.PageResponse;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -70,10 +70,10 @@ public class NotificationController {
      */
     @Operation(summary = "내 관심상품 목록")
     @GetMapping("/interests")
-    public ResponseEntity<ApiResponse<Page<InterestProductResponseDto>>> getInterestProducts(Authentication authentication, @RequestParam(defaultValue = "0") int page) {
+    public ResponseEntity<ApiResponse<PageResponse<InterestProductResponseDto>>> getInterestProducts(Authentication authentication, @RequestParam(defaultValue = "0") int page) {
         String memberId = requireLogin(authentication);
         Pageable pageable = PageRequest.of(page, 10, Sort.by("createdAt").descending());
-        return ResponseEntity.ok(ApiResponse.ok(interestProductService.getInterestProductsByMemberId(memberId, pageable)));
+        return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(interestProductService.getInterestProductsByMemberId(memberId, pageable))));
     }
 
     /*

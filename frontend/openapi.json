@@ -747,7 +747,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponsePageBoardResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseBoardResponseDto"
                 }
               }
             },
@@ -1020,7 +1020,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponsePageCommentResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseCommentResponseDto"
                 }
               }
             },
@@ -1382,7 +1382,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponsePageInterestProductResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseInterestProductResponseDto"
                 }
               }
             },
@@ -1951,11 +1951,11 @@
           }
         }
       },
-      "ApiResponsePageBoardResponseDto" : {
+      "ApiResponsePageResponseBoardResponseDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
-            "$ref" : "#/components/schemas/PageBoardResponseDto"
+            "$ref" : "#/components/schemas/PageResponseBoardResponseDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -1968,11 +1968,11 @@
           }
         }
       },
-      "ApiResponsePageCommentResponseDto" : {
+      "ApiResponsePageResponseCommentResponseDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
-            "$ref" : "#/components/schemas/PageCommentResponseDto"
+            "$ref" : "#/components/schemas/PageResponseCommentResponseDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -1985,11 +1985,11 @@
           }
         }
       },
-      "ApiResponsePageInterestProductResponseDto" : {
+      "ApiResponsePageResponseInterestProductResponseDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
-            "$ref" : "#/components/schemas/PageInterestProductResponseDto"
+            "$ref" : "#/components/schemas/PageResponseInterestProductResponseDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -2414,7 +2414,7 @@
           }
         }
       },
-      "PageBoardResponseDto" : {
+      "PageResponseBoardResponseDto" : {
         "type" : "object",
         "properties" : {
           "content" : {
@@ -2423,9 +2423,6 @@
               "$ref" : "#/components/schemas/BoardResponseDto"
             }
           },
-          "empty" : {
-            "type" : "boolean"
-          },
           "first" : {
             "type" : "boolean"
           },
@@ -2436,19 +2433,9 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "numberOfElements" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "pageable" : {
-            "$ref" : "#/components/schemas/PageableObject"
-          },
           "size" : {
             "type" : "integer",
             "format" : "int32"
-          },
-          "sort" : {
-            "$ref" : "#/components/schemas/SortObject"
           },
           "totalElements" : {
             "type" : "integer",
@@ -2460,7 +2447,7 @@
           }
         }
       },
-      "PageCommentResponseDto" : {
+      "PageResponseCommentResponseDto" : {
         "type" : "object",
         "properties" : {
           "content" : {
@@ -2469,9 +2456,6 @@
               "$ref" : "#/components/schemas/CommentResponseDto"
             }
           },
-          "empty" : {
-            "type" : "boolean"
-          },
           "first" : {
             "type" : "boolean"
           },
@@ -2482,19 +2466,9 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "numberOfElements" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "pageable" : {
-            "$ref" : "#/components/schemas/PageableObject"
-          },
           "size" : {
             "type" : "integer",
             "format" : "int32"
-          },
-          "sort" : {
-            "$ref" : "#/components/schemas/SortObject"
           },
           "totalElements" : {
             "type" : "integer",
@@ -2506,7 +2480,7 @@
           }
         }
       },
-      "PageInterestProductResponseDto" : {
+      "PageResponseInterestProductResponseDto" : {
         "type" : "object",
         "properties" : {
           "content" : {
@@ -2515,9 +2489,6 @@
               "$ref" : "#/components/schemas/InterestProductResponseDto"
             }
           },
-          "empty" : {
-            "type" : "boolean"
-          },
           "first" : {
             "type" : "boolean"
           },
@@ -2528,19 +2499,9 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "numberOfElements" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "pageable" : {
-            "$ref" : "#/components/schemas/PageableObject"
-          },
           "size" : {
             "type" : "integer",
             "format" : "int32"
-          },
-          "sort" : {
-            "$ref" : "#/components/schemas/SortObject"
           },
           "totalElements" : {
             "type" : "integer",
@@ -2549,32 +2510,6 @@
           "totalPages" : {
             "type" : "integer",
             "format" : "int32"
-          }
-        }
-      },
-      "PageableObject" : {
-        "type" : "object",
-        "properties" : {
-          "offset" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "pageNumber" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "pageSize" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "paged" : {
-            "type" : "boolean"
-          },
-          "sort" : {
-            "$ref" : "#/components/schemas/SortObject"
-          },
-          "unpaged" : {
-            "type" : "boolean"
           }
         }
       },
@@ -2714,20 +2649,6 @@
         "properties" : {
           "authorizationUrl" : {
             "type" : "string"
-          }
-        }
-      },
-      "SortObject" : {
-        "type" : "object",
-        "properties" : {
-          "empty" : {
-            "type" : "boolean"
-          },
-          "sorted" : {
-            "type" : "boolean"
-          },
-          "unsorted" : {
-            "type" : "boolean"
           }
         }
       },
