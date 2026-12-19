@@ -12,6 +12,7 @@ docker compose up -d          # 로컬 MySQL·Redis·Kafka
 ./gradlew clean build         # CI와 같은 검증
 cd frontend && npm run dev    # React 개발 서버 → http://localhost:5173 (/api 등은 8099로 프록시)
 cd frontend && npm run lint && npm test && npm run build   # 프론트 검증 (CI와 같음)
+cd frontend && npm run e2e       # 실제 브라우저로 핵심 화면 확인 (앱을 먼저 띄운다, e2e/README.md)
 cd frontend && npm run gen:api   # 백엔드 DTO 변경 후: openapi.json → src/api/schema.d.ts (#96)
 ```
 

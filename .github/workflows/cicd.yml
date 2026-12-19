@@ -84,6 +84,73 @@ jobs:
       - name: Build
         run: npm run build
 
+  # 실제 백엔드와 화면을 띄워 브라우저로 핵심 흐름 확인 (#155, frontend/e2e/README.md).
+  # bootTestRun이라 메일·디스코드로는 보내지 않고, OAuth 값은 앱이 뜨는 데만 필요해 가짜를 넣는다
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DB_USERNAME: stockradar
+      DB_PASSWORD: stockradar
+      NAVER_CLIENT_ID: x
+      NAVER_CLIENT_SECRET: x
+      GOOGLE_CLIENT_ID: x
+      GOOGLE_CLIENT_SECRET: x
+      DISCORD_CLIENT_ID: x
+      DISCORD_CLIENT_SECRET: x
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'corretto'
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Start MySQL, Redis, Kafka
+        run: docker compose up -d --wait
+
+      - name: Start backend
+        run: |
+          chmod +x gradlew
+          JWT_SECRET="$(openssl rand -base64 48)" nohup ./gradlew bootTestRun > app.log 2>&1 &
+          for _ in $(seq 120); do
+            curl -sf http://localhost:8099/api/v1/product-models > /dev/null && exit 0
+            sleep 2
+          done
+          tail -100 app.log
+          exit 1
+
+      - name: Install frontend and browser
+        working-directory: frontend
+        run: npm ci && npx playwright install --with-deps chromium
+
+      - name: Seed test data
+        run: frontend/e2e/seed.sh
+
+      - name: Test
+        working-directory: frontend
+        run: npm run e2e
+
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+            app.log
+          retention-days: 7
+
   # crawlingServer(Python) 파서 테스트. 네트워크·DB 없이 저장된 HTML 샘플로 검증
   crawler:
     runs-on: ubuntu-latest
