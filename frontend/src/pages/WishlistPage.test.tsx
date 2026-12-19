@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ok, renderApp, type Routes } from '../test/renderApp'
+import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -13,6 +13,8 @@ const item = (id: number, availability = 1, category = 'GraphicsCard') => ({
   productUrl: `https://shop/${id}`,
   availability,
   stale: false,
+  currentPrice: 500000 as number | null,
+  targetPrice: null as number | null,
 })
 const page = (content: unknown[], number = 0, totalPages = 1, totalElements = content.length) => ({
   content,
@@ -93,6 +95,43 @@ describe('관심상품 화면', () => {
     expect(await screen.findByText('내 관심상품 1개')).toBeInTheDocument()
     expect(screen.queryByText('지포스 RTX 5060 1')).not.toBeInTheDocument()
     expect(calls(fetchMock, 'DELETE /api/v1/members/me/interests/1')).toHaveLength(1)
+  })
+
+  it('목표가를 정하면 저장하고 목록에 보여 주고, 끌 수 있다 (#162)', async () => {
+    let target: number | null = null
+    const fetchMock = renderApp('/wishlist', routes({
+      'GET /api/v1/members/me/interests?page=0': () => ok(page([{ ...item(1), targetPrice: target }])),
+      'PUT /api/v1/members/me/interests/1/target-price': (init?: RequestInit) => {
+        target = JSON.parse(String(init?.body)).targetPrice
+        return ok(null)
+      },
+    }))
+
+    await userEvent.click(await screen.findByRole('button', { name: '목표가 설정' }))
+    const input = screen.getByLabelText(/목표가/)
+    await userEvent.type(input, '450000')
+    expect(input).toHaveValue('450,000')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    await userEvent.click(await screen.findByRole('button', { name: '목표가 ₩450,000' }))
+    await userEvent.click(screen.getByRole('button', { name: '목표가 끄기' }))
+    expect(await screen.findByRole('button', { name: '목표가 설정' })).toBeInTheDocument()
+    expect(calls(fetchMock, 'PUT /api/v1/members/me/interests/1/target-price').map(([, init]) => JSON.parse(String(init?.body))))
+      .toEqual([{ targetPrice: 450000 }, { targetPrice: null }])
+  })
+
+  it('지금 가격보다 낮지 않으면 서버 안내를 보여 주고 입력칸을 닫지 않는다 (#162)', async () => {
+    renderApp('/wishlist', routes({
+      'GET /api/v1/members/me/interests?page=0': ok(page([item(1)])),
+      'PUT /api/v1/members/me/interests/1/target-price': fail(400, 'ERR-001', '지금 가격(500,000원)보다 낮은 금액을 입력해 주세요.'),
+    }))
+
+    await userEvent.click(await screen.findByRole('button', { name: '목표가 설정' }))
+    await userEvent.type(screen.getByLabelText(/목표가/), '600000')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('지금 가격(500,000원)보다 낮은')
+    expect(screen.getByLabelText(/목표가/)).toHaveValue('600,000')
   })
 
   it('없으면 상품 화면으로 안내한다', async () => {

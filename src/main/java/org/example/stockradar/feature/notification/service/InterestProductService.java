@@ -69,8 +69,24 @@ public class InterestProductService {
                             .productUrl(productStore.getProductUrl())
                             .availability(productStore.getAvailability())
                             .stale(StockFreshness.isStale(productStore.getLastUpdated()))
+                            .currentPrice(productStore.getCurrentPrice())
+                            .targetPrice(interestProduct.getTargetPrice())
                             .build();
                 });
+    }
+
+    /** 목표가를 정하거나(원) 끈다(null). 이미 목표가 이하인 값은 알림이 바로 가 버리므로 받지 않는다 (#162) */
+    @Transactional(rollbackFor = Exception.class)
+    public void changeTargetPrice(Long productStoreId, String memberId, Long targetPrice) {
+        InterestProduct interestProduct = interestProductRepository.findForUpdate(memberId, productStoreId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INTEREST_PRODUCT_NOT_FOUND));
+        ProductStore productStore = interestProduct.getProductStore();
+        Long price = productStore.getCurrentPrice();
+        boolean buyable = productStore.getAvailability() == 1 && !StockFreshness.isStale(productStore.getLastUpdated());
+        if (targetPrice != null && buyable && price != null && targetPrice >= price) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, String.format("지금 가격(%,d원)보다 낮은 금액을 입력해 주세요.", price));
+        }
+        interestProduct.changeTargetPrice(targetPrice);
     }
 
     //관심상품 삭제

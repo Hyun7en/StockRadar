@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.example.stockradar.config.OpenApiConfig;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.entity.Member;
@@ -12,6 +13,7 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
 import org.example.stockradar.feature.notification.dto.InterestProductResponseDto;
 import org.example.stockradar.feature.notification.dto.NotificationSettingsDto;
+import org.example.stockradar.feature.notification.dto.TargetPriceRequestDto;
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationService;
 import org.example.stockradar.feature.notification.service.NotificationSettingService;
@@ -74,6 +76,14 @@ public class NotificationController {
         String memberId = requireLogin(authentication);
         Pageable pageable = PageRequest.of(page, 10, Sort.by("createdAt").descending());
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(interestProductService.getInterestProductsByMemberId(memberId, pageable))));
+    }
+
+    @Operation(summary = "관심상품 목표가 설정 (null이면 끔)")
+    @PutMapping("/interests/{productStoreId}/target-price")
+    public ResponseEntity<ApiResponse<Void>> changeTargetPrice(@PathVariable Long productStoreId, @Valid @RequestBody TargetPriceRequestDto request,
+                                                               Authentication authentication) {
+        interestProductService.changeTargetPrice(productStoreId, requireLogin(authentication), request.targetPrice());
+        return ResponseEntity.ok(ApiResponse.ok(null, "목표가를 저장했습니다."));
     }
 
     /*

@@ -199,6 +199,14 @@ function TrackButton({ productStoreId }: { productStoreId: number }) {
       {notice && (
         <span role="status" className="text-xs text-gray-600">
           {notice}
+          {track.isSuccess && (
+            <>
+              {' '}
+              <Link to="/wishlist" className="whitespace-nowrap text-blue-600 hover:underline">
+                목표가 설정
+              </Link>
+            </>
+          )}
         </span>
       )}
     </div>

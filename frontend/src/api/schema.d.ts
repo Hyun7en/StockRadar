@@ -401,6 +401,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members/me/interests/{productStoreId}/target-price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 관심상품 목표가 설정 (null이면 끔) */
+        put: operations["changeTargetPrice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members/me/notification-settings": {
         parameters: {
             query?: never;
@@ -718,11 +735,15 @@ export interface components {
             /** Format: int32 */
             availability: number;
             category: string | null;
+            /** Format: int64 */
+            currentPrice: number | null;
             productName: string;
             /** Format: int64 */
             productStoreId: number;
             productUrl: string;
             stale: boolean;
+            /** Format: int64 */
+            targetPrice: number | null;
         };
         LoginRequest: {
             memberId: string;
@@ -845,6 +866,10 @@ export interface components {
             /** Format: date-time */
             at: string;
             inStock: boolean;
+        };
+        TargetPriceRequestDto: {
+            /** Format: int64 */
+            targetPrice: number | null;
         };
         ViewResponseDto: {
             memberId: string | null;
@@ -2036,6 +2061,50 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    changeTargetPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productStoreId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetPriceRequestDto"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
