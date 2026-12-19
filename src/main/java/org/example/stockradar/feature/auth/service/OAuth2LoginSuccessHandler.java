@@ -13,7 +13,6 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 
@@ -45,26 +44,25 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
             return;
         }
 
+        authCookieManager.deleteCookie(response, SocialLinkIntentStore.COOKIE);
+        // 내 정보에서 연결을 요청한 경우: 이미 로그인돼 있으므로 쿠키를 새로 주지 않는다 (유지 중인 로그인이 풀리지 않게, #164)
+        if (Boolean.TRUE.equals(attributes.get("linking"))) {
+            response.sendRedirect(frontendUrl + "/profile?linked=" + attributes.get("provider"));
+            return;
+        }
+
         // 3) JWT 생성 + 세션 ID 발급
         String accessToken = jwtTokenProvider.generateAccessToken(memberId);
         String sessionId = UUID.randomUUID().toString();
+        boolean remember = RememberLoginRequestResolver.isRemembered(request);
 
         // 4) Redis에 SESSION_ID → memberId 저장 (refresh 용도)
-        refreshTokenRedisService.saveSession(sessionId, memberId, jwtTokenProvider.getRefreshTokenValidity());
+        refreshTokenRedisService.saveSession(sessionId, memberId, remember);
 
         // 5) 쿠키 발급 (HttpOnly, Secure, SameSite=Lax)
-        authCookieManager.addCookie(response, AuthCookieManager.ACCESS_TOKEN, accessToken,
-                Duration.ofMillis(jwtTokenProvider.getAccessTokenValidity()));
-        authCookieManager.addCookie(response, AuthCookieManager.SESSION_ID, sessionId,
-                Duration.ofMillis(jwtTokenProvider.getRefreshTokenValidity()));
+        authCookieManager.addLoginCookies(response, accessToken, sessionId, remember);
 
         // 6) React 홈으로
-        authCookieManager.deleteCookie(response, SocialLinkIntentStore.COOKIE);
-        // 내 정보에서 연결을 요청했으면 내 정보로, 아니면 홈으로
-        if (Boolean.TRUE.equals(attributes.get("linking"))) {
-            response.sendRedirect(frontendUrl + "/profile?linked=" + attributes.get("provider"));
-        } else {
-            response.sendRedirect(frontendUrl + "/");
-        }
+        response.sendRedirect(frontendUrl + "/");
     }
 }

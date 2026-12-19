@@ -748,6 +748,7 @@ export interface components {
         LoginRequest: {
             memberId: string;
             memberPw: string;
+            rememberMe?: boolean;
         };
         MemberSignupDto: {
             /** Format: email */

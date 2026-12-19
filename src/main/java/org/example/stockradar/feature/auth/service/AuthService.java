@@ -42,7 +42,7 @@ public class AuthService {
     public record LoginResult(String memberId, String role, String accessToken, String sessionId) {
     }
 
-    public LoginResult login(String memberId, String password, String clientIp) {
+    public LoginResult login(String memberId, String password, boolean remember, String clientIp) {
         String accountKey = "LOGIN_FAIL:" + memberId;
         String pairKey = accountKey + ":" + clientIp;
         String ipKey = "LOGIN_FAIL_IP:" + clientIp;
@@ -64,7 +64,7 @@ public class AuthService {
 
         String sessionId = UUID.randomUUID().toString();
         // SESSION_ID → memberId 를 Redis에 저장 (토큰 갱신용)
-        refreshTokenRedisService.saveSession(sessionId, member.getMemberId(), jwtTokenProvider.getRefreshTokenValidity());
+        refreshTokenRedisService.saveSession(sessionId, member.getMemberId(), remember);
         return new LoginResult(member.getMemberId(), member.getRole().name(),
                 jwtTokenProvider.generateAccessToken(member.getMemberId()), sessionId);
     }
