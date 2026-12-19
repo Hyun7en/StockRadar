@@ -15,5 +15,7 @@ RUN useradd --system app && mkdir logs && chown app logs
 COPY --from=build /src/app.jar app.jar
 USER app
 ENV SPRING_PROFILES_ACTIVE=prod
+# 시각을 LocalDateTime(서버 시간대)으로 저장하므로 한국 시간으로 맞춘다 (기본값은 UTC)
+ENV TZ=Asia/Seoul
 EXPOSE 8099
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-jar", "app.jar"]
