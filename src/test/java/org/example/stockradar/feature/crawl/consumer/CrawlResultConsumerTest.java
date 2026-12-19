@@ -2,6 +2,7 @@ package org.example.stockradar.feature.crawl.consumer;
 
 import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
 import org.example.stockradar.feature.crawl.service.CrawlIngestService;
+import org.example.stockradar.feature.notification.service.TargetPriceService;
 import org.example.stockradar.feature.product.service.StockChangeService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -16,7 +17,8 @@ class CrawlResultConsumerTest {
 
     private final CrawlIngestService service = mock(CrawlIngestService.class);
     private final StockChangeService stockChangeService = mock(StockChangeService.class);
-    private final CrawlResultConsumer consumer = new CrawlResultConsumer(JsonMapper.builder().build(), service, stockChangeService);
+    private final TargetPriceService targetPriceService = mock(TargetPriceService.class);
+    private final CrawlResultConsumer consumer = new CrawlResultConsumer(JsonMapper.builder().build(), service, stockChangeService, targetPriceService);
 
     @Test
     void 크롤러가_보낸_JSON을_읽어_저장한다_품절이면_가격은_null() {
@@ -56,6 +58,7 @@ class CrawlResultConsumerTest {
         consumer.listen(VALID);
 
         verify(stockChangeService).checkAndNotify(7L);
+        verify(targetPriceService).checkAndNotify(7L);
     }
 
     @Test
@@ -64,5 +67,6 @@ class CrawlResultConsumerTest {
         when(stockChangeService.checkAndNotify(7L)).thenThrow(new IllegalStateException("broker down"));
 
         assertThatCode(() -> consumer.listen(VALID)).doesNotThrowAnyException();
+        verify(targetPriceService).checkAndNotify(7L);  // 재고 알림이 실패해도 목표가는 확인한다
     }
 }

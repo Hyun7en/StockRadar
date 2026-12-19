@@ -21,16 +21,18 @@ public class DiscordService {
     /**
      * 알림 유형에 따라 Discord 메시지를 생성하고 전송합니다.
      *
-     * @param notificationType 알림 유형 ("stockChange" 또는 "registration")
+     * @param notificationType 알림 유형 ("stockChange", "targetPrice", "registration")
      * @param userId           디스코드 사용자 ID
      * @param productName      상품 이름
      * @param productUrl       상품 URL
      * @param stockStatus      재고 상태 (stockChange인 경우 사용, registration이면 빈 문자열)
      */
     public void sendDirectMessageNotification(String notificationType, String userId, String productName, String productUrl, String stockStatus) {
-        String messageContent = "stockChange".equalsIgnoreCase(notificationType)
-                ? stockChangeMessage(productName, productUrl, stockStatus)
-                : registrationMessage(productName, productUrl);
+        String messageContent = switch (notificationType) {
+            case "stockChange" -> stockChangeMessage(productName, productUrl, stockStatus);
+            case "targetPrice" -> targetPriceMessage(productName, productUrl, stockStatus);
+            default -> registrationMessage(productName, productUrl);
+        };
         sendDirectMessage(userId, messageContent);
     }
 
@@ -43,6 +45,12 @@ public class DiscordService {
     static String stockChangeMessage(String productName, String productUrl, String stockStatus) {
         return String.format("**재고 상태 변경 알림**\n상품: **%s**\nURL: <%s>\n현재 재고: **%s**",
                 productName, productUrl, stockStatus);
+    }
+
+    /** 목표가 도달 DM 내용 (priceText 예: '850,000원 (목표가 860,000원)') */
+    static String targetPriceMessage(String productName, String productUrl, String priceText) {
+        return String.format("**목표가 도달 알림**\n상품: **%s**\nURL: <%s>\n현재 가격: **%s**",
+                productName, productUrl, priceText);
     }
 
     /**

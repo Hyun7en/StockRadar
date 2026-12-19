@@ -34,6 +34,28 @@ public class InterestProduct {
     @JoinColumn(name = "product_store_id", nullable = false)
     private ProductStore productStore;
 
+    /** 이 가격 이하가 되면 알린다. null이면 끔 (#162) */
+    @Column(name = "target_price")
+    private Long targetPrice;
+
+    /** 목표가 알림을 보낸 시각. null이면 아직 알리지 않았다 */
+    @Column(name = "target_notified_at")
+    private LocalDateTime targetNotifiedAt;
+
+    /** 목표가를 바꾸면 이미 알렸더라도 새 목표가로 다시 알린다 */
+    public void changeTargetPrice(Long targetPrice) {
+        this.targetPrice = targetPrice;
+        this.targetNotifiedAt = null;
+    }
+
+    public void markTargetNotified() {
+        this.targetNotifiedAt = LocalDateTime.now();
+    }
+
+    public void clearTargetNotified() {
+        this.targetNotifiedAt = null;
+    }
+
     // 생성 시각 (audit 용)
     private LocalDateTime createdAt;
 

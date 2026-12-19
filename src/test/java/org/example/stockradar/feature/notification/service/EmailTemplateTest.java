@@ -35,6 +35,13 @@ class EmailTemplateTest {
     }
 
     @Test
+    void 목표가_알림_본문에는_가격만_있고_다른_알림_문구는_없다() {
+        assertThat(emailService.generateEmailContent("targetPrice", "RTX 5070", "https://shop.test/p", "850,000원 (목표가 860,000원)"))
+                .contains("관심 상품 목표가 도달 알림").contains("850,000원 (목표가 860,000원)")
+                .doesNotContain("등록이 성공적으로").doesNotContain("현재 재고 상태");
+    }
+
+    @Test
     void 등록_완료_알림_본문() {
         assertThat(emailService.generateEmailContent("registration", "RTX 5070", "https://shop.test/p", ""))
                 .contains("관심 상품 등록 완료");

@@ -78,17 +78,18 @@ public class CoolsmsService {
     /**
      * 알림 유형에 따라 SMS 메시지를 생성하고 전송합니다.
      *
-     * @param notificationType 알림 유형 ("stockChange" 또는 "registration")
+     * @param notificationType 알림 유형 ("stockChange", "targetPrice", "registration")
      * @param to               수신자 번호
      * @param productName      상품 이름
      * @param productUrl       상품 URL
      * @param stockStatus      재고 상태 (stockChange인 경우 사용, registration이면 빈 문자열)
      */
     public boolean sendSmsNotification(String notificationType, String to, String productName, String productUrl, String stockStatus) {
-        if ("stockChange".equalsIgnoreCase(notificationType)) {
-            return sendStockChangeAlert(to, productName, productUrl, stockStatus);
-        } else {
-            return sendRegistrationAlert(to, productName, productUrl);
-        }
+        return switch (notificationType) {
+            case "stockChange" -> sendStockChangeAlert(to, productName, productUrl, stockStatus);
+            case "targetPrice" -> sendSms(to, String.format(
+                    "목표가 도달 알림\n상품: %s\n상품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
+            default -> sendRegistrationAlert(to, productName, productUrl);
+        };
     }
 }

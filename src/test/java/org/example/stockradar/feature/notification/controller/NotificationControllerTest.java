@@ -80,6 +80,27 @@ class NotificationControllerTest {
     }
 
     @Test
+    void 목표가는_PUT으로_정하고_null이면_끈다() throws Exception {
+        mockMvc.perform(put("/api/v1/members/me/interests/7/target-price").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetPrice\":850000}").principal(me))
+                .andExpect(status().isOk());
+        verify(interestProductService).changeTargetPrice(7L, "me", 850_000L);
+
+        mockMvc.perform(put("/api/v1/members/me/interests/7/target-price").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetPrice\":null}").principal(me))
+                .andExpect(status().isOk());
+        verify(interestProductService).changeTargetPrice(7L, "me", null);
+    }
+
+    @Test
+    void 목표가가_0원_이하면_400() throws Exception {
+        mockMvc.perform(put("/api/v1/members/me/interests/7/target-price").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetPrice\":0}").principal(me))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("1원 이상")));
+    }
+
+    @Test
     void 알림설정_저장은_PUT() throws Exception {
         mockMvc.perform(put("/api/v1/members/me/notification-settings").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"emailNotification\":true,\"smsNotification\":false,\"discordNotification\":false}").principal(me))
