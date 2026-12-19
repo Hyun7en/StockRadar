@@ -59,7 +59,8 @@ public class MemberService {
     /** 비밀번호를 바꾸고, 유출돼서 바꾼 경우를 위해 지금 쓰는 기기만 남기고 로그아웃시킨다 (#166) */
     @Transactional
     public void changePassword(String memberId, String currentPassword, String newPassword, String currentSessionId) {
-        Member member = confirmPassword(memberId, currentPassword);
+        Member member = findMember(memberId);
+        confirmPassword(member, currentPassword);
         member.setMemberPw(passwordEncoder.encode(newPassword));
         refreshTokenRedisService.deleteOtherSessions(memberId, currentSessionId);
     }
@@ -76,9 +77,8 @@ public class MemberService {
     }
 
     /** 로그인한 회원이 본인인지 비밀번호로 다시 확인한다. 로그인된 채로 둔 화면에서 비밀번호를 맞히지 못하게 실패를 센다 */
-    private Member confirmPassword(String memberId, String password) {
-        Member member = findMember(memberId);
-        String key = "PW_CONFIRM_FAIL:" + memberId;
+    void confirmPassword(Member member, String password) {
+        String key = "PW_CONFIRM_FAIL:" + member.getMemberId();
         if (rateLimiter.isBlocked(key, CONFIRM_MAX_FAILURES)) {
             throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS, "비밀번호를 여러 번 틀렸습니다. 잠시 후 다시 시도해주세요.");
         }
@@ -87,10 +87,9 @@ public class MemberService {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "현재 비밀번호가 올바르지 않습니다.");
         }
         rateLimiter.reset(key);
-        return member;
     }
 
-    private Member findMember(String memberId) {
+    Member findMember(String memberId) {
         Member member = memberRepository.findByMemberId(memberId);
         if (member == null) {
             throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);

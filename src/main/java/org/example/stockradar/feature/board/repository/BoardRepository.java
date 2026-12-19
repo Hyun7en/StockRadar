@@ -20,12 +20,13 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     Optional<Board> findByBoardIdAndDeletedAtIsNull(Long boardId);
 
 
+    // 목록·상세·검색 모두 탈퇴한 회원의 글(member가 NULL)도 나오도록 LEFT JOIN 한다 (#167)
     // 목록 조회: 모든 Board를 DTO로 반환 (목록 페이지용). 개수는 내용·회원을 붙이지 않고 센다 (#154)
     @Query(value = "SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
             "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode,m.memberId, m.userName) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
-            "JOIN b.member m " +
+            "LEFT JOIN b.member m " +
             "WHERE b.deletedAt IS NULL " +
             "ORDER BY b.createdAt DESC",
             countQuery = "SELECT COUNT(b) FROM Board b WHERE b.deletedAt IS NULL")
@@ -36,7 +37,7 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
             "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode, m.memberId, m.userName) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
-            "JOIN b.member m " +
+            "LEFT JOIN b.member m " +
             "WHERE b.boardId = :boardId " +
             "AND b.deletedAt IS NULL")
     BoardResponseDto findBoardResponseDtoByBoardId(@Param("boardId") Long boardId);
@@ -71,7 +72,7 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
             "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode,m.memberId, m.userName) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
-            "JOIN b.member m " +
+            "LEFT JOIN b.member m " +
             "WHERE b.boardTitle LIKE %:keyword% " +
             "AND b.deletedAt IS NULL " +
             "ORDER BY b.createdAt DESC",
@@ -82,6 +83,8 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     @Query("SELECT b FROM Board b WHERE b.deletedAt IS NOT NULL AND b.deletedAt <= :threeMonthsAgo")
     List<Board> findAllByDeletedAtBefore(LocalDateTime threeMonthsAgo);
 
-
-
+    /** 탈퇴한 회원의 글을 작성자 없이 남긴다 (#167) */
+    @Modifying
+    @Query("UPDATE Board b SET b.member = NULL WHERE b.member.memberCode = :memberCode")
+    void clearMember(@Param("memberCode") Long memberCode);
 }

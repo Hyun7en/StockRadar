@@ -1,0 +1,180 @@
+package org.example.stockradar.feature.auth.service;
+
+import org.example.stockradar.feature.auth.entity.Member;
+import org.example.stockradar.feature.auth.entity.Role;
+import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.board.dto.BoardRequestDto;
+import org.example.stockradar.feature.board.dto.CommentRequestDto;
+import org.example.stockradar.feature.board.dto.CommentResponseDto;
+import org.example.stockradar.feature.board.service.BoardService;
+import org.example.stockradar.feature.board.service.CommentService;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
+import org.example.stockradar.global.security.RedisRateLimiter;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mysql.MySQLContainer;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+/** 탈퇴하면 개인 데이터는 지워지고 글은 남는다 (#167). 외래 키까지 걸리도록 실제 MySQL에서 커밋한다 */
+@Testcontainers
+@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+@Import({MemberWithdrawalService.class, MemberService.class, BoardService.class, CommentService.class})
+class MemberWithdrawalServiceTest {
+
+    @Container
+    @ServiceConnection
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+
+    /** 회원 번호로 개인 데이터를 저장하는 테이블 → 회원 컬럼 */
+    private static final Map<String, String> PERSONAL = Map.of(
+            "member", "member_code", "interest_products", "member_code", "notification_settings", "member_code",
+            "notification_log", "member_code", "customer_inquiry", "member_id");
+
+    @MockitoBean PasswordEncoder passwordEncoder;
+    @MockitoBean PhoneVerificationService phoneVerificationService;
+    @MockitoBean EmailVerificationService emailVerificationService;
+    @MockitoBean RefreshTokenRedisService sessions;
+    @MockitoBean RedisRateLimiter rateLimiter;
+
+    @Autowired MemberWithdrawalService withdrawalService;
+    @Autowired MemberRepository memberRepository;
+    @Autowired BoardService boardService;
+    @Autowired CommentService commentService;
+    @Autowired JdbcTemplate jdbc;
+
+    private Member me;
+    private Member other;
+    private Long myBoard;
+    private Long otherBoard;
+
+    @BeforeEach
+    void setUp() {
+        me = member("hashed");
+        other = member("hashed");
+        myBoard = boardService.saveBoard(new BoardRequestDto("내 글", "내용"), me.getMemberId()).getBoardId();
+        otherBoard = boardService.saveBoard(new BoardRequestDto("남의 글", "내용"), other.getMemberId()).getBoardId();
+        comment(otherBoard, "내 댓글", me);
+        comment(myBoard, "남의 댓글", other);
+        personalData(me);
+        personalData(other);
+        given(passwordEncoder.matches("my-pw", "hashed")).willReturn(true);
+    }
+
+    private Member member(String password) {
+        return memberRepository.save(new Member(UUID.randomUUID() + "@test.com", password, "이름", "01012345678", Role.MEMBER));
+    }
+
+    private void comment(Long boardId, String content, Member author) {
+        commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content(content).build(), author.getMemberId());
+    }
+
+    /** 관심상품, 알림 설정·발송 기록, 답변까지 달린 문의를 하나씩 만든다 */
+    private void personalData(Member member) {
+        Long code = member.getMemberCode();
+        jdbc.update("INSERT IGNORE INTO store (store_id, store_name) VALUES (1, '판매처')");
+        jdbc.update("INSERT IGNORE INTO product (product_id, product_name, model_name) VALUES (1, '상품', 'model')");
+        jdbc.update("INSERT IGNORE INTO product_store (product_store_id, product_id, store_id, product_url, availability, last_updated) VALUES (1, 1, 1, 'https://example.com/1', 1, NOW(6))");
+        jdbc.update("INSERT INTO interest_products (member_code, product_store_id) VALUES (?, 1)", code);
+        jdbc.update("INSERT INTO notification_settings (member_code, channel, enabled) VALUES (?, 'EMAIL', 1)", code);
+        jdbc.update("INSERT INTO notification_log (member_code, product_store_id, type, channel, status, created_at) VALUES (?, 1, 'STOCK_CHANGE', 'EMAIL', 'SENT', NOW(6))", code);
+        jdbc.update("INSERT INTO customer_inquiry (member_id, inquiry_title, inquiry_content, inquiry_category, inquiry_status) VALUES (?, '문의', '내용', 1, 1)", code);
+        jdbc.update("INSERT INTO inquiry_processing (inquiry_id, processing_title, processing_content) SELECT inquiry_id, '답변', '내용' FROM customer_inquiry WHERE member_id = ?", code);
+    }
+
+    private int rows(String table, Member member) {
+        return count("SELECT COUNT(*) FROM " + table + " WHERE " + PERSONAL.get(table) + " = " + member.getMemberCode());
+    }
+
+    private int count(String sql) {
+        return jdbc.queryForObject(sql, Integer.class);
+    }
+
+    @Test
+    void 탈퇴하면_내_개인_데이터만_모두_지운다() {
+        int answers = count("SELECT COUNT(*) FROM inquiry_processing");
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(PERSONAL.keySet()).allSatisfy(table -> {
+            assertThat(rows(table, me)).as(table).isZero();
+            assertThat(rows(table, other)).as(table).isOne();
+        });
+        assertThat(count("SELECT COUNT(*) FROM inquiry_processing")).isEqualTo(answers - 1);
+        verify(sessions).deleteAllSessions(me.getMemberId());
+    }
+
+    @Test
+    void 글과_댓글은_작성자_없이_남고_다른_회원이_건드릴_수_없다() {
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(boardService.findBoard(myBoard).getUserName()).isEqualTo("탈퇴한 회원");
+        CommentResponseDto mine = commentService.getComments(otherBoard, PageRequest.of(0, 10), other.getMemberId()).getContent().get(0);
+        assertThat(mine.getContent()).isEqualTo("내 댓글");
+        assertThat(mine.getUserName()).isEqualTo("탈퇴한 회원");
+        assertThat(mine.isMine()).isFalse();
+        // 남의 댓글과 글은 그대로
+        assertThat(commentService.getComments(myBoard, PageRequest.of(0, 10), null).getContent())
+                .extracting(CommentResponseDto::getUserName).containsExactly("이름");
+        assertThat(boardService.findBoard(otherBoard).getUserName()).isEqualTo("이름");
+
+        assertThatThrownBy(() -> boardService.deleteBoard(myBoard, "my-pw", other.getMemberId()))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
+    }
+
+    @Test
+    void 같은_이메일로_다시_가입해도_예전_글은_이어지지_않는다() {
+        String memberId = me.getMemberId();
+        withdrawalService.withdraw(memberId, "my-pw");
+
+        memberRepository.save(new Member(memberId, "hashed", "새 이름", null, Role.MEMBER));
+
+        assertThat(boardService.findBoard(myBoard).markMine(memberId).isMine()).isFalse();
+        assertThat(boardService.findBoard(myBoard).getUserName()).isEqualTo("탈퇴한 회원");
+    }
+
+    @Test
+    void 비밀번호가_틀리면_아무것도_지우지_않는다() {
+        assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), "wrong"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+
+        assertThat(PERSONAL.keySet()).allSatisfy(table -> assertThat(rows(table, me)).as(table).isOne());
+        assertThat(boardService.findBoard(myBoard).getUserName()).isEqualTo("이름");
+        verifyNoInteractions(sessions);
+    }
+
+    @Test
+    void 소셜_로그인으로만_가입한_회원은_비밀번호_없이_탈퇴한다() {
+        Member social = member("");
+
+        withdrawalService.withdraw(social.getMemberId(), null);
+
+        assertThat(List.of(rows("member", social), rows("member", me))).containsExactly(0, 1);
+    }
+}

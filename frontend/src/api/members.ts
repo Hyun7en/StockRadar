@@ -37,6 +37,18 @@ export function useUnlinkSocial() {
 }
 
 /**
+ * 회원 탈퇴 (#167). 비밀번호가 없는 회원(소셜 전용)은 null을 보낸다.
+ * 끝나면 페이지를 새로 열어, 받아 둔 회원 데이터를 화면에서 모두 지운다
+ */
+export function useWithdraw() {
+  return useMutation({
+    mutationFn: (password: string | null) =>
+      api<null>('/api/v1/members/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
+    onSuccess: () => redirectTo('/login?withdrawn=true'),
+  })
+}
+
+/**
  * 소셜 계정 연결 시작 (#80): 서버가 연결 요청 쿠키를 주면 제공자 인증 화면으로 페이지를 옮긴다.
  * 인증이 끝나면 서버가 /profile?linked={provider} (실패 시 ?link_error=)로 돌려보낸다
  */

@@ -10,6 +10,7 @@ import org.example.stockradar.feature.auth.service.AuthService;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.auth.service.EmailVerificationService;
 import org.example.stockradar.feature.auth.service.MemberService;
+import org.example.stockradar.feature.auth.service.MemberWithdrawalService;
 import org.example.stockradar.feature.auth.service.PhoneVerificationService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
 import org.example.stockradar.feature.board.service.BoardService;
@@ -84,6 +85,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         JwtTokenProvider.class,
         MemberRepository.class,
         MemberService.class,
+        MemberWithdrawalService.class,
         NotificationService.class,
         NotificationSettingService.class,
         PhoneVerificationService.class,

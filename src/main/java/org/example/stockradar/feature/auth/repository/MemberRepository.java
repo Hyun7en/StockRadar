@@ -2,6 +2,9 @@ package org.example.stockradar.feature.auth.repository;
 
 import org.example.stockradar.feature.auth.entity.Member;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
@@ -18,4 +21,8 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // 여러 회원을 반환하기 위해 List<Member> 메서드를 사용
     List<Member> findAllByMemberPhone(String memberPhone);
 
+    /** 탈퇴 (#167). 엔티티로 지우면 Member의 cascade로 게시글·댓글까지 지워지므로 쿼리로 행만 지운다 */
+    @Modifying
+    @Query("DELETE FROM Member m WHERE m.memberCode = :memberCode")
+    void deleteRowByMemberCode(@Param("memberCode") Long memberCode);
 }

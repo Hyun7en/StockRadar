@@ -65,4 +65,17 @@ class BoardListTest {
         // 한 글자, 단어 중간도 찾는다
         assertThat(boardRepository.findBoardListDtoByKeyword("고", PageRequest.of(0, 1)).getTotalElements()).isEqualTo(2);
     }
+
+    @Test
+    void 작성자가_탈퇴한_글도_목록_검색_상세에_나온다() {
+        em.getEntityManager().createNativeQuery("UPDATE board SET member_code = NULL WHERE board_title = '파워 질문'").executeUpdate();
+
+        BoardResponseDto listed = boardRepository.findBoardListDto(PageRequest.of(0, 1)).getContent().get(0);
+        assertThat(listed.getBoardTitle()).isEqualTo("파워 질문");
+        assertThat(listed.getUserName()).isEqualTo("탈퇴한 회원");
+        assertThat(boardRepository.findBoardListDtoByKeyword("파워", PageRequest.of(0, 1)).getContent()).hasSize(1);
+        BoardResponseDto detail = boardRepository.findBoardResponseDtoByBoardId(listed.getBoardId());
+        assertThat(detail.getUserName()).isEqualTo("탈퇴한 회원");
+        assertThat(detail.markMine("a@test.com").isMine()).isFalse();
+    }
 }
