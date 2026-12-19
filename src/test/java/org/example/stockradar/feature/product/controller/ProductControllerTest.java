@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.product.controller;
 
 import org.example.stockradar.feature.product.TrackedModel;
+import org.example.stockradar.feature.product.dto.ProductHistoryDto;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.example.stockradar.feature.product.service.ProductQueryService;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -65,6 +66,19 @@ class ProductControllerTest {
         mockMvc.perform(get("/api/v1/products"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
+    }
+
+    @Test
+    void 가격_재고_변화는_기간을_안_주면_30일이다() throws Exception {
+        LocalDateTime to = LocalDateTime.of(2026, 12, 19, 9, 0);
+        given(service.findHistory(7L, 30)).willReturn(new ProductHistoryDto(to.minusDays(30), to,
+                List.of(new ProductHistoryDto.PricePoint(to.minusDays(3), 779_000L)),
+                List.of(new ProductHistoryDto.StockPoint(to.minusDays(1), false))));
+
+        mockMvc.perform(get("/api/v1/product-stores/7/history"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.prices[0].price").value(779000))
+                .andExpect(jsonPath("$.data.stocks[0].inStock").value(false));
     }
 
     @Test

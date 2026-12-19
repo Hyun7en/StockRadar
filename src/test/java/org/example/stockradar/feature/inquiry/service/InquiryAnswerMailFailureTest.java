@@ -8,6 +8,7 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.SmtpMailService;
 import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -78,5 +79,18 @@ class InquiryAnswerMailFailureTest {
 
         assertThat(list).anyMatch(dto -> dto.getInquiryId().equals(inquiryId) && dto.getMemberEmail().equals(member.getMemberId()));
         assertThat(detail.getMemberEmail()).isEqualTo(member.getMemberId());
+    }
+
+    /** 목록은 문의자를 함께 읽어, 문의마다 회원을 따로 조회하지 않는다 (#141) */
+    @Test
+    void 미처리_문의_조회는_문의자를_함께_가져온다() {
+        Member member = memberRepository.save(new Member(UUID.randomUUID() + "@test.com", "pw", "문의자", null, Role.MEMBER));
+        inquiryRepository.save(CustomerInquiry.builder()
+                .inquiryCategory(1).inquiryTitle("문의").inquiryContent("내용").inquiryStatus(0).member(member)
+                .build());
+
+        assertThat(inquiryRepository.findByInquiryStatus(0))
+                .isNotEmpty()
+                .allMatch(inquiry -> Hibernate.isInitialized(inquiry.getMember()));
     }
 }

@@ -10,8 +10,8 @@ const models = [
   { slug: 'rtx5060', displayName: 'RTX 5060' },
 ]
 const products = [
-  { productStoreId: 11, productId: 1, productName: '지포스 RTX 5060 A', availability: 1, price: 450000, lastUpdated: null, productUrl: 'https://shop/11', storeName: '컴퓨존' },
-  { productStoreId: 12, productId: 1, productName: '지포스 RTX 5060 B', availability: 0, price: null, lastUpdated: null, productUrl: 'https://shop/12', storeName: '아이코다' },
+  { productStoreId: 11, productId: 1, productName: '지포스 RTX 5060 A', availability: 1, price: 450000, lastUpdated: '2026-12-19T12:15:00', stale: false, productUrl: 'https://shop/11', storeName: '컴퓨존' },
+  { productStoreId: 12, productId: 1, productName: '지포스 RTX 5060 B', availability: 0, price: null, lastUpdated: '2026-12-19T12:05:00', stale: false, productUrl: 'https://shop/12', storeName: '아이코다' },
 ]
 const guest = { memberId: null, role: 'GUEST' }
 const member = { memberId: 'user1', role: 'MEMBER' }
@@ -51,6 +51,85 @@ describe('모델별 상품 화면', () => {
     await new Promise((r) => setTimeout(r, 50)) // 행이 생긴 뒤 붙는 구독의 재요청까지 기다린다
     const meCalls = fetchMock.mock.calls.filter(([url]) => url === '/api/v1/auth/me')
     expect(meCalls).toHaveLength(1)
+  })
+
+  it('크롤러가 재고를 확인한 시각을 보여 준다 (#142)', async () => {
+    renderApp('/products/rtx5060', routes(guest))
+
+    expect(await screen.findByRole('button', { name: /12월 19일.*12:15 재고 확인 · 새로고침/ })).toBeInTheDocument()
+  })
+
+  it('오래 확인되지 않은 상품은 확인 안 됨으로 보이고 최저가에서 빠진다 (#142)', async () => {
+    renderApp('/products/rtx5060', routes(guest, {
+      'GET /api/v1/products?model=rtx5060': ok([{ ...products[0], stale: true }]),
+    }))
+
+    expect(await screen.findByText('확인 안 됨')).toBeInTheDocument()
+    expect(screen.queryByText('재고 있음')).not.toBeInTheDocument()
+    expect(screen.getByText('재고 있는 상품이 없습니다.')).toBeInTheDocument()
+  })
+
+  describe('가격 추이', () => {
+    const history = (over = {}) => ({
+      from: '2026-11-19T09:00:00',
+      to: '2026-12-19T09:00:00',
+      prices: [
+        { at: '2026-11-19T09:00:00', price: 480000 },
+        { at: '2026-12-01T09:00:00', price: 430000 },
+        { at: '2026-12-10T09:00:00', price: 450000 },
+      ],
+      stocks: [{ at: '2026-11-19T09:00:00', inStock: true }],
+      ...over,
+    })
+    const url = (days: number) => `GET /api/v1/product-stores/11/history?days=${days}`
+    const openPanel = async () => userEvent.click(await screen.findByRole('button', { name: '가격 추이' }))
+
+    it('누르면 현재가·최저가·최고가와 최저가 대비 차이를 펼치고, 다시 누르면 닫는다', async () => {
+      renderApp('/products/rtx5060', routes(guest, { [url(30)]: ok(history()) }))
+      await openPanel() // 가격이 없는 상품에는 버튼이 없어 하나뿐이다
+
+      expect(await screen.findByText('이 기간 최저가보다 ₩20,000 높습니다.')).toBeInTheDocument()
+      expect(screen.getByText('최저가').nextSibling).toHaveTextContent('₩430,000')
+      expect(screen.getByText('최고가').nextSibling).toHaveTextContent('₩480,000')
+      const button = screen.getByRole('button', { name: '가격 추이' })
+      expect(button).toHaveAttribute('aria-expanded', 'true')
+
+      await userEvent.click(button)
+      expect(screen.queryByText('최고가')).not.toBeInTheDocument()
+    })
+
+    it('기간을 바꾸면 그 기간으로 다시 조회한다', async () => {
+      renderApp('/products/rtx5060', routes(guest, {
+        [url(30)]: ok(history()),
+        [url(365)]: ok(history({ prices: [{ at: '2026-11-19T09:00:00', price: 450000 }] })),
+      }))
+      await openPanel()
+      await userEvent.click(await screen.findByRole('button', { name: '1년' }))
+
+      expect(await screen.findByText('이 기간에 가격 변동이 없습니다.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '1년' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('품절이면 마지막 가격이라고 알리고 품절 기간을 표시한다', async () => {
+      renderApp('/products/rtx5060', routes(guest, {
+        [url(30)]: ok(history({ stocks: [{ at: '2026-12-15T09:00:00', inStock: false }] })),
+      }))
+      await openPanel()
+
+      expect(await screen.findByText('품절 전 마지막 가격')).toBeInTheDocument()
+      expect(screen.getByText('품절 기간')).toBeInTheDocument()
+    })
+
+    it('불러오지 못하면 다시 시도할 수 있다', async () => {
+      let calls = 0
+      renderApp('/products/rtx5060', routes(guest, {
+        [url(30)]: () => (calls++ === 0 ? { status: 500 } : ok(history())),
+      }))
+      await openPanel()
+      await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }))
+
+      expect(await screen.findByText('최고가')).toBeInTheDocument()
+    })
   })
 
   it('판매 중인 상품이 없으면 안내한다', async () => {

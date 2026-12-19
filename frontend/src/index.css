@@ -1,1 +1,18 @@
 @import 'tailwindcss';
+
+/* Tailwind 4는 border 기본색이 글자색이라 테두리가 검게 보인다. 색을 따로 안 정한 테두리는 옅은 회색으로 */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-gray-200);
+  }
+
+  /* 입력칸은 배경과 구분되게 */
+  input,
+  select,
+  textarea {
+    border-color: var(--color-gray-400);
+    background-color: var(--color-white);
+  }
+}

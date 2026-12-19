@@ -18,6 +18,7 @@ import java.util.Objects;
  * - product_store: product_url로 찾고 없으면 만든다. 재고·현재가·갱신 시각을 바꾼다
  * - 품절이라 가격이 없으면 current_price는 직전 값을 유지하고 가격 이력도 남기지 않는다
  * - 가격 이력은 처음이거나 가격이 바뀌었을 때만 남긴다
+ * - 재고 이력도 처음이거나 재고가 바뀌었을 때만 남긴다 (ADR 0013)
  *
  * 재고 변화 감지·알림은 여기서 하지 않는다 (StockChangeService가 last_notified_availability와 비교).
  */
@@ -33,6 +34,7 @@ public class CrawlIngestService {
     private final ProductRepository productRepository;
     private final ProductStoreRepository productStoreRepository;
     private final PriceHistoryRepository priceHistoryRepository;
+    private final StockHistoryRepository stockHistoryRepository;
 
     @Transactional
     public void ingest(CrawlResultMessage message) {
@@ -53,8 +55,10 @@ public class CrawlIngestService {
         int availability = message.inStock() ? 1 : 0;
         ProductStore productStore = productStoreRepository.findByProductUrl(message.productUrl()).orElse(null);
         Long previousPrice;
+        Integer previousAvailability;
         if (productStore == null) {
             previousPrice = null;
+            previousAvailability = null;
             productStore = productStoreRepository.save(ProductStore.builder()
                     .product(product)
                     .store(store)
@@ -65,6 +69,7 @@ public class CrawlIngestService {
                     .build());
         } else {
             previousPrice = productStore.getCurrentPrice();
+            previousAvailability = productStore.getAvailability();
             productStore.setProduct(product);
             productStore.setStore(store);
             productStore.setAvailability(availability);
@@ -78,6 +83,13 @@ public class CrawlIngestService {
             priceHistoryRepository.save(PriceHistory.builder()
                     .productStore(productStore)
                     .price(message.price())
+                    .recordedAt(now)
+                    .build());
+        }
+        if (!Objects.equals(previousAvailability, availability)) {
+            stockHistoryRepository.save(StockHistory.builder()
+                    .productStore(productStore)
+                    .availability(availability)
                     .recordedAt(now)
                     .build());
         }

@@ -21,5 +21,7 @@ public class InterestProductResponseDto {
     private String category;
     private String productUrl;
     private int availability;
+    /** 오래 확인되지 않아 재고를 믿을 수 없으면 true (#142) */
+    private boolean stale;
 
 }

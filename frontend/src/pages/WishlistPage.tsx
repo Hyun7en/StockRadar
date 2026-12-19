@@ -7,7 +7,7 @@ import {
   useSaveNotificationSettings,
   type NotificationSettings,
 } from '../api/interests'
-import { productCategoryLabel } from '../api/products'
+import { productCategoryLabel, stockLabel } from '../api/products'
 import { buttonClass, Notice } from '../components/form'
 import Pagination from '../components/Pagination'
 
@@ -124,9 +124,7 @@ function InterestTable() {
                   {item.productName}
                 </a>
               </td>
-              <td className={`p-2 font-semibold ${item.availability > 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {item.availability > 0 ? '재고 있음' : '품절'}
-              </td>
+              <td className={`whitespace-nowrap p-2 font-semibold ${stockLabel(item).className}`}>{stockLabel(item).text}</td>
               <td className="p-2 text-right">
                 <button
                   type="button"

@@ -2,6 +2,7 @@ package org.example.stockradar.feature.notification.service;
 
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.auth.entity.Member;
+import org.example.stockradar.feature.product.StockFreshness;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
@@ -67,6 +68,7 @@ public class InterestProductService {
                                     ? productStore.getProduct().getCategory().getCategoryName() : null)
                             .productUrl(productStore.getProductUrl())
                             .availability(productStore.getAvailability())
+                            .stale(StockFreshness.isStale(productStore.getLastUpdated()))
                             .build();
                 });
     }

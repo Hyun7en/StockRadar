@@ -38,7 +38,23 @@ export function useTrackProduct() {
   })
 }
 
-export const isInStock = (p: Product) => (p.availability ?? 0) > 0
+/** 화면에 보여 줄 재고. 오래 확인되지 않은 상품은 마지막 재고를 믿을 수 없다 (#142) */
+export function stockLabel(p: { availability: number | null; stale: boolean }) {
+  if (p.stale) return { text: '확인 안 됨', className: 'text-gray-500' }
+  return (p.availability ?? 0) > 0
+    ? { text: '재고 있음', className: 'text-green-600' }
+    : { text: '품절', className: 'text-red-600' }
+}
+
+export const isInStock = (p: Product) => (p.availability ?? 0) > 0 && !p.stale
+
+/** 크롤러가 이 목록을 마지막으로 확인한 시각 */
+export function lastChecked(products: Product[]): string | null {
+  const times = products.flatMap((p) => (p.lastUpdated ? [Date.parse(p.lastUpdated)] : []))
+  return times.length === 0
+    ? null
+    : new Date(Math.max(...times)).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
 
 export const formatWon = (price: number) => `₩${price.toLocaleString('ko-KR')}`
 

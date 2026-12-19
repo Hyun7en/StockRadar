@@ -1,0 +1,85 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { api, type Schemas } from './client'
+
+export type ProductHistory = Schemas['ProductHistoryDto']
+
+export const PERIODS = [
+  { days: 30, label: '1개월' },
+  { days: 90, label: '3개월' },
+  { days: 180, label: '6개월' },
+  { days: 365, label: '1년' },
+]
+
+export function useProductHistory(productStoreId: number, days: number) {
+  return useQuery({
+    queryKey: ['product-history', productStoreId, days],
+    queryFn: () => api<ProductHistory>(`/api/v1/product-stores/${productStoreId}/history?days=${days}`),
+    placeholderData: keepPreviousData, // 기간을 바꿀 때 그래프가 사라졌다 나타나지 않게
+  })
+}
+
+export type TimelinePoint = { time: number; price: number; inStock: boolean }
+export type Span = { from: number; to: number }
+
+const DAY = 24 * 60 * 60 * 1000
+
+/**
+ * 바뀐 시점만 있는 이력을 그래프용으로 편다. 하루에 한 점씩 채워, 가격이 그대로인 날에도 툴팁이 그날 값을 보여 준다.
+ * 가격 기록이 없으면 빈 배열.
+ */
+export function toTimeline(history: ProductHistory): TimelinePoint[] {
+  const prices = history.prices.map((p) => ({ time: Date.parse(p.at), price: p.price }))
+  const stocks = history.stocks.map((s) => ({ time: Date.parse(s.at), inStock: s.inStock }))
+  if (prices.length === 0) {
+    return []
+  }
+  const start = prices[0].time
+  const end = Date.parse(history.to)
+  const times = new Set([...prices.map((p) => p.time), ...stocks.map((s) => s.time).filter((t) => t > start), end])
+  for (let t = start + DAY; t < end; t += DAY) {
+    times.add(t)
+  }
+  return [...times]
+    .sort((a, b) => a - b)
+    .map((time) => ({
+      time,
+      price: prices.findLast((p) => p.time <= time)!.price,
+      inStock: stocks.findLast((s) => s.time <= time)?.inStock ?? true,
+    }))
+}
+
+/** 품절이었던 구간 */
+export function soldOutSpans(timeline: TimelinePoint[]): Span[] {
+  const spans: Span[] = []
+  timeline.forEach((point, i) => {
+    const next = timeline[i + 1]
+    if (point.inStock || !next) {
+      return
+    }
+    const last = spans.at(-1)
+    if (last?.to === point.time) {
+      last.to = next.time
+    } else {
+      spans.push({ from: point.time, to: next.time })
+    }
+  })
+  return spans
+}
+
+/** 가격 축 눈금. 1·2·5 단위로 끊고 선이 위아래에 붙지 않게 여유를 둔다 */
+export function priceTicks(low: number, high: number): number[] {
+  if (low === high) {
+    // 변동이 없으면 선이 가운데 오게
+    low *= 0.98
+    high *= 1.02
+  }
+  const range = Math.max(high - low, high * 0.04)
+  const raw = range / 3
+  const unit = 10 ** Math.floor(Math.log10(raw))
+  const step = unit * ([1, 2, 5].find((n) => n * unit >= raw) ?? 10)
+  const ticks: number[] = []
+  for (let t = Math.max(0, Math.ceil(low / step) - 1) * step; t <= high + step; t += step) {
+    ticks.push(t)
+  }
+  return ticks
+}

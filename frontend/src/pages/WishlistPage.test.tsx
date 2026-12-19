@@ -12,6 +12,7 @@ const item = (id: number, availability = 1, category = 'GraphicsCard') => ({
   category,
   productUrl: `https://shop/${id}`,
   availability,
+  stale: false,
 })
 const page = (content: unknown[], number = 0, totalPages = 1, totalElements = content.length) => ({
   content,

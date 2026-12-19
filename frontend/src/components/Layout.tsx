@@ -1,5 +1,6 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { isLoggedIn, useLogout, useMe } from '../api/auth'
+import ErrorBoundary from './ErrorBoundary'
 
 const menu = [
   { to: '/', label: '홈' },
@@ -13,16 +14,17 @@ export default function Layout() {
   const loggedIn = isLoggedIn(me)
   const logout = useLogout()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
 
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900">
       <header className="border-b bg-white">
-        <div className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 whitespace-nowrap px-4 py-3">
           <Link to="/" className="flex items-center gap-2 font-bold">
             <img src="/logo.jpg" alt="" className="h-8 w-8 rounded" />
             StockRadar
           </Link>
-          <nav className="flex gap-4 text-sm">
+          <nav className="order-last flex w-full gap-4 text-sm sm:order-none sm:w-auto">
             {menu.map((item) => (
               <NavLink
                 key={item.to}
@@ -54,7 +56,9 @@ export default function Layout() {
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       <footer className="flex justify-center gap-4 border-t bg-white py-4 text-xs text-gray-500">
