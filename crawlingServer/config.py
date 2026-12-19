@@ -25,3 +25,4 @@ _load_env_file()
 
 KAFKA_BOOTSTRAP_SERVERS = os.getenv("CRAWLER_KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
 CRAWL_RESULTS_TOPIC = os.getenv("CRAWLER_KAFKA_TOPIC", "crawl-results")
+CRAWL_SNAPSHOTS_TOPIC = os.getenv("CRAWLER_KAFKA_SNAPSHOT_TOPIC", "crawl-snapshots")

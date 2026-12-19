@@ -20,6 +20,8 @@ import java.util.Objects;
  * - 가격 이력은 처음이거나 가격이 바뀌었을 때만 남긴다
  * - 재고 이력도 처음이거나 재고가 바뀌었을 때만 남긴다 (ADR 0013)
  *
+ * 목록에서 사라졌던 상품이 재고 있음으로 돌아오면, 마지막으로 알린 재고를 '없음'으로 바꿔 재입고 알림이 가게 한다 (ADR 0014)
+ *
  * 재고 변화 감지·알림은 여기서 하지 않는다 (StockChangeService가 last_notified_availability와 비교).
  */
 @Slf4j
@@ -77,6 +79,11 @@ public class CrawlIngestService {
                 productStore.setCurrentPrice(message.price());
             }
             productStore.setLastUpdated(now);
+            // lastNotifiedAvailability가 null이면 아직 기준 상태가 없는 상품이라 그대로 둔다
+            if (productStore.isVanished() && message.inStock() && productStore.getLastNotifiedAvailability() != null) {
+                productStore.setLastNotifiedAvailability(0);
+            }
+            productStore.setMissingCount(0);
         }
 
         if (shouldRecordPrice(previousPrice, message.price())) {
