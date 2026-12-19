@@ -2,6 +2,7 @@ package org.example.stockradar.feature.crawl.service;
 
 import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
 import org.example.stockradar.feature.product.entity.ProductStore;
+import org.example.stockradar.feature.product.entity.StockHistory;
 import org.example.stockradar.feature.product.repository.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +31,7 @@ class CrawlIngestServiceTest {
     @Autowired CrawlIngestService service;
     @Autowired ProductStoreRepository productStoreRepository;
     @Autowired PriceHistoryRepository priceHistoryRepository;
+    @Autowired StockHistoryRepository stockHistoryRepository;
     @Autowired ProductRepository productRepository;
     @Autowired StoreRepository storeRepository;
     @Autowired TestEntityManager em;
@@ -93,6 +95,18 @@ class CrawlIngestServiceTest {
         assertThat(ps.getAvailability()).isZero();
         assertThat(ps.getCurrentPrice()).isNull();
         assertThat(historyCount(ps)).isZero();
+    }
+
+    @Test
+    void 재고_이력은_처음과_재고가_바뀔_때만_남긴다() {
+        service.ingest(message(URL, "RTX 5060 Ti A", true, 779_000L));
+        service.ingest(message(URL, "RTX 5060 Ti A", true, 759_000L));  // 가격만 바뀜
+        service.ingest(message(URL, "RTX 5060 Ti A", false, null));
+        service.ingest(message(URL, "RTX 5060 Ti A", false, null));
+        service.ingest(message(URL, "RTX 5060 Ti A", true, 759_000L));
+
+        assertThat(stockHistoryRepository.findByProductStore_ProductStoreIdOrderByRecordedAtAsc(stored(URL).getProductStoreId()))
+                .extracting(StockHistory::getAvailability).containsExactly(1, 0, 1);
     }
 
     @Test

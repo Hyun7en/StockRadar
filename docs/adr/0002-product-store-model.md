@@ -10,7 +10,7 @@
 ## 결정
 - `product`: 판매처와 무관한 모델. `model_name`(UNIQUE)으로 판매처 상품을 묶는다.
 - `product_store`: 판매처별 URL(UNIQUE)·재고·현재가·마지막 알림 상태. 기존 `stock_status` + `price`를 통합.
-- `price_history`: 가격이 바뀔 때만 저장하고 30일이 지나면 삭제한다 (`PriceHistoryCleanupScheduler`).
+- `price_history`: 가격이 바뀔 때만 저장하고 30일이 지나면 삭제한다 (`PriceHistoryCleanupScheduler`). → 보관 기간은 1년으로 바뀜 (ADR 0013)
 - 관심상품과 알림은 `product_store` 단위다. API와 JS는 `productStoreId`를 쓴다.
 - Step 5 전까지는 크롤러가 정규화한 상품명을 `model_name`으로 임시 사용한다 (실제 모델명 추출은 Step 5).
 
