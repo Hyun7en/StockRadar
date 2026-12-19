@@ -20,14 +20,15 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     Optional<Board> findByBoardIdAndDeletedAtIsNull(Long boardId);
 
 
-    // 목록 조회: 모든 Board를 DTO로 반환 (목록 페이지용)
-    @Query("SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
+    // 목록 조회: 모든 Board를 DTO로 반환 (목록 페이지용). 개수는 내용·회원을 붙이지 않고 센다 (#154)
+    @Query(value = "SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
             "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode,m.memberId, m.userName) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
             "JOIN b.member m " +
             "WHERE b.deletedAt IS NULL " +
-            "ORDER BY b.createdAt DESC")
+            "ORDER BY b.createdAt DESC",
+            countQuery = "SELECT COUNT(b) FROM Board b WHERE b.deletedAt IS NULL")
     Page<BoardResponseDto> findBoardListDto(Pageable pageable);
 
     // 상세 조회: boardId를 기반으로 BoardResponseDto 반환 (Board, BoardContent, Member join)
@@ -64,15 +65,17 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     @Query("UPDATE Board b SET b.commentCount = b.commentCount - 1 WHERE b.boardId = :boardId AND b.commentCount > 0")
     int decrementCommentCount(@Param("boardId") Long boardId);
 
-    // 검색: 제목에 keyword가 포함된 결과를 DTO로 반환
-    @Query("SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
+    // 검색: 제목에 keyword가 포함된 결과를 DTO로 반환.
+    // ngram FULLTEXT는 흔한 단어에서 LIKE보다 느리고 한 글자 검색이 안 되어 쓰지 않는다 (#154)
+    @Query(value = "SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
             "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode,m.memberId, m.userName) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
             "JOIN b.member m " +
             "WHERE b.boardTitle LIKE %:keyword% " +
             "AND b.deletedAt IS NULL " +
-            "ORDER BY b.createdAt DESC")
+            "ORDER BY b.createdAt DESC",
+            countQuery = "SELECT COUNT(b) FROM Board b WHERE b.boardTitle LIKE %:keyword% AND b.deletedAt IS NULL")
     Page<BoardResponseDto> findBoardListDtoByKeyword(@Param("keyword") String keyword, Pageable pageable);
 
     // 3개월마다 삭제할 게시물 찾기
