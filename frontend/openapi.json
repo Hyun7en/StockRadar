@@ -1698,6 +1698,64 @@
         "tags" : [ "상품" ]
       }
     },
+    "/api/v1/product-stores/{productStoreId}/history" : {
+      "get" : {
+        "description" : "최근 days일(1~365). 바뀐 시점만 오래된 순으로 준다",
+        "operationId" : "history",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productStoreId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "days",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseProductHistoryDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "판매처 상품의 가격·재고 변화",
+        "tags" : [ "상품" ]
+      }
+    },
     "/api/v1/products" : {
       "get" : {
         "operationId" : "gpuProducts",
@@ -1990,6 +2048,23 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/PageResponseInterestProductResponseDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseProductHistoryDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ProductHistoryDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -2539,6 +2614,44 @@
         },
         "required" : [ "newPassword", "token" ]
       },
+      "PricePoint" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "price" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ProductHistoryDto" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "prices" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PricePoint"
+            }
+          },
+          "stocks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StockPoint"
+            }
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ProductModelDto" : {
         "type" : "object",
         "properties" : {
@@ -2649,6 +2762,18 @@
         "properties" : {
           "authorizationUrl" : {
             "type" : "string"
+          }
+        }
+      },
+      "StockPoint" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "inStock" : {
+            "type" : "boolean"
           }
         }
       },
