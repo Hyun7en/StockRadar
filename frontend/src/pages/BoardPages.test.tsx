@@ -41,7 +41,8 @@ const asGuest: Routes = {
   'GET /api/v1/auth/me': ok(guest),
   'POST /api/v1/auth/refresh': { status: 401 },
 }
-const asMember: Routes = { 'GET /api/v1/auth/me': ok(member) }
+const profile = { memberId: 'user1@test.com', userName: '나', memberPhone: null, linkedProviders: [], hasPassword: true }
+const asMember: Routes = { 'GET /api/v1/auth/me': ok(member), 'GET /api/v1/members/me': ok(profile) }
 
 const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key)
@@ -133,7 +134,7 @@ describe('게시글 상세', () => {
 
     expect(await screen.findByRole('link', { name: '수정' })).toHaveAttribute('href', '/boards/1/edit')
     await userEvent.click(screen.getByRole('button', { name: '삭제' }))
-    const form = screen.getByRole('form', { name: '게시글 삭제' })
+    const form = await screen.findByRole('form', { name: '게시글 삭제' })
     await userEvent.type(within(form).getByLabelText('비밀번호 확인'), 'wrong')
     await userEvent.click(within(form).getByRole('button', { name: '삭제 확인' }))
     expect(await within(form).findByRole('alert')).toHaveTextContent('비밀번호가 올바르지 않습니다.')
@@ -144,6 +145,27 @@ describe('게시글 상세', () => {
 
     expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
     expect(calls(fetchMock, 'DELETE /api/v1/boards/1')).toHaveLength(2)
+  })
+
+  it('비밀번호가 없는 소셜 회원은 비밀번호 대신 한 번 더 확인하고 지운다 (#168)', async () => {
+    const fetchMock = renderApp('/boards/1', {
+      ...asMember,
+      'GET /api/v1/members/me': ok({ ...profile, linkedProviders: ['naver'], hasPassword: false }),
+      'GET /api/v1/boards/1': ok(board(1, { mine: true })),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      'DELETE /api/v1/boards/1': ok(null),
+      'GET /api/v1/boards?page=0': ok(page([])),
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: '삭제' }))
+    const form = await screen.findByRole('form', { name: '게시글 삭제' })
+    expect(within(form).getByText('삭제할까요?')).toBeInTheDocument()
+    expect(within(form).queryByLabelText('비밀번호 확인')).not.toBeInTheDocument()
+    expect(calls(fetchMock, 'DELETE /api/v1/boards/1')).toHaveLength(0)
+    await userEvent.click(within(form).getByRole('button', { name: '삭제 확인' }))
+
+    expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, 'DELETE /api/v1/boards/1')).toEqual({ password: null })
   })
 
   it('댓글을 달면 목록과 댓글 수가 바뀌고, 글은 다시 받지 않는다 (조회수 유지)', async () => {
@@ -184,7 +206,7 @@ describe('게시글 상세', () => {
     await screen.findByText('댓글 2')
     expect(screen.getAllByRole('button', { name: '삭제' })).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: '삭제' }))
-    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'pw')
+    await userEvent.type(await screen.findByLabelText('비밀번호 확인'), 'pw')
     await userEvent.click(screen.getByRole('button', { name: '삭제 확인' }))
 
     expect(await screen.findByRole('heading', { name: '댓글 1개' })).toBeInTheDocument()

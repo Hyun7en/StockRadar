@@ -5,6 +5,7 @@ import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
+import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.Comments;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
@@ -79,5 +80,28 @@ class CommentServiceTest {
                 .extracting("mine").containsExactly(true, false);
         assertThat(commentService.getComments(1L, PageRequest.of(0, 10), null).getContent())
                 .extracting("mine").containsExactly(false, false);
+    }
+
+    @Test
+    void 비밀번호가_없는_소셜_회원은_비밀번호_없이_자기_댓글을_지운다() {
+        Comments comment = Comments.builder().commentId(1L).board(Board.builder().boardId(1L).build())
+                .member(new Member("me@test.com", "", "소셜", null, Role.MEMBER)).build();
+        given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(comment));
+        CommentDeleteRequestDto request = CommentDeleteRequestDto.builder().commentId(1L).build();
+
+        assertThatThrownBy(() -> commentService.softDeleteComment(request, "other@test.com"))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
+        assertThat(commentService.softDeleteComment(request, "me@test.com")).isTrue();
+        assertThat(comment.getDeletedAt()).isNotNull();
+    }
+
+    @Test
+    void 비밀번호가_있는_회원은_틀리면_지우지_못한다() {
+        Comments comment = Comments.builder().commentId(1L)
+                .member(new Member("me@test.com", "hashed", "나", null, Role.MEMBER)).build();
+        given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(comment));
+
+        assertThat(commentService.softDeleteComment(deleteRequest(1L), "me@test.com")).isFalse();
+        assertThat(comment.getDeletedAt()).isNull();
     }
 }

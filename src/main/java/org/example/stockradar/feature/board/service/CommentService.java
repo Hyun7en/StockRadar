@@ -89,11 +89,11 @@ public class CommentService {
         Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
 
-        // 작성자 본인만 삭제 가능 (로그인한 memberId와 작성자 일치 + 비밀번호 재확인)
+        // 작성자 본인만 삭제 가능 (로그인한 memberId와 작성자 일치 + 비밀번호 재확인. 비밀번호가 없는 소셜 회원은 건너뛴다, #168)
         if (comment.getMember() == null || !comment.getMember().getMemberId().equals(memberId)) {
             throw new BusinessException(ErrorCode.NOT_AUTHOR, "작성자만 삭제할 수 있습니다.");
         }
-        if (!passwordEncoder.matches(password, comment.getMember().getMemberPw())) {
+        if (comment.getMember().hasPassword() && !passwordEncoder.matches(password, comment.getMember().getMemberPw())) {
             return false;
         }
 

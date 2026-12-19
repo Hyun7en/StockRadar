@@ -57,7 +57,7 @@ export function useUpdateBoard(boardId: number) {
 export function useDeleteBoard(boardId: number) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (password: string) => api<null>(`/api/v1/boards/${boardId}`, json('DELETE', { password })),
+    mutationFn: (password: string | null) => api<null>(`/api/v1/boards/${boardId}`, json('DELETE', { password })),
     // 상세 캐시는 지우지 않는다: 아직 그려진 상세 화면이 지운 글을 다시 요청하게 된다
     onSuccess: () => client.invalidateQueries({ queryKey: ['boards'] }),
   })
@@ -94,7 +94,7 @@ export function useAddComment(boardId: number) {
 export function useDeleteComment(boardId: number) {
   const changed = useCommentChanged(boardId)
   return useMutation({
-    mutationFn: ({ commentId, password }: { commentId: number; password: string }) =>
+    mutationFn: ({ commentId, password }: { commentId: number; password: string | null }) =>
       api<null>(`/api/v1/comments/${commentId}`, json('DELETE', { password })),
     onSuccess: () => changed(-1),
   })

@@ -120,8 +120,8 @@ public class BoardService {
         checkOwner(board, memberId);
         Member member = board.getMember();
 
-        // 비밀번호 검증
-        if (!passwordEncoder.matches(password, member.getMemberPw())) {
+        // 비밀번호 검증 (소셜 로그인으로만 가입해 비밀번호가 없는 회원은 건너뛴다, #168)
+        if (member.hasPassword() && !passwordEncoder.matches(password, member.getMemberPw())) {
             return false;
         }
 

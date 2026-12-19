@@ -80,7 +80,7 @@ public class BoardApiController {
         return ResponseEntity.ok(ApiResponse.ok(boardService.findBoard(boardId).markMine(memberId)));
     }
 
-    /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."} */
+    /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."}. 비밀번호가 없는 소셜 회원은 null */
     @Operation(summary = "게시글 삭제 (작성자, 비밀번호 확인)")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @DeleteMapping("/{boardId}")

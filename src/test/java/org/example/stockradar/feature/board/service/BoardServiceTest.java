@@ -64,4 +64,16 @@ class BoardServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
     }
+
+    @Test
+    void 비밀번호가_없는_소셜_회원은_비밀번호_없이_자기_글을_지운다() {
+        Member author = new Member("me@test.com", "", "소셜", null, Role.MEMBER);
+        Board board = Board.builder().boardId(1L).boardTitle("제목").member(author).build();
+        given(boardRepository.findByBoardIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(board));
+
+        assertThatThrownBy(() -> boardService.deleteBoard(1L, null, "other@test.com"))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
+        assertThat(boardService.deleteBoard(1L, null, "me@test.com")).isTrue();
+        assertThat(board.isDeleted()).isTrue();
+    }
 }

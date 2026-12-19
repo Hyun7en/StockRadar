@@ -10,12 +10,13 @@ import {
   useDeleteComment,
   type Board,
 } from '../api/boards'
+import { useProfile } from '../api/members'
 import { buttonClass, Notice } from '../components/form'
 import Pagination from '../components/Pagination'
 import NotFoundPage from './NotFoundPage'
 
-const smallButton = 'rounded border px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50'
-const dangerButton = 'rounded border border-red-300 px-3 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50'
+const smallButton = 'whitespace-nowrap rounded border px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50'
+const dangerButton = 'whitespace-nowrap rounded border border-red-300 px-3 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50'
 
 export default function BoardDetailPage() {
   const { boardId } = useParams()
@@ -47,7 +48,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
       </header>
       {/* 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
       <div className="min-h-24 whitespace-pre-wrap break-words">{board.content}</div>
-      <div className="flex items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2">
         <BackToList />
         {board.mine && <OwnerActions board={board} />}
       </div>
@@ -83,7 +84,7 @@ function OwnerActions({ board }: { board: Board }) {
   )
 }
 
-/** 삭제 버튼을 누르면 비밀번호 입력칸이 열린다 (서버가 비밀번호로 한 번 더 확인) */
+/** 삭제 버튼을 누르면 비밀번호 입력칸이 열린다 (서버가 비밀번호로 한 번 더 확인). 비밀번호가 없는 소셜 회원에게는 삭제할지만 다시 묻는다 (#168) */
 function PasswordConfirm({
   label,
   pending,
@@ -95,10 +96,9 @@ function PasswordConfirm({
   pending: boolean
   error?: string
   onOpen: () => void
-  onConfirm: (password: string) => void
+  onConfirm: (password: string | null) => void
 }) {
   const [open, setOpen] = useState(false)
-  const [password, setPassword] = useState('')
 
   if (!open) {
     return (
@@ -114,30 +114,56 @@ function PasswordConfirm({
       </button>
     )
   }
+  return <ConfirmForm label={label} pending={pending} error={error} onConfirm={onConfirm} onCancel={() => setOpen(false)} />
+}
+
+function ConfirmForm({
+  label,
+  pending,
+  error,
+  onConfirm,
+  onCancel,
+}: {
+  label: string
+  pending: boolean
+  error?: string
+  onConfirm: (password: string | null) => void
+  onCancel: () => void
+}) {
+  const { data: profile, isPending: profilePending } = useProfile()
+  const [password, setPassword] = useState('')
+
+  if (profilePending) return null
+  // 회원 정보를 못 받았으면 비밀번호를 묻고, 판단은 서버에 맡긴다
+  const askPassword = profile?.hasPassword ?? true
   return (
     <form
       aria-label={label}
       onSubmit={(e) => {
         e.preventDefault()
-        onConfirm(password)
+        onConfirm(askPassword ? password : null)
       }}
       className="space-y-1"
     >
-      <div className="flex gap-2">
-        <input
-          type="password"
-          aria-label="비밀번호 확인"
-          placeholder="비밀번호 확인"
-          required
-          autoFocus
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="rounded border px-2 py-1 text-sm"
-        />
+      <div className="flex items-center gap-2">
+        {askPassword ? (
+          <input
+            type="password"
+            aria-label="비밀번호 확인"
+            placeholder="비밀번호 확인"
+            required
+            autoFocus
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="min-w-0 rounded border px-2 py-1 text-sm"
+          />
+        ) : (
+          <span className="text-sm">삭제할까요?</span>
+        )}
         <button type="submit" disabled={pending} className={dangerButton}>
           삭제 확인
         </button>
-        <button type="button" className={smallButton} onClick={() => setOpen(false)}>
+        <button type="button" className={smallButton} onClick={onCancel}>
           취소
         </button>
       </div>

@@ -62,7 +62,7 @@ public class CommentController {
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(commentService.getComments(boardId, pageable, viewerId))));
     }
 
-    /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."} */
+    /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."}. 비밀번호가 없는 소셜 회원은 null */
     @Operation(summary = "댓글 삭제 (작성자, 비밀번호 확인)")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @DeleteMapping("/comments/{commentId}")
