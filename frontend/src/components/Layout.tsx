@@ -17,12 +17,12 @@ export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900">
       <header className="border-b bg-white">
-        <div className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 whitespace-nowrap px-4 py-3">
           <Link to="/" className="flex items-center gap-2 font-bold">
             <img src="/logo.jpg" alt="" className="h-8 w-8 rounded" />
             StockRadar
           </Link>
-          <nav className="flex gap-4 text-sm">
+          <nav className="order-last flex w-full gap-4 text-sm sm:order-none sm:w-auto">
             {menu.map((item) => (
               <NavLink
                 key={item.to}

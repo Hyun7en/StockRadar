@@ -13,6 +13,7 @@ import {
   useTrackProduct,
   type Product,
 } from '../api/products'
+import PriceHistoryPanel from '../components/PriceHistoryPanel'
 
 export default function ProductModelPage() {
   const { slug = '' } = useParams()
@@ -58,7 +59,7 @@ export default function ProductModelPage() {
         </div>
       </header>
 
-      <div className="flex items-end justify-between rounded border bg-white p-4">
+      <div className="flex flex-col gap-3 rounded border bg-white p-4 sm:flex-row sm:items-end sm:justify-between">
         {lowest ? (
           <div>
             <p className="text-sm text-gray-500">재고 있는 상품 중 최저가</p>
@@ -73,7 +74,7 @@ export default function ProductModelPage() {
         ) : (
           <p className="text-gray-500">{products ? '재고 있는 상품이 없습니다.' : ''}</p>
         )}
-        <button type="button" onClick={() => refetch()} disabled={isFetching} className="text-sm text-gray-600 hover:text-blue-600">
+        <button type="button" onClick={() => refetch()} disabled={isFetching} className="self-start whitespace-nowrap text-sm text-gray-600 hover:text-blue-600 sm:self-auto">
           {isFetching ? '불러오는 중…' : `마지막 업데이트 ${new Date(dataUpdatedAt).toLocaleTimeString('ko-KR')} · 새로고침`}
         </button>
       </div>
@@ -90,9 +91,9 @@ function ProductTable({ products, isPending, error }: { products?: Product[]; is
     <table className="w-full border-collapse bg-white text-sm">
       <thead className="border-b bg-gray-100 text-left">
         <tr>
-          <th className="p-2">판매처</th>
+          <th className="hidden whitespace-nowrap p-2 sm:table-cell">판매처</th>
           <th className="p-2">제품명</th>
-          <th className="p-2">재고</th>
+          <th className="whitespace-nowrap p-2">재고</th>
           <th className="p-2">가격</th>
           <th className="p-2">알림</th>
         </tr>
@@ -114,20 +115,50 @@ function ProductTable({ products, isPending, error }: { products?: Product[]; is
 
 function ProductRow({ product }: { product: Product }) {
   const inStock = isInStock(product)
+  const [open, setOpen] = useState(false)
+  const panelId = `price-history-${product.productStoreId}`
   return (
-    <tr className="border-b last:border-0">
-      <td className="p-2">{product.storeName ?? '-'}</td>
-      <td className="p-2">
-        <a href={product.productUrl} target="_blank" rel="noopener" className="hover:text-blue-600 hover:underline">
-          {product.productName ?? '제품명 없음'}
-        </a>
-      </td>
-      <td className={`p-2 font-semibold ${inStock ? 'text-green-600' : 'text-red-600'}`}>{inStock ? '재고 있음' : '품절'}</td>
-      <td className="p-2">{product.price ? formatWon(product.price) : <span className="text-gray-400">가격 정보 없음</span>}</td>
-      <td className="p-2">
-        <TrackButton productStoreId={product.productStoreId} />
-      </td>
-    </tr>
+    <>
+      <tr className="border-b last:border-0">
+        <td className="hidden whitespace-nowrap p-2 sm:table-cell">{product.storeName ?? '-'}</td>
+        <td className="p-2">
+          {/* 휴대폰에서는 판매처 열을 숨기고 제품명 위에 보여 준다 */}
+          <span className="block text-xs text-gray-500 sm:hidden">{product.storeName ?? '-'}</span>
+          <a href={product.productUrl} target="_blank" rel="noopener" className="hover:text-blue-600 hover:underline">
+            {product.productName ?? '제품명 없음'}
+          </a>
+        </td>
+        <td className={`whitespace-nowrap p-2 font-semibold ${inStock ? 'text-green-600' : 'text-red-600'}`}>{inStock ? '재고 있음' : '품절'}</td>
+        <td className="p-2">
+          {product.price ? (
+            <>
+              <span className="block">{formatWon(product.price)}</span>
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={panelId}
+                onClick={() => setOpen(!open)}
+                className="whitespace-nowrap py-1 text-xs text-blue-600 hover:underline"
+              >
+                가격 추이 <span aria-hidden>{open ? '▴' : '▾'}</span>
+              </button>
+            </>
+          ) : (
+            <span className="text-gray-400">가격 정보 없음</span>
+          )}
+        </td>
+        <td className="p-2">
+          <TrackButton productStoreId={product.productStoreId} />
+        </td>
+      </tr>
+      {open && (
+        <tr id={panelId} className="border-b bg-gray-50 last:border-0">
+          <td colSpan={5} className="p-4">
+            <PriceHistoryPanel productStoreId={product.productStoreId} />
+          </td>
+        </tr>
+      )}
+    </>
   )
 }
 
@@ -159,7 +190,7 @@ function TrackButton({ productStoreId }: { productStoreId: number }) {
         type="button"
         onClick={onClick}
         disabled={track.isPending}
-        className="rounded bg-blue-600 px-3 py-1 text-white hover:bg-blue-700 disabled:opacity-50"
+        className="whitespace-nowrap rounded bg-blue-600 px-3 py-1 text-white hover:bg-blue-700 disabled:opacity-50"
       >
         알림 받기
       </button>
