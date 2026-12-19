@@ -43,7 +43,9 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
 
   await page.goto('/boards')
   await page.getByRole('link', { name: '글쓰기' }).click()
-  await page.getByLabel('제목').fill(title)
+  // 목록의 '제목 검색' 칸에 쓰지 않도록 글쓰기 화면이 열린 뒤에 쓴다
+  await expect(page.getByRole('heading', { name: '글쓰기' })).toBeVisible()
+  await page.getByLabel('제목', { exact: true }).fill(title)
   await page.getByLabel('내용').fill('본문입니다')
   await page.getByRole('button', { name: '저장' }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
