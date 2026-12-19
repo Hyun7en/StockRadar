@@ -6,7 +6,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 /**
- * 판매처별 가격 변동 이력. 가격이 바뀔 때만 저장하고 30일이 지나면 삭제한다.
+ * 판매처별 가격 변동 이력. 가격이 바뀔 때만 저장하고 1년이 지나면 삭제한다 (ADR 0013).
  */
 @Getter
 @Entity
