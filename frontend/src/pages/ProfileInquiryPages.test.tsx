@@ -152,6 +152,51 @@ describe('내 정보', () => {
   })
 })
 
+describe('회원 탈퇴', () => {
+  const profile = { memberId: 'user1@test.com', userName: '홍길동', memberPhone: null, linkedProviders: ['naver'], hasPassword: true }
+
+  it('내용을 확인하고 비밀번호가 맞아야 탈퇴되고, 끝나면 페이지를 새로 연다', async () => {
+    const fetchMock = renderApp('/profile', {
+      ...asMember,
+      'GET /api/v1/members/me': ok(profile),
+      'DELETE /api/v1/members/me': (init) =>
+        JSON.parse(init!.body as string).password === 'my-pw12' ? ok(null) : fail(400, 'ERR-017', '현재 비밀번호가 올바르지 않습니다.'),
+    })
+
+    await userEvent.click(await screen.findByRole('link', { name: '회원 탈퇴' }))
+    await userEvent.type(await screen.findByLabelText('비밀번호'), 'wrong')
+    expect(screen.getByRole('button', { name: '탈퇴하기' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: /user1@test.com 계정을 탈퇴합니다/ }))
+    await userEvent.click(screen.getByRole('button', { name: '탈퇴하기' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('현재 비밀번호가 올바르지 않습니다.')
+    expect(redirectTo).not.toHaveBeenCalledWith('/login?withdrawn=true')
+
+    await userEvent.clear(screen.getByLabelText('비밀번호'))
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'my-pw12')
+    await userEvent.click(screen.getByRole('button', { name: '탈퇴하기' }))
+    await vi.waitFor(() => expect(redirectTo).toHaveBeenCalledWith('/login?withdrawn=true'))
+    expect(bodies(fetchMock, 'DELETE /api/v1/members/me')).toEqual([{ password: 'wrong' }, { password: 'my-pw12' }])
+  })
+
+  it('비밀번호가 없는 회원은 동의만 하고 탈퇴한다', async () => {
+    const fetchMock = renderApp('/profile/withdraw', {
+      ...asMember,
+      'GET /api/v1/members/me': ok({ ...profile, hasPassword: false }),
+      'DELETE /api/v1/members/me': ok(null),
+    })
+
+    await userEvent.click(await screen.findByRole('checkbox'))
+    expect(screen.queryByLabelText('비밀번호')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '탈퇴하기' }))
+    await vi.waitFor(() => expect(bodies(fetchMock, 'DELETE /api/v1/members/me')).toEqual([{ password: null }]))
+  })
+
+  it('탈퇴하고 열린 로그인 화면에서 결과를 알린다', async () => {
+    renderApp('/login?withdrawn=true', { 'GET /api/v1/auth/me': ok({ memberId: null, role: 'GUEST' }) })
+    expect(await screen.findByText(/탈퇴했습니다/)).toBeInTheDocument()
+  })
+})
+
 describe('고객문의', () => {
   it('분류·제목·내용을 보내고 접수 번호를 보여 준 뒤 폼을 비운다', async () => {
     const fetchMock = renderApp('/inquiry', {

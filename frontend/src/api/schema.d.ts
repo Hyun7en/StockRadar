@@ -359,7 +359,8 @@ export interface paths {
         get: operations["me"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** 회원 탈퇴 (비밀번호 확인, 모든 기기 로그아웃) */
+        delete: operations["withdraw"];
         options?: never;
         head?: never;
         /** 내 정보 수정 (휴대폰 번호를 바꾸면 SMS 인증 필요) */
@@ -900,6 +901,9 @@ export interface components {
             refreshable: boolean;
             /** @enum {string} */
             role: "GUEST" | "MEMBER" | "ADMIN";
+        };
+        WithdrawRequest: {
+            password: string | null;
         };
     };
     responses: never;
@@ -1929,6 +1933,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseProfileResponse"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */

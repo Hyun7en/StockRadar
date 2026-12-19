@@ -4,6 +4,7 @@ import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
 import org.example.stockradar.feature.auth.service.MemberService;
+import org.example.stockradar.feature.auth.service.MemberWithdrawalService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -29,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,12 +40,13 @@ class MemberApiControllerTest {
     private static final String BODY = "{\"memberId\":\"new@test.com\",\"memberPw\":\"pw123456\",\"userName\":\"새회원\",\"memberPhone\":\"01012345678\"}";
 
     private final MemberService memberService = mock(MemberService.class);
+    private final MemberWithdrawalService withdrawalService = mock(MemberWithdrawalService.class);
     private final SocialLinkIntentStore linkIntents = mock(SocialLinkIntentStore.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new MemberApiController(memberService, linkIntents, new AuthCookieManager(false)))
+        mockMvc = MockMvcBuilders.standaloneSetup(new MemberApiController(memberService, withdrawalService, linkIntents, new AuthCookieManager(false)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -176,5 +179,25 @@ class MemberApiControllerTest {
                 .andExpect(jsonPath("$.data.linkedProviders[0]").value("google"));
         mockMvc.perform(delete("/api/v1/members/me/social-links/kakao").principal(me))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 탈퇴하면_로그인_쿠키를_지운다() throws Exception {
+        mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"my-pw12\"}").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(cookie().maxAge("SESSION_ID", 0))
+                .andExpect(cookie().maxAge("ACCESS_TOKEN", 0));
+        verify(withdrawalService).withdraw("me@test.com", "my-pw12");
+    }
+
+    @Test
+    void 비밀번호가_틀려_탈퇴하지_못하면_로그인은_그대로다() throws Exception {
+        willThrow(new BusinessException(ErrorCode.PASSWORD_MISMATCH)).given(withdrawalService).withdraw(any(), any());
+
+        mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":null}").principal(me))
+                .andExpect(status().isBadRequest())
+                .andExpect(cookie().doesNotExist("SESSION_ID"));
+        mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":null}"))
+                .andExpect(status().isUnauthorized());
     }
 }

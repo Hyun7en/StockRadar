@@ -12,8 +12,10 @@ import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.PasswordChangeRequest;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
+import org.example.stockradar.feature.auth.dto.WithdrawRequest;
 import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
 import org.example.stockradar.feature.auth.service.MemberService;
+import org.example.stockradar.feature.auth.service.MemberWithdrawalService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -35,6 +37,7 @@ public class MemberApiController {
     private static final Set<String> SOCIAL_PROVIDERS = Set.of("naver", "google", "discord");
 
     private final MemberService memberService;
+    private final MemberWithdrawalService memberWithdrawalService;
     private final SocialLinkIntentStore linkIntentStore;
     private final AuthCookieManager authCookieManager;
 
@@ -99,6 +102,18 @@ public class MemberApiController {
     }
 
     public record SocialLinkResponse(String authorizationUrl) {
+    }
+
+    /** 되돌릴 수 없다. 지우는 것과 남기는 것은 ADR 0017 */
+    @Operation(summary = "회원 탈퇴 (비밀번호 확인, 모든 기기 로그아웃)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @DeleteMapping("/me")
+    public ResponseEntity<ApiResponse<Void>> withdraw(@RequestBody WithdrawRequest request, Authentication authentication,
+                                                      HttpServletResponse response) {
+        memberWithdrawalService.withdraw(requireLogin(authentication), request.password());
+        authCookieManager.deleteCookie(response, AuthCookieManager.SESSION_ID);
+        authCookieManager.deleteCookie(response, AuthCookieManager.ACCESS_TOKEN);
+        return ResponseEntity.ok(ApiResponse.ok(null, "탈퇴했습니다."));
     }
 
     private static void requireProvider(String provider) {

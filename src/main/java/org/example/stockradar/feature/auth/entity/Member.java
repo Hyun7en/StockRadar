@@ -19,6 +19,9 @@ import java.util.List;
 @Table(name = "member")
 public class Member {
 
+    /** 탈퇴한 회원이 남긴 글의 작성자 이름 (#167) */
+    public static final String WITHDRAWN_NAME = "탈퇴한 회원";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "member_code")

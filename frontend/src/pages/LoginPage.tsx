@@ -32,6 +32,7 @@ export default function LoginPage() {
     <section className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-bold">로그인</h1>
       {state?.message && <Notice kind="success">{state.message}</Notice>}
+      {params.has('withdrawn') && <Notice kind="success">탈퇴했습니다. 그동안 이용해 주셔서 감사합니다.</Notice>}
       {params.get('error') === 'oauth' && <Notice kind="error">소셜 로그인에 실패했습니다. 다시 시도해 주세요.</Notice>}
       {params.get('error') === 'email_exists' && (
         <Notice kind="error">

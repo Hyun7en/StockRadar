@@ -29,6 +29,11 @@ export default function ProfilePage() {
       )}
       {profile && <PasswordSection profile={profile} />}
       {profile && <SocialLinks linked={profile.linkedProviders} hasPassword={profile.hasPassword} />}
+      <p className="border-t pt-6 text-right text-sm">
+        <Link to="/profile/withdraw" className="text-gray-500 hover:underline">
+          회원 탈퇴
+        </Link>
+      </p>
     </section>
   )
 }

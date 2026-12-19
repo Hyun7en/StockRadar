@@ -70,7 +70,7 @@ public class CommentService {
     public Page<CommentResponseDto> getComments(Long boardId, Pageable pageable, String viewerId) {
         return commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, pageable)
                 .map(comment -> CommentResponseDto.builder()
-                        .userName(comment.getMember() != null ? comment.getMember().getUserName() : "anonymous")
+                        .userName(comment.getMember() != null ? comment.getMember().getUserName() : Member.WITHDRAWN_NAME)
                         .commentId(comment.getCommentId())
                         .content(comment.getContent())
                         .createdAt(comment.getCreatedAt())

@@ -1273,6 +1273,56 @@
       }
     },
     "/api/v1/members/me" : {
+      "delete" : {
+        "operationId" : "withdraw",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WithdrawRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "회원 탈퇴 (비밀번호 확인, 모든 기기 로그아웃)",
+        "tags" : [ "회원" ]
+      },
       "get" : {
         "operationId" : "me",
         "responses" : {
@@ -3004,6 +3054,14 @@
           "role" : {
             "type" : "string",
             "enum" : [ "GUEST", "MEMBER", "ADMIN" ]
+          }
+        }
+      },
+      "WithdrawRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : [ "string", "null" ]
           }
         }
       }
