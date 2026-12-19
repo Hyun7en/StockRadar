@@ -41,7 +41,7 @@ public class CoolsmsService {
             log.info("CoolSMS 전송 완료: messageId={}", response.getMessageId());
             return true;
         } catch (Exception e) {
-            log.error("CoolSMS 전송 실패: {}", e.getMessage(), e);
+            log.error("CoolSMS 전송 실패: {}", e.getClass().getSimpleName()); // 메시지에 번호가 들어갈 수 있어 남기지 않는다
             return false;
         }
     }

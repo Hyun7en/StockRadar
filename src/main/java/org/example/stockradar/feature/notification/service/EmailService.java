@@ -59,7 +59,7 @@ public class EmailService {
             mailSender.send(message);
             return true;
         } catch (Exception e) {
-            log.error("HTML 이메일 전송 실패: {}", e.getMessage());
+            log.error("HTML 이메일 전송 실패: {}", e.getClass().getSimpleName()); // 메시지에 주소가 들어갈 수 있어 남기지 않는다
             return false;
         }
     }
