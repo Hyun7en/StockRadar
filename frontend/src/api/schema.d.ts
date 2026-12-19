@@ -453,6 +453,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/product-stores/{productStoreId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 판매처 상품의 가격·재고 변화
+         * @description 최근 days일(1~365). 바뀐 시점만 오래된 순으로 준다
+         */
+        get: operations["history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products": {
         parameters: {
             query?: never;
@@ -556,6 +576,12 @@ export interface components {
         };
         ApiResponsePageResponseInterestProductResponseDto: {
             data: components["schemas"]["PageResponseInterestProductResponseDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
+        ApiResponseProductHistoryDto: {
+            data: components["schemas"]["ProductHistoryDto"];
             errorCode: string;
             message: string;
             success: boolean;
@@ -760,6 +786,20 @@ export interface components {
             newPassword: string;
             token: string;
         };
+        PricePoint: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            price: number;
+        };
+        ProductHistoryDto: {
+            /** Format: date-time */
+            from: string;
+            prices: components["schemas"]["PricePoint"][];
+            stocks: components["schemas"]["StockPoint"][];
+            /** Format: date-time */
+            to: string;
+        };
         ProductModelDto: {
             displayName: string;
             slug: string;
@@ -798,6 +838,11 @@ export interface components {
         };
         SocialLinkResponse: {
             authorizationUrl: string;
+        };
+        StockPoint: {
+            /** Format: date-time */
+            at: string;
+            inStock: boolean;
         };
         ViewResponseDto: {
             memberId: string | null;
@@ -2155,6 +2200,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListProductModelDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                productStoreId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProductHistoryDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
