@@ -15,7 +15,7 @@ import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.response.ApiResponse;
-import org.springframework.data.domain.Page;
+import org.example.stockradar.global.response.PageResponse;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -55,11 +55,11 @@ public class CommentController {
     // 댓글 목록 조회 (페이징 처리 포함)
     @Operation(summary = "댓글 목록")
     @GetMapping("/boards/{boardId}/comments")
-    public ResponseEntity<ApiResponse<Page<CommentResponseDto>>> getComments(@PathVariable Long boardId, @RequestParam(defaultValue = "0") int page,
+    public ResponseEntity<ApiResponse<PageResponse<CommentResponseDto>>> getComments(@PathVariable Long boardId, @RequestParam(defaultValue = "0") int page,
                                                                             Authentication authentication) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), 10, Sort.by("createdAt").descending());
         String viewerId = authentication == null ? null : authentication.getName();
-        return ResponseEntity.ok(ApiResponse.ok(commentService.getComments(boardId, pageable, viewerId)));
+        return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(commentService.getComments(boardId, pageable, viewerId))));
     }
 
     /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."} */
