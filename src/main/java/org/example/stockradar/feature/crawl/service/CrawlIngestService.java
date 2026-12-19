@@ -22,7 +22,7 @@ import java.util.Objects;
  *
  * 목록에서 사라졌던 상품이 재고 있음으로 돌아오면, 마지막으로 알린 재고를 '없음'으로 바꿔 재입고 알림이 가게 한다 (ADR 0014)
  *
- * 재고 변화 감지·알림은 여기서 하지 않는다 (StockChangeService가 last_notified_availability와 비교).
+ * 재고 변화 감지·알림은 여기서 하지 않는다. 저장이 커밋된 뒤 CrawlResultConsumer가 StockChangeService를 부른다 (ADR 0015).
  */
 @Slf4j
 @Service
@@ -38,8 +38,9 @@ public class CrawlIngestService {
     private final PriceHistoryRepository priceHistoryRepository;
     private final StockHistoryRepository stockHistoryRepository;
 
+    /** @return 저장한 판매처 상품 ID */
     @Transactional
-    public void ingest(CrawlResultMessage message) {
+    public Long ingest(CrawlResultMessage message) {
         Category category = categoryRepository.findByCategoryName(message.category())
                 .orElseGet(() -> categoryRepository.save(Category.builder().categoryName(message.category()).build()));
         Store store = storeRepository.findByName(message.store())
@@ -100,6 +101,7 @@ public class CrawlIngestService {
                     .recordedAt(now)
                     .build());
         }
+        return productStore.getProductStoreId();
     }
 
     /** 공백을 정리한 상품명 (VARCHAR(255)) */

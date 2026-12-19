@@ -12,6 +12,7 @@ import org.apache.kafka.common.KafkaException;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,13 +30,14 @@ class StockChangeServiceTest {
     private final StockChangeService service =
             new StockChangeService(productStoreRepository, interestProductRepository, notificationService);
 
-    private static ProductStore productStore(Integer lastNotified, int availability) {
+    private ProductStore productStore(Integer lastNotified, int availability) {
         ProductStore ps = new ProductStore();
         ps.setProductStoreId(7L);
         ps.setProduct(Product.builder().productName("RTX 5070").modelName("RTX 5070").build());
         ps.setProductUrl("https://x/7");
         ps.setAvailability(availability);
         ps.setLastNotifiedAvailability(lastNotified);
+        given(productStoreRepository.findByIdForUpdate(7L)).willReturn(Optional.of(ps));
         return ps;
     }
 
@@ -43,10 +45,9 @@ class StockChangeServiceTest {
     void 처음_보는_상품은_알림_없이_현재_재고만_기억한다() {
         ProductStore ps = productStore(null, 1);
 
-        assertThat(service.checkAndNotify(ps)).isFalse();
+        assertThat(service.checkAndNotify(7L)).isFalse();
 
         assertThat(ps.getLastNotifiedAvailability()).isEqualTo(1);
-        verify(productStoreRepository).save(ps);
         verifyNoInteractions(notificationService);
     }
 
@@ -54,9 +55,9 @@ class StockChangeServiceTest {
     void 재고가_그대로면_아무것도_하지_않는다() {
         ProductStore ps = productStore(1, 1);
 
-        assertThat(service.checkAndNotify(ps)).isFalse();
+        assertThat(service.checkAndNotify(7L)).isFalse();
 
-        verifyNoInteractions(notificationService, productStoreRepository, interestProductRepository);
+        verifyNoInteractions(notificationService, interestProductRepository);
     }
 
     @Test
@@ -70,7 +71,7 @@ class StockChangeServiceTest {
         given(b.getId()).willReturn(2L);
         given(interestProductRepository.findWithMemberByProductStoreId(7L)).willReturn(List.of(a, b));
 
-        assertThat(service.checkAndNotify(ps)).isTrue();
+        assertThat(service.checkAndNotify(7L)).isTrue();
 
         verify(notificationService).sendNotificationEvent(eq("a@test.com"), eq(1L), anyString(), eq("재고 있음"),
                 eq("stockChange"), eq("RTX 5070"), eq("https://x/7"), eq(7L));
@@ -78,7 +79,6 @@ class StockChangeServiceTest {
                 eq("stockChange"), eq("RTX 5070"), eq("https://x/7"), eq(7L));
         assertThat(ps.getLastNotifiedAvailability()).isEqualTo(1);
         assertThat(ps.getLastNotifiedAt()).isNotNull();
-        verify(productStoreRepository).save(ps);
     }
 
     @Test
@@ -91,10 +91,9 @@ class StockChangeServiceTest {
         willThrow(new CompletionException(new KafkaException("broker down")))
                 .given(notificationService).sendNotificationEvent(any(), any(), any(), any(), any(), any(), any(), any());
 
-        assertThatThrownBy(() -> service.checkAndNotify(ps)).isInstanceOf(CompletionException.class);
+        assertThatThrownBy(() -> service.checkAndNotify(7L)).isInstanceOf(CompletionException.class);
 
         assertThat(ps.getLastNotifiedAvailability()).isZero();
         assertThat(ps.getLastNotifiedAt()).isNull();
-        verify(productStoreRepository, never()).save(any());
     }
 }
