@@ -6,10 +6,10 @@ import { ok, renderApp, type Routes } from '../test/renderApp'
 afterEach(() => vi.unstubAllGlobals())
 
 const member = { memberId: 'user1@test.com', role: 'MEMBER' }
-const item = (id: number, availability = 1) => ({
+const item = (id: number, availability = 1, category = 'GraphicsCard') => ({
   productStoreId: id,
   productName: `지포스 RTX 5060 ${id}`,
-  category: 'GPU',
+  category,
   productUrl: `https://shop/${id}`,
   availability,
 })
@@ -64,6 +64,16 @@ describe('관심상품 화면', () => {
     expect(within(rows[1]).getByText('재고 있음')).toBeInTheDocument()
     expect(within(rows[2]).getByText('품절')).toBeInTheDocument()
     expect(screen.getByText('내 관심상품 2개')).toBeInTheDocument()
+  })
+
+  it('분류는 한글 이름으로, 모르는 분류는 받은 값 그대로 보여 준다 (#123)', async () => {
+    renderApp('/wishlist', routes({
+      'GET /api/v1/members/me/interests?page=0': ok(page([item(1), item(2, 1, 'Cpu')])),
+    }))
+
+    const rows = within(await screen.findByRole('table')).getAllByRole('row')
+    expect(within(rows[1]).getByText('그래픽카드')).toBeInTheDocument()
+    expect(within(rows[2]).getByText('Cpu')).toBeInTheDocument()
   })
 
   it('삭제하면 그 상품을 지우고 목록을 다시 받는다', async () => {

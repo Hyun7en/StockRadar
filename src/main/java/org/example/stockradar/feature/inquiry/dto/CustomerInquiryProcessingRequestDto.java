@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.customerInquiryprocessing.dto;
+package org.example.stockradar.feature.inquiry.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.CustomerInquiry.controller;
+package org.example.stockradar.feature.inquiry.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -7,9 +7,9 @@ import org.example.stockradar.config.OpenApiConfig;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.example.stockradar.feature.CustomerInquiry.dto.CustomerInquiryResponseDto;
-import org.example.stockradar.feature.CustomerInquiry.dto.CustomerInquiryUserRequestDto;
-import org.example.stockradar.feature.CustomerInquiry.service.CustomerInquiryService;
+import org.example.stockradar.feature.inquiry.dto.CustomerInquiryResponseDto;
+import org.example.stockradar.feature.inquiry.dto.CustomerInquiryUserRequestDto;
+import org.example.stockradar.feature.inquiry.service.CustomerInquiryService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.response.ApiResponse;

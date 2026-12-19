@@ -1,6 +1,6 @@
-package org.example.stockradar.feature.customerInquiryprocessing.repository;
+package org.example.stockradar.feature.inquiry.repository;
 
-import org.example.stockradar.feature.customerInquiryprocessing.entity.CustomerInquiryProcessing;
+import org.example.stockradar.feature.inquiry.entity.CustomerInquiryProcessing;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

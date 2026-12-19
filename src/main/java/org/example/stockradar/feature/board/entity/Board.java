@@ -57,11 +57,6 @@ public class Board {
         }
     }
 
-    @PreUpdate
-    protected void onPreUpdate() {
-        updatedAt = LocalDateTime.now();
-    }
-
     //멤버와 관계 설정
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name="memberCode")
@@ -76,9 +71,11 @@ public class Board {
     @Builder.Default
     private List<Comments> comments = new ArrayList<>();
 
-    // 엔터티 업데이트를 위한 도메인 메서드
+    // 엔터티 업데이트를 위한 도메인 메서드. 수정 시각은 작성자가 고칠 때만 찍는다 (#125)
+    // (@PreUpdate는 삭제에도 찍히고, 내용(BoardContent)만 바꾸면 Board 행이 안 바뀌어 안 찍혔다)
     public void updateBoard(String boardTitle) {
         this.boardTitle = boardTitle;
+        this.updatedAt = LocalDateTime.now();
     }
 
     // BoardContent 연결을 위한 편의 메서드

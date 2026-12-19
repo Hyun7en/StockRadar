@@ -14,6 +14,7 @@ import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.response.ApiResponse;
+import org.example.stockradar.global.response.PageResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -39,13 +40,13 @@ public class BoardApiController {
     /** 최신순 목록. keyword가 있으면 제목 검색 */
     @Operation(summary = "게시글 목록 (최신순, keyword로 제목 검색)")
     @GetMapping
-    public ResponseEntity<ApiResponse<Page<BoardResponseDto>>> getBoards(@RequestParam(required = false) String keyword,
+    public ResponseEntity<ApiResponse<PageResponse<BoardResponseDto>>> getBoards(@RequestParam(required = false) String keyword,
                                                                          @RequestParam(defaultValue = "0") int page) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), PAGE_SIZE);
         Page<BoardResponseDto> boards = StringUtils.hasText(keyword)
                 ? boardService.searchBoards(keyword.strip(), pageable)
                 : boardService.findBoardListDto(pageable);
-        return ResponseEntity.ok(ApiResponse.ok(boards));
+        return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(boards)));
     }
 
     /** 상세 조회. 조회수가 1 오른다 */

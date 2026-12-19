@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.CustomerInquiry.dto;
+package org.example.stockradar.feature.inquiry.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

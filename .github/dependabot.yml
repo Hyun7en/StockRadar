@@ -37,3 +37,35 @@ updates:
     groups:
       actions-all:
         patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    target-branch: "develop"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 1
+    groups:
+      npm-all:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]   # 메이저 버전은 제외 (코드 수정이 필요한 업데이트)
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # API 타입 생성 도구 (#96). openapi-typescript가 TypeScript 5 JS API를 써서 앱(TS 7)과 따로 설치한다
+  - package-ecosystem: "npm"
+    directory: "/frontend/tools/openapi"
+    target-branch: "develop"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 1
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]   # TS 5 고정
+    groups:
+      openapi-all:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      openapi-security:
+        applies-to: security-updates
+        patterns: ["*"]

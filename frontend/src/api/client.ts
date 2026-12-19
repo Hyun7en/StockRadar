@@ -14,8 +14,8 @@ type ApiBody<T> = {
   errorCode: string | null
 }
 
-/** Spring Data Page. 모양은 생성된 Page 스키마를 따르고 content만 제네릭으로 둔다 */
-export type Page<T> = Omit<Schemas['PageBoardResponseDto'], 'content'> & { content: T[] }
+/** 페이지 응답(PageResponse, #127). 모양은 생성된 스키마를 따르고 content만 제네릭으로 둔다 */
+export type Page<T> = Omit<Schemas['PageResponseBoardResponseDto'], 'content'> & { content: T[] }
 
 /** 실패 응답. 화면은 status나 errorCode(ERR-xxx)로 분기한다 */
 export class ApiError extends Error {

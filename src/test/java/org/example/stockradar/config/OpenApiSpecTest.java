@@ -1,6 +1,6 @@
 package org.example.stockradar.config;
 
-import org.example.stockradar.feature.CustomerInquiry.service.CustomerInquiryService;
+import org.example.stockradar.feature.inquiry.service.CustomerInquiryService;
 import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
 import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
 import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
@@ -14,7 +14,7 @@ import org.example.stockradar.feature.auth.service.PhoneVerificationService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
-import org.example.stockradar.feature.customerInquiryprocessing.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationService;
 import org.example.stockradar.feature.notification.service.NotificationSettingService;

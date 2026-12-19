@@ -1,13 +1,13 @@
-package org.example.stockradar.feature.customerInquiryprocessing.service;
+package org.example.stockradar.feature.inquiry.service;
 
-import org.example.stockradar.feature.CustomerInquiry.entity.CustomerInquiry;
-import org.example.stockradar.feature.CustomerInquiry.repository.CustomerInquiryRepository;
+import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
+import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.SmtpMailService;
-import org.example.stockradar.feature.customerInquiryprocessing.dto.CustomerInquiryProcessingRequestDto;
-import org.example.stockradar.feature.customerInquiryprocessing.repository.CustomerInquiryProcessingRepository;
+import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
+import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -63,5 +63,20 @@ class InquiryAnswerMailFailureTest {
         assertThat(inquiryRepository.findById(inquiryId).orElseThrow().getInquiryStatus()).isEqualTo(1);
         assertThat(processingRepository.findAll())
                 .anyMatch(p -> p.getCustomerInquiry().getInquiryId().equals(inquiryId) && p.getProcessingTitle().equals("답변"));
+    }
+
+    /** 관리자 문의 목록·상세는 트랜잭션 안에서 문의자(지연 로딩)를 읽어야 한다 (#129: open-in-view를 끄면 트랜잭션 밖 지연 로딩이 터진다) */
+    @Test
+    void 관리자_문의_목록과_상세는_트랜잭션_밖에서_불러도_문의자를_읽는다() {
+        Member member = memberRepository.save(new Member(UUID.randomUUID() + "@test.com", "pw", "문의자", null, Role.MEMBER));
+        Long inquiryId = inquiryRepository.save(CustomerInquiry.builder()
+                .inquiryCategory(1).inquiryTitle("문의").inquiryContent("내용").inquiryStatus(0).member(member)
+                .build()).getInquiryId();
+
+        var list = service.getInqueryList();
+        var detail = service.getInquiryById(inquiryId);
+
+        assertThat(list).anyMatch(dto -> dto.getInquiryId().equals(inquiryId) && dto.getMemberEmail().equals(member.getMemberId()));
+        assertThat(detail.getMemberEmail()).isEqualTo(member.getMemberId());
     }
 }

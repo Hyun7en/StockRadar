@@ -7,6 +7,7 @@ import {
   useSaveNotificationSettings,
   type NotificationSettings,
 } from '../api/interests'
+import { productCategoryLabel } from '../api/products'
 import { buttonClass, Notice } from '../components/form'
 import Pagination from '../components/Pagination'
 
@@ -117,7 +118,7 @@ function InterestTable() {
         <tbody>
           {data.content.map((item) => (
             <tr key={item.productStoreId} className="border-b last:border-0">
-              <td className="p-2">{item.category ?? '-'}</td>
+              <td className="p-2">{item.category ? productCategoryLabel(item.category) : '-'}</td>
               <td className="p-2">
                 <a href={item.productUrl} target="_blank" rel="noopener" className="hover:text-blue-600 hover:underline">
                   {item.productName}
