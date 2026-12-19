@@ -62,7 +62,22 @@ DB 데이터는 `mysql-data` 볼륨에 남는다. `down -v`는 데이터를 지�
 - [ ] 로그인 실패를 몇 번 낸 뒤 VM에서 `docker compose -f docker-compose.prod.yml exec redis redis-cli --scan --pattern 'RATE:LOGIN_FAIL_IP:*'`의 IP가 내 공인 IP다. Vercel IP가 보이면 IP 기준 제한이 모든 사용자를 하나로 센다.
 - [ ] 브라우저 개발자 도구에서 `/api` 응답 헤더의 `x-vercel-cache`가 `HIT`가 아니다.
 
+## 6. DB 백업과 복구
+
+`backup` 컨테이너가 시작할 때 한 번, 그 뒤로 매일 04시에 `backups/stockradar-날짜-시각.sql.gz`를 만든다. 14일 지난 파일은 지운다. 회원 정보가 들어 있으므로 저장소나 공개된 곳에 올리지 않는다.
+
+```bash
+docker compose -f docker-compose.prod.yml ps backup      # healthy면 최근 26시간 안에 백업됨
+docker compose -f docker-compose.prod.yml logs backup    # 백업 완료·실패 기록
+docker compose -f docker-compose.prod.yml run --rm --no-deps backup once   # 지금 바로 백업
+deploy/restore.sh backups/stockradar-20261219-040000.sql.gz                # 복구
+```
+
+- 복구하면 DB가 백업 시점으로 돌아간다. 스크립트가 앱과 크롤러를 멈추고, 지금 상태를 먼저 백업한 뒤 되돌린다.
+- **서버 밖에도 복사한다.** 디스크가 고장 나면 백업도 함께 사라진다. 가장 쉬운 방법은 내 PC에서 주기적으로 받는 것이다: `rsync -a VM주소:StockRadar/backups/ ~/stockradar-backups/`
+- 첫 배포 뒤와 큰 변경 전에 복구가 되는지 한 번 해 본다.
+
 ## 알려진 한계
 
 - 백엔드 주소로 직접 요청하면서 `X-Real-IP`를 꾸미면 IP 기준 제한을 피할 수 있다. 계정 기준 제한은 그대로 걸린다. 막으려면 Vercel이 비밀 헤더를 붙이고 Caddy가 확인해야 하는데, 공개 저장소의 `vercel.json`에 비밀을 둘 수 없어 보류했다.
-- 단일 VM이라 VM이 내려가면 서비스 전체가 멈춘다. DB 백업은 따로 잡아야 한다 (예: `mysqldump`를 cron으로).
+- 단일 VM이라 VM이 내려가면 서비스 전체가 멈춘다. DB 백업도 같은 VM에 있으므로 서버 밖에 복사해 두어야 한다 (6번).
