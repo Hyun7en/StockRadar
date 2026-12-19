@@ -1,5 +1,6 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { isLoggedIn, useLogout, useMe } from '../api/auth'
+import ErrorBoundary from './ErrorBoundary'
 
 const menu = [
   { to: '/', label: '홈' },
@@ -13,6 +14,7 @@ export default function Layout() {
   const loggedIn = isLoggedIn(me)
   const logout = useLogout()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
 
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900">
@@ -54,7 +56,9 @@ export default function Layout() {
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       <footer className="flex justify-center gap-4 border-t bg-white py-4 text-xs text-gray-500">
