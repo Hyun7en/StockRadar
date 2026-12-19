@@ -10,7 +10,6 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.stereotype.Service;
-import org.example.stockradar.global.exception.ErrorCode;
 
 @Service
 @RequiredArgsConstructor
