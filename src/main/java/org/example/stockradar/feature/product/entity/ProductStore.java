@@ -49,4 +49,16 @@ public class ProductStore {
 
     @Column(name = "last_notified_at")
     private LocalDateTime lastNotifiedAt;
+
+    /** 판매처 목록에서 연속으로 보이지 않은 횟수. 다시 수집되면 0 (ADR 0014) */
+    @Builder.Default
+    @Column(name = "missing_count", nullable = false)
+    private int missingCount = 0;
+
+    /** 한두 번 빠진 것은 목록 순서가 바뀐 탓일 수 있어, 이만큼 연속으로 없을 때만 사라진 것으로 본다 */
+    public static final int VANISHED_AFTER = 3;
+
+    public boolean isVanished() {
+        return missingCount >= VANISHED_AFTER;
+    }
 }

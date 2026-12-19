@@ -49,6 +49,10 @@ public enum TrackedModel {
         return productName != null && namePattern.matcher(productName).find();
     }
 
+    public static Optional<TrackedModel> fromDisplayName(String displayName) {
+        return Arrays.stream(values()).filter(m -> m.displayName.equals(displayName)).findFirst();
+    }
+
     public static Optional<TrackedModel> fromSlug(String slug) {
         return Arrays.stream(values()).filter(m -> m.slug.equalsIgnoreCase(slug)).findFirst();
     }

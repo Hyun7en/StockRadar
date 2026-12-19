@@ -40,6 +40,13 @@ class ListingItem:
         return f"{BASE_URL}/product/product_detail.htm?ProductNo={self.product_no}"
 
 
+@dataclass(frozen=True)
+class Collected:
+    """모델 하나의 수집 결과. complete는 목록을 끝까지 읽었다는 뜻이다 (여기 없는 상품 = 목록에서 사라진 상품, #150)"""
+    items: list
+    complete: bool
+
+
 def build_list_url(keyword: str, page: int = 1) -> str:
     params = {
         "actype": "list",
@@ -118,16 +125,18 @@ async def fetch_list(session, keyword: str, page: int = 1) -> List[ListingItem]:
     return parse_list(raw.decode("cp949", errors="replace"))
 
 
-async def collect_model(session, model: str, max_pages: int = 2) -> List[ListingItem]:
+async def collect_model(session, model: str, max_pages: int = 5) -> Collected:
     """모델 하나의 그래픽카드를 모은다. 페이지 사이에는 REQUEST_INTERVAL_SECONDS만큼 쉰다."""
     collected = []
+    reached_end = False
     for page in range(1, max_pages + 1):
         if page > 1:
             await asyncio.sleep(REQUEST_INTERVAL_SECONDS)
         page_items = await fetch_list(session, model, page)
         collected.extend(filter_model(page_items, model))
         if len(page_items) < PAGE_SIZE:
+            reached_end = True
             break
     if not collected:
         logger.warning("컴퓨존 '%s' 수집 결과 0건: 페이지 구조가 바뀌었거나 판매가 없음", model)
-    return collected
+    return Collected(collected, complete=reached_end and bool(collected))

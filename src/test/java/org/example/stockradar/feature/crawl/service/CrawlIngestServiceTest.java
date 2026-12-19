@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.crawl.service;
 
 import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
+import org.example.stockradar.feature.crawl.dto.CrawlSnapshotMessage;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.entity.StockHistory;
 import org.example.stockradar.feature.product.repository.*;
@@ -15,13 +16,15 @@ import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** 실제 MySQL 8 + Flyway 스키마에서 수집 결과 저장 규칙을 확인한다 (Docker 필요) */
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(CrawlIngestService.class)
+@Import({CrawlIngestService.class, CrawlSnapshotService.class})
 class CrawlIngestServiceTest {
 
     @Container
@@ -29,6 +32,7 @@ class CrawlIngestServiceTest {
     static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
 
     @Autowired CrawlIngestService service;
+    @Autowired CrawlSnapshotService snapshotService;
     @Autowired ProductStoreRepository productStoreRepository;
     @Autowired PriceHistoryRepository priceHistoryRepository;
     @Autowired StockHistoryRepository stockHistoryRepository;
@@ -119,5 +123,50 @@ class CrawlIngestServiceTest {
         assertThat(productRepository.count()).isEqualTo(1);
         assertThat(storeRepository.count()).isEqualTo(1);
         assertThat(productStoreRepository.count()).isEqualTo(2);
+    }
+
+    /** 재고 있음으로 알린 상품을 저장하고, 다른 상품만 있는 목록을 times번 받는다 */
+    private void vanish(int times) {
+        service.ingest(message(URL, "[MSI] 지포스 RTX 5060 Ti 벤투스 8GB", true, 779_000L));
+        stored(URL).setLastNotifiedAvailability(1);
+        for (int i = 0; i < times; i++) {
+            snapshotService.countMissing(new CrawlSnapshotMessage("컴퓨존", "RTX 5060 Ti", List.of("https://other")));
+        }
+    }
+
+    @Test
+    void 목록에서_3회_연속_사라졌다_재고_있음으로_돌아오면_재입고로_알린다() {
+        vanish(3);
+        assertThat(stored(URL).isVanished()).isTrue();
+        assertThat(stored(URL).getAvailability()).isEqualTo(1);  // 품절로 바꾸지는 않는다
+
+        service.ingest(message(URL, "[MSI] 지포스 RTX 5060 Ti 벤투스 8GB", true, 779_000L));
+
+        ProductStore ps = stored(URL);
+        assertThat(ps.getLastNotifiedAvailability()).isZero();  // 현재 재고(1)와 달라 재고 변화 감지가 알린다
+        assertThat(ps.getMissingCount()).isZero();
+    }
+
+    @Test
+    void 잠깐_빠졌다_돌아오면_알리지_않고_횟수만_되돌린다() {
+        vanish(2);
+
+        service.ingest(message(URL, "[MSI] 지포스 RTX 5060 Ti 벤투스 8GB", true, 779_000L));
+
+        ProductStore ps = stored(URL);
+        assertThat(ps.getLastNotifiedAvailability()).isEqualTo(1);
+        assertThat(ps.getMissingCount()).isZero();
+    }
+
+    @Test
+    void 목록에_있는_상품과_다른_모델_다른_판매처_상품은_세지_않는다() {
+        service.ingest(message(URL, "[MSI] 지포스 RTX 5060 Ti 벤투스 8GB", true, 779_000L));
+
+        snapshotService.countMissing(new CrawlSnapshotMessage("컴퓨존", "RTX 5060 Ti", List.of(URL)));
+        snapshotService.countMissing(new CrawlSnapshotMessage("컴퓨존", "RTX 5060", List.of("https://other")));
+        snapshotService.countMissing(new CrawlSnapshotMessage("아이코다", "RTX 5060 Ti", List.of("https://other")));
+        snapshotService.countMissing(new CrawlSnapshotMessage("컴퓨존", "RTX 9999", List.of("https://other")));
+
+        assertThat(stored(URL).getMissingCount()).isZero();
     }
 }
