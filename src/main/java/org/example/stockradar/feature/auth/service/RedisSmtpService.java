@@ -86,7 +86,7 @@ public class RedisSmtpService {
             lastAlertTime = LocalDateTime.now();
             log.info("Redis 서버 다운 알림 이메일 발송 완료");
         } catch (Exception e) {
-            log.error("Redis 서버 다운 알림 이메일 발송 실패: {}", e.getMessage(), e);
+            log.error("Redis 서버 다운 알림 이메일 발송 실패: {}", e.getClass().getSimpleName()); // 메시지에 주소가 들어갈 수 있어 남기지 않는다
         }
     }
 
