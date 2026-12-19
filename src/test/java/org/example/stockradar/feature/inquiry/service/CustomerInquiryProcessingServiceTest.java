@@ -9,9 +9,7 @@ import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessi
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.feature.auth.service.SmtpMailService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -28,15 +26,9 @@ class CustomerInquiryProcessingServiceTest {
     private final CustomerInquiryRepository inquiries = mock(CustomerInquiryRepository.class);
     private final CustomerInquiryProcessingRepository processings = mock(CustomerInquiryProcessingRepository.class);
     private final SmtpMailService mail = mock(SmtpMailService.class);
-    private final CustomerInquiryProcessingService service = new CustomerInquiryProcessingService(inquiries);
+    private final CustomerInquiryProcessingService service = new CustomerInquiryProcessingService(
+            inquiries, mail, processings, new TransactionTemplate(mock(PlatformTransactionManager.class)));
     private final CustomerInquiryProcessingRequestDto answer = new CustomerInquiryProcessingRequestDto("답변", "내용");
-
-    @BeforeEach
-    void setUp() {
-        ReflectionTestUtils.setField(service, "mailService", mail);
-        ReflectionTestUtils.setField(service, "processingRepository", processings);
-        ReflectionTestUtils.setField(service, "transactionTemplate", new TransactionTemplate(mock(PlatformTransactionManager.class)));
-    }
 
     private CustomerInquiry inquiry(int status) {
         Member member = new Member("user@test.com", "hashed", "문의자", null, Role.MEMBER);

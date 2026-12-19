@@ -46,7 +46,7 @@ public class CommentController {
     @PostMapping("/boards/{boardId}/comments")
     public ResponseEntity<ApiResponse<CommentRequestDto>> insertComment(@PathVariable Long boardId, @Valid @RequestBody CommentRequestDto commentDto, Authentication authentication) {
         commentDto.setBoardId(boardId);
-        log.info("Insert comment request: {}", commentDto);
+        log.info("Insert comment request: boardId={}", boardId);
         String memberId = requireLogin(authentication);
         CommentRequestDto savedComment = commentService.insertComment(commentDto, memberId);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(savedComment));
