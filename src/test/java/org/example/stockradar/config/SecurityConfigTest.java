@@ -5,8 +5,8 @@ import org.example.stockradar.feature.auth.controller.AuthApiController;
 import org.example.stockradar.feature.auth.controller.MemberApiController;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
-import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.AuthCookieManager;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.AuthService;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
@@ -68,7 +68,7 @@ class SecurityConfigTest {
     @Autowired
     MockMvc mockMvc;
     @MockitoBean
-    RefreshTokenRedisService sessions;
+    LoginSessionService sessions;
     @MockitoBean
     MemberRepository members;
     @MockitoBean

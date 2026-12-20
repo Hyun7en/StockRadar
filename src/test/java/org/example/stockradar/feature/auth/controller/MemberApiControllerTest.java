@@ -2,7 +2,7 @@ package org.example.stockradar.feature.auth.controller;
 
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
-import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
+import org.example.stockradar.feature.auth.session.AuthCookieManager;
 import org.example.stockradar.feature.auth.service.MemberService;
 import org.example.stockradar.feature.auth.service.MemberWithdrawalService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;

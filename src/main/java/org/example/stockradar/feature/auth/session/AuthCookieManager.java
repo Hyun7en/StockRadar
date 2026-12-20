@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.auth.jwt;
+package org.example.stockradar.feature.auth.session;
 
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,7 +28,7 @@ public class AuthCookieManager {
 
     /** 로그인 쿠키. 유지를 고르지 않았으면 브라우저를 닫을 때 지워진다 (#164) */
     public void addLoginCookie(HttpServletResponse response, String sessionId, boolean remember) {
-        addCookie(response, SESSION_ID, sessionId, remember ? RefreshTokenRedisService.REMEMBER_TTL : UNTIL_BROWSER_CLOSES);
+        addCookie(response, SESSION_ID, sessionId, remember ? LoginSessionService.REMEMBER_TTL : UNTIL_BROWSER_CLOSES);
     }
 
     public void addCookie(HttpServletResponse response, String name, String value, Duration maxAge) {

@@ -1,8 +1,8 @@
 package org.example.stockradar.config;
 
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryService;
-import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.AuthCookieManager;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.AccountRecoveryService;
 import org.example.stockradar.feature.auth.service.AuthService;
@@ -88,7 +88,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         NotificationSettingService.class,
         PhoneVerificationService.class,
         ProductQueryService.class,
-        RefreshTokenRedisService.class,
+        LoginSessionService.class,
         SocialLinkIntentStore.class,
 })
 class OpenApiSpecTest {

@@ -1,7 +1,7 @@
 package org.example.stockradar.feature.auth.controller;
 
-import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
-import org.example.stockradar.feature.auth.jwt.JwtAuthenticationFilter;
+import org.example.stockradar.feature.auth.session.AuthCookieManager;
+import org.example.stockradar.feature.auth.session.SessionAuthenticationFilter;
 import org.example.stockradar.feature.auth.service.AuthService;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.auth.service.EmailVerificationService;
@@ -60,7 +60,7 @@ class AuthApiControllerTest {
 
     @Test
     void 세션을_확인하지_못했으면_GUEST가_아니라_503() throws Exception {
-        mockMvc.perform(get("/api/v1/auth/me").requestAttr(JwtAuthenticationFilter.SESSION_UNKNOWN, true))
+        mockMvc.perform(get("/api/v1/auth/me").requestAttr(SessionAuthenticationFilter.SESSION_UNKNOWN, true))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.SERVICE_UNAVAILABLE.getErrorCode()));
     }

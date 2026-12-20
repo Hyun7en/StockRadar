@@ -3,8 +3,8 @@ package org.example.stockradar.feature.auth.service;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.*;
 import lombok.RequiredArgsConstructor;
-import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.AuthCookieManager;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
@@ -19,7 +19,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 
-    private final RefreshTokenRedisService refreshTokenRedisService;
+    private final LoginSessionService loginSessionService;
     private final AuthCookieManager authCookieManager;
 
     /** 로그인이 끝나면 돌아갈 React 화면 주소 (app.frontend-url, ADR 0010) */
@@ -54,7 +54,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         boolean remember = RememberLoginRequestResolver.isRemembered(request);
 
         // 4) Redis에 SESSION_ID → memberId 저장
-        refreshTokenRedisService.saveSession(sessionId, memberId, remember);
+        loginSessionService.saveSession(sessionId, memberId, remember);
 
         // 5) 쿠키 발급 (HttpOnly, Secure, SameSite=Lax)
         authCookieManager.addLoginCookie(response, sessionId, remember);

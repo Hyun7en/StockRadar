@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.auth.jwt;
+package org.example.stockradar.feature.auth.session;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.Cookie;
@@ -28,15 +28,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-class JwtAuthenticationFilterTest {
+class SessionAuthenticationFilterTest {
 
     private static final Cookie SESSION = new Cookie("SESSION_ID", "s1");
 
     private final MemberRepository members = mock(MemberRepository.class);
-    private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
+    private final LoginSessionService sessions = mock(LoginSessionService.class);
     private final AuthCookieManager cookieManager = new AuthCookieManager(false);
-    private final JwtAuthenticationFilter filter =
-            new JwtAuthenticationFilter(sessions, new CustomUserDetailsService(members), cookieManager);
+    private final SessionAuthenticationFilter filter =
+            new SessionAuthenticationFilter(sessions, new CustomUserDetailsService(members), cookieManager);
     private final MockHttpServletRequest request = new MockHttpServletRequest();
     private final MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -81,7 +81,7 @@ class JwtAuthenticationFilterTest {
     @Test
     void 세션이_끝났으면_비로그인이다() throws Exception {
         assertThat(memberOf(new Cookie("SESSION_ID", "gone"))).isNull();
-        assertThat(request.getAttribute(JwtAuthenticationFilter.SESSION_UNKNOWN)).isNull();
+        assertThat(request.getAttribute(SessionAuthenticationFilter.SESSION_UNKNOWN)).isNull();
     }
 
     @Test
@@ -117,6 +117,6 @@ class JwtAuthenticationFilterTest {
         given(sessions.getMemberId("s1")).willThrow(new RedisConnectionFailureException("연결 실패"));
 
         assertThat(memberOf(SESSION)).isNull();
-        assertThat(request.getAttribute(JwtAuthenticationFilter.SESSION_UNKNOWN)).isEqualTo(true);
+        assertThat(request.getAttribute(SessionAuthenticationFilter.SESSION_UNKNOWN)).isEqualTo(true);
     }
 }

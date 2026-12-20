@@ -2,7 +2,7 @@ package org.example.stockradar.feature.auth.service;
 
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -20,7 +20,7 @@ class AuthServiceTest {
 
     private final MemberRepository memberRepository = mock(MemberRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
+    private final LoginSessionService sessions = mock(LoginSessionService.class);
     private final FakeRateLimiter rateLimiter = new FakeRateLimiter();
     private final AuthService service = new AuthService(memberRepository, encoder, sessions, rateLimiter);
 

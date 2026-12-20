@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.auth.jwt;
+package org.example.stockradar.feature.auth.session;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -18,7 +18,7 @@ import java.util.stream.Stream;
  */
 @Service
 @RequiredArgsConstructor
-public class RefreshTokenRedisService {
+public class LoginSessionService {
 
     private static final String SESSION = "SESSION:";
     private static final String REMEMBER = "SESSION_REMEMBER:";
@@ -63,7 +63,7 @@ public class RefreshTokenRedisService {
         return redisTemplate.opsForValue().get(SESSION + sessionId);
     }
 
-    public void deleteRefreshToken(String sessionId) {
+    public void deleteSession(String sessionId) {
         String memberId = redisTemplate.opsForValue().getAndDelete(SESSION + sessionId);
         redisTemplate.delete(REMEMBER + sessionId);
         if (memberId != null) {

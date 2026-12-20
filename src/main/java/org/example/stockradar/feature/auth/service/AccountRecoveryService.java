@@ -2,7 +2,7 @@ package org.example.stockradar.feature.auth.service;
 
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.auth.entity.Member;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -31,7 +31,7 @@ public class AccountRecoveryService {
     private final RedisTemplate<String, String> redisTemplate;
     private final PasswordEncoder passwordEncoder;
     private final RedisRateLimiter rateLimiter;
-    private final RefreshTokenRedisService refreshTokenRedisService;
+    private final LoginSessionService loginSessionService;
 
     /** 재설정 링크가 여는 React 화면 주소 (app.frontend-url, ADR 0010) */
     @Value("${app.frontend-url}")
@@ -79,7 +79,7 @@ public class AccountRecoveryService {
         // 잊어버린 비밀번호로 실패하다 막힌 로그인도 풀어 준다
         rateLimiter.reset("LOGIN_FAIL:" + email);
         // 유출돼서 바꾼 경우를 위해 다른 기기의 로그인도 끊는다 (#111)
-        refreshTokenRedisService.deleteAllSessions(email);
+        loginSessionService.deleteAllSessions(email);
     }
 
     // abcdef@gmail.com → ab****@gmail.com

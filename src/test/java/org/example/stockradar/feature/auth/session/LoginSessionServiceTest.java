@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.auth.jwt;
+package org.example.stockradar.feature.auth.session;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -17,14 +17,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** 회원 기준으로 세션을 모두 끊을 수 있어야 한다 (#111). 실제 Redis에서 확인 */
 @Testcontainers
-class RefreshTokenRedisServiceTest {
+class LoginSessionServiceTest {
 
     @Container
     static GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
 
     static LettuceConnectionFactory factory;
     static StringRedisTemplate template;
-    static RefreshTokenRedisService sessions;
+    static LoginSessionService sessions;
 
     @BeforeAll
     static void setUp() {
@@ -32,7 +32,7 @@ class RefreshTokenRedisServiceTest {
         factory.afterPropertiesSet();
         template = new StringRedisTemplate(factory);
         template.afterPropertiesSet();
-        sessions = new RefreshTokenRedisService(template);
+        sessions = new LoginSessionService(template);
     }
 
     @AfterAll
@@ -66,7 +66,7 @@ class RefreshTokenRedisServiceTest {
         sessions.saveSession("a-" + me, me, false);
         sessions.saveSession("b-" + me, me, false);
 
-        sessions.deleteRefreshToken("a-" + me);
+        sessions.deleteSession("a-" + me);
         sessions.deleteAllSessions(me);
 
         assertThat(sessions.getMemberId("a-" + me)).isNull();
@@ -136,7 +136,7 @@ class RefreshTokenRedisServiceTest {
         String id = UUID.randomUUID().toString();
         sessions.saveSession(id, id + "@test.com", true);
 
-        sessions.deleteRefreshToken(id);
+        sessions.deleteSession(id);
 
         assertThat(sessions.extendIfRemembered(id)).isNull();
         assertThat(sessions.getMemberId(id)).isNull();

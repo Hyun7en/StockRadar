@@ -1,4 +1,4 @@
-package org.example.stockradar.feature.auth.jwt;
+package org.example.stockradar.feature.auth.session;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -28,12 +28,12 @@ import java.util.Arrays;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class JwtAuthenticationFilter extends OncePerRequestFilter {
+public class SessionAuthenticationFilter extends OncePerRequestFilter {
 
     /** 저장소가 응답하지 않아 로그인 여부를 확인하지 못한 요청에 붙인다. 로그인하지 않은 것(401)과 구분해 503으로 답한다 */
     public static final String SESSION_UNKNOWN = "SESSION_UNKNOWN";
 
-    private final RefreshTokenRedisService refreshTokenRedisService;
+    private final LoginSessionService loginSessionService;
     private final CustomUserDetailsService customUserDetailsService;
     private final AuthCookieManager authCookieManager;
 
@@ -58,7 +58,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private void authenticate(String sessionId, HttpServletResponse response) {
-        String memberId = refreshTokenRedisService.getMemberId(sessionId);
+        String memberId = loginSessionService.getMemberId(sessionId);
         if (memberId == null) return;
 
         try {
@@ -74,7 +74,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         // "로그인 상태 유지"를 고른 세션은 쓰는 동안 늘어난다. 쿠키도 같은 수명으로 다시 준다 (#164)
-        Duration extended = refreshTokenRedisService.extendIfRemembered(sessionId);
+        Duration extended = loginSessionService.extendIfRemembered(sessionId);
         if (extended != null) {
             authCookieManager.addCookie(response, AuthCookieManager.SESSION_ID, sessionId, extended);
         }

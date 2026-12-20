@@ -1,7 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
-import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.AuthCookieManager;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -25,7 +25,7 @@ import static org.mockito.Mockito.*;
 
 class OAuth2LoginHandlersTest {
 
-    private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
+    private final LoginSessionService sessions = mock(LoginSessionService.class);
     private final OAuth2LoginSuccessHandler success =
             new OAuth2LoginSuccessHandler(sessions, new AuthCookieManager(false));
     private final OAuth2LoginFailureHandler failure = new OAuth2LoginFailureHandler(new AuthCookieManager(false));

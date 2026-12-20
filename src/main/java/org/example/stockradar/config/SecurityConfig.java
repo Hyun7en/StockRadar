@@ -1,6 +1,6 @@
 package org.example.stockradar.config;
 
-import org.example.stockradar.feature.auth.jwt.JwtAuthenticationFilter;
+import org.example.stockradar.feature.auth.session.SessionAuthenticationFilter;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.auth.service.OAuth2LoginFailureHandler;
 import org.example.stockradar.feature.auth.service.OAuth2LoginSuccessHandler;
@@ -26,7 +26,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final CustomUserDetailsService customUserDetailsService;
-    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final SessionAuthenticationFilter sessionAuthenticationFilter;
     private final RoutingOAuth2UserService routingOAuth2UserService;
     private final RememberLoginRequestResolver rememberLoginRequestResolver;
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
@@ -86,7 +86,7 @@ public class SecurityConfig {
                 // 로그인 화면으로 보낼 백엔드 화면이 없으므로 인증이 없으면 401 (ADR 0008).
                 // 세션을 확인하지 못한 것이면 503. 화면이 로그아웃으로 다루지 않고 다시 시도하게 한다 (ADR 0019)
                 .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, e) -> response.setStatus(
-                        request.getAttribute(JwtAuthenticationFilter.SESSION_UNKNOWN) != null
+                        request.getAttribute(SessionAuthenticationFilter.SESSION_UNKNOWN) != null
                                 ? HttpServletResponse.SC_SERVICE_UNAVAILABLE : HttpServletResponse.SC_UNAUTHORIZED)))
 
                 // 시작: /oauth2/authorization/{id}, 콜백: /login/oauth2/code/{id} (필터가 처리해 위 인가 규칙과 무관)
@@ -99,7 +99,7 @@ public class SecurityConfig {
                         .failureHandler(oAuth2LoginFailureHandler)
                 )
 
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(sessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

@@ -12,8 +12,8 @@ import org.example.stockradar.feature.auth.dto.LoginRequest;
 import org.example.stockradar.feature.auth.dto.SmsCodeRequest;
 import org.example.stockradar.feature.auth.dto.SmsVerifyRequest;
 import org.example.stockradar.feature.auth.dto.ViewResponseDto;
-import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
-import org.example.stockradar.feature.auth.jwt.JwtAuthenticationFilter;
+import org.example.stockradar.feature.auth.session.AuthCookieManager;
+import org.example.stockradar.feature.auth.session.SessionAuthenticationFilter;
 import org.example.stockradar.feature.auth.service.AuthService;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.auth.service.EmailVerificationService;
@@ -45,7 +45,7 @@ public class AuthApiController {
     @Operation(summary = "로그인 여부와 권한 (비로그인은 GUEST)")
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<ViewResponseDto>> me(Authentication authentication,
-                                                           @RequestAttribute(name = JwtAuthenticationFilter.SESSION_UNKNOWN, required = false) Boolean sessionUnknown) {
+                                                           @RequestAttribute(name = SessionAuthenticationFilter.SESSION_UNKNOWN, required = false) Boolean sessionUnknown) {
         if (authentication == null || !authentication.isAuthenticated()) {
             if (sessionUnknown != null) {
                 throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);

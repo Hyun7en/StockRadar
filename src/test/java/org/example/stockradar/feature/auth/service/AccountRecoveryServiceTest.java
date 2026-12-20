@@ -1,7 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
 import org.example.stockradar.feature.auth.entity.Member;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.global.exception.BusinessException;
@@ -40,7 +40,7 @@ class AccountRecoveryServiceTest {
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final RedisRateLimiter limiter = mock(RedisRateLimiter.class);
-    private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
+    private final LoginSessionService sessions = mock(LoginSessionService.class);
     private final AccountRecoveryService service =
             new AccountRecoveryService(members, phone, mail, redis, encoder, limiter, sessions);
 
