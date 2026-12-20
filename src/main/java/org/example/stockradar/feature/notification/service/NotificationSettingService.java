@@ -24,29 +24,16 @@ public class NotificationSettingService {
     private final MemberRepository memberRepository;
 
     /**
-     * 회원의 활성화된 알림 채널 목록을 조회합니다.
-     * 설정이 없거나 활성 채널이 없으면 기본 EMAIL 채널을 반환합니다.
-     *
-     * @param memberId 회원 식별자 (예: 이메일)
-     * @return 활성화된 NotificationChannel 목록
+     * 알림을 받을 채널. 모두 껐으면 빈 목록이고 알리지 않는다 (#175).
+     * 소셜 로그인으로 가입하면 설정 행이 없다. 저장한 적이 없는 회원은 일반 가입의 기본값과 같이 이메일로 받는다.
      */
     @Transactional(readOnly = true)
     public List<NotificationChannel> getActiveChannels(String memberId) {
         List<NotificationSetting> settings = notificationSettingRepository.findByMember_MemberId(memberId);
-        List<NotificationChannel> channels = new ArrayList<>();
-        if (settings == null || settings.isEmpty()) {
-            channels.add(NotificationChannel.EMAIL);
-        } else {
-            for (NotificationSetting setting : settings) {
-                if (setting.isEnabled()) {
-                    channels.add(setting.getChannel());
-                }
-            }
-            if (channels.isEmpty()) {
-                channels.add(NotificationChannel.EMAIL);
-            }
+        if (settings.isEmpty()) {
+            return List.of(NotificationChannel.EMAIL);
         }
-        return channels;
+        return settings.stream().filter(NotificationSetting::isEnabled).map(NotificationSetting::getChannel).toList();
     }
 
     /**
@@ -82,36 +69,14 @@ public class NotificationSettingService {
         log.info("알림 설정 업데이트 완료: {}", settingsDto);
     }
 
-    /**
-     * 회원의 알림 설정을 조회하여 NotificationSettingsDto로 반환합니다.
-     * 설정이 없는 경우 기본값(false)을 적용합니다.
-     *
-     * @param memberId 회원 식별자 (예: 이메일)
-     * @return NotificationSettingsDto
-     */
+    /** 화면에 보여 줄 설정. 실제로 알리는 채널(getActiveChannels)과 어긋나지 않게 거기서 만든다 */
     @Transactional(readOnly = true)
     public NotificationSettingsDto getNotificationSettings(String memberId) {
-        List<NotificationSetting> settings = notificationSettingRepository.findByMember_MemberId(memberId);
-        boolean emailNotification = false;
-        boolean smsNotification = false;
-        boolean discordNotification = false;
-        if (settings != null && !settings.isEmpty()) {
-            for (NotificationSetting setting : settings) {
-                if (setting.getChannel() == NotificationChannel.EMAIL) {
-                    emailNotification = setting.isEnabled();
-                } else if (setting.getChannel() == NotificationChannel.SMS) {
-                    smsNotification = setting.isEnabled();
-                } else if (setting.getChannel() == NotificationChannel.DISCORD) {
-                    discordNotification = setting.isEnabled();
-                }
-            }
-        }
-        NotificationSettingsDto dto = NotificationSettingsDto.builder()
-                .emailNotification(emailNotification)
-                .smsNotification(smsNotification)
-                .discordNotification(discordNotification)
+        List<NotificationChannel> active = getActiveChannels(memberId);
+        return NotificationSettingsDto.builder()
+                .emailNotification(active.contains(NotificationChannel.EMAIL))
+                .smsNotification(active.contains(NotificationChannel.SMS))
+                .discordNotification(active.contains(NotificationChannel.DISCORD))
                 .build();
-        log.debug("알림 설정 조회 결과: {}", dto);
-        return dto;
     }
 }
