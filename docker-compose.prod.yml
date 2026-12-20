@@ -77,9 +77,14 @@ services:
       interval: 10m
       start_period: 5m
 
+  # 로그인 세션이 여기에만 있다. 컨테이너를 새로 만들어도 남도록 볼륨에 두고, 바뀔 때마다 파일에 기록한다 (#187).
+  # 기본 저장 방식만 쓰면 갑자기 꺼졌을 때 최대 1시간 전으로 돌아가, 그사이 로그아웃한 세션이 되살아난다
   redis:
     image: redis:7
     restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
     mem_limit: 128m
 
   # KRaft 단일 노드. 크롤링 결과·알림 메시지만 오가므로 데이터 볼륨은 두지 않는다
@@ -117,4 +122,5 @@ services:
 
 volumes:
   mysql-data:
+  redis-data:
   caddy-data:

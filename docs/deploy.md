@@ -38,7 +38,7 @@ curl https://BACKEND_DOMAIN/api/v1/product-models        # {"success":true,...}
 - `REDIS_HOST`, `REDIS_PORT`, `KAFKA_BROKER`는 compose가 채우므로 비워 둔다.
 
 업데이트: `git pull && docker compose -f docker-compose.prod.yml up -d --build`
-DB 데이터는 `mysql-data` 볼륨에 남는다. `down -v`는 데이터를 지우므로 쓰지 않는다.
+DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data` 볼륨에 남는다. `down -v`는 데이터를 지우므로 쓰지 않는다.
 
 ## 3. 프론트 띄우기 (Vercel)
 
