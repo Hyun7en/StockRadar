@@ -27,3 +27,6 @@ export async function login(page: Page) {
   await page.getByRole('button', { name: '로그인', exact: true }).click()
   await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible()
 }
+
+/** 로그인 토큰이 만료된 상태로 만든다. 세션 쿠키(SESSION_ID)는 그대로라 로그인은 이어져야 한다 */
+export const expireToken = (page: Page) => page.context().clearCookies({ name: 'ACCESS_TOKEN' })

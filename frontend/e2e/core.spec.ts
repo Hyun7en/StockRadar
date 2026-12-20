@@ -1,4 +1,4 @@
-import { expect, login, member, product, test } from './fixtures.ts'
+import { expect, expireToken, login, member, product, test } from './fixtures.ts'
 
 test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다', async ({ page }) => {
   await page.goto('/')
@@ -55,9 +55,16 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
   await expect(page.getByRole('heading', { name: '댓글 1개' })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: '댓글입니다' })).toBeVisible()
 
+  // 30분 넘게 자리를 비워 토큰만 만료된 상태. 글을 바로 열어도, 켜 둔 목록에서 눌러도 내 글로 보여야 한다 (#179)
+  await expireToken(page)
+  await page.reload()
+  await expect(page.getByRole('link', { name: '수정' })).toBeVisible()
+
   await page.goto('/boards')
   await page.getByLabel('제목 검색').fill(title)
   await page.getByRole('button', { name: '검색' }).click()
+  await expect(page.getByRole('link', { name: title })).toBeVisible()
+  await expireToken(page)
   await page.getByRole('link', { name: title }).click()
 
   await page.getByRole('article').getByRole('button', { name: '삭제' }).first().click()
