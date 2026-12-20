@@ -10,7 +10,7 @@ Spring Boot의 CrawlResultConsumer가 같은 형식을 읽는다. 필드를 바�
   "productUrl": "https://www.compuzone.co.kr/product/product_detail.htm?ProductNo=1234579",
   "inStock": true,
   "price": 779000,                       # 품절이면 null (판매처가 가격을 보여 주지 않음)
-  "crawledAt": "2026-11-30T14:40:08Z"
+  "crawledAt": "2026-11-30T14:40:08Z"    # UTC. 이력과 갱신 시각으로 저장하고, 10분보다 오래되면 알리지 않는다 (ADR 0018)
 }
 
 목록 메시지 (토픽: crawl-snapshots, 키: store). 모델 하나의 목록을 끝까지 읽었을 때만 보낸다.
