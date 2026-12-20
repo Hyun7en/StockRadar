@@ -39,7 +39,6 @@ const page = (content: unknown[], number = 0, totalPages = 1) => ({
 
 const asGuest: Routes = {
   'GET /api/v1/auth/me': ok(guest),
-  'POST /api/v1/auth/refresh': { status: 401 },
 }
 const profile = { memberId: 'user1@test.com', userName: '나', memberPhone: null, linkedProviders: [], hasPassword: true }
 const asMember: Routes = { 'GET /api/v1/auth/me': ok(member), 'GET /api/v1/members/me': ok(profile) }

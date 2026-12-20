@@ -61,7 +61,7 @@ org.example.stockradar
     └── inquiry/       고객문의 접수와 관리자 답변
 
 frontend/src                React (ADR 0010)
-├── api/               client.ts(공통 api(): ApiResponse.data 꺼내기, 401 시 토큰 갱신 후 재시도), 영역별 조회 훅
+├── api/               client.ts(공통 api(): ApiResponse.data 꺼내기. 만료된 토큰은 서버가 갱신, ADR 0019), 영역별 조회 훅
 ├── components/        Layout(메뉴) 등 공통
 └── pages/             화면
 ```

@@ -19,7 +19,6 @@ const member = { memberId: 'user1', role: 'MEMBER' }
 function routes(me: unknown, extra: Routes = {}): Routes {
   return {
     'GET /api/v1/auth/me': ok(me),
-    'POST /api/v1/auth/refresh': { status: 401 },
     'GET /api/v1/product-models': ok(models),
     'GET /api/v1/products?model=rtx5060': ok(products),
     ...extra,

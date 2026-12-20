@@ -55,8 +55,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
+                // 응답에 회원별 데이터와 새 토큰 쿠키가 실릴 수 있어, 캐시 금지 헤더(no-store)는 기본값 그대로 둔다 (ADR 0019)
                 .headers(headers -> headers
-                        .cacheControl(cache -> cache.disable())  // 기본 캐시 제어 헤더 비활성화
                         .frameOptions(frame -> frame.deny())     // 프레임 옵션 유지
                 )
 
@@ -69,7 +69,7 @@ public class SecurityConfig {
                                 "/error",
                                 // API 문서 (local에서만 켜짐, prod에서는 경로 자체가 없음)
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
-                                // 로그인 여부 확인(비로그인은 GUEST)·로그인·토큰 갱신·SMS 인증·아이디 찾기·비밀번호 재설정
+                                // 로그인 여부 확인(비로그인은 GUEST)·로그인·SMS 인증·아이디 찾기·비밀번호 재설정
                                 "/api/v1/auth/**"
                         ).permitAll()
                         // 회원가입

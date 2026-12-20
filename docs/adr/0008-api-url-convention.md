@@ -29,7 +29,7 @@
 | 현재 | 목표 | 비고 |
 |---|---|---|
 | `POST /auth/login` (폼, redirect) | `POST /api/v1/auth/login` | 성공 시 JWT 쿠키 설정 |
-| `POST /auth/refresh` | `POST /api/v1/auth/refresh` | |
+| `POST /auth/refresh` | `POST /api/v1/auth/refresh` | ADR 0019에서 없앰 |
 | `GET /auth/logout` | `POST /api/v1/auth/logout` | 상태를 바꾸므로 GET 금지 |
 | `GET /main/check` | `GET /api/v1/auth/me` | 로그인 여부와 회원 요약 |
 | `GET /customerInquiry/api/check` | (삭제) | `/auth/me`로 대체 |

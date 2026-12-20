@@ -23,7 +23,7 @@ describe('내 정보', () => {
   const patch = (init?: RequestInit) => ok({ ...profile, ...JSON.parse(init!.body as string) })
 
   it('비로그인은 로그인 화면으로 간다', async () => {
-    renderApp('/profile', { 'GET /api/v1/auth/me': ok({ memberId: null, role: 'GUEST' }), 'POST /api/v1/auth/refresh': { status: 401 } })
+    renderApp('/profile', { 'GET /api/v1/auth/me': ok({ memberId: null, role: 'GUEST' }) })
     expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
   })
 

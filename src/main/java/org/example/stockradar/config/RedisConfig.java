@@ -5,7 +5,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+
+import java.time.Duration;
 
 /**
  * Redis 연결. 문자열 키·값(인증번호, 비밀번호 재설정 토큰 등)은 Spring Boot의 StringRedisTemplate을 쓴다.
@@ -20,6 +23,7 @@ public class RedisConfig {
             @Value("${spring.data.redis.port}") int port) {
 
         RedisStandaloneConfiguration config = new RedisStandaloneConfiguration(host, port);
-        return new LettuceConnectionFactory(config);
+        // 기본값(60초)이면 Redis가 멈췄을 때 세션을 확인하는 요청이 그만큼 멈춘다 (ADR 0019)
+        return new LettuceConnectionFactory(config, LettuceClientConfiguration.builder().commandTimeout(Duration.ofSeconds(2)).build());
     }
 }

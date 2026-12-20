@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const guest = { memberId: null, role: 'GUEST' }
 const member = { memberId: 'user1@test.com', role: 'MEMBER' }
-const base: Routes = { 'GET /api/v1/auth/me': ok(guest), 'POST /api/v1/auth/refresh': { status: 401 } }
+const base: Routes = { 'GET /api/v1/auth/me': ok(guest) }
 
 const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key).map(([, init]) => JSON.parse(String(init?.body ?? 'null')))
