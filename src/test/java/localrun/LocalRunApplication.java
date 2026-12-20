@@ -13,7 +13,7 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 /**
  * 로컬 확인용 실행기: Discord 봇 토큰 없이 앱을 띄우기 위해 JDA를 mock으로 교체하고,
  * 메일 계정 없이도 메일을 보내는 기능(문의 답변 등)을 확인할 수 있게 메일은 실제로 보내지 않는다.
- * 실행: ./gradlew bootTestRun (DB·Redis·Kafka 접속 정보와 JWT_SECRET 등은 환경변수로 지정)
+ * 실행: ./gradlew bootTestRun (DB·Redis·Kafka 접속 정보와 OAuth 값은 환경변수로 지정)
  * org.example.stockradar 패키지 밖에 두어 컴포넌트 스캔과 다른 테스트에 영향을 주지 않는다.
  */
 public class LocalRunApplication {

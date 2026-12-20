@@ -124,9 +124,6 @@ logging:
       file-name-pattern: "StockRadar.%d{yyyy-MM-dd}.%i.log"
       max-history: 10
 
-jwt:
-  secret: ${JWT_SECRET}
-
 discord:
   bot:
     token: ${DISCORD_BOT_TOKEN}

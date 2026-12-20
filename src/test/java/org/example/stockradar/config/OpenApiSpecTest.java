@@ -2,7 +2,6 @@ package org.example.stockradar.config;
 
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryService;
 import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
-import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
 import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.AccountRecoveryService;
@@ -82,7 +81,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         CustomerInquiryService.class,
         EmailVerificationService.class,
         InterestProductService.class,
-        JwtTokenProvider.class,
         MemberRepository.class,
         MemberService.class,
         MemberWithdrawalService.class,

@@ -7,7 +7,6 @@ afterEach(() => vi.unstubAllGlobals())
 
 const asGuest: Routes = {
   'GET /api/v1/auth/me': ok({ memberId: null, role: 'GUEST' }),
-  'POST /api/v1/auth/refresh': { status: 401 },
 }
 const sms: Routes = {
   'POST /api/v1/auth/sms-codes': ok(null),

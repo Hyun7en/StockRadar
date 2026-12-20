@@ -2,7 +2,6 @@ package org.example.stockradar.feature.auth.service;
 
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
-import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
 import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.global.exception.BusinessException;
@@ -21,10 +20,9 @@ class AuthServiceTest {
 
     private final MemberRepository memberRepository = mock(MemberRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final JwtTokenProvider jwt = mock(JwtTokenProvider.class);
     private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
     private final FakeRateLimiter rateLimiter = new FakeRateLimiter();
-    private final AuthService service = new AuthService(memberRepository, encoder, jwt, sessions, rateLimiter);
+    private final AuthService service = new AuthService(memberRepository, encoder, sessions, rateLimiter);
 
     private final Member member = new Member("me@test.com", "hash", "나", "01012345678", Role.MEMBER);
 
@@ -69,15 +67,13 @@ class AuthServiceTest {
     }
 
     @Test
-    void 비밀번호가_맞으면_세션을_저장하고_토큰을_준다() {
+    void 비밀번호가_맞으면_세션을_저장한다() {
         given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
         given(encoder.matches("pw", "hash")).willReturn(true);
-        given(jwt.generateAccessToken("me@test.com")).willReturn("access");
 
         AuthService.LoginResult result = service.login("me@test.com", "pw", false, IP);
 
         assertThat(result.role()).isEqualTo("MEMBER");
-        assertThat(result.accessToken()).isEqualTo("access");
         verify(sessions).saveSession(result.sessionId(), "me@test.com", false);
     }
 
@@ -177,7 +173,7 @@ class AuthServiceTest {
         String base = "a".repeat(72);
         Member stored = new Member("long@test.com", bcrypt.encode(base), "나", null, Role.MEMBER);
         given(memberRepository.findByMemberId("long@test.com")).willReturn(stored);
-        AuthService real = new AuthService(memberRepository, bcrypt, jwt, sessions, rateLimiter);
+        AuthService real = new AuthService(memberRepository, bcrypt, sessions, rateLimiter);
 
         assertThatThrownBy(() -> real.login("long@test.com", base + "different", false, IP))
                 .isInstanceOf(BusinessException.class)

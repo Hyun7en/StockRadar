@@ -43,7 +43,6 @@ describe('관심상품 화면', () => {
     let loggedIn = false
     renderApp('/wishlist', routes({
       'GET /api/v1/auth/me': () => ok(loggedIn ? member : { memberId: null, role: 'GUEST' }),
-      'POST /api/v1/auth/refresh': { status: 401 },
       'POST /api/v1/auth/login': () => {
         loggedIn = true
         return ok(member)

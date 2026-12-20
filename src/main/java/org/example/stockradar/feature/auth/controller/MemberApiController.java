@@ -112,7 +112,6 @@ public class MemberApiController {
                                                       HttpServletResponse response) {
         memberWithdrawalService.withdraw(requireLogin(authentication), request.password());
         authCookieManager.deleteCookie(response, AuthCookieManager.SESSION_ID);
-        authCookieManager.deleteCookie(response, AuthCookieManager.ACCESS_TOKEN);
         return ResponseEntity.ok(ApiResponse.ok(null, "탈퇴했습니다."));
     }
 

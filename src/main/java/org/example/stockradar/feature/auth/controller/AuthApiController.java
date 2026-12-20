@@ -13,8 +13,7 @@ import org.example.stockradar.feature.auth.dto.SmsCodeRequest;
 import org.example.stockradar.feature.auth.dto.SmsVerifyRequest;
 import org.example.stockradar.feature.auth.dto.ViewResponseDto;
 import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
-import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.jwt.JwtAuthenticationFilter;
 import org.example.stockradar.feature.auth.service.AuthService;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.auth.service.EmailVerificationService;
@@ -26,18 +25,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Duration;
-
-/** 인증 JSON API (ADR 0008). 인증은 HttpOnly 쿠키(ACCESS_TOKEN, SESSION_ID)로 주고받고 본문에 토큰을 싣지 않는다 */
-@Tag(name = "인증", description = "로그인·로그아웃·토큰 갱신과 가입용 SMS·메일 인증번호 (공개)")
+/** 인증 JSON API (ADR 0008). 로그인은 HttpOnly 쿠키(SESSION_ID)로 유지하고 본문에 싣지 않는다 (ADR 0019) */
+@Tag(name = "인증", description = "로그인·로그아웃과 가입용 SMS·메일 인증번호 (공개)")
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
 public class AuthApiController {
 
     private final CustomUserDetailsService customUserDetailsService;
-    private final JwtTokenProvider jwtTokenProvider;
-    private final RefreshTokenRedisService refreshTokenRedisService;
     private final AuthCookieManager authCookieManager;
     private final AuthService authService;
     private final PhoneVerificationService phoneVerificationService;
@@ -45,15 +40,17 @@ public class AuthApiController {
 
     /**
      * 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST로 돌려준다 (화면이 메뉴를 바꾸는 데 쓴다).
-     * ACCESS_TOKEN만 만료되고 세션은 살아 있으면 refreshable=true라서, 화면은 그때만 /refresh를 부른다 (#105)
+     * 세션을 확인하지 못했으면 GUEST가 아니라 503이다. 로그아웃된 것으로 보이면 안 되기 때문이다 (ADR 0019)
      */
     @Operation(summary = "로그인 여부와 권한 (비로그인은 GUEST)")
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<ViewResponseDto>> me(Authentication authentication,
-                                                           @CookieValue(value = "SESSION_ID", required = false) String sessionId) {
+                                                           @RequestAttribute(name = JwtAuthenticationFilter.SESSION_UNKNOWN, required = false) Boolean sessionUnknown) {
         if (authentication == null || !authentication.isAuthenticated()) {
-            boolean refreshable = sessionId != null && refreshTokenRedisService.getMemberId(sessionId) != null;
-            return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder().role("GUEST").refreshable(refreshable).build()));
+            if (sessionUnknown != null) {
+                throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
+            }
+            return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder().role("GUEST").build()));
         }
         String memberId = authentication.getName();
         return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder()
@@ -68,7 +65,7 @@ public class AuthApiController {
     public ResponseEntity<ApiResponse<ViewResponseDto>> login(@Valid @RequestBody LoginRequest request,
                                                               HttpServletRequest httpRequest, HttpServletResponse response) {
         AuthService.LoginResult result = authService.login(request.memberId(), request.memberPw(), request.rememberMe(), httpRequest.getRemoteAddr());
-        authCookieManager.addLoginCookies(response, result.accessToken(), result.sessionId(), request.rememberMe());
+        authCookieManager.addLoginCookie(response, result.sessionId(), request.rememberMe());
         return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder()
                 .memberId(result.memberId()).role(result.role()).build()));
     }
@@ -80,34 +77,7 @@ public class AuthApiController {
                                                     HttpServletResponse response) {
         authService.logout(sessionId);
         authCookieManager.deleteCookie(response, AuthCookieManager.SESSION_ID);
-        authCookieManager.deleteCookie(response, AuthCookieManager.ACCESS_TOKEN);
         return ResponseEntity.ok(ApiResponse.ok(null, "로그아웃되었습니다."));
-    }
-
-    @Operation(summary = "ACCESS_TOKEN 갱신 (SESSION_ID 쿠키 필요)")
-    @PostMapping("/refresh")
-    public ResponseEntity<ApiResponse<Void>> refresh(@CookieValue(value = "SESSION_ID", required = false) String sessionId,
-                                                     HttpServletResponse response) {
-        if (sessionId == null) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "세션이 없습니다.");
-        }
-
-        String memberId = refreshTokenRedisService.getMemberId(sessionId);
-        if (memberId == null) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "세션이 만료되었습니다.");
-        }
-
-        // 새 AccessToken은 HttpOnly 쿠키로만 전달 (응답 본문에 토큰 노출 X)
-        String newAccessToken = jwtTokenProvider.generateAccessToken(memberId);
-        authCookieManager.addCookie(response, AuthCookieManager.ACCESS_TOKEN, newAccessToken, AuthCookieManager.UNTIL_BROWSER_CLOSES);
-
-        // "로그인 상태 유지"를 고른 세션은 쓸 때마다 늘어난다. 쿠키도 같은 수명으로 다시 준다 (#164)
-        Duration extended = refreshTokenRedisService.extendIfRemembered(sessionId);
-        if (extended != null) {
-            authCookieManager.addCookie(response, AuthCookieManager.SESSION_ID, sessionId, extended);
-        }
-
-        return ResponseEntity.ok(ApiResponse.ok(null, "refreshed"));
     }
 
     /** 회원가입용 인증번호 발송 (3분 유효) */

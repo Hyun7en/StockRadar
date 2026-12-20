@@ -100,15 +100,35 @@ class RefreshTokenRedisServiceTest {
     }
 
     @Test
+    void 요청마다_불러도_하루에_한_번만_늘린다() {
+        String id = UUID.randomUUID().toString();
+        sessions.saveSession(id, id + "@test.com", true);
+
+        assertThat(sessions.extendIfRemembered(id)).as("방금 로그인").isNull();
+
+        template.expire("SESSION:" + id, Duration.ofDays(13).plusHours(1)); // 23시간 지난 상태
+        assertThat(sessions.extendIfRemembered(id)).isNull();
+        assertTtl("SESSION:" + id, Duration.ofDays(13).plusHours(1));
+
+        template.expire("SESSION:" + id, Duration.ofDays(13).minusHours(1)); // 25시간 지난 상태
+        assertThat(sessions.extendIfRemembered(id)).isEqualTo(Duration.ofDays(14));
+        assertThat(sessions.extendIfRemembered(id)).as("방금 늘렸다").isNull();
+        assertTtl("SESSION:" + id, Duration.ofDays(14));
+    }
+
+    @Test
     void 유지를_골라도_처음_로그인부터_30일을_넘기지_않는다() {
         String id = UUID.randomUUID().toString();
         sessions.saveSession(id, id + "@test.com", true);
         assertTtl("SESSION_REMEMBER:" + id, Duration.ofDays(30));
 
-        template.expire("SESSION_REMEMBER:" + id, Duration.ofDays(2)); // 28일 지난 상태
+        // 28일 지났고, 세션은 3시간 남은 상태
+        template.expire("SESSION_REMEMBER:" + id, Duration.ofDays(2));
+        template.expire("SESSION:" + id, Duration.ofHours(3));
 
         assertThat(sessions.extendIfRemembered(id)).isBetween(Duration.ofDays(2).minusMinutes(1), Duration.ofDays(2));
         assertTtl("SESSION:" + id, Duration.ofDays(2));
+        assertThat(sessions.extendIfRemembered(id)).as("한도까지 늘린 뒤에는 그대로 둔다").isNull();
     }
 
     @Test
@@ -150,7 +170,7 @@ class RefreshTokenRedisServiceTest {
         assertThat(sessions.getMemberId("cafe-" + me)).isNull();
         assertThat(template.hasKey("SESSION_REMEMBER:home-" + me)).isFalse();
         assertThat(sessions.getMemberId("this-" + me)).isEqualTo(me);
-        assertThat(sessions.extendIfRemembered("this-" + me)).isNotNull();
+        assertThat(template.hasKey("SESSION_REMEMBER:this-" + me)).isTrue();
         // 남긴 세션은 목록에도 남아 다음 비밀번호 재설정 때 끊긴다
         sessions.deleteAllSessions(me);
         assertThat(sessions.getMemberId("this-" + me)).isNull();

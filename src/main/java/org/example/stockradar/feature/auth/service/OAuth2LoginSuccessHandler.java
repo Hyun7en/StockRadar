@@ -4,7 +4,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.*;
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
-import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
 import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
@@ -20,7 +19,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 
-    private final JwtTokenProvider jwtTokenProvider;
     private final RefreshTokenRedisService refreshTokenRedisService;
     private final AuthCookieManager authCookieManager;
 
@@ -51,16 +49,15 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
             return;
         }
 
-        // 3) JWT 생성 + 세션 ID 발급
-        String accessToken = jwtTokenProvider.generateAccessToken(memberId);
+        // 3) 세션 ID 발급
         String sessionId = UUID.randomUUID().toString();
         boolean remember = RememberLoginRequestResolver.isRemembered(request);
 
-        // 4) Redis에 SESSION_ID → memberId 저장 (refresh 용도)
+        // 4) Redis에 SESSION_ID → memberId 저장
         refreshTokenRedisService.saveSession(sessionId, memberId, remember);
 
         // 5) 쿠키 발급 (HttpOnly, Secure, SameSite=Lax)
-        authCookieManager.addLoginCookies(response, accessToken, sessionId, remember);
+        authCookieManager.addLoginCookie(response, sessionId, remember);
 
         // 6) React 홈으로
         response.sendRedirect(frontendUrl + "/");

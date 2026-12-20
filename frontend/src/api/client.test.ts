@@ -31,29 +31,6 @@ describe('api', () => {
     await expect(api('/api/v1/admin/x')).rejects.toMatchObject({ status: 403, errorCode: null })
   })
 
-  it('401이면 토큰을 갱신하고 한 번 다시 요청한다', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(null, { status: 401 }))
-      .mockResolvedValueOnce(json(200, { success: true, data: null }))
-      .mockResolvedValueOnce(json(200, { success: true, data: 'ok' }))
-    vi.stubGlobal('fetch', fetchMock)
-
-    await expect(api('/api/v1/x')).resolves.toBe('ok')
-    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/v1/x', '/api/v1/auth/refresh', '/api/v1/x'])
-  })
-
-  it('갱신도 실패하면 401 ApiError를 던진다', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(null, { status: 401 }))
-      .mockResolvedValueOnce(json(401, { success: false, message: '세션이 없습니다.', errorCode: 'ERR-002' }))
-    vi.stubGlobal('fetch', fetchMock)
-
-    await expect(api('/api/v1/x')).rejects.toMatchObject({ status: 401 })
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-  })
-
   it('본문이 있으면 JSON Content-Type을 붙인다', async () => {
     const fetchMock = vi.fn().mockResolvedValue(json(200, { success: true, data: null }))
     vi.stubGlobal('fetch', fetchMock)

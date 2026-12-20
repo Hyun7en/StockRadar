@@ -185,8 +185,7 @@ class MemberApiControllerTest {
     void 탈퇴하면_로그인_쿠키를_지운다() throws Exception {
         mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"my-pw12\"}").principal(me))
                 .andExpect(status().isOk())
-                .andExpect(cookie().maxAge("SESSION_ID", 0))
-                .andExpect(cookie().maxAge("ACCESS_TOKEN", 0));
+                .andExpect(cookie().maxAge("SESSION_ID", 0));
         verify(withdrawalService).withdraw("me@test.com", "my-pw12");
     }
 

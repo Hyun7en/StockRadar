@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * API 문서 기본 정보 (#37, #89). 문서는 local 프로필에서만 켜진다 (application-local.yml의 springdoc 설정).
- * 인증은 로그인 후 발급되는 ACCESS_TOKEN 쿠키를 쓰므로, 같은 브라우저에서 로그인한 뒤 "Try it out"을 쓰면 된다.
+ * 인증은 로그인 후 발급되는 SESSION_ID 쿠키를 쓰므로, 같은 브라우저에서 로그인한 뒤 "Try it out"을 쓰면 된다.
  * 로그인이 필요한 API에는 컨트롤러에서 {@code @SecurityRequirement(name = COOKIE_AUTH)}를 단다 (SecurityConfig 규칙과 맞춘다).
  */
 @Configuration
@@ -35,12 +35,12 @@ public class OpenApiConfig {
                         .description("""
                                 PC 부품 판매처별 재고·가격 조회와 관심상품 알림 API.
                                 모든 JSON 응답은 { success, data, message, errorCode } 형식이다 (ADR 0001).
-                                자물쇠 표시가 있는 API는 로그인 후 발급되는 ACCESS_TOKEN 쿠키로 인증한다. 없으면 401."""))
+                                자물쇠 표시가 있는 API는 로그인 후 발급되는 SESSION_ID 쿠키로 인증한다. 없으면 401."""))
                 .components(new Components()
                         .addSecuritySchemes(COOKIE_AUTH, new SecurityScheme()
                                 .type(SecurityScheme.Type.APIKEY)
                                 .in(SecurityScheme.In.COOKIE)
-                                .name("ACCESS_TOKEN")
+                                .name("SESSION_ID")
                                 .description("POST /api/v1/auth/login이 발급하는 HttpOnly 쿠키")));
     }
 

@@ -33,7 +33,7 @@ public class CommentService {
     private final BoardRepository boardRepository;
     private final MemberRepository memberRepository;
 
-    // 댓글 삽입: JWT를 통해 전달받은 memberId를 사용하여 Board와 Member 엔터티를 조회 후 설정
+    // 댓글 삽입: 로그인한 회원의 memberId를 사용하여 Board와 Member 엔터티를 조회 후 설정
     @Transactional(rollbackFor = Exception.class)
     public CommentRequestDto insertComment(CommentRequestDto commentRequestDto, String memberId) {
         // boardId를 이용해 Board 엔터티 조회

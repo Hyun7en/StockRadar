@@ -31,7 +31,6 @@ curl https://BACKEND_DOMAIN/api/v1/product-models        # {"success":true,...}
 
 `.env`에 채울 것:
 - `DB_USERNAME`, `DB_PASSWORD`: MySQL 컨테이너가 처음 뜰 때 이 계정을 만든다 (`DB_URL`은 compose가 채운다).
-- `JWT_SECRET`: `openssl rand -base64 48`
 - `DOMAIN`, `BACKEND_DOMAIN`
 - OAuth `*_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`(Gmail 앱 비밀번호), `COOLSMS_*`
 - `DISCORD_BOT_TOKEN`: 비워 두면 봇 없이 뜨고 디스코드 알림만 발송 실패로 기록된다.
