@@ -4,10 +4,18 @@
 # 같은 폴더의 .env를 읽는다 (.env.example 참고). 외부로 열리는 포트는 Caddy의 80·443뿐이다.
 # 브라우저 → Vercel(DOMAIN) → Caddy(BACKEND_DOMAIN, HTTPS) → app:8099
 
+# 컨테이너마다 로그를 최대 100MB만 남긴다. 기본 드라이버(json-file)는 제한이 없어 디스크가 찬다 (#176)
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 20m
+    max-file: "5"
+
 services:
   app:
     build: .
     restart: unless-stopped
+    logging: *logging
     env_file: .env
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -29,6 +37,7 @@ services:
   crawler:
     build: ./crawlingServer
     restart: unless-stopped
+    logging: *logging
     environment:
       CRAWLER_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       CRAWL_INTERVAL_SECONDS: ${CRAWL_INTERVAL_SECONDS:-600}
@@ -40,6 +49,7 @@ services:
   mysql:
     image: mysql:8.0
     restart: unless-stopped
+    logging: *logging
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
       MYSQL_DATABASE: stockradar
@@ -59,6 +69,7 @@ services:
   backup:
     image: mysql:8.0
     restart: unless-stopped
+    logging: *logging
     entrypoint: ["bash", "/backup.sh"]
     environment:
       TZ: Asia/Seoul
@@ -80,12 +91,14 @@ services:
   redis:
     image: redis:7
     restart: unless-stopped
+    logging: *logging
     mem_limit: 128m
 
   # KRaft 단일 노드. 크롤링 결과·알림 메시지만 오가므로 데이터 볼륨은 두지 않는다
   kafka:
     image: apache/kafka:3.8.0
     restart: unless-stopped
+    logging: *logging
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -104,6 +117,7 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    logging: *logging
     ports:
       - "80:80"
       - "443:443"
