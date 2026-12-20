@@ -29,6 +29,12 @@ export class ApiError extends Error {
   }
 }
 
+/** 조회를 다시 시도할지. 배포처럼 잠깐 끊긴 것은 두 번까지 다시 보내고, 4xx는 다시 보내도 같은 결과라 바로 포기한다 (#178) */
+export function shouldRetry(failureCount: number, error: Error): boolean {
+  if (error instanceof ApiError && error.status < 500) return false
+  return failureCount < 2
+}
+
 const REFRESH_PATH = '/api/v1/auth/refresh'
 
 /**
