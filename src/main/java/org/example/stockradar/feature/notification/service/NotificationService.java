@@ -39,6 +39,10 @@ public class NotificationService {
     @Async
     @Transactional(rollbackFor = Exception.class)
     public void dispatchNotificationForInterestProduct(Long interestProductId, InterestProductRequestDto request, String memberId) {
+        // 이메일 알림을 끈 회원에게는 등록 확인 메일도 보내지 않는다 (#175)
+        if (!notificationSettingService.getActiveChannels(memberId).contains(NotificationChannel.EMAIL)) {
+            return;
+        }
         Member member = memberRepository.findByMemberId(memberId);
         ProductStore productStore = productStoreRepository.findWithProductById(request.getProductStoreId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
