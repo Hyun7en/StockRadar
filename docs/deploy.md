@@ -39,7 +39,7 @@ curl https://BACKEND_DOMAIN/api/v1/product-models        # {"success":true,...}
 
 업데이트: `git pull && docker compose -f docker-compose.prod.yml up -d --build`
 로그는 `docker compose -f docker-compose.prod.yml logs --since 1h app`으로 본다. 컨테이너마다 최근 100MB까지 남고, 컨테이너를 새로 만들면(업데이트) 그 전 로그는 사라진다.
-DB 데이터는 `mysql-data` 볼륨에 남는다. `down -v`는 데이터를 지우므로 쓰지 않는다.
+DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data` 볼륨에 남는다. `down -v`는 데이터를 지우므로 쓰지 않는다.
 
 ## 3. 프론트 띄우기 (Vercel)
 
