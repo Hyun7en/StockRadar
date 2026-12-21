@@ -19,7 +19,7 @@ export default function WishlistPage() {
     <section className="space-y-10">
       <div className="space-y-2">
         <h1 className="text-2xl font-bold">관심상품</h1>
-        {isDemo() && <p className="text-sm text-gray-600">"5분마다 재고 변경" 상품은 등록하고 1시간이 지나면 자동으로 해제됩니다.</p>}
+        {isDemo() && <p className="text-sm text-gray-600">"5분마다 재고 변경" 상품은 재고가 들어왔다고 한 번 알린 뒤 자동으로 해제됩니다.</p>}
       </div>
       <SettingsForm />
       <InterestTable />
