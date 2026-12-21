@@ -12,11 +12,15 @@ import {
 import { formatWon, productCategoryLabel, stockLabel } from '../api/products'
 import { buttonClass, Notice } from '../components/form'
 import Pagination from '../components/Pagination'
+import { isDemo } from '../demo'
 
 export default function WishlistPage() {
   return (
     <section className="space-y-10">
-      <h1 className="text-2xl font-bold">관심상품</h1>
+      <div className="space-y-2">
+        <h1 className="text-2xl font-bold">관심상품</h1>
+        {isDemo() && <p className="text-sm text-gray-600">"5분마다 재고 변경" 상품은 등록하고 1시간이 지나면 자동으로 해제됩니다.</p>}
+      </div>
       <SettingsForm />
       <InterestTable />
     </section>

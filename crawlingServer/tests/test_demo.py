@@ -29,6 +29,11 @@ def test_이름과_링크에_실제_판매처가_없고_링크는_겹치지_않�
         assert listing.url.startswith(f"{demo.SITE_URL}/about?item=")
 
 
+def test_자주_바뀌는_상품만_주소가_fast로_끝난다():
+    """앱의 DemoCleanupScheduler가 이 주소로 찾아 관심 등록을 1시간 뒤 해제한다 (#195)"""
+    assert all(listing.fast == listing.url.endswith("-fast") for listing in demo.LISTINGS)
+
+
 def test_자주_바뀌는_상품은_5분마다_재고가_뒤집힌다():
     for listing in FAST:
         states = [demo.state(listing, NOW + timedelta(minutes=5 * i)).in_stock for i in range(6)]
