@@ -25,6 +25,8 @@ services:
       KAFKA_BROKER: kafka:9092
       # 화면 주소 = Vercel 도메인. 소셜 로그인 후 이동, 비밀번호 재설정 링크에 쓴다
       FRONTEND_URL: https://${DOMAIN}
+      # 예시 데이터로 운영하는 동안만 켠다. 아래 crawler의 demo.py와 짝이다 (ADR 0020)
+      APP_DEMO_ENABLED: "true"
     mem_limit: 1g
     depends_on:
       mysql:
