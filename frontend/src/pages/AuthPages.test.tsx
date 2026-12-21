@@ -59,9 +59,11 @@ describe('로그인', () => {
 describe('체험 계정 로그인 (#196)', () => {
   it('배포된 사이트에서는 버튼 한 번으로 로그인하고 보던 화면으로 돌아간다', async () => {
     vi.stubEnv('PROD', true)
+    // 돌아간 화면이 로그인 여부를 다시 확인하므로, 로그인한 뒤에는 서버도 회원이라고 답해야 한다
+    let me: object = guest
     const fetchMock = renderApp('/wishlist', {
-      ...base,
-      'POST /api/v1/auth/demo-login': ok({ memberId: 'demo_0123456789ab', role: 'MEMBER' }),
+      'GET /api/v1/auth/me': () => ok(me),
+      'POST /api/v1/auth/demo-login': () => ok((me = { memberId: 'demo_0123456789ab', role: 'MEMBER' })),
       'GET /api/v1/members/me/notification-settings': ok({ emailNotification: true, smsNotification: false, discordNotification: false }),
       'GET /api/v1/members/me/interests?page=0': ok({ content: [], number: 0, totalPages: 0, totalElements: 0, first: true, last: true }),
     })
