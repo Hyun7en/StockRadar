@@ -2,8 +2,7 @@ package org.example.stockradar.feature.auth.service;
 
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.auth.entity.Member;
-import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -35,11 +34,10 @@ public class AuthService {
 
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtTokenProvider jwtTokenProvider;
-    private final RefreshTokenRedisService refreshTokenRedisService;
+    private final LoginSessionService loginSessionService;
     private final RedisRateLimiter rateLimiter;
 
-    public record LoginResult(String memberId, String role, String accessToken, String sessionId) {
+    public record LoginResult(String memberId, String role, String sessionId) {
     }
 
     public LoginResult login(String memberId, String password, boolean remember, String clientIp) {
@@ -64,15 +62,14 @@ public class AuthService {
         rateLimiter.reset(pairKey);
 
         String sessionId = UUID.randomUUID().toString();
-        // SESSION_ID → memberId 를 Redis에 저장 (토큰 갱신용)
-        refreshTokenRedisService.saveSession(sessionId, member.getMemberId(), remember);
-        return new LoginResult(member.getMemberId(), member.getRole().name(),
-                jwtTokenProvider.generateAccessToken(member.getMemberId()), sessionId);
+        // SESSION_ID → memberId 를 Redis에 저장
+        loginSessionService.saveSession(sessionId, member.getMemberId(), remember);
+        return new LoginResult(member.getMemberId(), member.getRole().name(), sessionId);
     }
 
     public void logout(String sessionId) {
         if (sessionId != null) {
-            refreshTokenRedisService.deleteRefreshToken(sessionId);
+            loginSessionService.deleteSession(sessionId);
         }
     }
 }

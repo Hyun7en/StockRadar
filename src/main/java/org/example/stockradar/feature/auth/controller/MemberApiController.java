@@ -13,7 +13,7 @@ import org.example.stockradar.feature.auth.dto.PasswordChangeRequest;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.dto.WithdrawRequest;
-import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
+import org.example.stockradar.feature.auth.session.AuthCookieManager;
 import org.example.stockradar.feature.auth.service.MemberService;
 import org.example.stockradar.feature.auth.service.MemberWithdrawalService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
@@ -112,7 +112,6 @@ public class MemberApiController {
                                                       HttpServletResponse response) {
         memberWithdrawalService.withdraw(requireLogin(authentication), request.password());
         authCookieManager.deleteCookie(response, AuthCookieManager.SESSION_ID);
-        authCookieManager.deleteCookie(response, AuthCookieManager.ACCESS_TOKEN);
         return ResponseEntity.ok(ApiResponse.ok(null, "탈퇴했습니다."));
     }
 

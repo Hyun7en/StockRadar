@@ -3,7 +3,7 @@ package org.example.stockradar.feature.auth.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.entity.Member;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
@@ -34,7 +34,7 @@ public class MemberWithdrawalService {
     private final InterestProductRepository interestProductRepository;
     private final NotificationSettingRepository notificationSettingRepository;
     private final NotificationLogRepository notificationLogRepository;
-    private final RefreshTokenRedisService refreshTokenRedisService;
+    private final LoginSessionService loginSessionService;
 
     /** @param password 소셜 로그인으로만 가입해 비밀번호가 없는 회원은 확인하지 않는다 */
     @Transactional
@@ -54,7 +54,7 @@ public class MemberWithdrawalService {
         notificationLogRepository.deleteByMemberCode(memberCode);
         memberRepository.deleteRowByMemberCode(memberCode);
 
-        refreshTokenRedisService.deleteAllSessions(memberId);
+        loginSessionService.deleteAllSessions(memberId);
         log.info("회원 탈퇴: memberCode={}", memberCode);
     }
 }

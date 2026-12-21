@@ -1,17 +1,17 @@
 package org.example.stockradar.config;
 
-import org.example.stockradar.feature.auth.jwt.JwtAuthenticationFilter;
+import org.example.stockradar.feature.auth.session.SessionAuthenticationFilter;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.auth.service.OAuth2LoginFailureHandler;
 import org.example.stockradar.feature.auth.service.OAuth2LoginSuccessHandler;
 import org.example.stockradar.feature.auth.service.RememberLoginRequestResolver;
 import org.example.stockradar.feature.auth.service.RoutingOAuth2UserService;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.*;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -19,7 +19,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.example.stockradar.global.security.StrictBCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
@@ -27,7 +26,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final CustomUserDetailsService customUserDetailsService;
-    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final SessionAuthenticationFilter sessionAuthenticationFilter;
     private final RoutingOAuth2UserService routingOAuth2UserService;
     private final RememberLoginRequestResolver rememberLoginRequestResolver;
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
@@ -55,8 +54,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
+                // 응답에 회원별 데이터와 로그인 쿠키가 실릴 수 있어, 캐시 금지 헤더(no-store)는 기본값 그대로 둔다 (ADR 0019)
                 .headers(headers -> headers
-                        .cacheControl(cache -> cache.disable())  // 기본 캐시 제어 헤더 비활성화
                         .frameOptions(frame -> frame.deny())     // 프레임 옵션 유지
                 )
 
@@ -69,7 +68,7 @@ public class SecurityConfig {
                                 "/error",
                                 // API 문서 (local에서만 켜짐, prod에서는 경로 자체가 없음)
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
-                                // 로그인 여부 확인(비로그인은 GUEST)·로그인·토큰 갱신·SMS 인증·아이디 찾기·비밀번호 재설정
+                                // 로그인 여부 확인(비로그인은 GUEST)·로그인·SMS 인증·아이디 찾기·비밀번호 재설정
                                 "/api/v1/auth/**"
                         ).permitAll()
                         // 회원가입
@@ -84,8 +83,11 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
 
-                // 로그인 화면으로 보낼 백엔드 화면이 없으므로 인증이 없으면 항상 401 (ADR 0008)
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                // 로그인 화면으로 보낼 백엔드 화면이 없으므로 인증이 없으면 401 (ADR 0008).
+                // 세션을 확인하지 못한 것이면 503. 화면이 로그아웃으로 다루지 않고 다시 시도하게 한다 (ADR 0019)
+                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, e) -> response.setStatus(
+                        request.getAttribute(SessionAuthenticationFilter.SESSION_UNKNOWN) != null
+                                ? HttpServletResponse.SC_SERVICE_UNAVAILABLE : HttpServletResponse.SC_UNAUTHORIZED)))
 
                 // 시작: /oauth2/authorization/{id}, 콜백: /login/oauth2/code/{id} (필터가 처리해 위 인가 규칙과 무관)
                 .oauth2Login(oauth2 -> oauth2
@@ -97,7 +99,7 @@ public class SecurityConfig {
                         .failureHandler(oAuth2LoginFailureHandler)
                 )
 
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(sessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

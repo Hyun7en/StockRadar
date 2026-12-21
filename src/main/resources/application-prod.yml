@@ -114,9 +114,6 @@ logging:
     console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %highlight(%-5level) %cyan(%logger{36}) - %msg%n"
     dateformat: "yyyy-MM-dd HH:mm:ss,Asia/Seoul"
 
-jwt:
-  secret: ${JWT_SECRET}
-
 discord:
   bot:
     token: ${DISCORD_BOT_TOKEN}

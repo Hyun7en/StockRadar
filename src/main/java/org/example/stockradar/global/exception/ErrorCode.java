@@ -46,7 +46,10 @@ public enum ErrorCode {
     INTERNAL_SERVER_ERROR(500, "ERR-005", "서버 오류", "관리자에게 문의하세요."),
 
     // 502 Bad Gateway
-    NOTIFICATION_SEND_FAILED(502, "ERR-024", "알림 발송 실패", "메일·SMS·Discord로 알림을 보내지 못했습니다.");
+    NOTIFICATION_SEND_FAILED(502, "ERR-024", "알림 발송 실패", "메일·SMS·Discord로 알림을 보내지 못했습니다."),
+
+    // 503 Service Unavailable
+    SERVICE_UNAVAILABLE(503, "ERR-033", "일시적 장애", "서버가 잠시 응답하지 못합니다. 잠시 후 다시 시도해주세요.");
 
 
     private final int httpStatus;          // HTTP 상태 코드

@@ -60,7 +60,6 @@ cp .env.example .env
 | 키 | 설명 |
 |---|---|
 | `DB_USERNAME`, `DB_PASSWORD` | 로컬 MySQL 계정. 아래 docker compose가 같은 값으로 계정을 만듭니다 |
-| `JWT_SECRET` | 32바이트 이상 랜덤 문자열 (`openssl rand -base64 48`). 짧으면 기동 실패 |
 | `NAVER_*`, `GOOGLE_*`, `DISCORD_CLIENT_*` | OAuth 로그인을 안 쓰더라도 빈 값이면 기동 실패. 아무 문자열이나 넣어도 됨 |
 
 메일·SMS·Discord 봇 키가 없으면 해당 알림 발송만 실패하고 앱은 동작합니다.
