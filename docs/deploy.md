@@ -31,14 +31,14 @@ curl https://BACKEND_DOMAIN/api/v1/product-models        # {"success":true,...}
 
 `.env`에 채울 것:
 - `DB_USERNAME`, `DB_PASSWORD`: MySQL 컨테이너가 처음 뜰 때 이 계정을 만든다 (`DB_URL`은 compose가 채운다).
-- `JWT_SECRET`: `openssl rand -base64 48`
 - `DOMAIN`, `BACKEND_DOMAIN`
 - OAuth `*_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`(Gmail 앱 비밀번호), `COOLSMS_*`
 - `DISCORD_BOT_TOKEN`: 비워 두면 봇 없이 뜨고 디스코드 알림만 발송 실패로 기록된다.
 - `REDIS_HOST`, `REDIS_PORT`, `KAFKA_BROKER`는 compose가 채우므로 비워 둔다.
 
 업데이트: `git pull && docker compose -f docker-compose.prod.yml up -d --build`
-DB 데이터는 `mysql-data` 볼륨에 남는다. `down -v`는 데이터를 지우므로 쓰지 않는다.
+로그는 `docker compose -f docker-compose.prod.yml logs --since 1h app`으로 본다. 컨테이너마다 최근 100MB까지 남고, 컨테이너를 새로 만들면(업데이트) 그 전 로그는 사라진다.
+DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data` 볼륨에 남는다. `down -v`는 데이터를 지우므로 쓰지 않는다.
 
 ## 3. 프론트 띄우기 (Vercel)
 

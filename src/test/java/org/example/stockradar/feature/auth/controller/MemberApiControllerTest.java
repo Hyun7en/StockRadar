@@ -2,7 +2,7 @@ package org.example.stockradar.feature.auth.controller;
 
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
-import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
+import org.example.stockradar.feature.auth.session.AuthCookieManager;
 import org.example.stockradar.feature.auth.service.MemberService;
 import org.example.stockradar.feature.auth.service.MemberWithdrawalService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
@@ -56,6 +56,14 @@ class MemberApiControllerTest {
         mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true));
+        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678"));
+    }
+
+    @Test
+    void 아이디는_소문자로_저장한다() throws Exception {
+        mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("new@test.com", "New@Test.com")))
+                .andExpect(status().isCreated());
         verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678"));
     }
 
@@ -185,8 +193,7 @@ class MemberApiControllerTest {
     void 탈퇴하면_로그인_쿠키를_지운다() throws Exception {
         mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"my-pw12\"}").principal(me))
                 .andExpect(status().isOk())
-                .andExpect(cookie().maxAge("SESSION_ID", 0))
-                .andExpect(cookie().maxAge("ACCESS_TOKEN", 0));
+                .andExpect(cookie().maxAge("SESSION_ID", 0));
         verify(withdrawalService).withdraw("me@test.com", "my-pw12");
     }
 

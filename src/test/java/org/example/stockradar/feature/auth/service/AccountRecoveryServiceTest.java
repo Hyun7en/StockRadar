@@ -1,7 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
 import org.example.stockradar.feature.auth.entity.Member;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.global.exception.BusinessException;
@@ -40,7 +40,7 @@ class AccountRecoveryServiceTest {
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final RedisRateLimiter limiter = mock(RedisRateLimiter.class);
-    private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
+    private final LoginSessionService sessions = mock(LoginSessionService.class);
     private final AccountRecoveryService service =
             new AccountRecoveryService(members, phone, mail, redis, encoder, limiter, sessions);
 
@@ -82,6 +82,19 @@ class AccountRecoveryServiceTest {
         verify(values).set(key.capture(), eq("me@test.com"), eq(Duration.ofMinutes(10)));
         String token = key.getValue().substring("PW_RESET:".length());
         verify(mail).sendMail(eq("me@test.com"), any(), contains("http://front.test/password-reset?token=" + token));
+    }
+
+    @Test
+    void 비슷한_글자로_입력해도_가입한_주소로만_보낸다() {
+        // DB는 대소문자·악센트를 무시하고 회원을 찾는다. 입력한 주소로 보내면 남이 링크를 받는다 (#174)
+        given(members.findByMemberId("mé@test.com")).willReturn(member("me@test.com"));
+
+        service.sendResetMail("mé@test.com", "1.2.3.4");
+
+        verify(mail).sendMail(eq("me@test.com"), any(), any());
+        verify(values).set(startsWith("PW_RESET:"), eq("me@test.com"), any(Duration.class));
+        verify(limiter).tryAcquire(eq("PW_RESET_MAIL:me@test.com"), anyInt(), any());
+        verifyNoMoreInteractions(mail);
     }
 
     @Test

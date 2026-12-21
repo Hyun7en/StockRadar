@@ -133,7 +133,7 @@ function PasswordSection({ profile }: { profile: Profile }) {
         </p>
       )}
       {open && <PasswordForm change={change} onClose={() => setOpen(false)} />}
-      {change.isSuccess && <Notice kind="success">비밀번호를 바꿨습니다. 다른 기기는 30분 안에 로그아웃됩니다.</Notice>}
+      {change.isSuccess && <Notice kind="success">비밀번호를 바꿨습니다. 다른 기기는 모두 로그아웃됐습니다.</Notice>}
     </div>
   )
 }

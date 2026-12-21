@@ -39,11 +39,22 @@ const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key)
 
 describe('관심상품 화면', () => {
+  it('서버가 응답하지 않으면 안내를 보여 주고, 다시 시도하면 이어서 연다', async () => {
+    let down = true
+    renderApp('/wishlist', routes({ 'GET /api/v1/auth/me': () => (down ? { status: 503 } : ok(member)) }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('서버에 연결하지 못했습니다')
+    expect(screen.queryByText('불러오는 중…')).not.toBeInTheDocument()
+
+    down = false
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(await screen.findByRole('heading', { name: '관심상품' })).toBeInTheDocument()
+  })
+
   it('비로그인은 로그인 화면으로 가고, 로그인하면 돌아온다', async () => {
     let loggedIn = false
     renderApp('/wishlist', routes({
       'GET /api/v1/auth/me': () => ok(loggedIn ? member : { memberId: null, role: 'GUEST' }),
-      'POST /api/v1/auth/refresh': { status: 401 },
       'POST /api/v1/auth/login': () => {
         loggedIn = true
         return ok(member)

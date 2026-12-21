@@ -112,6 +112,18 @@ class TargetPriceServiceTest {
     }
 
     @Test
+    void 오래된_수집_결과는_알리지_않고_새로_수집되면_알린다() {
+        interestProductService.changeTargetPrice(id, MEMBER, 850_000L);
+        em.find(ProductStore.class, id).setLastUpdated(LocalDateTime.now().minusMinutes(11));
+        collected(840_000, 1);
+        verifySent(0);
+
+        em.find(ProductStore.class, id).setLastUpdated(LocalDateTime.now());
+        collected(840_000, 1);
+        verifySent(1);
+    }
+
+    @Test
     void 목표가를_끄거나_정하지_않으면_알리지_않는다() {
         collected(100, 1);
         collected(900_000, 1);

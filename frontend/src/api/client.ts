@@ -29,21 +29,12 @@ export class ApiError extends Error {
   }
 }
 
-const REFRESH_PATH = '/api/v1/auth/refresh'
-
 /**
  * JSON API 호출. 성공하면 body.data를 돌려주고, 실패하면 ApiError를 던진다.
- * 401이면 ACCESS_TOKEN 쿠키를 한 번 갱신하고 다시 요청한다 (인증은 HttpOnly 쿠키라 JS가 토큰을 만지지 않는다).
+ * 로그인은 HttpOnly 세션 쿠키로 유지돼 JS가 다루지 않는다 (ADR 0019).
  */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let res = await send(path, init)
-  if (res.status === 401 && path !== REFRESH_PATH) {
-    const refreshed = await send(REFRESH_PATH, { method: 'POST' })
-    if (refreshed.ok) {
-      res = await send(path, init)
-    }
-  }
-  return unwrap<T>(res)
+  return unwrap<T>(await send(path, init))
 }
 
 function send(path: string, init: RequestInit): Promise<Response> {
@@ -61,4 +52,10 @@ async function unwrap<T>(res: Response): Promise<T> {
     throw new ApiError(res.status, body?.message ?? `요청 실패 (${res.status})`, body?.errorCode ?? null)
   }
   return body.data
+}
+
+/** 조회를 다시 시도할지. 배포처럼 잠깐 끊긴 것은 두 번까지 다시 보내고, 4xx는 다시 보내도 같은 결과라 바로 포기한다 (#178) */
+export function shouldRetry(failureCount: number, error: Error): boolean {
+  if (error instanceof ApiError && error.status < 500) return false
+  return failureCount < 2
 }

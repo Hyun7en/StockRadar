@@ -1,8 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
-import org.example.stockradar.feature.auth.jwt.AuthCookieManager;
-import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.AuthCookieManager;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -22,15 +21,13 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
 class OAuth2LoginHandlersTest {
 
-    private final JwtTokenProvider jwt = mock(JwtTokenProvider.class);
-    private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
+    private final LoginSessionService sessions = mock(LoginSessionService.class);
     private final OAuth2LoginSuccessHandler success =
-            new OAuth2LoginSuccessHandler(jwt, sessions, new AuthCookieManager(false));
+            new OAuth2LoginSuccessHandler(sessions, new AuthCookieManager(false));
     private final OAuth2LoginFailureHandler failure = new OAuth2LoginFailureHandler(new AuthCookieManager(false));
 
     {
@@ -45,7 +42,6 @@ class OAuth2LoginHandlersTest {
 
     @Test
     void 성공하면_쿠키를_굽고_React_홈으로() throws Exception {
-        given(jwt.generateAccessToken("me@test.com")).willReturn("access");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         success.onAuthenticationSuccess(new MockHttpServletRequest(), response,
@@ -53,14 +49,13 @@ class OAuth2LoginHandlersTest {
 
         assertThat(response.getRedirectedUrl()).isEqualTo("http://front.test/");
         assertThat(response.getHeaders("Set-Cookie"))
-                .anyMatch(c -> c.startsWith("ACCESS_TOKEN=access") && c.contains("HttpOnly"))
-                .anyMatch(c -> c.startsWith("SESSION_ID=") && !c.contains("Max-Age")); // 브라우저를 닫으면 지워진다 (#164)
+                .anyMatch(c -> c.startsWith("SESSION_ID=") && c.contains("HttpOnly")
+                        && !c.contains("Max-Age")); // 브라우저를 닫으면 지워진다 (#164)
         verify(sessions).saveSession(anyString(), eq("me@test.com"), eq(false));
     }
 
     @Test
     void 로그인_상태_유지를_고르고_시작했으면_14일_쿠키를_준다() throws Exception {
-        given(jwt.generateAccessToken("me@test.com")).willReturn("access");
         RememberLoginRequestResolver resolver = new RememberLoginRequestResolver(new InMemoryClientRegistrationRepository(
                 CommonOAuth2Provider.GOOGLE.getBuilder("google").clientId("id").clientSecret("secret").build()));
         MockHttpServletRequest start = new MockHttpServletRequest("GET", "/oauth2/authorization/google");

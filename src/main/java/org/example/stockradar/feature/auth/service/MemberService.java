@@ -5,7 +5,7 @@ import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.util.StringUtils;
@@ -35,7 +35,7 @@ public class MemberService {
     private final NotificationSettingRepository notificationSettingRepository;
     private final PhoneVerificationService phoneVerificationService;
     private final EmailVerificationService emailVerificationService;
-    private final RefreshTokenRedisService refreshTokenRedisService;
+    private final LoginSessionService loginSessionService;
     private final RedisRateLimiter rateLimiter;
 
     @Transactional(readOnly = true)
@@ -62,7 +62,7 @@ public class MemberService {
         Member member = findMember(memberId);
         confirmPassword(member, currentPassword);
         member.setMemberPw(passwordEncoder.encode(newPassword));
-        refreshTokenRedisService.deleteOtherSessions(memberId, currentSessionId);
+        loginSessionService.deleteOtherSessions(memberId, currentSessionId);
     }
 
     /** 비밀번호가 없는 회원의 마지막 소셜 계정은 끊지 않는다. 끊으면 다시 로그인할 방법이 없다 (#166) */

@@ -5,17 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 
 function renderAt(path: string, me: { memberId: string | null; role: string }) {
-  // 비로그인은 /me(GUEST) 뒤에 /refresh(401)까지 부르므로 경로마다 새 Response를 만든다
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((path: string) =>
-      Promise.resolve(
-        path === '/api/v1/auth/refresh'
-          ? new Response(null, { status: 401 })
-          : new Response(JSON.stringify({ success: true, data: me }), { status: 200 }),
-      ),
-    ),
-  )
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ success: true, data: me }), { status: 200 }))))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>

@@ -16,7 +16,7 @@ cd frontend && npm run e2e       # 실제 브라우저로 핵심 화면 확인 (
 cd frontend && npm run gen:api   # 백엔드 DTO 변경 후: openapi.json → src/api/schema.d.ts (#96)
 ```
 
-- 실행에 필요한 환경변수는 `.env.example` 참고 (`cp .env.example .env`). 최소: `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`(32바이트 이상), OAuth `*_CLIENT_ID/SECRET`(아무 값이라도).
+- 실행에 필요한 환경변수는 `.env.example` 참고 (`cp .env.example .env`). 최소: `DB_USERNAME`, `DB_PASSWORD`, OAuth `*_CLIENT_ID/SECRET`(아무 값이라도).
 - 메모리가 작은 환경(WSL 3GB)에서 앱 + 컨테이너 + `./gradlew test`를 동시에 돌리면 OOM으로 강제 종료된다. 테스트 전에는 앱과 컨테이너를 내린다. `pkill -f LocalRunApplication`처럼 자기 명령줄에 걸리는 패턴으로 프로세스를 죽이지 말 것.
 
 ## 브랜치
@@ -53,7 +53,7 @@ org.example.stockradar
 ├── config/            Security, Redis, Kafka, JDA 등
 ├── global/            exception(BusinessException, ErrorCode, GlobalExceptionHandler), response(ApiResponse), security
 └── feature/
-    ├── auth/          회원, 로그인(JWT 쿠키), OAuth2, SMS 인증
+    ├── auth/          회원, 로그인(Redis 세션, ADR 0019), OAuth2, SMS 인증
     ├── crawl/         크롤러 결과(Kafka) 수신·저장 입구만 (ADR 0012)
     ├── product/       상품 도메인: 엔티티(Product, ProductStore, PriceHistory 등), 재고 변화 감지·스케줄러, 상품 API(TrackedModel). 화면은 frontend/src/pages/Product*
     ├── notification/  관심상품, 알림 설정, 채널별 Kafka 토픽으로 발송·이력 기록
@@ -61,7 +61,7 @@ org.example.stockradar
     └── inquiry/       고객문의 접수와 관리자 답변
 
 frontend/src                React (ADR 0010)
-├── api/               client.ts(공통 api(): ApiResponse.data 꺼내기, 401 시 토큰 갱신 후 재시도), 영역별 조회 훅
+├── api/               client.ts(공통 api(): ApiResponse.data 꺼내기, 실패는 ApiError), 영역별 조회 훅
 ├── components/        Layout(메뉴) 등 공통
 └── pages/             화면
 ```

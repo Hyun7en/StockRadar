@@ -76,6 +76,14 @@ logging:
     org.springframework.web: DEBUG
     org.example.stockradar: DEBUG
     org.hibernate.SQL: DEBUG
+  pattern:
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/app.log
+  logback:
+    rollingpolicy:
+      file-name-pattern: "logs/app.%d{yyyy-MM-dd}.%i.log"
+      max-history: 60
 
 # API 문서: http://localhost:8099/swagger-ui.html (화면 핸들러는 빼고 JSON API만)
 springdoc:

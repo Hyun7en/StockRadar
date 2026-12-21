@@ -2,7 +2,7 @@ package org.example.stockradar.feature.auth.service;
 
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
@@ -59,7 +59,7 @@ class MemberWithdrawalServiceTest {
     @MockitoBean PasswordEncoder passwordEncoder;
     @MockitoBean PhoneVerificationService phoneVerificationService;
     @MockitoBean EmailVerificationService emailVerificationService;
-    @MockitoBean RefreshTokenRedisService sessions;
+    @MockitoBean LoginSessionService sessions;
     @MockitoBean RedisRateLimiter rateLimiter;
 
     @Autowired MemberWithdrawalService withdrawalService;

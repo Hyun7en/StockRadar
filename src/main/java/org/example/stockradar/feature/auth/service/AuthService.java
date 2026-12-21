@@ -2,8 +2,7 @@ package org.example.stockradar.feature.auth.service;
 
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.auth.entity.Member;
-import org.example.stockradar.feature.auth.jwt.JwtTokenProvider;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -35,15 +34,16 @@ public class AuthService {
 
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtTokenProvider jwtTokenProvider;
-    private final RefreshTokenRedisService refreshTokenRedisService;
+    private final LoginSessionService loginSessionService;
     private final RedisRateLimiter rateLimiter;
 
-    public record LoginResult(String memberId, String role, String accessToken, String sessionId) {
+    public record LoginResult(String memberId, String role, String sessionId) {
     }
 
     public LoginResult login(String memberId, String password, boolean remember, String clientIp) {
-        String accountKey = "LOGIN_FAIL:" + memberId;
+        // DB는 대소문자·악센트를 무시하고 찾으므로, 입력값이 아니라 찾은 회원의 아이디로 센다 (#174)
+        Member member = memberRepository.findByMemberId(memberId);
+        String accountKey = "LOGIN_FAIL:" + (member == null ? memberId : member.getMemberId());
         String pairKey = accountKey + ":" + clientIp;
         String ipKey = "LOGIN_FAIL_IP:" + clientIp;
         if (rateLimiter.isBlocked(pairKey, PAIR_MAX_FAILURES)
@@ -52,7 +52,6 @@ public class AuthService {
             throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS, "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해주세요.");
         }
 
-        Member member = memberRepository.findByMemberId(memberId);
         // 아이디 존재 여부가 드러나지 않도록 같은 오류
         if (member == null || !passwordEncoder.matches(password, member.getMemberPw())) {
             rateLimiter.tryAcquire(pairKey, PAIR_MAX_FAILURES, PAIR_WINDOW);
@@ -63,15 +62,14 @@ public class AuthService {
         rateLimiter.reset(pairKey);
 
         String sessionId = UUID.randomUUID().toString();
-        // SESSION_ID → memberId 를 Redis에 저장 (토큰 갱신용)
-        refreshTokenRedisService.saveSession(sessionId, member.getMemberId(), remember);
-        return new LoginResult(member.getMemberId(), member.getRole().name(),
-                jwtTokenProvider.generateAccessToken(member.getMemberId()), sessionId);
+        // SESSION_ID → memberId 를 Redis에 저장
+        loginSessionService.saveSession(sessionId, member.getMemberId(), remember);
+        return new LoginResult(member.getMemberId(), member.getRole().name(), sessionId);
     }
 
     public void logout(String sessionId) {
         if (sessionId != null) {
-            refreshTokenRedisService.deleteRefreshToken(sessionId);
+            loginSessionService.deleteSession(sessionId);
         }
     }
 }

@@ -4,7 +4,7 @@ import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
-import org.example.stockradar.feature.auth.jwt.RefreshTokenRedisService;
+import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.notification.repository.NotificationSettingRepository;
 import org.example.stockradar.global.exception.BusinessException;
@@ -30,7 +30,7 @@ class MemberServiceTest {
     private final PhoneVerificationService phone = mock(PhoneVerificationService.class);
     private final EmailVerificationService email = mock(EmailVerificationService.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final RefreshTokenRedisService sessions = mock(RefreshTokenRedisService.class);
+    private final LoginSessionService sessions = mock(LoginSessionService.class);
     private final RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
     private final MemberService service = new MemberService(memberRepository, encoder, settings, phone, email, sessions, rateLimiter);
 

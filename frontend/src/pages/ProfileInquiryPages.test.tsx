@@ -23,7 +23,7 @@ describe('내 정보', () => {
   const patch = (init?: RequestInit) => ok({ ...profile, ...JSON.parse(init!.body as string) })
 
   it('비로그인은 로그인 화면으로 간다', async () => {
-    renderApp('/profile', { 'GET /api/v1/auth/me': ok({ memberId: null, role: 'GUEST' }), 'POST /api/v1/auth/refresh': { status: 401 } })
+    renderApp('/profile', { 'GET /api/v1/auth/me': ok({ memberId: null, role: 'GUEST' }) })
     expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
   })
 
@@ -124,7 +124,7 @@ describe('내 정보', () => {
     await userEvent.clear(form.getByLabelText('현재 비밀번호'))
     await userEvent.type(form.getByLabelText('현재 비밀번호'), 'old-pw12')
     await userEvent.click(form.getByRole('button', { name: '바꾸기' }))
-    expect(await screen.findByText(/비밀번호를 바꿨습니다/)).toBeInTheDocument()
+    expect(await screen.findByText('비밀번호를 바꿨습니다. 다른 기기는 모두 로그아웃됐습니다.')).toBeInTheDocument()
     expect(screen.queryByRole('form', { name: '비밀번호 변경' })).not.toBeInTheDocument()
     expect(bodies(fetchMock, 'PUT /api/v1/members/me/password').at(-1)).toEqual({ currentPassword: 'old-pw12', newPassword: 'new-pw12' })
   })

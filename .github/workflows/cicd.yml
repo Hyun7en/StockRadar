@@ -121,7 +121,7 @@ jobs:
       - name: Start backend
         run: |
           chmod +x gradlew
-          JWT_SECRET="$(openssl rand -base64 48)" nohup ./gradlew bootTestRun > app.log 2>&1 &
+          nohup ./gradlew bootTestRun > app.log 2>&1 &
           for _ in $(seq 120); do
             curl -sf http://localhost:8099/api/v1/product-models > /dev/null && exit 0
             sleep 2
