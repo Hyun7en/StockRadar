@@ -43,15 +43,19 @@ public class MemberService {
         return ProfileResponse.from(findMember(memberId));
     }
 
-    /** 이름은 그대로 바꾸고, 휴대폰 번호는 바뀔 때만 SMS 인증을 확인한다 (알림 문자가 남의 번호로 가지 않게) */
+    /** 닉네임은 남이 쓰지 않을 때만 바꾸고, 휴대폰 번호는 바뀔 때만 SMS 인증을 확인한다 (알림 문자가 남의 번호로 가지 않게) */
     @Transactional
     public ProfileResponse updateProfile(String memberId, ProfileUpdateRequest request) {
         Member member = findMember(memberId);
+        // 내 닉네임의 대소문자만 바꾸는 것은 중복이 아니다. 인증을 쓰기 전에 봐야 중복 오류로 인증이 날아가지 않는다
+        if (!request.nickname().equalsIgnoreCase(member.getNickname())) {
+            requireNewNickname(request.nickname());
+        }
         String phone = StringUtils.hasText(request.memberPhone()) ? request.memberPhone().strip() : null;
         if (phone != null && !phone.equals(member.getMemberPhone())) {
             phoneVerificationService.consumeVerified(phone);
         }
-        member.setUserName(request.userName().strip());
+        member.setNickname(request.nickname());
         member.setMemberPhone(phone);
         return ProfileResponse.from(member);
     }
@@ -97,12 +101,19 @@ public class MemberService {
         return member;
     }
 
+    private void requireNewNickname(String nickname) {
+        if (memberRepository.existsByNickname(nickname)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
+        }
+    }
+
     // 회원가입
     public void signUp(MemberSignupDto signupDto) {
         // 중복 체크
         if (memberRepository.findByMemberId(signupDto.memberId()) != null) {
             throw new BusinessException(ErrorCode.DUPLICATE_MEMBER);
         }
+        requireNewNickname(signupDto.nickname());
         // 이 이메일과 번호로 인증을 마쳤는지 (중복 검사 뒤에 써야 중복 오류로 인증이 날아가지 않는다)
         emailVerificationService.consumeVerified(signupDto.memberId());
         phoneVerificationService.consumeVerified(signupDto.memberPhone());
@@ -114,7 +125,7 @@ public class MemberService {
         Member member = new Member(
                 signupDto.memberId(),
                 hashedPw,
-                signupDto.userName(),
+                signupDto.nickname(),
                 signupDto.memberPhone(),
                 Role.MEMBER  // 회원가입 시 무조건 MEMBER
         );

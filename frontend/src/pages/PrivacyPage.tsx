@@ -9,8 +9,8 @@ export default function PrivacyPage() {
 
       <Section title="1. 수집하는 항목">
         <ul className="list-inside list-disc">
-          <li>회원가입: 이메일(아이디), 비밀번호(암호화해 저장), 이름, 휴대폰 번호</li>
-          <li>소셜 로그인(네이버·구글·Discord): 제공자가 주는 이메일과 이름, Discord는 알림용 사용자 ID</li>
+          <li>회원가입: 이메일(아이디), 비밀번호(암호화해 저장), 닉네임, 휴대폰 번호</li>
+          <li>소셜 로그인(네이버·구글·Discord): 제공자가 주는 이메일과 계정 고유 ID(Discord는 알림에도 씁니다). 이름은 저장하지 않습니다</li>
           <li>서비스 이용 중: 관심상품, 알림 채널 설정, 알림 발송 기록, 게시글·댓글, 고객문의</li>
         </ul>
       </Section>

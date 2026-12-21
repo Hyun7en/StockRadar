@@ -16,7 +16,7 @@ const board = (id: number, extra: object = {}) => ({
   commentCount: 0,
   createdAt: '2026-12-02T10:15:30',
   updatedAt: null,
-  userName: '작성자',
+  nickname: '작성자',
   mine: false,
   ...extra,
 })
@@ -24,7 +24,7 @@ const comment = (id: number, extra: object = {}) => ({
   commentId: id,
   content: `댓글 ${id}`,
   createdAt: '2026-12-02T11:00:00',
-  userName: '댓글러',
+  nickname: '댓글러',
   mine: false,
   ...extra,
 })
@@ -40,7 +40,7 @@ const page = (content: unknown[], number = 0, totalPages = 1) => ({
 const asGuest: Routes = {
   'GET /api/v1/auth/me': ok(guest),
 }
-const profile = { memberId: 'user1@test.com', userName: '나', memberPhone: null, linkedProviders: [], hasPassword: true }
+const profile = { memberId: 'user1@test.com', nickname: '나', memberPhone: null, linkedProviders: [], hasPassword: true }
 const asMember: Routes = { 'GET /api/v1/auth/me': ok(member), 'GET /api/v1/members/me': ok(profile) }
 
 const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
@@ -218,6 +218,23 @@ describe('글쓰기·수정', () => {
   it('비로그인은 로그인 화면으로 간다', async () => {
     renderApp('/boards/new', asGuest)
     expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
+  })
+
+  it('어떤 닉네임으로 올라가는지 보여 주고, 새 탭에서 바꾸고 돌아오면 바뀐 닉네임이 보인다 (#199)', async () => {
+    let nickname = '회원123456'
+    renderApp('/boards/new', { ...asMember, 'GET /api/v1/members/me': () => ok({ ...profile, nickname }) })
+
+    expect(await screen.findByText('회원123456')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: '닉네임 바꾸기' })
+    expect(link).toHaveAttribute('href', '/profile')
+    expect(link).toHaveAttribute('target', '_blank')
+    await userEvent.type(screen.getByLabelText('제목'), '쓰던 글')
+
+    nickname = '레이더'
+    window.dispatchEvent(new Event('visibilitychange'))
+
+    expect(await screen.findByText('레이더')).toBeInTheDocument()
+    expect(screen.getByLabelText('제목')).toHaveValue('쓰던 글')
   })
 
   it('글을 쓰면 새 글 상세로 간다', async () => {

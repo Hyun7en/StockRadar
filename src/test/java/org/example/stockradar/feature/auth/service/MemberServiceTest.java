@@ -82,13 +82,44 @@ class MemberServiceTest {
     }
 
     @Test
-    void 번호가_같으면_인증_없이_이름만_바꾼다() {
+    void 번호가_같으면_인증_없이_닉네임만_바꾼다() {
         Member member = existing();
 
-        service.updateProfile("me@test.com", new ProfileUpdateRequest(" 새이름 ", "01011112222"));
+        service.updateProfile("me@test.com", new ProfileUpdateRequest("새이름", "01011112222"));
 
-        assertThat(member.getUserName()).isEqualTo("새이름");
+        assertThat(member.getNickname()).isEqualTo("새이름");
         verify(phone, never()).consumeVerified(any());
+    }
+
+    @Test
+    void 남이_쓰는_닉네임으로_가입하면_인증을_쓰지_않고_409() {
+        given(memberRepository.existsByNickname("새회원")).willReturn(true);
+
+        assertThatThrownBy(() -> service.signUp(dto)).extracting("errorCode").isEqualTo(ErrorCode.DUPLICATE_NICKNAME);
+        verifyNoInteractions(phone, email);
+        verify(memberRepository, never()).save(any());
+    }
+
+    @Test
+    void 남이_쓰는_닉네임으로는_바꿀_수_없고_번호_인증도_그대로_남는다() {
+        Member member = existing();
+        given(memberRepository.existsByNickname("남의닉네임")).willReturn(true);
+
+        assertThatThrownBy(() -> service.updateProfile("me@test.com", new ProfileUpdateRequest("남의닉네임", "01033334444")))
+                .extracting("errorCode").isEqualTo(ErrorCode.DUPLICATE_NICKNAME);
+        assertThat(member.getNickname()).isEqualTo("나");
+        verifyNoInteractions(phone);
+    }
+
+    @Test
+    void 내_닉네임은_대소문자만_바꿀_수_있다() {
+        Member member = existing();
+        member.setNickname("radar");
+        given(memberRepository.existsByNickname("Radar")).willReturn(true); // DB는 대소문자를 구분하지 않아 내 닉네임이 찾아진다
+
+        service.updateProfile("me@test.com", new ProfileUpdateRequest("Radar", "01011112222"));
+
+        assertThat(member.getNickname()).isEqualTo("Radar");
     }
 
     @Test
@@ -109,7 +140,7 @@ class MemberServiceTest {
         assertThatThrownBy(() -> service.updateProfile("me@test.com", new ProfileUpdateRequest("다른이름", "01033334444")))
                 .extracting("errorCode").isEqualTo(ErrorCode.PHONE_NOT_VERIFIED);
         assertThat(member.getMemberPhone()).isEqualTo("01011112222");
-        assertThat(member.getUserName()).isEqualTo("나");
+        assertThat(member.getNickname()).isEqualTo("나");
     }
 
     @Test

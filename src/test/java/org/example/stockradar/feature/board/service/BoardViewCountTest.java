@@ -53,7 +53,7 @@ class BoardViewCountTest {
 
     private Long newBoard() {
         String memberId = UUID.randomUUID() + "@test.com";
-        memberRepository.save(new Member(memberId, "pw", "작성자", null, Role.MEMBER));
+        memberRepository.save(new Member(memberId, "pw", memberId.substring(0, 12), null, Role.MEMBER));
         return boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
     }
 

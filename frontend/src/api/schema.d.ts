@@ -648,9 +648,9 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             mine: boolean;
+            nickname: string;
             /** Format: date-time */
             updatedAt: string | null;
-            userName: string;
             /** Format: int64 */
             viewCount: number;
         };
@@ -673,9 +673,9 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             mine: boolean;
+            nickname: string;
             /** Format: date-time */
             updatedAt: string | null;
-            userName: string;
         };
         CustomerInquiryProcessingRequestDto: {
             processingContent: string;
@@ -757,7 +757,7 @@ export interface components {
             memberId: string;
             memberPhone: string;
             memberPw: string;
-            userName: string;
+            nickname: string;
         };
         NotificationSettingsDto: {
             discordNotification: boolean;
@@ -854,11 +854,11 @@ export interface components {
             linkedProviders: string[];
             memberId: string;
             memberPhone: string | null;
-            userName: string;
+            nickname: string;
         };
         ProfileUpdateRequest: {
             memberPhone?: string;
-            userName: string;
+            nickname: string;
         };
         SmsCodeRequest: {
             phone: string;

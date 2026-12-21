@@ -8,12 +8,12 @@ import {
   useUpdateProfile,
   type Profile,
 } from '../api/members'
-import { buttonClass, Field, Notice, passwordHint } from '../components/form'
+import { buttonClass, Field, NicknameField, Notice, passwordHint } from '../components/form'
 import { PhoneVerification } from '../components/CodeVerification'
 
 const smallButton = 'rounded border bg-white px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50'
 
-/** 내 정보: 이름·휴대폰 번호·비밀번호를 바꾸고 소셜 계정을 연결하거나 해제한다 */
+/** 내 정보: 닉네임·휴대폰 번호·비밀번호를 바꾸고 소셜 계정을 연결하거나 해제한다 */
 export default function ProfilePage() {
   const { data: profile, isPending, error } = useProfile()
   const update = useUpdateProfile()
@@ -25,7 +25,7 @@ export default function ProfilePage() {
       {error && <Notice kind="error">{error.message}</Notice>}
       {profile && (
         // 저장하면 서버 값으로 폼을 새로 그린다 (인증 상태도 초기화)
-        <ProfileForm key={`${profile.userName}|${profile.memberPhone}`} profile={profile} update={update} />
+        <ProfileForm key={`${profile.nickname}|${profile.memberPhone}`} profile={profile} update={update} />
       )}
       {profile && <PasswordSection profile={profile} />}
       {profile && <SocialLinks linked={profile.linkedProviders} hasPassword={profile.hasPassword} />}
@@ -38,9 +38,9 @@ export default function ProfilePage() {
   )
 }
 
-/** 이름과 휴대폰 번호. 번호를 바꿀 때만 새 번호로 SMS 인증을 받는다 */
+/** 닉네임과 휴대폰 번호. 번호를 바꿀 때만 새 번호로 SMS 인증을 받는다 */
 function ProfileForm({ profile, update }: { profile: Profile; update: ReturnType<typeof useUpdateProfile> }) {
-  const [userName, setUserName] = useState(profile.userName)
+  const [nickname, setNickname] = useState(profile.nickname)
   const [phone, setPhone] = useState(profile.memberPhone ?? '')
   const [verified, setVerified] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -59,19 +59,16 @@ function ProfileForm({ profile, update }: { profile: Profile; update: ReturnType
           setFormError('바꾼 휴대폰 번호를 먼저 인증해 주세요.')
           return
         }
-        update.mutate({ userName: userName.trim(), memberPhone: phone.trim() })
+        update.mutate({ nickname, memberPhone: phone.trim() })
       }}
       className="space-y-4"
     >
       <Field label="이메일" value={profile.memberId} disabled />
-      <Field
-        label="이름"
-        required
-        maxLength={50}
-        value={userName}
-        onChange={(e) => {
+      <NicknameField
+        value={nickname}
+        onChange={(next) => {
           edited()
-          setUserName(e.target.value)
+          setNickname(next)
         }}
       />
       <PhoneVerification

@@ -28,14 +28,14 @@ public class BoardResponseDto {
     private Long memberCode;
     @JsonIgnore
     private String memberId;
-    private String userName;
+    private String nickname;
     /** 요청한 회원이 작성자인지 (수정·삭제 버튼 표시용) */
     private boolean mine;
 
     /** BoardRepository의 JPQL 생성자 프로젝션용. 탈퇴한 회원의 글은 작성자 정보가 모두 null */
     public BoardResponseDto(Long boardId, String boardTitle, String content, Long viewCount, Long commentCount,
                             LocalDateTime createdAt, LocalDateTime updatedAt,
-                            Long memberCode, String memberId, String userName) {
+                            Long memberCode, String memberId, String nickname) {
         this.boardId = boardId;
         this.boardTitle = boardTitle;
         this.content = content;
@@ -45,7 +45,7 @@ public class BoardResponseDto {
         this.updatedAt = updatedAt;
         this.memberCode = memberCode;
         this.memberId = memberId;
-        this.userName = userName != null ? userName : Member.WITHDRAWN_NAME;
+        this.nickname = nickname != null ? nickname : Member.WITHDRAWN_NAME;
     }
 
     /** viewerId: 로그인한 회원의 memberId, 비로그인은 null */

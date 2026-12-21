@@ -8,7 +8,11 @@ export type Profile = Schemas['ProfileResponse']
 export type ProfileInput = Schemas['ProfileUpdateRequest']
 
 export function useProfile() {
-  return useQuery({ queryKey: ['profile'], queryFn: () => api<Profile>('/api/v1/members/me') })
+  return useQuery({
+    queryKey: ['profile'],
+    queryFn: () => api<Profile>('/api/v1/members/me'),
+    refetchOnWindowFocus: true, // 글쓰기 화면에서 새 탭으로 닉네임을 바꾸고 돌아왔을 때 (#199)
+  })
 }
 
 export function useUpdateProfile() {

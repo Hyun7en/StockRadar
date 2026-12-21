@@ -25,7 +25,7 @@ public class CommentResponseDto {
     private LocalDateTime updatedAt;
 
     //작성자 정보
-    private String userName;
+    private String nickname;
     /** 요청한 회원이 작성자인지 (삭제 버튼 표시용) */
     private boolean mine;
 

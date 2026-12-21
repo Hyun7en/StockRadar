@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Pattern;
 public record MemberSignupDto(
         @NotBlank @Email String memberId,   // 이메일 = 아이디
         @NotBlank @Pattern(regexp = PasswordPolicy.PATTERN, message = PasswordPolicy.MESSAGE) String memberPw, // 비밀번호(평문)
-        @NotBlank String userName,
+        @NotBlank @Pattern(regexp = NicknamePolicy.PATTERN, message = NicknamePolicy.MESSAGE) String nickname,
         @NotBlank String memberPhone) {
 
     public MemberSignupDto {

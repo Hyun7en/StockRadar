@@ -10,6 +10,8 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.concurrent.ThreadLocalRandom;
+
 /**
  * 소셜 로그인 → 회원 결정 (#80).
  * 소셜 계정은 제공자 고유 ID로 식별하고, 이메일이 같다는 이유만으로 기존 회원에 로그인시키지 않는다.
@@ -71,11 +73,19 @@ public class SocialLoginService {
             return existing.getMemberId();
         }
 
-        Member member = new Member(memberId, "",
-                profile.name() != null ? profile.name() : profile.provider() + " 사용자", "", Role.MEMBER);
+        Member member = new Member(memberId, "", newNickname(), "", Role.MEMBER);
         member.linkSocial(profile.provider(), profile.providerId());
         memberRepository.save(member);
         return memberId;
+    }
+
+    /** 소셜로 가입한 회원의 첫 닉네임. 제공자가 주는 이름은 실명일 수 있어 쓰지 않는다 (#199) */
+    private String newNickname() {
+        String nickname;
+        do {
+            nickname = "회원" + ThreadLocalRandom.current().nextInt(100_000, 1_000_000);
+        } while (memberRepository.existsByNickname(nickname));
+        return nickname;
     }
 
     private Member findLinked(SocialProfile profile) {

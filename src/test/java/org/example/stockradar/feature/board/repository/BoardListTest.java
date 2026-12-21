@@ -72,10 +72,10 @@ class BoardListTest {
 
         BoardResponseDto listed = boardRepository.findBoardListDto(PageRequest.of(0, 1)).getContent().get(0);
         assertThat(listed.getBoardTitle()).isEqualTo("파워 질문");
-        assertThat(listed.getUserName()).isEqualTo("탈퇴한 회원");
+        assertThat(listed.getNickname()).isEqualTo("탈퇴한 회원");
         assertThat(boardRepository.findBoardListDtoByKeyword("파워", PageRequest.of(0, 1)).getContent()).hasSize(1);
         BoardResponseDto detail = boardRepository.findBoardResponseDtoByBoardId(listed.getBoardId());
-        assertThat(detail.getUserName()).isEqualTo("탈퇴한 회원");
+        assertThat(detail.getNickname()).isEqualTo("탈퇴한 회원");
         assertThat(detail.markMine("a@test.com").isMine()).isFalse();
     }
 }
