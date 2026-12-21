@@ -2,6 +2,7 @@ package org.example.stockradar.feature.crawl.service;
 
 import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
 import org.example.stockradar.feature.crawl.dto.CrawlSnapshotMessage;
+import org.example.stockradar.feature.product.entity.PriceHistory;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.entity.StockHistory;
 import org.example.stockradar.feature.product.repository.*;
@@ -16,6 +17,9 @@ import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,8 +46,10 @@ class CrawlIngestServiceTest {
 
     private static final String URL = "https://www.compuzone.co.kr/product/product_detail.htm?ProductNo=1234579";
 
+    private static final Instant CRAWLED_AT = Instant.parse("2026-11-30T14:40:08Z");
+
     private static CrawlResultMessage message(String url, String name, boolean inStock, Long price) {
-        return new CrawlResultMessage("컴퓨존", "GraphicsCard", name, url, inStock, price, "2026-11-30T14:40:08Z");
+        return new CrawlResultMessage("컴퓨존", "GraphicsCard", name, url, inStock, price, CRAWLED_AT);
     }
 
     private ProductStore stored(String url) {
@@ -66,6 +72,19 @@ class CrawlIngestServiceTest {
         assertThat(ps.getProduct().getModelName()).isEqualTo("[MSI] 지포스 RTX 5060 Ti 벤투스 8GB");  // 공백 정리
         assertThat(ps.getStore().getName()).isEqualTo("컴퓨존");
         assertThat(historyCount(ps)).isEqualTo(1);
+    }
+
+    @Test
+    void 갱신_시각과_이력은_처리한_때가_아니라_수집한_때로_남긴다() {
+        service.ingest(message(URL, "RTX 5060 Ti A", true, 779_000L));
+
+        ProductStore ps = stored(URL);
+        LocalDateTime crawledAt = LocalDateTime.ofInstant(CRAWLED_AT, ZoneId.systemDefault());
+        assertThat(ps.getLastUpdated()).isEqualTo(crawledAt);
+        assertThat(priceHistoryRepository.findByProductStore_ProductStoreIdOrderByRecordedAtAsc(ps.getProductStoreId()))
+                .extracting(PriceHistory::getRecordedAt).containsExactly(crawledAt);
+        assertThat(stockHistoryRepository.findByProductStore_ProductStoreIdOrderByRecordedAtAsc(ps.getProductStoreId()))
+                .extracting(StockHistory::getRecordedAt).containsExactly(crawledAt);
     }
 
     @Test

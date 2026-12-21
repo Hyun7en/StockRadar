@@ -2,6 +2,7 @@ package org.example.stockradar.feature.product.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.stockradar.feature.product.StockFreshness;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
@@ -51,8 +52,8 @@ public class StockChangeService {
             log.info("판매처 상품 ID {} 최초 알림 상태 설정: {}", productStoreId, newAvailability);
             return false;
         }
-        // 이전 알림 상태와 현재 상태가 다르면 알림 전송
-        else if (!oldAvailability.equals(newAvailability)) {
+        // 이전 알림 상태와 현재 상태가 다르면 알림 전송. 오래된 수집 결과면 상태도 그대로 두어 다음 수집 때 다시 비교한다 (ADR 0018)
+        else if (!oldAvailability.equals(newAvailability) && StockFreshness.isRecentEnoughToNotify(productStore.getLastUpdated())) {
             String oldStatus = (oldAvailability == 1) ? "재고 있음" : "재고 없음";
             String newStatus = (newAvailability == 1) ? "재고 있음" : "재고 없음";
             log.info("판매처 상품 ID {} 재고 상태 변경 감지: {} -> {}", productStoreId, oldStatus, newStatus);

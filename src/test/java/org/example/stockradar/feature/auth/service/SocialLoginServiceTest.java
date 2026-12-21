@@ -78,6 +78,17 @@ class SocialLoginServiceTest {
     }
 
     @Test
+    void 비슷한_글자의_이메일로는_다른_회원에_연결되지_않는다() {
+        // DB는 악센트를 무시하고 찾으므로 óld@test.com으로도 old@test.com 회원이 나온다 (#174)
+        Member victim = member("old@test.com", "");
+        given(memberRepository.findByMemberId("óld@test.com")).willReturn(victim);
+        given(memberRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+
+        assertThat(service.resolveMemberId(discord("óld@test.com", true), null)).isEqualTo("discord_d-1");
+        assertThat(victim.getDiscordUserId()).isNull();
+    }
+
+    @Test
     void 로그인한_회원이_연결을_요청하면_그_회원에_연결한다() {
         Member me = member("me@test.com", "$2a$hash");
         given(memberRepository.findByMemberId("me@test.com")).willReturn(me);

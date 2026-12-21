@@ -2511,7 +2511,8 @@
           "email" : {
             "type" : "string",
             "format" : "email",
-            "minLength" : 1
+            "minLength" : 1,
+            "pattern" : "^[\\x21-\\x7E]*$"
           }
         },
         "required" : [ "email" ]

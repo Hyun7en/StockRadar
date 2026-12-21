@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
 import lombok.RequiredArgsConstructor;
+import org.example.stockradar.feature.auth.dto.EmailAddress;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
@@ -52,9 +53,11 @@ public class SocialLoginService {
             return linked.getMemberId();
         }
 
-        // 처음 보는 소셜 계정: 인증된 이메일만 아이디로 쓰고, 아니면 제공자 ID로 아이디를 만든다
-        String memberId = profile.emailVerified() && profile.email() != null
-                ? profile.email()
+        // 처음 보는 소셜 계정: 인증된 이메일만 아이디로 쓰고, 아니면 제공자 ID로 아이디를 만든다.
+        // ASCII 밖 글자가 있으면 비슷한 주소의 다른 회원이 찾아질 수 있어 이메일을 쓰지 않는다 (#174)
+        String email = EmailAddress.normalize(profile.email());
+        String memberId = profile.emailVerified() && email != null && EmailAddress.isAscii(email)
+                ? email
                 : profile.provider() + "_" + profile.providerId();
         Member existing = memberRepository.findByMemberId(memberId);
         if (existing != null) {

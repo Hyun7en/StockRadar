@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
+import org.example.stockradar.feature.product.StockFreshness;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.example.stockradar.global.exception.BusinessException;
@@ -32,6 +33,10 @@ public class TargetPriceService {
         Long price = productStore.getCurrentPrice();
         // 품절이면 살 수 없고 가격도 마지막에 본 값이라 판단하지 않는다
         if (productStore.getAvailability() != 1 || price == null) {
+            return;
+        }
+        // 오래된 수집 결과의 가격은 이미 바뀌었을 수 있다. 다음 수집 때 확인한다 (ADR 0018)
+        if (!StockFreshness.isRecentEnoughToNotify(productStore.getLastUpdated())) {
             return;
         }
         for (InterestProduct interestProduct : interestProductRepository.findWithTargetPriceForUpdate(productStoreId)) {

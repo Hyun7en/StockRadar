@@ -151,6 +151,19 @@ class AuthServiceTest {
     }
 
     @Test
+    void 대소문자를_바꿔_입력해도_같은_계정으로_실패를_센다() {
+        // DB는 대소문자·악센트를 무시하고 회원을 찾는다 (utf8mb4_unicode_ci, #174)
+        given(memberRepository.findByMemberId(any())).willReturn(member);
+        given(encoder.matches("bad", "hash")).willReturn(false);
+
+        for (String id : new String[]{"me@test.com", "ME@test.com", "Me@test.com", "mE@test.com", "mé@test.com"}) {
+            assertThat(errorOf(() -> service.login(id, "bad", false, ATTACKER))).isEqualTo(ErrorCode.LOGIN_FAILED);
+        }
+
+        assertThat(errorOf(() -> service.login("me@TEST.com", "pw", false, ATTACKER))).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+    }
+
+    @Test
     void 로그인에_성공하면_그_IP의_이_계정_실패_기록을_지운다() {
         given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
         given(encoder.matches("bad", "hash")).willReturn(false);

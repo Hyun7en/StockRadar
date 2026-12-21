@@ -41,7 +41,9 @@ public class AuthService {
     }
 
     public LoginResult login(String memberId, String password, boolean remember, String clientIp) {
-        String accountKey = "LOGIN_FAIL:" + memberId;
+        // DB는 대소문자·악센트를 무시하고 찾으므로, 입력값이 아니라 찾은 회원의 아이디로 센다 (#174)
+        Member member = memberRepository.findByMemberId(memberId);
+        String accountKey = "LOGIN_FAIL:" + (member == null ? memberId : member.getMemberId());
         String pairKey = accountKey + ":" + clientIp;
         String ipKey = "LOGIN_FAIL_IP:" + clientIp;
         if (rateLimiter.isBlocked(pairKey, PAIR_MAX_FAILURES)
@@ -50,7 +52,6 @@ public class AuthService {
             throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS, "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해주세요.");
         }
 
-        Member member = memberRepository.findByMemberId(memberId);
         // 아이디 존재 여부가 드러나지 않도록 같은 오류
         if (member == null || !passwordEncoder.matches(password, member.getMemberPw())) {
             rateLimiter.tryAcquire(pairKey, PAIR_MAX_FAILURES, PAIR_WINDOW);

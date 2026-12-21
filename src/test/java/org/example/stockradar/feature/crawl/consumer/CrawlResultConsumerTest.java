@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,11 +35,20 @@ class CrawlResultConsumerTest {
         assertThat(captor.getValue().inStock()).isFalse();
         assertThat(captor.getValue().price()).isNull();
         assertThat(captor.getValue().productName()).isEqualTo("[MSI] 지포스 RTX 5060 벤투스");
+        assertThat(captor.getValue().crawledAt()).isEqualTo(Instant.parse("2026-11-30T14:40:08Z"));
     }
 
     @Test
     void 형식이_잘못된_메시지는_저장하지_않고_넘긴다() {
         consumer.listen("{not json");
+
+        verify(service, never()).ingest(any());
+    }
+
+    @Test
+    void 수집_시각이_없거나_잘못되면_저장하지_않는다() {
+        consumer.listen(VALID.replace(",\"crawledAt\":\"2026-11-30T14:40:08Z\"", ""));
+        consumer.listen(VALID.replace("2026-11-30T14:40:08Z", "어제"));
 
         verify(service, never()).ingest(any());
     }
@@ -49,7 +60,7 @@ class CrawlResultConsumerTest {
         verify(service, never()).ingest(any());
     }
 
-    private static final String VALID = "{\"store\":\"컴퓨존\",\"category\":\"GraphicsCard\",\"productName\":\"x\",\"productUrl\":\"https://x\",\"inStock\":true,\"price\":1}";
+    private static final String VALID = "{\"store\":\"컴퓨존\",\"category\":\"GraphicsCard\",\"productName\":\"x\",\"productUrl\":\"https://x\",\"inStock\":true,\"price\":1,\"crawledAt\":\"2026-11-30T14:40:08Z\"}";
 
     @Test
     void 저장한_상품의_재고_변화를_바로_확인한다() {

@@ -60,6 +60,14 @@ class MemberApiControllerTest {
     }
 
     @Test
+    void 아이디는_소문자로_저장한다() throws Exception {
+        mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("new@test.com", "New@Test.com")))
+                .andExpect(status().isCreated());
+        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678"));
+    }
+
+    @Test
     void 이메일_형식이_아니면_400이고_가입하지_않는다() throws Exception {
         mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("new@test.com", "not-email")))

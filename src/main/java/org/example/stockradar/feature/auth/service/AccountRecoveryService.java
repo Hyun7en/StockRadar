@@ -51,18 +51,21 @@ public class AccountRecoveryService {
 
     /** 가입 여부가 드러나지 않도록 없는 이메일도 성공처럼 끝낸다 */
     public void sendResetMail(String email, String clientIp) {
+        Member member = memberRepository.findByMemberId(email);
+        // DB는 대소문자·악센트를 무시하고 찾으므로 입력한 주소가 회원의 주소와 다를 수 있다. 찾은 회원의 주소만 쓴다 (#174)
+        String address = member == null ? email : member.getMemberId();
         // 메일 발송 남용 방지
-        if (!rateLimiter.tryAcquire("PW_RESET_MAIL:" + email, 3, Duration.ofHours(1))
+        if (!rateLimiter.tryAcquire("PW_RESET_MAIL:" + address, 3, Duration.ofHours(1))
                 || !rateLimiter.tryAcquire("PW_RESET_IP:" + clientIp, 10, Duration.ofHours(1))) {
             throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS);
         }
-        if (memberRepository.findByMemberId(email) == null) {
+        if (member == null) {
             return;
         }
         String token = UUID.randomUUID().toString();
-        redisTemplate.opsForValue().set(RESET_KEY + token, email, RESET_TTL);
+        redisTemplate.opsForValue().set(RESET_KEY + token, address, RESET_TTL);
         String link = frontendUrl + "/password-reset?token=" + token;
-        smtpMailService.sendMail(email, "[StockRadar] 비밀번호 재설정 안내",
+        smtpMailService.sendMail(address, "[StockRadar] 비밀번호 재설정 안내",
                 "아래 링크를 눌러 10분 안에 비밀번호를 재설정하세요:\n" + link);
     }
 
@@ -77,9 +80,9 @@ public class AccountRecoveryService {
         member.setMemberPw(passwordEncoder.encode(newPassword));
         memberRepository.save(member);
         // 잊어버린 비밀번호로 실패하다 막힌 로그인도 풀어 준다
-        rateLimiter.reset("LOGIN_FAIL:" + email);
+        rateLimiter.reset("LOGIN_FAIL:" + member.getMemberId());
         // 유출돼서 바꾼 경우를 위해 다른 기기의 로그인도 끊는다 (#111)
-        loginSessionService.deleteAllSessions(email);
+        loginSessionService.deleteAllSessions(member.getMemberId());
     }
 
     // abcdef@gmail.com → ab****@gmail.com
