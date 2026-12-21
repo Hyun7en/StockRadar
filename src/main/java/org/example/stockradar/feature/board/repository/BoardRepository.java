@@ -83,6 +83,10 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     @Query("SELECT b FROM Board b WHERE b.deletedAt IS NOT NULL AND b.deletedAt <= :threeMonthsAgo")
     List<Board> findAllByDeletedAtBefore(LocalDateTime threeMonthsAgo);
 
+    /** 이 회원이 쓰고 아직 지우지 않은 글 (#196) */
+    @Query("SELECT b.boardId FROM Board b WHERE b.member.memberId = :memberId AND b.deletedAt IS NULL")
+    List<Long> findIdsByMemberId(@Param("memberId") String memberId);
+
     /** 탈퇴한 회원의 글을 작성자 없이 남긴다 (#167) */
     @Modifying
     @Query("UPDATE Board b SET b.member = NULL WHERE b.member.memberCode = :memberCode")

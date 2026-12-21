@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 const guest = { memberId: null, role: 'GUEST' }
 const member = { memberId: 'user1@test.com', role: 'MEMBER' }
@@ -50,6 +53,46 @@ describe('로그인', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('아이디 또는 비밀번호가 올바르지 않습니다.')
     expect(screen.getByRole('heading', { name: '로그인' })).toBeInTheDocument()
+  })
+})
+
+describe('체험 계정 로그인 (#196)', () => {
+  it('배포된 사이트에서는 버튼 한 번으로 로그인하고 보던 화면으로 돌아간다', async () => {
+    vi.stubEnv('PROD', true)
+    const fetchMock = renderApp('/wishlist', {
+      ...base,
+      'POST /api/v1/auth/demo-login': ok({ memberId: 'demo_0123456789ab', role: 'MEMBER' }),
+      'GET /api/v1/members/me/notification-settings': ok({ emailNotification: true, smsNotification: false, discordNotification: false }),
+      'GET /api/v1/members/me/interests?page=0': ok({ content: [], number: 0, totalPages: 0, totalElements: 0, first: true, last: true }),
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: '체험 계정으로 둘러보기' }))
+
+    expect(await screen.findByRole('heading', { name: '관심상품' })).toBeInTheDocument()
+    expect(calls(fetchMock, 'POST /api/v1/auth/demo-login')).toHaveLength(1)
+  })
+
+  it('배포된 사이트에는 쓸 수 없는 회원가입, 아이디 찾기, 네이버가 없다', async () => {
+    vi.stubEnv('PROD', true)
+    renderApp('/login', base)
+    expect(await screen.findByRole('link', { name: '구글로 로그인' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '디스코드로 로그인' })).toBeInTheDocument()
+    for (const name of ['네이버로 로그인', '회원가입', '아이디 찾기']) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+    }
+  })
+
+  it('너무 많이 만들어 막히면 이유를 보여 준다', async () => {
+    vi.stubEnv('PROD', true)
+    renderApp('/login', { ...base, 'POST /api/v1/auth/demo-login': fail(429, 'ERR-028', '체험 계정을 너무 많이 만들었습니다.') })
+    await userEvent.click(await screen.findByRole('button', { name: '체험 계정으로 둘러보기' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('체험 계정을 너무 많이 만들었습니다.')
+  })
+
+  it('개발 화면에는 체험 버튼이 없고 가입할 수 있다', async () => {
+    renderApp('/login', base)
+    expect(await screen.findByRole('link', { name: '회원가입' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '체험 계정으로 둘러보기' })).not.toBeInTheDocument()
   })
 })
 

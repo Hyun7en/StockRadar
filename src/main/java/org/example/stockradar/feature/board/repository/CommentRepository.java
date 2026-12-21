@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 
@@ -20,6 +21,10 @@ public interface CommentRepository extends JpaRepository<Comments, Long> {
 
     /** 지운 댓글은 없는 것으로 본다 (#112) */
     Optional<Comments> findByCommentIdAndDeletedAtIsNull(Long commentId);
+
+    /** 이 회원이 쓰고 아직 지우지 않은 댓글 (#196) */
+    @Query("SELECT c.commentId FROM Comments c WHERE c.member.memberId = :memberId AND c.deletedAt IS NULL")
+    List<Long> findIdsByMemberId(@Param("memberId") String memberId);
 
     /** 탈퇴한 회원의 댓글을 작성자 없이 남긴다 (#167) */
     @Modifying

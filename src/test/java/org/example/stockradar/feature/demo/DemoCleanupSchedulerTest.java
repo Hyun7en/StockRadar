@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
@@ -41,6 +42,7 @@ class DemoCleanupSchedulerTest {
     @ServiceConnection
     static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
 
+    @MockitoBean DemoAccountService demoAccountService;
     @Autowired DemoCleanupScheduler scheduler;
     @Autowired TestEntityManager em;
     @Autowired JdbcTemplate jdbc;

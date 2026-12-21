@@ -10,6 +10,7 @@ import {
 } from '../api/members'
 import { buttonClass, Field, Notice, passwordHint } from '../components/form'
 import { PhoneVerification } from '../components/CodeVerification'
+import { isProviderHidden } from '../demo'
 
 const smallButton = 'rounded border bg-white px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50'
 
@@ -119,7 +120,10 @@ function PasswordSection({ profile }: { profile: Profile }) {
       </div>
       {!profile.hasPassword && (
         <p className="text-sm text-gray-600">
-          소셜 로그인으로 가입해 비밀번호가 없습니다.
+          {/* 마지막 소셜 계정은 해제할 수 없으므로, 비밀번호도 소셜 계정도 없으면 체험 계정이다 (#196) */}
+          {profile.linkedProviders.length > 0
+            ? '소셜 로그인으로 가입해 비밀번호가 없습니다.'
+            : '체험 계정이라 비밀번호가 없고, 만든 지 하루가 지나면 지워집니다. 아래에서 소셜 계정을 연결하면 계속 쓸 수 있습니다.'}
           {/* 이메일을 받지 못한 소셜 계정은 아이디가 이메일이 아니라 메일을 받을 수 없다 (ADR 0011) */}
           {profile.memberId.includes('@') && (
             <>
@@ -207,7 +211,7 @@ function SocialLinks({ linked, hasPassword }: { linked: string[]; hasPassword: b
       {(start.error ?? unlink.error) && <Notice kind="error">{(start.error ?? unlink.error)?.message}</Notice>}
       {unlink.isSuccess && <Notice kind="success">{labelOf(unlink.variables)} 계정 연결을 해제했습니다.</Notice>}
       <ul className="space-y-2">
-        {providers.map(({ id, label }) => (
+        {providers.filter(({ id }) => !isProviderHidden(id)).map(({ id, label }) => (
           <li key={id} className="flex items-center justify-between rounded border bg-white px-3 py-2">
             <span>{label}</span>
             {linked.includes(id) ? (
@@ -235,7 +239,7 @@ function SocialLinks({ linked, hasPassword }: { linked: string[]; hasPassword: b
       </ul>
       <p className="text-xs text-gray-500">
         디스코드를 연결하면 재고 알림을 디스코드 DM으로도 받을 수 있습니다.
-        {!canUnlink && ' 비밀번호가 없어 마지막 소셜 계정은 해제할 수 없습니다.'}
+        {!canUnlink && linked.length > 0 && ' 비밀번호가 없어 마지막 소셜 계정은 해제할 수 없습니다.'}
       </p>
     </div>
   )

@@ -150,6 +150,14 @@ describe('내 정보', () => {
     expect(screen.queryByRole('button', { name: '디스코드 연결 해제' })).not.toBeInTheDocument()
     expect(screen.getByText(/마지막 소셜 계정은 해제할 수 없습니다/)).toBeInTheDocument()
   })
+
+  it('체험 계정은 하루 뒤 지워지고, 소셜 계정을 연결하면 계속 쓸 수 있다고 알려 준다 (#196)', async () => {
+    const demo = { ...profile, memberId: 'demo_0123456789ab', linkedProviders: [], hasPassword: false }
+    renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok(demo) })
+
+    expect(await screen.findByText(/소셜 계정을 연결하면 계속 쓸 수 있습니다/)).toBeInTheDocument()
+    expect(screen.queryByText(/마지막 소셜 계정은 해제할 수 없습니다/)).not.toBeInTheDocument()
+  })
 })
 
 describe('회원 탈퇴', () => {

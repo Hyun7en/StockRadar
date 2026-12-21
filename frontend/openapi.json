@@ -13,6 +13,9 @@
     "description" : "문의 목록·상세·답변 (ADMIN 권한 필요)",
     "name" : "관리자 문의"
   }, {
+    "description" : "예시 데이터로 운영하는 공개 서버에서만 열린다 (공개)",
+    "name" : "체험"
+  }, {
     "description" : "회원가입, 내 정보, 소셜 계정 연결",
     "name" : "회원"
   }, {
@@ -187,6 +190,45 @@
         } ],
         "summary" : "문의 답변 (답변 메일 발송)",
         "tags" : [ "관리자 문의" ]
+      }
+    },
+    "/api/v1/auth/demo-login" : {
+      "post" : {
+        "operationId" : "demoLogin",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseViewResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "체험 계정을 새로 만들어 로그인 (성공하면 인증 쿠키 발급)",
+        "tags" : [ "체험" ]
       }
     },
     "/api/v1/auth/email-codes" : {
