@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { isLoggedIn, useLogout, useMe } from '../api/auth'
+import { isDemo } from '../demo'
 import ErrorBoundary from './ErrorBoundary'
 
 const menu = [
@@ -18,6 +19,14 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900">
+      {isDemo() && (
+        <p className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">
+          예시 데이터로 운영하는 체험 사이트입니다. 상품과 가격은 실제가 아닙니다.{' '}
+          <Link to="/about" className="whitespace-nowrap underline">
+            자세히
+          </Link>
+        </p>
+      )}
       <header className="border-b bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 whitespace-nowrap px-4 py-3">
           <Link to="/" className="flex items-center gap-2 font-bold">

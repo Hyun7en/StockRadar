@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { isDemo } from '../demo'
 
 const features = [
   { title: '판매처별 재고·가격', body: '같은 모델을 파는 여러 판매처의 재고와 현재가를 한 화면에서 비교합니다.' },
@@ -16,6 +17,18 @@ export default function AboutPage() {
           StockRadar는 PC 부품을 판매처별로 모아 재고와 가격을 보여 주고, 재고가 바뀌면 알림을 보내는 서비스입니다.
         </p>
       </header>
+      {isDemo() && (
+        <section className="space-y-2 rounded border border-amber-300 bg-amber-50 p-4 text-sm">
+          <h2 className="font-semibold">예시 데이터 안내</h2>
+          <p>
+            이 사이트의 판매처, 상품, 가격, 재고는 모두 만들어 낸 예시입니다. 실제 서비스라면 상품 이름을 눌렀을 때 이 화면 대신
+            판매처의 상품 페이지가 열립니다.
+          </p>
+          <p>
+            이름에 "5분마다 재고 변경"이 있는 상품의 알림 받기를 누르면 재고 알림을 바로 확인할 수 있습니다.
+          </p>
+        </section>
+      )}
       <ul className="grid gap-4 sm:grid-cols-3">
         {features.map((f) => (
           <li key={f.title} className="space-y-1 rounded border bg-white p-4">
