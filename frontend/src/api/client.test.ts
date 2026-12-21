@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError } from './client'
+import { api, ApiError, shouldRetry } from './client'
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -61,5 +61,19 @@ describe('api', () => {
     await api('/api/v1/x', { method: 'POST', body: JSON.stringify({ a: 1 }) })
     const headers = fetchMock.mock.calls[0][1].headers as Headers
     expect(headers.get('Content-Type')).toBe('application/json')
+  })
+})
+
+describe('shouldRetry', () => {
+  it('서버 오류와 네트워크 오류는 두 번까지 다시 시도한다', () => {
+    for (const error of [new ApiError(503, '', null), new TypeError('Failed to fetch')]) {
+      expect([0, 1, 2].map((failures) => shouldRetry(failures, error))).toEqual([true, true, false])
+    }
+  })
+
+  it('4xx는 다시 보내도 같은 결과라 바로 포기한다', () => {
+    for (const status of [400, 401, 404, 429]) {
+      expect(shouldRetry(0, new ApiError(status, '', null))).toBe(false)
+    }
   })
 })
