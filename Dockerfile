@@ -11,7 +11,7 @@ RUN ./gradlew --no-daemon bootJar \
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app
-RUN useradd --system app && mkdir logs && chown app logs
+RUN useradd --system app
 COPY --from=build /src/app.jar app.jar
 USER app
 ENV SPRING_PROFILES_ACTIVE=prod
