@@ -26,15 +26,6 @@ export function useLogin() {
   })
 }
 
-/** 체험 계정을 새로 만들어 로그인한다. 체험 서버에만 있다 (#196) */
-export function useDemoLogin() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: () => post<Me>('/api/v1/auth/demo-login'),
-    onSuccess: (me) => client.setQueryData(['me'], me),
-  })
-}
-
 export function useLogout() {
   const client = useQueryClient()
   return useMutation({

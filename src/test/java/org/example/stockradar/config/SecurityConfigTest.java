@@ -22,7 +22,6 @@ import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
 import org.example.stockradar.feature.board.controller.BoardApiController;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.service.BoardService;
-import org.example.stockradar.feature.demo.DemoLoginController;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,14 +37,13 @@ import java.time.LocalDateTime;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, DemoLoginController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
         "spring.security.oauth2.client.registration.naver.client-id=test",
         "spring.security.oauth2.client.registration.google.client-id=test",
@@ -97,11 +95,6 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/members/me")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/boards/1")).andExpect(status().isOk()).andExpect(jsonPath("$.data.mine").value(false));
         mockMvc.perform(get("/api/v1/auth/me")).andExpect(jsonPath("$.data.role").value("GUEST"));
-    }
-
-    @Test
-    void 체험_로그인은_설정을_켜지_않으면_없다() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/demo-login")).andExpect(status().isNotFound());
     }
 
     @Test

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { useDemoLogin, useLogin } from '../api/auth'
+import { useLogin } from '../api/auth'
 import { buttonClass, Field, Notice } from '../components/form'
 import { isDemo, isProviderHidden } from '../demo'
 
@@ -20,15 +20,13 @@ export default function LoginPage() {
   // 소셜 로그인이 실패하면 백엔드가 /login?error=oauth(또는 email_exists)로 보낸다 (OAuth2LoginFailureHandler)
   const [params] = useSearchParams()
   const login = useLogin()
-  const demoLogin = useDemoLogin()
   const [memberId, setMemberId] = useState('')
   const [memberPw, setMemberPw] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
 
-  const goBack = () => navigate(state?.from ?? '/', { replace: true })
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    login.mutate({ memberId, memberPw, rememberMe }, { onSuccess: goBack })
+    login.mutate({ memberId, memberPw, rememberMe }, { onSuccess: () => navigate(state?.from ?? '/', { replace: true }) })
   }
 
   return (
@@ -42,16 +40,6 @@ export default function LoginPage() {
           같은 이메일로 가입한 계정이 있습니다. 그 계정으로 로그인한 뒤 내 정보에서 소셜 계정을 연결해 주세요. 비밀번호를 모르면 비밀번호
           재설정을 이용하세요.
         </Notice>
-      )}
-      {isDemo() && (
-        <div className="space-y-2 rounded border border-amber-300 bg-amber-50 p-4 text-sm break-keep">
-          <button type="button" disabled={demoLogin.isPending} onClick={() => demoLogin.mutate(undefined, { onSuccess: goBack })} className={`${buttonClass} w-full text-base`}>
-            체험 계정으로 둘러보기
-          </button>
-          {demoLogin.error && <Notice kind="error">{demoLogin.error.message}</Notice>}
-          <p>가입 없이 바로 쓸 수 있고, 하루가 지나면 쓴 글까지 지워집니다.</p>
-          <p>체험 계정에는 이메일이 없어 알림이 가지 않습니다. 재고 알림을 받아 보려면 구글이나 디스코드로 로그인하세요.</p>
-        </div>
       )}
       <form onSubmit={onSubmit} className="space-y-4">
         <Field label="이메일" type="email" autoComplete="username" required value={memberId} onChange={(e) => setMemberId(e.target.value)} />
@@ -86,15 +74,19 @@ export default function LoginPage() {
           비밀번호 재설정
         </Link>
       </p>
-      {/* 회원가입과 아이디 찾기는 문자 인증이 필요한데, 체험 사이트에서는 문자를 보내지 않는다 (ADR 0021) */}
-      {!isDemo() && (
-        <p className="text-center text-sm text-gray-600">
-          계정이 없으신가요?{' '}
-          <Link to="/signup" className="text-blue-600 hover:underline">
-            회원가입
-          </Link>
-        </p>
-      )}
+      <p className="text-center text-sm text-gray-600">
+        {/* 회원가입과 아이디 찾기는 문자 인증이 필요한데, 공개 사이트에서는 문자를 보내지 않는다 (ADR 0021) */}
+        {isDemo() ? (
+          '계정이 없으면 구글이나 디스코드로 로그인하세요.'
+        ) : (
+          <>
+            계정이 없으신가요?{' '}
+            <Link to="/signup" className="text-blue-600 hover:underline">
+              회원가입
+            </Link>
+          </>
+        )}
+      </p>
     </section>
   )
 }

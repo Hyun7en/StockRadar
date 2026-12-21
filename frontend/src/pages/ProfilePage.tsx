@@ -120,10 +120,7 @@ function PasswordSection({ profile }: { profile: Profile }) {
       </div>
       {!profile.hasPassword && (
         <p className="text-sm text-gray-600">
-          {/* 마지막 소셜 계정은 해제할 수 없으므로, 비밀번호도 소셜 계정도 없으면 체험 계정이다 (#196) */}
-          {profile.linkedProviders.length > 0
-            ? '소셜 로그인으로 가입해 비밀번호가 없습니다.'
-            : '체험 계정이라 비밀번호가 없고, 만든 지 하루가 지나면 지워집니다. 아래에서 소셜 계정을 연결하면 계속 쓸 수 있습니다.'}
+          소셜 로그인으로 가입해 비밀번호가 없습니다.
           {/* 이메일을 받지 못한 소셜 계정은 아이디가 이메일이 아니라 메일을 받을 수 없다 (ADR 0011) */}
           {profile.memberId.includes('@') && (
             <>
@@ -239,7 +236,7 @@ function SocialLinks({ linked, hasPassword }: { linked: string[]; hasPassword: b
       </ul>
       <p className="text-xs text-gray-500">
         디스코드를 연결하면 재고 알림을 디스코드 DM으로도 받을 수 있습니다.
-        {!canUnlink && linked.length > 0 && ' 비밀번호가 없어 마지막 소셜 계정은 해제할 수 없습니다.'}
+        {!canUnlink && ' 비밀번호가 없어 마지막 소셜 계정은 해제할 수 없습니다.'}
       </p>
     </div>
   )

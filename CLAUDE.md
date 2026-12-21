@@ -59,7 +59,7 @@ org.example.stockradar
     ├── notification/  관심상품, 알림 설정, 채널별 Kafka 토픽으로 발송·이력 기록
     ├── board/         게시판·댓글
     ├── inquiry/       고객문의 접수와 관리자 답변
-    └── demo/          공개 서버(예시 데이터)에서만 켜지는 체험 계정과 자동 정리 (app.demo.enabled, ADR 0020·0021)
+    └── demo/          공개 서버(예시 데이터)에서만 켜지는 자동 정리 (app.demo.enabled, ADR 0020)
 
 frontend/src                React (ADR 0010)
 ├── api/               client.ts(공통 api(): ApiResponse.data 꺼내기, 실패는 ApiError), 영역별 조회 훅

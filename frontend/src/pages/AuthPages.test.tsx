@@ -56,45 +56,23 @@ describe('로그인', () => {
   })
 })
 
-describe('체험 계정 로그인 (#196)', () => {
-  it('배포된 사이트에서는 버튼 한 번으로 로그인하고 보던 화면으로 돌아간다', async () => {
-    vi.stubEnv('PROD', true)
-    // 돌아간 화면이 로그인 여부를 다시 확인하므로, 로그인한 뒤에는 서버도 회원이라고 답해야 한다
-    let me: object = guest
-    const fetchMock = renderApp('/wishlist', {
-      'GET /api/v1/auth/me': () => ok(me),
-      'POST /api/v1/auth/demo-login': () => ok((me = { memberId: 'demo_0123456789ab', role: 'MEMBER' })),
-      'GET /api/v1/members/me/notification-settings': ok({ emailNotification: true, smsNotification: false, discordNotification: false }),
-      'GET /api/v1/members/me/interests?page=0': ok({ content: [], number: 0, totalPages: 0, totalElements: 0, first: true, last: true }),
-    })
-
-    await userEvent.click(await screen.findByRole('button', { name: '체험 계정으로 둘러보기' }))
-
-    expect(await screen.findByRole('heading', { name: '관심상품' })).toBeInTheDocument()
-    expect(calls(fetchMock, 'POST /api/v1/auth/demo-login')).toHaveLength(1)
-  })
-
+describe('공개 사이트의 로그인 화면 (#196)', () => {
   it('배포된 사이트에는 쓸 수 없는 회원가입, 아이디 찾기, 네이버가 없다', async () => {
     vi.stubEnv('PROD', true)
     renderApp('/login', base)
     expect(await screen.findByRole('link', { name: '구글로 로그인' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '디스코드로 로그인' })).toBeInTheDocument()
+    expect(screen.getByText('계정이 없으면 구글이나 디스코드로 로그인하세요.')).toBeInTheDocument()
     for (const name of ['네이버로 로그인', '회원가입', '아이디 찾기']) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     }
   })
 
-  it('너무 많이 만들어 막히면 이유를 보여 준다', async () => {
-    vi.stubEnv('PROD', true)
-    renderApp('/login', { ...base, 'POST /api/v1/auth/demo-login': fail(429, 'ERR-028', '체험 계정을 너무 많이 만들었습니다.') })
-    await userEvent.click(await screen.findByRole('button', { name: '체험 계정으로 둘러보기' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('체험 계정을 너무 많이 만들었습니다.')
-  })
-
-  it('개발 화면에는 체험 버튼이 없고 가입할 수 있다', async () => {
+  it('개발 화면에는 모두 있다', async () => {
     renderApp('/login', base)
-    expect(await screen.findByRole('link', { name: '회원가입' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '체험 계정으로 둘러보기' })).not.toBeInTheDocument()
+    for (const name of ['네이버로 로그인', '회원가입', '아이디 찾기']) {
+      expect(await screen.findByRole('link', { name })).toBeInTheDocument()
+    }
   })
 })
 
