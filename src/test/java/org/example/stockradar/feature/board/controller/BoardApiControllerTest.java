@@ -85,7 +85,7 @@ class BoardApiControllerTest {
         mockMvc.perform(get("/api/v1/boards/3").principal(me))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mine").value(true))
-                .andExpect(jsonPath("$.data.userName").value("작성자"))
+                .andExpect(jsonPath("$.data.nickname").value("작성자"))
                 .andExpect(jsonPath("$.data.memberId").doesNotExist())
                 .andExpect(jsonPath("$.data.memberCode").doesNotExist());
     }

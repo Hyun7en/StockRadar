@@ -23,7 +23,7 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     // 목록·상세·검색 모두 탈퇴한 회원의 글(member가 NULL)도 나오도록 LEFT JOIN 한다 (#167)
     // 목록 조회: 모든 Board를 DTO로 반환 (목록 페이지용). 개수는 내용·회원을 붙이지 않고 센다 (#154)
     @Query(value = "SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
-            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode,m.memberId, m.userName) " +
+            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode,m.memberId, m.nickname) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
             "LEFT JOIN b.member m " +
@@ -34,7 +34,7 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
 
     // 상세 조회: boardId를 기반으로 BoardResponseDto 반환 (Board, BoardContent, Member join)
     @Query("SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
-            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode, m.memberId, m.userName) " +
+            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode, m.memberId, m.nickname) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
             "LEFT JOIN b.member m " +
@@ -69,7 +69,7 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     // 검색: 제목에 keyword가 포함된 결과를 DTO로 반환.
     // ngram FULLTEXT는 흔한 단어에서 LIKE보다 느리고 한 글자 검색이 안 되어 쓰지 않는다 (#154)
     @Query(value = "SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
-            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode,m.memberId, m.userName) " +
+            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode,m.memberId, m.nickname) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
             "LEFT JOIN b.member m " +

@@ -48,10 +48,10 @@ public class RoutingOAuth2UserService implements OAuth2UserService<OAuth2UserReq
         return switch (provider) {
             // Discord: verified = 이메일 인증 여부 (scope: identify email)
             case "discord" -> new SocialProfile(provider, (String) attributes.get("id"), (String) attributes.get("email"),
-                    Boolean.TRUE.equals(attributes.get("verified")), (String) attributes.get("username"));
+                    Boolean.TRUE.equals(attributes.get("verified")));
             // Google: sub = 고유 ID, email_verified = 이메일 인증 여부
             case "google" -> new SocialProfile(provider, (String) attributes.get("sub"), (String) attributes.get("email"),
-                    Boolean.TRUE.equals(attributes.get("email_verified")), (String) attributes.get("name"));
+                    Boolean.TRUE.equals(attributes.get("email_verified")));
             // 네이버: 응답이 response 아래에 있다. 인증 여부 필드가 없고, 네이버 계정 이메일은 네이버가 확인한 주소로 본다
             case "naver" -> {
                 Map<String, Object> response = (Map<String, Object>) attributes.get("response");
@@ -59,7 +59,7 @@ public class RoutingOAuth2UserService implements OAuth2UserService<OAuth2UserReq
                     throw new OAuth2AuthenticationException(new OAuth2Error("invalid_response"), "Naver response is null");
                 }
                 String email = (String) response.get("email");
-                yield new SocialProfile(provider, (String) response.get("id"), email, email != null, (String) response.get("name"));
+                yield new SocialProfile(provider, (String) response.get("id"), email, email != null);
             }
             default -> throw new OAuth2AuthenticationException(new OAuth2Error("unsupported_registration_id"),
                     "Unsupported OAuth2 provider: " + provider);

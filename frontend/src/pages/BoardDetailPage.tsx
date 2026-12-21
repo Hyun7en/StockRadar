@@ -42,7 +42,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
       <header className="space-y-2 border-b pb-4">
         <h1 className="text-2xl font-bold">{board.boardTitle}</h1>
         <p className="text-sm text-gray-500">
-          {board.userName} · {formatDateTime(board.createdAt)}
+          {board.nickname} · {formatDateTime(board.createdAt)}
           {board.updatedAt && ` (수정 ${formatDateTime(board.updatedAt)})`} · 조회 {board.viewCount}
         </p>
       </header>
@@ -189,7 +189,7 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
             {data.content.map((comment) => (
               <li key={comment.commentId} className="space-y-1 p-3">
                 <p className="text-sm text-gray-500">
-                  {comment.userName} · {formatDateTime(comment.createdAt)}
+                  {comment.nickname} · {formatDateTime(comment.createdAt)}
                 </p>
                 <p className="whitespace-pre-wrap break-words">{comment.content}</p>
                 {comment.mine && (

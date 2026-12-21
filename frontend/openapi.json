@@ -2358,12 +2358,12 @@
           "mine" : {
             "type" : "boolean"
           },
+          "nickname" : {
+            "type" : "string"
+          },
           "updatedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
-          },
-          "userName" : {
-            "type" : "string"
           },
           "viewCount" : {
             "type" : "integer",
@@ -2419,12 +2419,12 @@
           "mine" : {
             "type" : "boolean"
           },
+          "nickname" : {
+            "type" : "string"
+          },
           "updatedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
-          },
-          "userName" : {
-            "type" : "string"
           }
         }
       },
@@ -2647,12 +2647,13 @@
             "minLength" : 1,
             "pattern" : "^(?=.*[A-Za-z])(?=.*[0-9])[\\x21-\\x7E]{8,72}$"
           },
-          "userName" : {
+          "nickname" : {
             "type" : "string",
-            "minLength" : 1
+            "minLength" : 1,
+            "pattern" : "^(?!.*(관리자|운영자|[Aa][Dd][Mm][Ii][Nn]|비회원|탈퇴한))[가-힣A-Za-z0-9_]{2,12}$"
           }
         },
-        "required" : [ "memberId", "memberPhone", "memberPw", "userName" ]
+        "required" : [ "memberId", "memberPhone", "memberPw", "nickname" ]
       },
       "NotificationSettingsDto" : {
         "type" : "object",
@@ -2912,7 +2913,7 @@
           "memberPhone" : {
             "type" : [ "string", "null" ]
           },
-          "userName" : {
+          "nickname" : {
             "type" : "string"
           }
         }
@@ -2925,13 +2926,12 @@
             "maxLength" : 20,
             "minLength" : 0
           },
-          "userName" : {
+          "nickname" : {
             "type" : "string",
-            "maxLength" : 50,
-            "minLength" : 0
+            "pattern" : "^(?!.*(관리자|운영자|[Aa][Dd][Mm][Ii][Nn]|비회원|탈퇴한))[가-힣A-Za-z0-9_]{2,12}$"
           }
         },
-        "required" : [ "userName" ]
+        "required" : [ "nickname" ]
       },
       "SmsCodeRequest" : {
         "type" : "object",

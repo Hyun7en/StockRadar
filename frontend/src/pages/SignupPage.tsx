@@ -2,19 +2,19 @@ import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { signup } from '../api/auth'
-import { buttonClass, Field, Notice, passwordHint } from '../components/form'
+import { buttonClass, Field, NicknameField, Notice, passwordHint } from '../components/form'
 import CodeVerification, { PhoneVerification } from '../components/CodeVerification'
 
 /** 회원가입: 메일 인증을 마친 이메일과 휴대폰 인증을 마친 번호로만 가입된다 (CodeVerification) */
 export default function SignupPage() {
   const navigate = useNavigate()
-  const [form, setForm] = useState({ memberId: '', memberPw: '', memberPwConfirm: '', userName: '', memberPhone: '' })
+  const [form, setForm] = useState({ memberId: '', memberPw: '', memberPwConfirm: '', nickname: '', memberPhone: '' })
   const [verified, setVerified] = useState(false)
   const [emailVerified, setEmailVerified] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
   const submit = useMutation({
-    mutationFn: () => signup({ memberId: form.memberId, memberPw: form.memberPw, userName: form.userName, memberPhone: form.memberPhone }),
+    mutationFn: () => signup({ memberId: form.memberId, memberPw: form.memberPw, nickname: form.nickname, memberPhone: form.memberPhone }),
     onSuccess: () => navigate('/login', { state: { message: '회원가입이 완료되었습니다. 로그인해 주세요.' } }),
   })
 
@@ -54,7 +54,7 @@ export default function SignupPage() {
         <Field label="비밀번호" type="password" autoComplete="new-password" required maxLength={72} value={form.memberPw} onChange={set('memberPw')} />
         <p className="text-xs text-gray-500">{passwordHint}</p>
         <Field label="비밀번호 확인" type="password" autoComplete="new-password" required value={form.memberPwConfirm} onChange={set('memberPwConfirm')} />
-        <Field label="이름" required value={form.userName} onChange={set('userName')} />
+        <NicknameField value={form.nickname} onChange={(nickname) => setForm({ ...form, nickname })} />
 
         <PhoneVerification
           phone={form.memberPhone}

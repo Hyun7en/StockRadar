@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class MemberApiControllerTest {
 
-    private static final String BODY = "{\"memberId\":\"new@test.com\",\"memberPw\":\"pw123456\",\"userName\":\"새회원\",\"memberPhone\":\"01012345678\"}";
+    private static final String BODY = "{\"memberId\":\"new@test.com\",\"memberPw\":\"pw123456\",\"nickname\":\"새회원\",\"memberPhone\":\"01012345678\"}";
 
     private final MemberService memberService = mock(MemberService.class);
     private final MemberWithdrawalService withdrawalService = mock(MemberWithdrawalService.class);
@@ -104,7 +104,7 @@ class MemberApiControllerTest {
 
         mockMvc.perform(get("/api/v1/members/me").principal(me))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.userName").value("나"))
+                .andExpect(jsonPath("$.data.nickname").value("나"))
                 .andExpect(jsonPath("$.data.memberPhone").value("01012345678"))
                 .andExpect(jsonPath("$.data.linkedProviders[0]").value("discord"))
                 .andExpect(jsonPath("$.data.hasPassword").value(true));
@@ -115,17 +115,17 @@ class MemberApiControllerTest {
         given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of(), true));
 
         mockMvc.perform(patch("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userName\":\"새이름\",\"memberPhone\":\"\"}").principal(me))
+                        .content("{\"nickname\":\"새이름\",\"memberPhone\":\"\"}").principal(me))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.userName").value("새이름"))
+                .andExpect(jsonPath("$.data.nickname").value("새이름"))
                 .andExpect(jsonPath("$.message").value("회원정보가 수정되었습니다."));
-        verify(memberService).updateProfile(eq("me@test.com"), argThat(r -> "새이름".equals(r.userName()) && "".equals(r.memberPhone())));
+        verify(memberService).updateProfile(eq("me@test.com"), argThat(r -> "새이름".equals(r.nickname()) && "".equals(r.memberPhone())));
     }
 
     @Test
-    void 이름이_비면_400() throws Exception {
+    void 닉네임이_비면_400() throws Exception {
         mockMvc.perform(patch("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userName\":\" \",\"memberPhone\":null}").principal(me))
+                        .content("{\"nickname\":\" \",\"memberPhone\":null}").principal(me))
                 .andExpect(status().isBadRequest());
         verify(memberService, never()).updateProfile(any(), any());
     }

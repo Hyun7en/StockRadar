@@ -64,7 +64,7 @@ export default function BoardListPage() {
                         </span>
                       )}
                     </td>
-                    <td className="p-2">{board.userName}</td>
+                    <td className="p-2">{board.nickname}</td>
                     <td className="p-2 text-gray-500">{formatDateTime(board.createdAt)}</td>
                     <td className="p-2 text-right text-gray-500">{board.viewCount}</td>
                   </tr>

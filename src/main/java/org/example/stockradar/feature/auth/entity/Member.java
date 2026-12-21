@@ -19,7 +19,7 @@ import java.util.List;
 @Table(name = "member")
 public class Member {
 
-    /** 탈퇴한 회원이 남긴 글의 작성자 이름 (#167) */
+    /** 탈퇴한 회원이 남긴 글의 작성자 이름 (#167). 공백이 있어 닉네임으로는 만들 수 없다 */
     public static final String WITHDRAWN_NAME = "탈퇴한 회원";
 
     @Id
@@ -33,8 +33,8 @@ public class Member {
     @Column(name = "member_pw", nullable = false)
     private String memberPw;  // 비밀번호 (BCrypt 등 해싱된 값)
 
-    @Column(name = "user_name", nullable = false)
-    private String userName;  // 사용자명
+    @Column(name = "nickname", unique = true, nullable = false, length = 20)
+    private String nickname;  // 게시판에 보이는 이름 (NicknamePolicy, #199)
 
     @Column(name = "member_phone")
     private String memberPhone; // 연락처(선택)
@@ -112,10 +112,10 @@ public class Member {
     }
 
     // 편의상 추가한 생성자
-    public Member(String memberId, String memberPw, String userName, String memberPhone, Role role) {
+    public Member(String memberId, String memberPw, String nickname, String memberPhone, Role role) {
         this.memberId = memberId;
         this.memberPw = memberPw;
-        this.userName = userName;
+        this.nickname = nickname;
         this.memberPhone = memberPhone;
         this.role = role;
     }

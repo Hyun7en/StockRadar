@@ -66,7 +66,7 @@ class StockChangeConcurrencyTest {
             ProductStore ps = ProductStore.builder().product(product).store(store).productUrl("https://x/" + key)
                     .availability(1).currentPrice(900_000L).lastUpdated(LocalDateTime.now()).lastNotifiedAvailability(0).build();
             em.persist(ps);
-            Member member = new Member(key + "@test.com", "pw", "A", null, Role.MEMBER);
+            Member member = new Member(key + "@test.com", "pw", key, null, Role.MEMBER);
             em.persist(member);
             em.persist(InterestProduct.builder().member(member).productStore(ps).build());
             return ps.getProductStoreId();

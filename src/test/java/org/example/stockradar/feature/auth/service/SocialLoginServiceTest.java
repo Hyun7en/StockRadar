@@ -18,7 +18,7 @@ class SocialLoginServiceTest {
     private final SocialLoginService service = new SocialLoginService(memberRepository);
 
     private static SocialProfile discord(String email, boolean verified) {
-        return new SocialProfile("discord", "d-1", email, verified, "디코");
+        return new SocialProfile("discord", "d-1", email, verified);
     }
 
     private static Member member(String memberId, String pw) {
@@ -66,6 +66,17 @@ class SocialLoginServiceTest {
 
         assertThat(service.resolveMemberId(discord("new@test.com", true), null)).isEqualTo("new@test.com");
         verify(memberRepository).save(argThat(m -> "new@test.com".equals(m.getMemberId()) && "d-1".equals(m.getDiscordUserId())));
+    }
+
+    @Test
+    void 소셜로_가입하면_쓰지_않는_임의의_닉네임을_준다() {
+        given(memberRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+        given(memberRepository.existsByNickname(any())).willReturn(true, false); // 처음 뽑은 닉네임은 남이 쓰고 있다
+
+        service.resolveMemberId(discord("new@test.com", true), null);
+
+        verify(memberRepository, times(2)).existsByNickname(any());
+        verify(memberRepository).save(argThat(m -> m.getNickname().matches("회원[0-9]{6}")));
     }
 
     @Test

@@ -64,7 +64,7 @@ class BoardCommentCountTest {
 
     private String newMember() {
         String memberId = UUID.randomUUID() + "@test.com";
-        memberRepository.save(new Member(memberId, "pw", "작성자", null, Role.MEMBER));
+        memberRepository.save(new Member(memberId, "pw", memberId.substring(0, 12), null, Role.MEMBER));
         return memberId;
     }
 

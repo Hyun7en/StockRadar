@@ -11,6 +11,9 @@ import java.util.List;
 public interface MemberRepository extends JpaRepository<Member, Long> {
     Member findByMemberId(String memberId);
 
+    /** 대소문자만 다른 닉네임도 같은 것으로 본다 (컬럼 정렬 규칙, #199) */
+    boolean existsByNickname(String nickname);
+
     // 소셜 로그인: 제공자 고유 ID로 연결된 회원 (#80)
     Member findByDiscordUserId(String discordUserId);
 

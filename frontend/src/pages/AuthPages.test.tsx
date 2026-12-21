@@ -109,7 +109,7 @@ describe('회원가입', () => {
     await userEvent.type(await screen.findByLabelText('이메일'), 'new@test.com')
     await userEvent.type(screen.getByLabelText('비밀번호'), 'pw123456')
     await userEvent.type(screen.getByLabelText('비밀번호 확인'), pwConfirm)
-    await userEvent.type(screen.getByLabelText('이름'), '새회원')
+    await userEvent.type(screen.getByLabelText('닉네임'), '새회원')
     await userEvent.type(screen.getByLabelText('휴대폰 번호'), '01012345678')
   }
 
@@ -140,7 +140,7 @@ describe('회원가입', () => {
     expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes')).toEqual([{ phone: '01012345678' }])
     expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes/verify')).toEqual([{ phone: '01012345678', code: '123456' }])
     expect(calls(fetchMock, 'POST /api/v1/members')).toEqual([
-      { memberId: 'new@test.com', memberPw: 'pw123456', userName: '새회원', memberPhone: '01012345678' },
+      { memberId: 'new@test.com', memberPw: 'pw123456', nickname: '새회원', memberPhone: '01012345678' },
     ])
   })
 

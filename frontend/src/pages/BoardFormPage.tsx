@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useBoard, useCreateBoard, useUpdateBoard, type BoardInput } from '../api/boards'
+import { useProfile } from '../api/members'
 import { buttonClass, Field, Notice } from '../components/form'
 import NotFoundPage from './NotFoundPage'
 
 /** 글쓰기 (/boards/new) */
 export function BoardWritePage() {
   const create = useCreateBoard()
+  const { data: profile } = useProfile()
   const navigate = useNavigate()
   return (
     <BoardForm
       heading="글쓰기"
+      nickname={profile?.nickname}
       initial={{ boardTitle: '', content: '' }}
       pending={create.isPending}
       error={create.error?.message}
@@ -52,6 +55,7 @@ function BoardEdit({ boardId }: { boardId: number }) {
 
 function BoardForm({
   heading,
+  nickname,
   initial,
   pending,
   error,
@@ -59,6 +63,8 @@ function BoardForm({
   onSubmit,
 }: {
   heading: string
+  /** 새 글에 표시될 내 닉네임 */
+  nickname?: string
   initial: BoardInput
   pending: boolean
   error?: string
@@ -69,6 +75,15 @@ function BoardForm({
   return (
     <section className="space-y-6">
       <h1 className="text-2xl font-bold">{heading}</h1>
+      {nickname && (
+        <p className="text-sm text-gray-600">
+          <strong>{nickname}</strong> 닉네임으로 올라갑니다.{' '}
+          {/* 쓰던 글이 사라지지 않게 새 탭으로 연다. 돌아오면 바꾼 닉네임이 보인다 */}
+          <Link to="/profile" target="_blank" className="text-blue-600 hover:underline">
+            닉네임 바꾸기
+          </Link>
+        </p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault()

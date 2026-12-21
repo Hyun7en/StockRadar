@@ -55,7 +55,7 @@ class BoardDeletedTest {
     /** 글을 쓰고 지운 뒤 id를 돌려준다 */
     private Long deletedBoard() {
         memberId = UUID.randomUUID() + "@test.com";
-        memberRepository.save(new Member(memberId, "pw", "작성자", null, Role.MEMBER));
+        memberRepository.save(new Member(memberId, "pw", memberId.substring(0, 12), null, Role.MEMBER));
         Long boardId = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
         given(passwordEncoder.matches(any(), any())).willReturn(true);
         boardService.deleteBoard(boardId, "pw", memberId);
