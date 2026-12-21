@@ -34,13 +34,16 @@ services:
       kafka:
         condition: service_started
 
+  # 실제 크롤러(coroutine.py) 대신 예시 데이터를 보낸다. 판매처에서 수집한 데이터는 공개하지 않는다 (ADR 0020)
   crawler:
     build: ./crawlingServer
+    command: python demo.py
     restart: unless-stopped
     logging: *logging
     environment:
       CRAWLER_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      CRAWL_INTERVAL_SECONDS: ${CRAWL_INTERVAL_SECONDS:-600}
+      DEMO_API_URL: http://app:8099
+      DEMO_SITE_URL: https://${DOMAIN}
     mem_limit: 256m
     depends_on:
       - kafka

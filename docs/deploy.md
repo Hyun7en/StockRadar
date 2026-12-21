@@ -1,10 +1,10 @@
 # 배포
 
-화면(React)은 Vercel에, 백엔드 전체(Spring·MySQL·Redis·Kafka·크롤러)는 VM 한 대에 docker compose로 올린다. 브라우저는 Vercel 주소 하나만 보고, Vercel이 `/api`·`/oauth2`·`/login/oauth2`를 백엔드로 넘긴다 ([ADR 0010](adr/0010-frontend-react.md)).
+화면(React)은 Vercel에, 백엔드 전체(Spring·MySQL·Redis·Kafka·예시 데이터)는 VM 한 대에 docker compose로 올린다. 공개 서버는 실제 크롤러 대신 예시 데이터(`crawlingServer/demo.py`)로 운영한다 ([ADR 0020](adr/0020-public-demo-data.md)). 브라우저는 Vercel 주소 하나만 보고, Vercel이 `/api`·`/oauth2`·`/login/oauth2`를 백엔드로 넘긴다 ([ADR 0010](adr/0010-frontend-react.md)).
 
 ```
 브라우저 ─ https://DOMAIN (Vercel) ─ rewrites ─ https://BACKEND_DOMAIN (VM: Caddy → app:8099)
-                                                    app ─ mysql, redis, kafka ← crawler(10분마다)
+                                                    app ─ mysql, redis, kafka ← crawler(예시 데이터, 1분마다)
 ```
 
 | 이름 | 예 | 쓰는 곳 |
@@ -57,7 +57,7 @@ DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data` 볼륨에 남는�
 
 ## 5. 배포 후 확인
 
-- [ ] `https://DOMAIN` 접속, 상품 화면에 데이터가 보인다 (크롤러 첫 수집 후. 첫 회는 토픽 생성 전이라 한 모델이 빠질 수 있다).
+- [ ] `https://DOMAIN` 접속, 화면 위에 "예시 데이터" 안내가 있고 상품 화면에 `[예시]` 상품만 보인다 (앱이 뜬 뒤 1~2분). 상품 이름을 누르면 우리 사이트의 소개 화면이 열린다.
 - [ ] 회원가입(메일 인증번호 수신)과 로그인, 새로고침 후에도 로그인 유지.
 - [ ] 소셜 로그인 3종이 로그인 후 `https://DOMAIN`으로 돌아온다.
 - [ ] 로그인 실패를 몇 번 낸 뒤 VM에서 `docker compose -f docker-compose.prod.yml exec redis redis-cli --scan --pattern 'RATE:LOGIN_FAIL_IP:*'`의 IP가 내 공인 IP다. Vercel IP가 보이면 IP 기준 제한이 모든 사용자를 하나로 센다.
