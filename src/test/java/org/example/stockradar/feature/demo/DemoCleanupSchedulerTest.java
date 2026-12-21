@@ -26,7 +26,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 체험 서버의 자동 정리를 실제 MySQL에서 확인한다 (#195, Docker 필요) */
+/** 체험 서버의 자동 정리를 실제 MySQL에서 확인한다 (#195, #201, Docker 필요) */
 @Testcontainers
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "app.demo.enabled=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -57,9 +57,11 @@ class DemoCleanupSchedulerTest {
         member = em.persist(new Member("me@test.com", "", "나", null, Role.MEMBER));
     }
 
-    private Long interest(String url, int minutesAgo) {
+    /** 10분 전에 재고 상태(notified)를 알린 상품을 minutesAgo분 전에 등록했다 */
+    private Long interest(String url, int notified, int minutesAgo) {
         ProductStore productStore = em.persist(ProductStore.builder().product(product).store(store).productUrl(url)
-                .availability(1).lastUpdated(LocalDateTime.now()).build());
+                .availability(notified).lastUpdated(LocalDateTime.now())
+                .lastNotifiedAvailability(notified).lastNotifiedAt(LocalDateTime.now().minusMinutes(10)).build());
         Long id = em.persist(InterestProduct.builder().member(member).productStore(productStore).build()).getId();
         em.flush();
         jdbc.update("UPDATE interest_products SET created_at = ? WHERE id = ?", LocalDateTime.now().minusMinutes(minutesAgo), id);
@@ -71,14 +73,15 @@ class DemoCleanupSchedulerTest {
     }
 
     @Test
-    void 자주_바뀌는_상품은_등록하고_1시간이_지난_것만_해제한다() {
-        interest(FAST, 61);
-        Long recent = interest(FAST.replace("3050", "5070"), 59);
-        Long regular = interest(REGULAR, 60 * 24 * 30);
+    void 체험_상품은_재입고_알림을_보낸_등록만_해제한다() {
+        interest(FAST, 1, 11);
+        Long afterAlert = interest(FAST.replace("3050", "5060"), 1, 9);
+        Long soldOutAlertOnly = interest(FAST.replace("3050", "5070"), 0, 11);
+        Long regular = interest(REGULAR, 1, 11);
 
         scheduler.releaseTrialInterests();
 
-        assertThat(remaining()).containsExactly(recent, regular);
+        assertThat(remaining()).containsExactly(afterAlert, soldOutAlertOnly, regular);
     }
 
     @Test

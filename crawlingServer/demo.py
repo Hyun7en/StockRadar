@@ -45,7 +45,7 @@ class Listing:
     name: str
     base_price: int
     offset: int  # 모든 상품이 한꺼번에 바뀌지 않도록 바뀌는 시각을 어긋나게 한다 (분)
-    fast: bool = False  # 재고 알림을 바로 확인할 수 있는 상품. 코드가 -fast로 끝나야 앱이 관심 등록을 1시간 뒤 해제한다 (DemoCleanupScheduler)
+    fast: bool = False  # 재고 알림을 바로 확인할 수 있는 상품. 코드가 -fast로 끝나야 앱이 재입고 알림을 한 번 보낸 뒤 관심 등록을 해제한다 (DemoCleanupScheduler)
 
     @property
     def url(self) -> str:

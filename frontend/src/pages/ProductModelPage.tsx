@@ -15,6 +15,7 @@ import {
   type Product,
 } from '../api/products'
 import PriceHistoryPanel from '../components/PriceHistoryPanel'
+import { isTrialProduct } from '../demo'
 
 export default function ProductModelPage() {
   const { slug = '' } = useParams()
@@ -150,7 +151,7 @@ function ProductRow({ product }: { product: Product }) {
           )}
         </td>
         <td className="p-2">
-          <TrackButton productStoreId={product.productStoreId} />
+          <TrackButton product={product} />
         </td>
       </tr>
       {open && (
@@ -164,7 +165,7 @@ function ProductRow({ product }: { product: Product }) {
   )
 }
 
-function TrackButton({ productStoreId }: { productStoreId: number }) {
+function TrackButton({ product }: { product: Product }) {
   // 로그인 여부는 누를 때만 필요해서 캐시에서 읽는다. 행마다 useMe()로 구독하면, 목록이 그려진 뒤 붙는
   // 구독 때문에 auth/me를 한 번 더 요청한다 (#106). me는 Layout이 화면을 열 때 받아 둔다
   const client = useQueryClient()
@@ -180,8 +181,9 @@ function TrackButton({ productStoreId }: { productStoreId: number }) {
       goLogin()
       return
     }
-    track.mutate(productStoreId, {
-      onSuccess: () => setNotice('관심상품에 등록했습니다.'),
+    track.mutate(product.productStoreId, {
+      onSuccess: () =>
+        setNotice(`관심상품에 등록했습니다.${isTrialProduct(product.productUrl) ? ' 재고가 들어오면 한 번 알리고 자동으로 해제합니다.' : ''}`),
       onError: (e) => (e instanceof ApiError && e.status === 401 ? goLogin() : setNotice(e.message)),
     })
   }

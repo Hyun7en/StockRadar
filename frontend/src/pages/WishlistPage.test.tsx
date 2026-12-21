@@ -194,7 +194,7 @@ describe('알림 채널 설정', () => {
 })
 
 describe('체험 서버 안내 (#195)', () => {
-  const notice = /1시간이 지나면 자동으로 해제됩니다/
+  const notice = /한 번 알린 뒤 자동으로 해제됩니다/
 
   it('배포된 사이트에서는 체험 상품이 자동으로 해제된다고 알려 준다', async () => {
     vi.stubEnv('PROD', true)

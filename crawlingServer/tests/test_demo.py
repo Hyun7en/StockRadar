@@ -30,7 +30,7 @@ def test_이름과_링크에_실제_판매처가_없고_링크는_겹치지_않�
 
 
 def test_자주_바뀌는_상품만_주소가_fast로_끝난다():
-    """앱의 DemoCleanupScheduler가 이 주소로 찾아 관심 등록을 1시간 뒤 해제한다 (#195)"""
+    """앱의 DemoCleanupScheduler가 이 주소로 찾아 재입고 알림을 보낸 관심 등록을 해제하고, 화면도 이 주소로 안내를 띄운다 (#201)"""
     assert all(listing.fast == listing.url.endswith("-fast") for listing in demo.LISTINGS)
 
 
