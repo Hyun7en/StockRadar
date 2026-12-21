@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Objects;
 
 /**
@@ -54,7 +55,7 @@ public class CrawlIngestService {
                         .category(category)
                         .build()));
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime crawledAt = LocalDateTime.ofInstant(message.crawledAt(), ZoneId.systemDefault());
         int availability = message.inStock() ? 1 : 0;
         ProductStore productStore = productStoreRepository.findByProductUrl(message.productUrl()).orElse(null);
         Long previousPrice;
@@ -68,7 +69,7 @@ public class CrawlIngestService {
                     .productUrl(message.productUrl())
                     .availability(availability)
                     .currentPrice(message.price())
-                    .lastUpdated(now)
+                    .lastUpdated(crawledAt)
                     .build());
         } else {
             previousPrice = productStore.getCurrentPrice();
@@ -79,7 +80,7 @@ public class CrawlIngestService {
             if (message.price() != null) {
                 productStore.setCurrentPrice(message.price());
             }
-            productStore.setLastUpdated(now);
+            productStore.setLastUpdated(crawledAt);
             // lastNotifiedAvailability가 null이면 아직 기준 상태가 없는 상품이라 그대로 둔다
             if (productStore.isVanished() && message.inStock() && productStore.getLastNotifiedAvailability() != null) {
                 productStore.setLastNotifiedAvailability(0);
@@ -91,14 +92,14 @@ public class CrawlIngestService {
             priceHistoryRepository.save(PriceHistory.builder()
                     .productStore(productStore)
                     .price(message.price())
-                    .recordedAt(now)
+                    .recordedAt(crawledAt)
                     .build());
         }
         if (!Objects.equals(previousAvailability, availability)) {
             stockHistoryRepository.save(StockHistory.builder()
                     .productStore(productStore)
                     .availability(availability)
-                    .recordedAt(now)
+                    .recordedAt(crawledAt)
                     .build());
         }
         return productStore.getProductStoreId();

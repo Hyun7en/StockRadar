@@ -52,7 +52,7 @@ class NotificationLogServiceTest {
     void setUp() {
         Member member = em.persist(new Member("user@test.com", "pw", "유저", "01012345678", Role.MEMBER));
         String url = "https://usr.icoda.co.kr/item/view/1616935";
-        crawlIngestService.ingest(new CrawlResultMessage("아이코다", "GraphicsCard", "RTX 5060", url, true, 699_000L, "2026-12-01T00:00:00Z"));
+        crawlIngestService.ingest(new CrawlResultMessage("아이코다", "GraphicsCard", "RTX 5060", url, true, 699_000L, java.time.Instant.parse("2026-12-01T00:00:00Z")));
         ProductStore productStore = productStoreRepository.findByProductUrl(url).orElseThrow();
         memberCode = member.getMemberCode();
         productStoreId = productStore.getProductStoreId();

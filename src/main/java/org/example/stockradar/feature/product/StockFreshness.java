@@ -12,10 +12,18 @@ public final class StockFreshness {
     /** 수집 주기(기본 10분)의 12배. 몇 번 실패해도 바로 바뀌지 않게 여유를 둔다 */
     private static final Duration LIMIT = Duration.ofHours(2);
 
+    /** 수집 주기(기본 10분). 이보다 오래된 결과는 뒤에 더 새 결과가 있거나 곧 다시 수집되므로 그때 알린다 (ADR 0018) */
+    private static final Duration NOTIFY_LIMIT = Duration.ofMinutes(10);
+
     private StockFreshness() {
     }
 
     public static boolean isStale(LocalDateTime lastUpdated) {
         return lastUpdated == null || lastUpdated.isBefore(LocalDateTime.now().minus(LIMIT));
+    }
+
+    /** 알림을 보낼 만큼 최근에 확인한 재고·가격인지 */
+    public static boolean isRecentEnoughToNotify(LocalDateTime lastUpdated) {
+        return !lastUpdated.isBefore(LocalDateTime.now().minus(NOTIFY_LIMIT));
     }
 }
