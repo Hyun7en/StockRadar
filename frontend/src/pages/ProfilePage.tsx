@@ -10,6 +10,7 @@ import {
 } from '../api/members'
 import { buttonClass, Field, Notice, passwordHint } from '../components/form'
 import { PhoneVerification } from '../components/CodeVerification'
+import { isProviderHidden } from '../demo'
 
 const smallButton = 'rounded border bg-white px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50'
 
@@ -207,7 +208,7 @@ function SocialLinks({ linked, hasPassword }: { linked: string[]; hasPassword: b
       {(start.error ?? unlink.error) && <Notice kind="error">{(start.error ?? unlink.error)?.message}</Notice>}
       {unlink.isSuccess && <Notice kind="success">{labelOf(unlink.variables)} 계정 연결을 해제했습니다.</Notice>}
       <ul className="space-y-2">
-        {providers.map(({ id, label }) => (
+        {providers.filter(({ id }) => !isProviderHidden(id)).map(({ id, label }) => (
           <li key={id} className="flex items-center justify-between rounded border bg-white px-3 py-2">
             <span>{label}</span>
             {linked.includes(id) ? (

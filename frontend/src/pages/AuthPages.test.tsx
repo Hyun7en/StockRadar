@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 const guest = { memberId: null, role: 'GUEST' }
 const member = { memberId: 'user1@test.com', role: 'MEMBER' }
@@ -50,6 +53,26 @@ describe('로그인', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('아이디 또는 비밀번호가 올바르지 않습니다.')
     expect(screen.getByRole('heading', { name: '로그인' })).toBeInTheDocument()
+  })
+})
+
+describe('공개 사이트의 로그인 화면 (#196)', () => {
+  it('배포된 사이트에는 쓸 수 없는 회원가입, 아이디 찾기, 네이버가 없다', async () => {
+    vi.stubEnv('PROD', true)
+    renderApp('/login', base)
+    expect(await screen.findByRole('link', { name: '구글로 로그인' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '디스코드로 로그인' })).toBeInTheDocument()
+    expect(screen.getByText('계정이 없으면 구글이나 디스코드로 로그인하세요.')).toBeInTheDocument()
+    for (const name of ['네이버로 로그인', '회원가입', '아이디 찾기']) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+    }
+  })
+
+  it('개발 화면에는 모두 있다', async () => {
+    renderApp('/login', base)
+    for (const name of ['네이버로 로그인', '회원가입', '아이디 찾기']) {
+      expect(await screen.findByRole('link', { name })).toBeInTheDocument()
+    }
   })
 })
 
