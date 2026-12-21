@@ -10,4 +10,8 @@ public record MemberSignupDto(
         @NotBlank @Pattern(regexp = PasswordPolicy.PATTERN, message = PasswordPolicy.MESSAGE) String memberPw, // 비밀번호(평문)
         @NotBlank String userName,
         @NotBlank String memberPhone) {
+
+    public MemberSignupDto {
+        memberId = EmailAddress.normalize(memberId); // 인증을 마친 이메일과 같은 모양이어야 한다
+    }
 }

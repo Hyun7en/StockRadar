@@ -208,6 +208,27 @@ class AuthApiControllerTest {
     }
 
     @Test
+    void 가입용_이메일은_소문자로_맞춘다() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/email-codes").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\" New@Test.com \"}").with(r -> { r.setRemoteAddr("1.2.3.4"); return r; }))
+                .andExpect(status().isOk());
+        verify(emailVerificationService).sendCode("new@test.com", "1.2.3.4");
+
+        mockMvc.perform(post("/api/v1/auth/email-codes/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"NEW@test.com\",\"code\":\"123456\"}"))
+                .andExpect(status().isOk());
+        verify(emailVerificationService).verify("new@test.com", "123456");
+    }
+
+    @Test
+    void 영문이_아닌_글자가_든_이메일로는_가입할_수_없다() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/email-codes").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"néw@test.com\"}"))
+                .andExpect(status().isBadRequest());
+        verify(emailVerificationService, never()).sendCode(any(), any());
+    }
+
+    @Test
     void 이메일_형식이_아니면_인증번호를_보내지_않는다() throws Exception {
         mockMvc.perform(post("/api/v1/auth/email-codes").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"not-email\"}"))

@@ -11,6 +11,7 @@ import org.example.stockradar.feature.notification.service.NotificationService;
 import org.apache.kafka.common.KafkaException;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletionException;
@@ -37,6 +38,7 @@ class StockChangeServiceTest {
         ps.setProductUrl("https://x/7");
         ps.setAvailability(availability);
         ps.setLastNotifiedAvailability(lastNotified);
+        ps.setLastUpdated(LocalDateTime.now());
         given(productStoreRepository.findByIdForUpdate(7L)).willReturn(Optional.of(ps));
         return ps;
     }
@@ -79,6 +81,23 @@ class StockChangeServiceTest {
                 eq("stockChange"), eq("RTX 5070"), eq("https://x/7"), eq(7L));
         assertThat(ps.getLastNotifiedAvailability()).isEqualTo(1);
         assertThat(ps.getLastNotifiedAt()).isNotNull();
+    }
+
+    @Test
+    void 오래된_수집_결과는_알리지_않고_새로_수집되면_알린다() {
+        // 앱이 꺼진 동안 쌓인 결과를 뒤늦게 처리하는 경우 (#177)
+        ProductStore ps = productStore(0, 1);
+        InterestProduct a = mock(InterestProduct.class);
+        given(a.getMember()).willReturn(new Member("a@test.com", "pw", "A", null, Role.MEMBER));
+        given(interestProductRepository.findWithMemberByProductStoreId(7L)).willReturn(List.of(a));
+        ps.setLastUpdated(LocalDateTime.now().minusMinutes(11));
+
+        assertThat(service.checkAndNotify(7L)).isFalse();
+        verifyNoInteractions(notificationService);
+        assertThat(ps.getLastNotifiedAvailability()).isZero();
+
+        ps.setLastUpdated(LocalDateTime.now());
+        assertThat(service.checkAndNotify(7L)).isTrue();
     }
 
     @Test

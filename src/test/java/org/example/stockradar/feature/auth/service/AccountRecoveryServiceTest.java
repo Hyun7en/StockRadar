@@ -85,6 +85,19 @@ class AccountRecoveryServiceTest {
     }
 
     @Test
+    void 비슷한_글자로_입력해도_가입한_주소로만_보낸다() {
+        // DB는 대소문자·악센트를 무시하고 회원을 찾는다. 입력한 주소로 보내면 남이 링크를 받는다 (#174)
+        given(members.findByMemberId("mé@test.com")).willReturn(member("me@test.com"));
+
+        service.sendResetMail("mé@test.com", "1.2.3.4");
+
+        verify(mail).sendMail(eq("me@test.com"), any(), any());
+        verify(values).set(startsWith("PW_RESET:"), eq("me@test.com"), any(Duration.class));
+        verify(limiter).tryAcquire(eq("PW_RESET_MAIL:me@test.com"), anyInt(), any());
+        verifyNoMoreInteractions(mail);
+    }
+
+    @Test
     void 없는_이메일은_조용히_끝낸다() {
         service.sendResetMail("nobody@test.com", "1.2.3.4");
 

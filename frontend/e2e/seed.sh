@@ -14,10 +14,11 @@ VALUES ('e2e@example.com', '$2a$14$SQGURJsxWBW6arNZ6Q59XONW5.WZE0OWd.9EWrz5BLuV2
 ON DUPLICATE KEY UPDATE member_pw = VALUES(member_pw);
 SQL
 
-# 가격을 한 번 바꿔 그래프에 그릴 이력을 만든다
+# 가격을 한 번 바꿔 그래프에 그릴 이력을 만든다. 이력은 crawledAt 시각으로 남으므로 1초 띄운다
 url="https://example.com/e2e/rtx5070"
 for price in 920000 890000; do
-    echo "$url|{\"store\":\"컴퓨존\",\"category\":\"GraphicsCard\",\"productName\":\"E2E 지포스 RTX 5070 테스트 12GB\",\"productUrl\":\"$url\",\"inStock\":true,\"price\":$price,\"crawledAt\":\"2026-01-01T00:00:00Z\"}"
+    echo "$url|{\"store\":\"컴퓨존\",\"category\":\"GraphicsCard\",\"productName\":\"E2E 지포스 RTX 5070 테스트 12GB\",\"productUrl\":\"$url\",\"inStock\":true,\"price\":$price,\"crawledAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
+    sleep 1
 done | docker exec -i stockradar-kafka /opt/kafka/bin/kafka-console-producer.sh \
     --bootstrap-server localhost:9092 --topic crawl-results --property parse.key=true --property 'key.separator=|'
 
