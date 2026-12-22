@@ -25,6 +25,9 @@
     "description" : "문의 접수 (로그인 필요)",
     "name" : "고객문의"
   }, {
+    "description" : "글·댓글 삭제 (ADMIN 권한 필요)",
+    "name" : "관리자 게시판"
+  }, {
     "description" : "조회는 공개, 작성·수정·삭제는 로그인 필요",
     "name" : "게시판"
   }, {
@@ -35,6 +38,108 @@
     "name" : "관심상품·알림"
   } ],
   "paths" : {
+    "/api/v1/admin/boards/{boardId}" : {
+      "delete" : {
+        "operationId" : "deleteBoard_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "게시글 삭제 (관리자)",
+        "tags" : [ "관리자 게시판" ]
+      }
+    },
+    "/api/v1/admin/comments/{commentId}" : {
+      "delete" : {
+        "operationId" : "deleteComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "댓글 삭제 (관리자)",
+        "tags" : [ "관리자 게시판" ]
+      }
+    },
     "/api/v1/admin/inquiries" : {
       "get" : {
         "operationId" : "getApiCustomerInquiryProcessing",
@@ -2329,7 +2434,8 @@
           },
           "content" : {
             "type" : "string",
-            "minLength" : 1
+            "maxLength" : 10000,
+            "minLength" : 0
           }
         },
         "required" : [ "boardTitle", "content" ]

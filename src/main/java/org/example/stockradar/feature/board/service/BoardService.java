@@ -132,6 +132,15 @@ public class BoardService {
         return true;
     }
 
+    /** 관리자 삭제 (#205): 작성자와 비밀번호를 보지 않고 지운다. 작성자가 지운 글과 같이 3개월 뒤 완전히 지워진다 */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteBoardByAdmin(Long boardId) {
+        Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
+        board.softDelete();
+        log.info("관리자가 게시글 삭제: boardId={}", boardId);
+    }
+
     // 작성자 본인만 수정/삭제 가능
     private void checkOwner(Board board, String memberId) {
         if (board.getMember() == null || !board.getMember().getMemberId().equals(memberId)) {

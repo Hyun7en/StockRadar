@@ -42,6 +42,10 @@ const asGuest: Routes = {
 }
 const profile = { memberId: 'user1@test.com', nickname: '나', memberPhone: null, linkedProviders: [], hasPassword: true }
 const asMember: Routes = { 'GET /api/v1/auth/me': ok(member), 'GET /api/v1/members/me': ok(profile) }
+const asAdmin: Routes = {
+  'GET /api/v1/auth/me': ok({ memberId: 'admin@test.com', role: 'ADMIN' }),
+  'GET /api/v1/members/me': ok({ ...profile, memberId: 'admin@test.com' }),
+}
 
 const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key)
@@ -204,6 +208,7 @@ describe('게시글 상세', () => {
 
     await screen.findByText('댓글 2')
     expect(screen.getAllByRole('button', { name: '삭제' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: '관리자 삭제' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '삭제' }))
     await userEvent.type(await screen.findByLabelText('비밀번호 확인'), 'pw')
     await userEvent.click(screen.getByRole('button', { name: '삭제 확인' }))
@@ -211,6 +216,62 @@ describe('게시글 상세', () => {
     expect(await screen.findByRole('heading', { name: '댓글 1개' })).toBeInTheDocument()
     await vi.waitFor(() => expect(screen.queryByText('댓글 1')).not.toBeInTheDocument())
     expect(bodyOf(fetchMock, 'DELETE /api/v1/comments/1')).toEqual({ password: 'pw' })
+  })
+})
+
+describe('관리자 삭제 (#205)', () => {
+  it('관리자는 남의 글을 비밀번호 없이 한 번 더 확인하고 지운 뒤 목록으로 간다', async () => {
+    const fetchMock = renderApp('/boards/1', {
+      ...asAdmin,
+      'GET /api/v1/boards/1': ok(board(1)),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      'DELETE /api/v1/admin/boards/1': ok(null),
+      'GET /api/v1/boards?page=0': ok(page([])),
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: '관리자 삭제' }))
+    expect(screen.queryByRole('link', { name: '수정' })).not.toBeInTheDocument()
+    const form = await screen.findByRole('form', { name: '게시글 관리자 삭제' })
+    expect(within(form).getByText('삭제할까요?')).toBeInTheDocument()
+    expect(within(form).queryByLabelText('비밀번호 확인')).not.toBeInTheDocument()
+    expect(calls(fetchMock, 'DELETE /api/v1/admin/boards/1')).toHaveLength(0)
+    await userEvent.click(within(form).getByRole('button', { name: '삭제 확인' }))
+
+    expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
+    expect(calls(fetchMock, 'DELETE /api/v1/admin/boards/1')).toHaveLength(1)
+  })
+
+  it('관리자는 남의 댓글을 지우고, 댓글 수가 준다', async () => {
+    let comments = [comment(1), comment(2)]
+    const fetchMock = renderApp('/boards/1', {
+      ...asAdmin,
+      'GET /api/v1/boards/1': ok(board(1, { commentCount: 2 })),
+      'GET /api/v1/boards/1/comments?page=0': () => ok(page(comments)),
+      'DELETE /api/v1/admin/comments/1': () => {
+        comments = comments.slice(1)
+        return ok(null)
+      },
+    })
+
+    await screen.findByText('댓글 2')
+    const [first] = screen.getAllByRole('button', { name: '관리자 삭제' }).slice(1) // 첫 번째는 글의 관리자 삭제
+    await userEvent.click(first)
+    await userEvent.click(within(await screen.findByRole('form', { name: '댓글 관리자 삭제' })).getByRole('button', { name: '삭제 확인' }))
+
+    expect(await screen.findByRole('heading', { name: '댓글 1개' })).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.queryByText('댓글 1')).not.toBeInTheDocument())
+    expect(calls(fetchMock, 'DELETE /api/v1/admin/comments/1')).toHaveLength(1)
+  })
+
+  it('관리자 자신의 글에는 관리자 삭제 대신 작성자 수정·삭제가 나온다', async () => {
+    renderApp('/boards/1', {
+      ...asAdmin,
+      'GET /api/v1/boards/1': ok(board(1, { mine: true })),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+    })
+
+    expect(await screen.findByRole('link', { name: '수정' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '관리자 삭제' })).not.toBeInTheDocument()
   })
 })
 

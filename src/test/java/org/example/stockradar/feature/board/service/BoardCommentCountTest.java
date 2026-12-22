@@ -126,6 +126,34 @@ class BoardCommentCountTest {
     }
 
     @Test
+    void 관리자가_남의_댓글을_지우면_비밀번호_없이_지워지고_댓글_수가_준다() {
+        String memberId = newMember();
+        Long boardId = newBoard(memberId);
+        comment(boardId, memberId);
+        Long commentId = commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, PageRequest.of(0, 10))
+                .getContent().get(0).getCommentId();
+
+        commentService.deleteCommentByAdmin(commentId);
+
+        assertThat(commentRepository.findById(commentId).orElseThrow().getDeletedAt()).isNotNull();
+        assertThat(board(boardId).getCommentCount()).isZero();
+        assertThatThrownBy(() -> commentService.deleteCommentByAdmin(commentId))
+                .extracting("errorCode").isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
+        assertThat(board(boardId).getCommentCount()).isZero();
+    }
+
+    @Test
+    void 관리자가_남의_글을_지우면_목록에서_사라지고_다시_지울_수_없다() {
+        Long boardId = newBoard(newMember());
+
+        boardService.deleteBoardByAdmin(boardId);
+
+        assertThat(board(boardId).getDeletedAt()).isNotNull();
+        assertThatThrownBy(() -> boardService.findBoard(boardId)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+        assertThatThrownBy(() -> boardService.deleteBoardByAdmin(boardId)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+    }
+
+    @Test
     void 지운_게시글에는_댓글을_달_수_없다() {
         String memberId = newMember();
         Long boardId = newBoard(memberId);

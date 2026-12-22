@@ -4,6 +4,8 @@ import { isLoggedIn, useMe } from '../api/auth'
 import {
   formatDateTime,
   useAddComment,
+  useAdminDeleteBoard,
+  useAdminDeleteComment,
   useBoard,
   useComments,
   useDeleteBoard,
@@ -26,6 +28,7 @@ export default function BoardDetailPage() {
 
 function BoardDetail({ boardId }: { boardId: number }) {
   const { data: board, isPending, error } = useBoard(boardId)
+  const { data: me } = useMe()
 
   if (isPending) return <p className="text-gray-500">불러오는 중…</p>
   if (error) {
@@ -50,7 +53,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
       <div className="min-h-24 whitespace-pre-wrap break-words">{board.content}</div>
       <div className="flex flex-wrap items-start gap-2">
         <BackToList />
-        {board.mine && <OwnerActions board={board} />}
+        {board.mine ? <OwnerActions board={board} /> : me?.role === 'ADMIN' && <AdminDeleteBoard boardId={board.boardId} />}
       </div>
       <Comments boardId={boardId} count={board.commentCount} />
     </article>
@@ -84,15 +87,37 @@ function OwnerActions({ board }: { board: Board }) {
   )
 }
 
+/** 관리자는 남의 글을 비밀번호 없이 한 번 더 묻고 지운다 (#205) */
+function AdminDeleteBoard({ boardId }: { boardId: number }) {
+  const remove = useAdminDeleteBoard(boardId)
+  const navigate = useNavigate()
+  return (
+    <PasswordConfirm
+      label="게시글 관리자 삭제"
+      button="관리자 삭제"
+      confirmOnly
+      pending={remove.isPending}
+      error={remove.error?.message}
+      onOpen={() => remove.reset()}
+      onConfirm={() => remove.mutate(undefined, { onSuccess: () => navigate('/boards', { replace: true }) })}
+    />
+  )
+}
+
 /** 삭제 버튼을 누르면 비밀번호 입력칸이 열린다 (서버가 비밀번호로 한 번 더 확인). 비밀번호가 없는 소셜 회원에게는 삭제할지만 다시 묻는다 (#168) */
 function PasswordConfirm({
   label,
+  button = '삭제',
+  confirmOnly = false,
   pending,
   error,
   onOpen,
   onConfirm,
 }: {
   label: string
+  button?: string
+  /** 비밀번호 없이 삭제할지만 다시 묻는다 (관리자 삭제) */
+  confirmOnly?: boolean
   pending: boolean
   error?: string
   onOpen: () => void
@@ -110,21 +135,32 @@ function PasswordConfirm({
           setOpen(true)
         }}
       >
-        삭제
+        {button}
       </button>
     )
   }
-  return <ConfirmForm label={label} pending={pending} error={error} onConfirm={onConfirm} onCancel={() => setOpen(false)} />
+  return (
+    <ConfirmForm
+      label={label}
+      confirmOnly={confirmOnly}
+      pending={pending}
+      error={error}
+      onConfirm={onConfirm}
+      onCancel={() => setOpen(false)}
+    />
+  )
 }
 
 function ConfirmForm({
   label,
+  confirmOnly,
   pending,
   error,
   onConfirm,
   onCancel,
 }: {
   label: string
+  confirmOnly: boolean
   pending: boolean
   error?: string
   onConfirm: (password: string | null) => void
@@ -133,9 +169,9 @@ function ConfirmForm({
   const { data: profile, isPending: profilePending } = useProfile()
   const [password, setPassword] = useState('')
 
-  if (profilePending) return null
+  if (!confirmOnly && profilePending) return null
   // 회원 정보를 못 받았으면 비밀번호를 묻고, 판단은 서버에 맡긴다
-  const askPassword = profile?.hasPassword ?? true
+  const askPassword = !confirmOnly && (profile?.hasPassword ?? true)
   return (
     <form
       aria-label={label}
@@ -176,6 +212,10 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
   const [page, setPage] = useState(0)
   const { data, error } = useComments(boardId, page)
   const remove = useDeleteComment(boardId)
+  const adminRemove = useAdminDeleteComment(boardId)
+  const { data: me } = useMe()
+  // 페이지의 마지막 댓글을 지우면 빈 페이지가 되므로 앞 페이지로
+  const afterRemove = () => data?.content.length === 1 && page > 0 && setPage(page - 1)
 
   return (
     <section className="space-y-4 border-t pt-6">
@@ -192,20 +232,26 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
                   {comment.nickname} · {formatDateTime(comment.createdAt)}
                 </p>
                 <p className="whitespace-pre-wrap break-words">{comment.content}</p>
-                {comment.mine && (
+                {comment.mine ? (
                   <PasswordConfirm
                     label="댓글 삭제"
                     pending={remove.isPending}
                     error={remove.variables?.commentId === comment.commentId ? remove.error?.message : undefined}
                     onOpen={() => remove.reset()}
-                    onConfirm={(password) =>
-                      remove.mutate(
-                        { commentId: comment.commentId, password },
-                        // 페이지의 마지막 댓글을 지우면 빈 페이지가 되므로 앞 페이지로
-                        { onSuccess: () => data.content.length === 1 && page > 0 && setPage(page - 1) },
-                      )
-                    }
+                    onConfirm={(password) => remove.mutate({ commentId: comment.commentId, password }, { onSuccess: afterRemove })}
                   />
+                ) : (
+                  me?.role === 'ADMIN' && (
+                    <PasswordConfirm
+                      label="댓글 관리자 삭제"
+                      button="관리자 삭제"
+                      confirmOnly
+                      pending={adminRemove.isPending}
+                      error={adminRemove.variables === comment.commentId ? adminRemove.error?.message : undefined}
+                      onOpen={() => adminRemove.reset()}
+                      onConfirm={() => adminRemove.mutate(comment.commentId, { onSuccess: afterRemove })}
+                    />
+                  )
                 )}
               </li>
             ))}

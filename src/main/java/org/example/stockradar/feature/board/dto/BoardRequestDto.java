@@ -20,6 +20,7 @@ public class BoardRequestDto {
 
     // 게시글 상세 내용을 담는 필드 (BoardContent와 연계)
     @NotBlank(message = "내용은 필수입니다.")
+    @Size(max = 10_000, message = "내용은 10000자까지 쓸 수 있습니다.") // 컬럼이 TEXT(64KB)라 넘으면 저장하다 실패한다 (#205)
     private String content;
 
 }

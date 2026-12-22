@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.board.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
@@ -24,6 +25,7 @@ import java.time.LocalDateTime;
  * @author Hyun7en
  */
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CommentService {
@@ -97,14 +99,26 @@ public class CommentService {
             return false;
         }
 
+        softDelete(comment);
+        return true;
+    }
+
+    /** 관리자 삭제 (#205): 작성자와 비밀번호를 보지 않고 지운다 */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteCommentByAdmin(Long commentId) {
+        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+        softDelete(comment);
+        log.info("관리자가 댓글 삭제: commentId={}", commentId);
+    }
+
+    private void softDelete(Comments comment) {
         // 도메인 메서드 softDelete()를 호출하여 deletedAt 필드를 갱신
         comment.softDelete();
         commentRepository.save(comment);
 
         // 댓글 삭제 후 게시글의 댓글 수 감소 (#107: 쿼리로 줄여 게시글 수정 시각이 바뀌지 않게)
         boardRepository.decrementCommentCount(comment.getBoard().getBoardId());
-
-        return true;
     }
 
 }

@@ -102,6 +102,7 @@ function BoardForm({
           <span className="text-sm font-medium">내용</span>
           <textarea
             required
+            maxLength={10000}
             rows={12}
             value={input.content}
             onChange={(e) => setInput({ ...input, content: e.target.value })}
