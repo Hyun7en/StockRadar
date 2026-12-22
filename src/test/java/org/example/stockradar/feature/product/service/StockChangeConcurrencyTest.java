@@ -42,7 +42,7 @@ class StockChangeConcurrencyTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
     @Autowired StockChangeService service;
     @Autowired ProductStoreRepository productStoreRepository;

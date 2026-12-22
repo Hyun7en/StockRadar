@@ -27,7 +27,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 [브라우저] ── React (frontend/)
      │           /api, /oauth2 요청은 같은 주소로 보내고 프록시가 백엔드로 넘김 (ADR 0010)
      └──────── Spring Boot 4.2 (REST API, 인증)
-                 ├── MySQL 8      상품·판매처·회원·게시판 (스키마는 Flyway)
+                 ├── MySQL 8.4    상품·판매처·회원·게시판 (스키마는 Flyway)
                  ├── Redis        상품 캐시, 세션, 인증번호, rate limit
                  ├── Kafka        크롤링 결과 (crawl-results), 알림 (notification-email / -sms / -discord)
                  └── 외부 서비스  Gmail SMTP, CoolSMS, Discord 봇, OAuth2(네이버·구글·디스코드)
@@ -40,7 +40,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 | 영역 | 기술 |
 |---|---|
 | 백엔드 | Java 17, Spring Boot 4.2, Spring Security 7, JPA(Hibernate 7), Flyway, Jackson 3 |
-| 인프라 | MySQL 8, Redis 7, Kafka 3.8 |
+| 인프라 | MySQL 8.4, Redis 7, Kafka 3.8 |
 | 화면 | React, TypeScript, Vite, React Router, TanStack Query, Tailwind |
 | 크롤러 | Python 3, aiohttp, aiomysql |
 | 테스트 | JUnit 5, Mockito, MockMvc, Testcontainers, Vitest, Testing Library |
@@ -108,7 +108,7 @@ npm run dev   # http://localhost:5173
 ```
 
 - 대부분 단위 테스트와 MockMvc 테스트입니다.
-- `ProductStoreRepositoryTest`는 Testcontainers로 MySQL 8을 띄워 Flyway 마이그레이션 → `ddl-auto: validate` → 쿼리까지 확인하므로 Docker가 필요합니다.
+- `ProductStoreRepositoryTest`는 Testcontainers로 MySQL 8.4를 띄워 Flyway 마이그레이션 → `ddl-auto: validate` → 쿼리까지 확인하므로 Docker가 필요합니다.
 - 프론트: `cd frontend && npm run lint && npm test && npm run build`
 - CI(GitHub Actions)는 `main`·`develop`의 push와 PR에서 `./gradlew clean build`(테스트 포함), 프론트 lint·테스트·빌드, 크롤러 테스트를 실행합니다.
 
