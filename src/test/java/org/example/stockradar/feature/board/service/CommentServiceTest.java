@@ -72,6 +72,7 @@ class CommentServiceTest {
     void 조회자가_쓴_댓글만_mine() {
         Member me = new Member("me@test.com", "hashed", "나", null, Role.MEMBER);
         Member other = new Member("other@test.com", "hashed", "남", null, Role.MEMBER);
+        given(boardRepository.findByBoardIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(Board.builder().boardId(1L).build()));
         given(commentRepository.findByBoardBoardIdAndDeletedAtIsNull(eq(1L), any())).willReturn(new PageImpl<>(List.of(
                 Comments.builder().commentId(1L).content("내 댓글").member(me).build(),
                 Comments.builder().commentId(2L).content("남 댓글").member(other).build())));

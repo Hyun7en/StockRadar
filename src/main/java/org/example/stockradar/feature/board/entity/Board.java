@@ -3,6 +3,7 @@ package org.example.stockradar.feature.board.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.stockradar.feature.auth.entity.Member;
+import org.hibernate.annotations.DynamicUpdate;
 
 
 import java.time.LocalDateTime;
@@ -14,6 +15,7 @@ import java.util.List;
  */
 
 @Entity
+@DynamicUpdate
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

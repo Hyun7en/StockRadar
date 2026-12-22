@@ -70,6 +70,9 @@ public class CommentService {
     // 댓글 목록 조회 (페이징 처리, 소프트 삭제된 댓글 제외). viewerId: 로그인한 회원의 memberId, 비로그인은 null
     @Transactional(readOnly = true)
     public Page<CommentResponseDto> getComments(Long boardId, Pageable pageable, String viewerId) {
+        // 지운 글의 댓글은 보이지 않는다 (#205)
+        boardRepository.findByBoardIdAndDeletedAtIsNull(boardId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
         return commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, pageable)
                 .map(comment -> CommentResponseDto.builder()
                         .nickname(comment.getMember() != null ? comment.getMember().getNickname() : Member.WITHDRAWN_NAME)
