@@ -79,7 +79,7 @@ test('휴대폰 폭에서 화면이 옆으로 넘치지 않는다', async ({ pag
 
 test.describe('글을 쓰다 로그인이 끝났을 때 (#226)', () => {
   // 로그아웃한 뒤 저장해서 나는 401 하나는 이 테스트가 일부러 만든다
-  test.use({ allowedErrors: [/^401 POST .*\/api\/v1\/boards$/, /^콘솔: Failed to load resource: .*401/] })
+  test.use({ allowedErrors: /^401 POST .*\/api\/v1\/boards$|^콘솔: Failed to load resource: .*401/ })
 
   test('쓰던 내용을 두고 새 탭에서 로그인한 뒤 다시 저장한다', async ({ page }) => {
     const title = `E2E 로그인 끊김 ${Date.now()}`

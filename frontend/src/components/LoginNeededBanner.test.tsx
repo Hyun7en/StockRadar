@@ -1,7 +1,18 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
+
+/** 브라우저의 뒤로 가기 */
+function Back() {
+  const navigate = useNavigate()
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      뒤로 가기
+    </button>
+  )
+}
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -47,12 +58,55 @@ describe('폼을 쓰다 로그인이 끝났을 때 (#226)', () => {
     expect(screen.queryByRole('status', { name: '로그인 필요' })).not.toBeInTheDocument()
   })
 
-  it('닫을 수 있다', async () => {
+  it('닫을 수 있고, 같은 화면에서 다시 401이 나면 다시 보인다', async () => {
     renderApp('/inquiry', { ...asMember, 'POST /api/v1/inquiries': { status: 401 } })
 
     await writeInquiry()
     await userEvent.click(within(await screen.findByRole('status', { name: '로그인 필요' })).getByRole('button', { name: '닫기' }))
+    expect(screen.queryByRole('status', { name: '로그인 필요' })).not.toBeInTheDocument()
 
+    await userEvent.click(screen.getByRole('button', { name: '문의하기' }))
+    expect(await screen.findByRole('status', { name: '로그인 필요' })).toBeInTheDocument()
+  })
+
+  it('다른 화면으로 옮기면 사라지고, 되돌아와도 다시 나오지 않는다', async () => {
+    const emptyPage = { content: [], number: 0, size: 10, totalElements: 0, totalPages: 0, first: true, last: true }
+    renderApp('/boards/new', { ...asMember, 'POST /api/v1/boards': { status: 401 }, 'GET /api/v1/boards?page=0': ok(emptyPage) }, <Back />)
+
+    await userEvent.type(await screen.findByLabelText('제목'), '쓰던 제목')
+    await userEvent.type(screen.getByLabelText('내용'), '쓰던 내용')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    await screen.findByRole('status', { name: '로그인 필요' })
+
+    // 쓰던 내용은 글쓰기 화면과 함께 사라졌으니 목록에서 "그대로 있다"고 하면 안 된다
+    await userEvent.click(screen.getByRole('link', { name: '커뮤니티' }))
+    expect(await screen.findByRole('heading', { name: '커뮤니티' })).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: '로그인 필요' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '뒤로 가기' }))
+    expect(await screen.findByLabelText('제목')).toHaveValue('')
+    expect(screen.queryByRole('status', { name: '로그인 필요' })).not.toBeInTheDocument()
+  })
+
+  it('상품 화면의 알림 받기가 401이라 로그인 화면으로 갔다가 돌아와도 나오지 않는다', async () => {
+    renderApp(
+      '/products/rtx5060',
+      {
+        ...asMember,
+        'GET /api/v1/product-models': ok([{ slug: 'rtx5060', displayName: 'RTX 5060' }]),
+        'GET /api/v1/products?model=rtx5060': ok([
+          { productStoreId: 11, productId: 1, productName: '지포스 RTX 5060 A', availability: 1, price: 450000, lastUpdated: '2026-12-19T12:15:00', stale: false, productUrl: 'https://shop/11', storeName: '컴퓨존' },
+        ]),
+        'POST /api/v1/members/me/interests': { status: 401 },
+      },
+      <Back />,
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: '알림 받기' }))
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '뒤로 가기' }))
+    expect(await screen.findByRole('button', { name: '알림 받기' })).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: '로그인 필요' })).not.toBeInTheDocument()
   })
 

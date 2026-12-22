@@ -4,14 +4,14 @@ export const member = { id: 'e2e@example.com', password: 'E2e-pass1!' }
 export const product = 'E2E 지포스 RTX 5070 테스트 12GB'
 
 /** 테스트가 통과해도 JS 오류나 실패한 요청이 있으면 실패로 본다 */
-export const test = base.extend<{ allowedErrors: RegExp[]; noErrors: void }>({
-  /** 그 테스트가 일부러 일으키는 실패 응답·콘솔 오류 (test.use로 정한다) */
-  allowedErrors: [[], { option: true }],
+export const test = base.extend<{ allowedErrors: RegExp | undefined; noErrors: void }>({
+  /** 그 테스트가 일부러 일으키는 실패 응답·콘솔 오류 (test.use로 정한다). 배열은 test.use가 [값, 옵션]으로 읽어 RegExp 하나로 받는다 */
+  allowedErrors: [undefined, { option: true }],
   noErrors: [
     async ({ page, allowedErrors }, use) => {
       const problems: string[] = []
       const report = (problem: string) => {
-        if (!allowedErrors.some((allowed) => allowed.test(problem))) problems.push(problem)
+        if (!allowedErrors?.test(problem)) problems.push(problem)
       }
       page.on('pageerror', (e) => report(`JS 오류: ${e}`))
       page.on('console', (m) => m.type() === 'error' && report(`콘솔: ${m.text()}`))
