@@ -90,12 +90,16 @@ test('페이지가 많아도 휴대폰 폭에서 페이지 번호가 넘치지 �
 
   await page.goto('/boards?page=9')
   const nav = page.getByRole('navigation', { name: '페이지' })
-  await expect(nav.getByRole('button')).toHaveText(['이전', '1', '9', '10', '11', '30', '다음'])
+  // 한 줄인지: 버튼의 윗변이 모두 같다
+  const rows = () => nav.getByRole('button').evaluateAll((buttons) => new Set(buttons.map((b) => b.getBoundingClientRect().top)).size)
+  await expect(nav.getByRole('button')).toHaveText(['‹', '1', '9', '10', '11', '30', '›'])
   await expect(nav.getByRole('button', { name: '10', exact: true })).toHaveAttribute('aria-current', 'page')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  expect(await rows()).toBe(1)
   await test.info().attach('페이지 번호 (360px)', { body: await nav.screenshot(), contentType: 'image/png' })
 
   await nav.getByRole('button', { name: '30', exact: true }).click()
   await expect(page).toHaveURL(/page=29/)
-  await expect(nav.getByRole('button')).toHaveText(['이전', '1', '26', '27', '28', '29', '30', '다음'])
+  await expect(nav.getByRole('button')).toHaveText(['‹', '1', '26', '27', '28', '29', '30', '›'])
+  expect(await rows()).toBe(1)
 })
