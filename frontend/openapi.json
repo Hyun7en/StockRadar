@@ -2617,7 +2617,8 @@
           "email" : {
             "type" : "string",
             "format" : "email",
-            "minLength" : 1,
+            "maxLength" : 50,
+            "minLength" : 0,
             "pattern" : "^[\\x21-\\x7E]*$"
           }
         },
@@ -2684,7 +2685,8 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "productStoreId" ]
       },
       "InterestProductResponseDto" : {
         "type" : "object",
@@ -2742,7 +2744,8 @@
           "memberId" : {
             "type" : "string",
             "format" : "email",
-            "minLength" : 1
+            "maxLength" : 50,
+            "minLength" : 0
           },
           "memberPhone" : {
             "type" : "string",

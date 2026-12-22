@@ -68,6 +68,15 @@ class MemberApiControllerTest {
     }
 
     @Test
+    void 아이디_칸보다_긴_이메일은_400이고_인증을_쓰지_않는다() throws Exception {
+        mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("new@test.com", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@test.com")))  // 51자
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
+        verifyNoInteractions(memberService);
+    }
+
+    @Test
     void 이메일_형식이_아니면_400이고_가입하지_않는다() throws Exception {
         mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("new@test.com", "not-email")))
