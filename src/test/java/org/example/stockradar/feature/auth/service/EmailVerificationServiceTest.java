@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.mail.MailSendException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
 
@@ -49,6 +50,16 @@ class EmailVerificationServiceTest {
 
         verify(values).set(eq("EMAIL_VERIFY_CODE:" + EMAIL), matches("\\d{6}"), eq(EmailVerificationService.CODE_TTL));
         verify(mail).sendMail(eq(EMAIL), contains("인증번호"), matches("(?s).*\\d{6}.*"));
+    }
+
+    @Test
+    void 공개_서버에서는_가입_인증_메일을_보내지_않는다() {
+        // 화면은 가입을 숨겼지만 API로 아무 주소에나 메일을 보내 하루 발송 한도를 쓸 수 있었다 (#209)
+        ReflectionTestUtils.setField(service, "demo", true);
+
+        assertThatThrownBy(() -> service.sendCode(EMAIL, "1.1.1.1"))
+                .extracting(EmailVerificationServiceTest::code).isEqualTo(ErrorCode.SIGNUP_CLOSED);
+        verifyNoInteractions(mail, rateLimiter);
     }
 
     @Test

@@ -12,6 +12,7 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -46,6 +47,16 @@ class MemberServiceTest {
         verify(phone).consumeVerified("01012345678");
         verify(memberRepository).save(any(Member.class));
         verify(settings).saveAll(anyList());
+    }
+
+    @Test
+    void 공개_서버에서는_가입을_받지_않는다() {
+        // 화면은 가입을 숨겼지만 API는 열려 있었다 (#209)
+        ReflectionTestUtils.setField(service, "demo", true);
+
+        assertThatThrownBy(() -> service.signUp(dto))
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.SIGNUP_CLOSED);
+        verifyNoInteractions(memberRepository, email, phone);
     }
 
     @Test

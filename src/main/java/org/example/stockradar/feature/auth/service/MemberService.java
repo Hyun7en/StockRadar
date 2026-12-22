@@ -8,6 +8,7 @@ import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
@@ -37,6 +38,10 @@ public class MemberService {
     private final EmailVerificationService emailVerificationService;
     private final LoginSessionService loginSessionService;
     private final RedisRateLimiter rateLimiter;
+
+    /** 예시 데이터로 운영하는 공개 서버(ADR 0020). 가입을 받지 않는다 (ADR 0021, #209) */
+    @Value("${app.demo.enabled:false}")
+    private boolean demo;
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(String memberId) {
@@ -109,6 +114,9 @@ public class MemberService {
 
     // 회원가입
     public void signUp(MemberSignupDto signupDto) {
+        if (demo) {
+            throw new BusinessException(ErrorCode.SIGNUP_CLOSED);
+        }
         // 중복 체크
         if (memberRepository.findByMemberId(signupDto.memberId()) != null) {
             throw new BusinessException(ErrorCode.DUPLICATE_MEMBER);

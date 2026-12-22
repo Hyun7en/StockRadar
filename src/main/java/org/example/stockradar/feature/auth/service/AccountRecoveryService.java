@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
@@ -9,6 +10,7 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.mail.MailException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** 아이디 찾기와 비밀번호 재설정 */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AccountRecoveryService {
@@ -65,8 +68,14 @@ public class AccountRecoveryService {
         String token = UUID.randomUUID().toString();
         redisTemplate.opsForValue().set(RESET_KEY + token, address, RESET_TTL);
         String link = frontendUrl + "/password-reset?token=" + token;
-        smtpMailService.sendMail(address, "[StockRadar] 비밀번호 재설정 안내",
-                "아래 링크를 눌러 10분 안에 비밀번호를 재설정하세요:\n" + link);
+        try {
+            smtpMailService.sendMail(address, "[StockRadar] 비밀번호 재설정 안내",
+                    "아래 링크를 눌러 10분 안에 비밀번호를 재설정하세요:\n" + link);
+        } catch (MailException e) {
+            // 실패를 알리면 가입 여부가 드러나므로 없는 이메일과 같이 끝낸다 (#209)
+            log.warn("비밀번호 재설정 메일 발송 실패: {}", e.getClass().getSimpleName()); // 메시지에 주소가 들어갈 수 있어 남기지 않는다
+            redisTemplate.delete(RESET_KEY + token);
+        }
     }
 
     /** 링크는 한 번만 쓸 수 있다 (토큰을 꺼내면서 지운다) */
