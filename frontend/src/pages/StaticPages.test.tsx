@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ok, renderApp, type Routes } from '../test/renderApp'
 
@@ -35,6 +35,15 @@ describe('예시 데이터 안내 (#193)', () => {
     expect(await screen.findByText(/예시 데이터로 운영하는 체험 사이트/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '자세히' })).toHaveAttribute('href', '/about')
     expect(screen.getByRole('heading', { name: '예시 데이터 안내' })).toBeInTheDocument()
+  })
+
+  it('배포된 사이트의 알림 소개에는 SMS가 없고, 디스코드 DM 조건을 알려 준다 (#213)', async () => {
+    vi.stubEnv('PROD', true)
+    renderApp('/about', asGuest)
+    const card = within((await screen.findByRole('heading', { name: '재고 알림' })).parentElement!)
+    expect(card.getByText(/이메일·Discord 중/)).toBeInTheDocument()
+    expect(card.queryByText(/SMS/)).not.toBeInTheDocument()
+    expect(screen.getByText(/StockRadar 봇과 같은 디스코드 서버/)).toBeInTheDocument()
   })
 
   it('개발 화면에는 안내가 없다', async () => {
