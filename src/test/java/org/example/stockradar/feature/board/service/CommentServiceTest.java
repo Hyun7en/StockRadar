@@ -11,6 +11,7 @@ import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
+import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -31,8 +32,8 @@ class CommentServiceTest {
 
     private final CommentRepository commentRepository = mock(CommentRepository.class);
     private final BoardRepository boardRepository = mock(BoardRepository.class);
-    private final CommentService commentService = new CommentService(
-            mock(PasswordEncoder.class), commentRepository, boardRepository, mock(MemberRepository.class));
+    private final CommentService commentService = new CommentService(commentRepository, boardRepository, mock(MemberRepository.class),
+            new BoardWriteGuard(mock(MemberRepository.class), mock(PasswordEncoder.class), mock(RedisRateLimiter.class)));
 
     private CommentDeleteRequestDto deleteRequest(long commentId) {
         return CommentDeleteRequestDto.builder().commentId(commentId).password("pw").build();

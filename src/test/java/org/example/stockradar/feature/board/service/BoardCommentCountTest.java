@@ -18,6 +18,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.example.stockradar.global.security.RedisRateLimiter;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
@@ -51,7 +52,7 @@ import static org.mockito.BDDMockito.given;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, CommentService.class})
+@Import({BoardService.class, CommentService.class, BoardWriteGuard.class})
 class BoardCommentCountTest {
 
     @Container
@@ -59,6 +60,7 @@ class BoardCommentCountTest {
     static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
 
     @MockitoBean PasswordEncoder passwordEncoder;
+    @MockitoBean RedisRateLimiter rateLimiter; // 비회원 제한·비밀번호 실패 횟수 (BoardWriteGuard)
 
     @Autowired BoardService boardService;
     @Autowired CommentService commentService;

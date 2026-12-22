@@ -14,6 +14,7 @@ public enum ErrorCode {
     VERIFY_CODE_MISMATCH(400, "ERR-026", "인증번호 불일치", "인증번호가 일치하지 않거나 만료되었습니다."),
     EMAIL_NOT_VERIFIED(400, "ERR-031", "이메일 미인증", "이메일 인증이 완료되지 않았습니다."),
     INVALID_RESET_TOKEN(400, "ERR-030", "재설정 링크 만료", "유효하지 않거나 만료된 링크입니다. 비밀번호 재설정을 다시 요청해주세요."),
+    GUEST_LINK_NOT_ALLOWED(400, "ERR-036", "링크 금지", "비회원은 글과 댓글에 링크를 넣을 수 없습니다. 로그인하면 넣을 수 있습니다."),
 
     // 401 Unauthorized
     UNAUTHORIZED(401, "ERR-002", "인증 실패", "인증 정보가 없거나 유효하지 않습니다."),
