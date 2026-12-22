@@ -120,6 +120,20 @@ class BoardApiControllerTest {
     }
 
     @Test
+    void 본문이_10000자를_넘으면_저장하지_않고_400() throws Exception {
+        String body = "{\"boardTitle\":\"제목\",\"content\":\"%s\"}";
+
+        mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted("가".repeat(10_001))).principal(me))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted("가".repeat(10_001))).principal(me))
+                .andExpect(status().isBadRequest());
+        verify(boardService, never()).saveBoard(any(), any());
+        verify(boardService, never()).updateBoard(any(), any(), any());
+    }
+
+    @Test
     void 비로그인_작성은_401() throws Exception {
         mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"boardTitle\":\"제목\",\"content\":\"내용\"}"))

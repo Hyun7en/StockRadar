@@ -63,6 +63,15 @@ export function useDeleteBoard(boardId: number) {
   })
 }
 
+/** 관리자 삭제 (#205). 서버가 ADMIN만 허용한다 */
+export function useAdminDeleteBoard(boardId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<null>(`/api/v1/admin/boards/${boardId}`, { method: 'DELETE' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['boards'] }),
+  })
+}
+
 export function useComments(boardId: number, page: number) {
   return useQuery({
     queryKey: ['comments', boardId, page],
@@ -88,6 +97,14 @@ export function useAddComment(boardId: number) {
   return useMutation({
     mutationFn: (content: string) => api<unknown>(`/api/v1/boards/${boardId}/comments`, json('POST', { content })),
     onSuccess: () => changed(1),
+  })
+}
+
+export function useAdminDeleteComment(boardId: number) {
+  const changed = useCommentChanged(boardId)
+  return useMutation({
+    mutationFn: (commentId: number) => api<null>(`/api/v1/admin/comments/${commentId}`, { method: 'DELETE' }),
+    onSuccess: () => changed(-1),
   })
 }
 

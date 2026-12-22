@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.board.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
@@ -24,6 +25,7 @@ import java.time.LocalDateTime;
  * @author Hyun7en
  */
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CommentService {
@@ -68,6 +70,9 @@ public class CommentService {
     // 댓글 목록 조회 (페이징 처리, 소프트 삭제된 댓글 제외). viewerId: 로그인한 회원의 memberId, 비로그인은 null
     @Transactional(readOnly = true)
     public Page<CommentResponseDto> getComments(Long boardId, Pageable pageable, String viewerId) {
+        // 지운 글의 댓글은 보이지 않는다 (#205)
+        boardRepository.findByBoardIdAndDeletedAtIsNull(boardId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
         return commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, pageable)
                 .map(comment -> CommentResponseDto.builder()
                         .nickname(comment.getMember() != null ? comment.getMember().getNickname() : Member.WITHDRAWN_NAME)
@@ -97,14 +102,26 @@ public class CommentService {
             return false;
         }
 
+        softDelete(comment);
+        return true;
+    }
+
+    /** 관리자 삭제 (#205): 작성자와 비밀번호를 보지 않고 지운다 */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteCommentByAdmin(Long commentId) {
+        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+        softDelete(comment);
+        log.info("관리자가 댓글 삭제: commentId={}", commentId);
+    }
+
+    private void softDelete(Comments comment) {
         // 도메인 메서드 softDelete()를 호출하여 deletedAt 필드를 갱신
         comment.softDelete();
         commentRepository.save(comment);
 
         // 댓글 삭제 후 게시글의 댓글 수 감소 (#107: 쿼리로 줄여 게시글 수정 시각이 바뀌지 않게)
         boardRepository.decrementCommentCount(comment.getBoard().getBoardId());
-
-        return true;
     }
 
 }
