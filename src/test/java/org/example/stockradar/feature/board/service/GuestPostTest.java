@@ -289,6 +289,23 @@ class GuestPostTest {
     }
 
     @Test
+    void IP_형식이_아니면_글과_댓글을_저장하지_않고_400() {
+        // 백엔드에 직접 요청하며 X-Real-IP를 꾸미면 그 값이 접속 IP로 온다 (docs/deploy.md)
+        String notIp = "a".repeat(46);
+        long boards = boardRepository.count();
+        Long boardId = newGuestBoard();
+
+        assertThatThrownBy(() -> boardService.saveGuestBoard(guestPost("제목", "내용", "1234"), notIp))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+        assertThatThrownBy(() -> commentService.insertGuestComment(CommentRequestDto.builder().boardId(boardId).content("댓글")
+                .guestNickname("손님").guestPassword("1234").build(), notIp))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+
+        assertThat(boardRepository.count()).isEqualTo(boards + 1);
+        assertThat(board(boardId).getCommentCount()).isZero();
+    }
+
+    @Test
     void 관리자는_지운_글과_댓글의_작성_IP도_본다() {
         String memberId = newMember("pw");
         Long memberBoard = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();

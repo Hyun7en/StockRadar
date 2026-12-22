@@ -28,6 +28,9 @@ public class BoardWriteGuard {
     private static final Pattern LINK = Pattern.compile("https?://|www\\.", Pattern.CASE_INSENSITIVE);
     private static final int PASSWORD_MIN_LENGTH = 4;
     private static final int PASSWORD_MAX_BYTES = 72; // BCrypt는 72바이트 뒤를 읽지 않는다
+    // 접속 IP는 X-Real-IP로 꾸밀 수 있다 (docs/deploy.md). IPv4·IPv6 모양이고 칼럼(45자)에 들어가는 것만 받는다
+    private static final Pattern IP = Pattern.compile("\\d{1,3}(\\.\\d{1,3}){3}|[0-9A-Fa-f:]*:[0-9A-Fa-f:.]*");
+    private static final int IP_MAX_LENGTH = 45;
 
     // 비회원만 센다. 사이트 전체 한도는 IP를 꾸며 IP 한도를 피하는 경우를 막는다 (docs/deploy.md)
     private static final int POSTS_PER_IP = 5;
@@ -45,7 +48,7 @@ public class BoardWriteGuard {
 
     /** 비회원 글: 입력을 확인하고 작성 횟수를 센 뒤, 저장할 비밀번호(BCrypt)를 준다 */
     public String admitGuestPost(String nickname, String password, String ip, String title, String content) {
-        checkGuest(nickname, password, title, content);
+        checkGuest(ip, nickname, password, title, content);
         acquire("GUEST_POST_IP:" + ip, POSTS_PER_IP, POST_WINDOW, "비회원 글은 1시간에 5개까지 쓸 수 있습니다. 로그인하면 제한 없이 쓸 수 있습니다.");
         acquireSite();
         return passwordEncoder.encode(password);
@@ -53,7 +56,7 @@ public class BoardWriteGuard {
 
     /** 비회원 댓글: 입력을 확인하고 작성 횟수를 센 뒤, 저장할 비밀번호(BCrypt)를 준다 */
     public String admitGuestComment(String nickname, String password, String ip, String content) {
-        checkGuest(nickname, password, content);
+        checkGuest(ip, nickname, password, content);
         acquire("GUEST_COMMENT_IP:" + ip, COMMENTS_PER_IP, COMMENT_WINDOW, "비회원 댓글은 10분에 10개까지 쓸 수 있습니다. 로그인하면 제한 없이 쓸 수 있습니다.");
         acquireSite();
         return passwordEncoder.encode(password);
@@ -106,7 +109,10 @@ public class BoardWriteGuard {
     }
 
     // 순서: 입력 → IP별 → 사이트 전체. 이미 막힌 요청이 사이트 전체 횟수를 쓰지 않게 한다
-    private void checkGuest(String nickname, String password, String... texts) {
+    private void checkGuest(String ip, String nickname, String password, String... texts) {
+        if (ip == null || ip.length() > IP_MAX_LENGTH || !IP.matcher(ip).matches()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "접속 IP를 확인하지 못했습니다.");
+        }
         if (nickname == null || !NICKNAME.matcher(nickname).matches()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, NicknamePolicy.MESSAGE);
         }

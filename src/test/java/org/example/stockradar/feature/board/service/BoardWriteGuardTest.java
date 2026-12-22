@@ -68,6 +68,22 @@ class BoardWriteGuardTest {
         verifyNoInteractions(limiter);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"", "unknown", "1.2.3.4, 5.6.7.8", "<script>", "1111111111111111111111111111111111111111111111"})
+    void 접속_IP가_IP_형식이_아니면_횟수를_세지_않고_거절한다(String ip) {
+        assertThatThrownBy(() -> guard.admitGuestPost("손님", "1234", ip, "제목", "내용"))
+                .extracting(BoardWriteGuardTest::code).isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThatThrownBy(() -> guard.admitGuestComment("손님", "1234", ip, "댓글"))
+                .extracting(BoardWriteGuardTest::code).isEqualTo(ErrorCode.INVALID_INPUT);
+        verifyNoInteractions(limiter);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.2.3.4", "2001:db8::1", "0:0:0:0:0:0:0:1", "::ffff:203.0.113.7"})
+    void IPv4와_IPv6는_받는다(String ip) {
+        assertThat(guard.admitGuestPost("손님", "1234", ip, "제목", "내용")).isEqualTo("hashed");
+    }
+
     @Test
     void 회원이_쓰는_닉네임은_쓸_수_없다() {
         given(members.existsByNickname("홍길동")).willReturn(true);
