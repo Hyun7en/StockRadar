@@ -10,7 +10,7 @@ import {
 } from '../api/members'
 import { buttonClass, Field, NicknameField, Notice, passwordHint } from '../components/form'
 import { PhoneVerification } from '../components/CodeVerification'
-import { isProviderHidden } from '../demo'
+import { isDemo, isProviderHidden } from '../demo'
 
 const smallButton = 'rounded border bg-white px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50'
 
@@ -72,18 +72,23 @@ function ProfileForm({ profile, update }: { profile: Profile; update: ReturnType
           setNickname(next)
         }}
       />
-      <PhoneVerification
-        phone={phone}
-        onPhoneChange={(next) => {
-          edited()
-          setPhone(next)
-        }}
-        verified={verified}
-        onVerified={() => setVerified(true)}
-        onProgress={() => setFormError(null)}
-        needed={phoneChanged}
-      />
-      <p className="text-xs text-gray-500">재고 알림 문자는 이 번호로 갑니다. 비우면 번호를 지웁니다.</p>
+      {/* 공개 사이트는 문자를 보내지 않아 번호를 인증할 수 없다 (ADR 0021). 저장할 때 번호는 그대로 보낸다 */}
+      {!isDemo() && (
+        <>
+          <PhoneVerification
+            phone={phone}
+            onPhoneChange={(next) => {
+              edited()
+              setPhone(next)
+            }}
+            verified={verified}
+            onVerified={() => setVerified(true)}
+            onProgress={() => setFormError(null)}
+            needed={phoneChanged}
+          />
+          <p className="text-xs text-gray-500">재고 알림 문자는 이 번호로 갑니다. 비우면 번호를 지웁니다.</p>
+        </>
+      )}
       {(formError || update.error) && <Notice kind="error">{formError ?? update.error?.message}</Notice>}
       {update.isSuccess && <Notice kind="success">회원정보를 수정했습니다.</Notice>}
       <button type="submit" disabled={update.isPending} className={`${buttonClass} w-full`}>
@@ -232,7 +237,7 @@ function SocialLinks({ linked, hasPassword }: { linked: string[]; hasPassword: b
         ))}
       </ul>
       <p className="text-xs text-gray-500">
-        디스코드를 연결하면 재고 알림을 디스코드 DM으로도 받을 수 있습니다.
+        디스코드를 연결하고 StockRadar 봇과 같은 디스코드 서버에 있으면 재고 알림을 디스코드 DM으로도 받을 수 있습니다.
         {!canUnlink && ' 비밀번호가 없어 마지막 소셜 계정은 해제할 수 없습니다.'}
       </p>
     </div>

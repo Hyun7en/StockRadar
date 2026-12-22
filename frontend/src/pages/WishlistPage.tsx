@@ -54,7 +54,8 @@ function SettingsForm() {
           className="space-y-3"
         >
           <div className="flex gap-6">
-            {channels.map(({ key, label }) => (
+            {/* 공개 사이트는 문자를 보내지 않는다 (ADR 0021) */}
+            {channels.filter(({ key }) => !(isDemo() && key === 'smsNotification')).map(({ key, label }) => (
               <label key={key} className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -68,6 +69,13 @@ function SettingsForm() {
               </label>
             ))}
           </div>
+          <p className="text-xs text-gray-500">
+            Discord DM은{' '}
+            <Link to="/profile" className="text-blue-600 hover:underline">
+              내 정보
+            </Link>
+            에서 디스코드 계정을 연결하고, StockRadar 봇과 같은 디스코드 서버에 있어야 받을 수 있습니다.
+          </p>
           <div className="flex items-center gap-3">
             <button type="submit" disabled={save.isPending} className={buttonClass}>
               설정 저장
