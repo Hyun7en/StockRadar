@@ -76,6 +76,15 @@ public class EmailService {
      */
     public boolean sendEmailNotification(String to, String notificationType, String productName, String interestProductUrl, String stockStatus) {
         String htmlContent = generateEmailContent(notificationType, productName, interestProductUrl, stockStatus);
-        return sendHtmlEmail(to, "알림", htmlContent);
+        return sendHtmlEmail(to, subject(notificationType, productName, stockStatus), htmlContent);
+    }
+
+    /** 받은편지함에서 열지 않고도 알아보게 알림 종류와 상품을 제목에 넣는다 (#220) */
+    static String subject(String notificationType, String productName, String stockStatus) {
+        return switch (notificationType) {
+            case "stockChange" -> String.format("[StockRadar] 재고 변경: %s · %s", productName, stockStatus);
+            case "targetPrice" -> String.format("[StockRadar] 목표가 도달: %s · %s", productName, stockStatus);
+            default -> "[StockRadar] 관심 상품 등록: " + productName;
+        };
     }
 }
