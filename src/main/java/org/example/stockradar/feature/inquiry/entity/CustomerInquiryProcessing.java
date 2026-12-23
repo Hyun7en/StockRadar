@@ -2,7 +2,6 @@ package org.example.stockradar.feature.inquiry.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
 
 import java.time.LocalDateTime;
 
