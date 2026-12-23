@@ -1,5 +1,8 @@
 # StockRadar
 
+![Code Size](https://img.shields.io/github/languages/code-size/Hyun7en/StockRadar)
+![Repo Size](https://img.shields.io/github/repo-size/Hyun7en/StockRadar)
+
 PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여 주고, 관심상품의 재고가 바뀌면 이메일·SMS·Discord로 알려 주는 서비스입니다.
 
 ## 프로젝트 이력
