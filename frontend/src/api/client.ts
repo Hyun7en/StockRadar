@@ -29,6 +29,14 @@ export class ApiError extends Error {
   }
 }
 
+/** 아이디·비밀번호가 틀린 로그인(LOGIN_FAILED). 이 401은 로그인이 끝난 것이 아니다 */
+const LOGIN_FAILED = 'ERR-027'
+
+/** 로그인이 끝났거나 로그인하지 않아 거절된 요청 (#226) */
+export function isLoginNeeded(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401 && error.errorCode !== LOGIN_FAILED
+}
+
 /**
  * JSON API 호출. 성공하면 body.data를 돌려주고, 실패하면 ApiError를 던진다.
  * 로그인은 HttpOnly 세션 쿠키로 유지돼 JS가 다루지 않는다 (ADR 0019).
@@ -49,7 +57,8 @@ async function unwrap<T>(res: Response): Promise<T> {
   // 401/403은 Security가 본문 없이 돌려줄 수 있다
   const body = (await res.json().catch(() => null)) as ApiBody<T> | null
   if (!res.ok || !body?.success) {
-    throw new ApiError(res.status, body?.message ?? `요청 실패 (${res.status})`, body?.errorCode ?? null)
+    const fallback = res.status === 401 ? '로그인이 필요합니다.' : `요청 실패 (${res.status})`
+    throw new ApiError(res.status, body?.message ?? fallback, body?.errorCode ?? null)
   }
   return body.data
 }

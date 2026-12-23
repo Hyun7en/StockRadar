@@ -103,3 +103,43 @@ test('페이지가 많아도 휴대폰 폭에서 페이지 번호가 넘치지 �
   await expect(nav.getByRole('button')).toHaveText(['‹', '1', '26', '27', '28', '29', '30', '›'])
   expect(await rows()).toBe(1)
 })
+
+test.describe('글을 쓰다 로그인이 끝났을 때 (#226)', () => {
+  // 로그아웃한 뒤 저장해서 나는 401 하나는 이 테스트가 일부러 만든다
+  test.use({ allowedErrors: /^401 POST .*\/api\/v1\/boards$|^콘솔: Failed to load resource: .*401/ })
+
+  test('쓰던 내용을 두고 새 탭에서 로그인한 뒤 다시 저장한다', async ({ page }) => {
+    const title = `E2E 로그인 끊김 ${Date.now()}`
+    await page.goto('/login')
+    await login(page)
+    await page.goto('/boards/new')
+    await page.getByLabel('제목', { exact: true }).fill(title)
+    await page.getByLabel('내용').fill('로그인이 끝나도 남아 있어야 하는 본문')
+
+    // 다른 탭에서 로그아웃한 것과 같다 (쿠키는 탭끼리 같다)
+    await page.request.post('/api/v1/auth/logout')
+    await page.getByRole('button', { name: '저장' }).click()
+
+    const banner = page.getByRole('status', { name: '로그인 필요' })
+    await expect(banner).toBeVisible()
+    await expect(page.getByLabel('제목', { exact: true })).toHaveValue(title)
+    await expect(page.getByLabel('내용')).toHaveValue('로그인이 끝나도 남아 있어야 하는 본문')
+
+    const popupOpened = page.waitForEvent('popup')
+    await banner.getByRole('link', { name: '새 탭에서 로그인' }).click()
+    const popup = await popupOpened
+    await login(popup)
+    await popup.close()
+
+    await page.getByRole('button', { name: '저장' }).click()
+    await expect(page.getByRole('heading', { name: title })).toBeVisible()
+    await expect(banner).toHaveCount(0)
+
+    // 정리
+    await page.getByRole('article').getByRole('button', { name: '삭제' }).first().click()
+    const confirm = page.getByRole('form', { name: '게시글 삭제' })
+    await confirm.getByLabel('비밀번호 확인').fill(member.password)
+    await confirm.getByRole('button', { name: '삭제 확인' }).click()
+    await expect(page).toHaveURL(/\/boards$/)
+  })
+})

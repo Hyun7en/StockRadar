@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { isLoggedIn, useLogout, useMe } from '../api/auth'
 import { isDemo } from '../demo'
 import ErrorBoundary from './ErrorBoundary'
+import LoginNeededBanner from './LoginNeededBanner'
 
 const menu = [
   { to: '/', label: '홈' },
@@ -63,6 +64,7 @@ export default function Layout() {
           </div>
         </div>
       </header>
+      <LoginNeededBanner />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <ErrorBoundary resetKey={pathname}>

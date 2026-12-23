@@ -4,13 +4,18 @@ export const member = { id: 'e2e@example.com', password: 'E2e-pass1!' }
 export const product = 'E2E 지포스 RTX 5070 테스트 12GB'
 
 /** 테스트가 통과해도 JS 오류나 실패한 요청이 있으면 실패로 본다 */
-export const test = base.extend<{ noErrors: void }>({
+export const test = base.extend<{ allowedErrors: RegExp | undefined; noErrors: void }>({
+  /** 그 테스트가 일부러 일으키는 실패 응답·콘솔 오류 (test.use로 정한다). 배열은 test.use가 [값, 옵션]으로 읽어 RegExp 하나로 받는다 */
+  allowedErrors: [undefined, { option: true }],
   noErrors: [
-    async ({ page }, use) => {
+    async ({ page, allowedErrors }, use) => {
       const problems: string[] = []
-      page.on('pageerror', (e) => problems.push(`JS 오류: ${e}`))
-      page.on('console', (m) => m.type() === 'error' && problems.push(`콘솔: ${m.text()}`))
-      page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.request().method()} ${r.url()}`))
+      const report = (problem: string) => {
+        if (!allowedErrors?.test(problem)) problems.push(problem)
+      }
+      page.on('pageerror', (e) => report(`JS 오류: ${e}`))
+      page.on('console', (m) => m.type() === 'error' && report(`콘솔: ${m.text()}`))
+      page.on('response', (r) => r.status() >= 400 && report(`${r.status()} ${r.request().method()} ${r.url()}`))
       await use()
       expect(problems).toEqual([])
     },
