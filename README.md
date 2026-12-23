@@ -45,6 +45,16 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 | 크롤러 | Python 3, aiohttp, aiomysql |
 | 테스트 | JUnit 5, Mockito, MockMvc, Testcontainers, Vitest, Testing Library |
 
+| 폴더·파일 | 내용 |
+|---|---|
+| `src/`, `build.gradle` | 백엔드 (Spring Boot). 저장소 최상위가 백엔드 프로젝트입니다. 패키지 구조는 [CLAUDE.md의 구조](CLAUDE.md#구조) |
+| `frontend/` | 화면 (React). 배포는 Vercel |
+| `crawlingServer/` | 크롤러 (Python). 공개 서버에서는 크롤링 대신 예시 데이터(`demo.py`)를 보냅니다 |
+| `deploy/` | 운영 서버용 파일: 백엔드 HTTPS(`Caddyfile`), DB 백업·복원 스크립트 |
+| `docs/` | 설계 결정(`adr/`), 배포 안내(`deploy.md`), README 그림(`images/`) |
+| `docker-compose.yml` | 로컬 개발용 MySQL·Redis·Kafka |
+| `docker-compose.prod.yml` | 운영 서버 전체: 앱, MySQL·Redis·Kafka, 예시 데이터, DB 백업, Caddy |
+
 ## 로컬 실행
 
 필요한 것: JDK 17, Docker (Docker Compose 포함)
