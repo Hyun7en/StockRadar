@@ -82,10 +82,11 @@ function Hero({ tracking }: { tracking: Tracking }) {
 
 function HeroProduct({ item: { product, restockedAt }, tracking }: { item: RestockItem; tracking: Tracking }) {
   const stock = stockLabel(product)
+  const ago = restockedAt && timeAgo(restockedAt)
   return (
     <>
       <div className="space-y-0.5">
-        <p className="text-[15px] text-dim">{restockedAt ? `${timeAgo(restockedAt)}에 다시 들어왔어요` : '지금 살 수 있어요'}</p>
+        <p className="text-[15px] text-dim">{ago ? `${ago === '방금' ? ago : `${ago}에`} 다시 들어왔어요` : '지금 살 수 있어요'}</p>
         <p className="text-xl font-semibold break-keep">{product.productName ?? '제품명 없음'}</p>
         <p className="flex flex-wrap gap-x-3">
           <span className={`font-semibold ${stock.className}`}>{stock.text}</span>

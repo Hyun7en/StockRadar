@@ -29,6 +29,12 @@ it('배너에는 가장 최근에 다시 들어왔고 지금도 재고가 있는
   expect(hero.getByRole('img', { name: '기록이 있는 12일 중 8일 재고 있음, 지금 재고 있음' })).toBeInTheDocument()
 })
 
+it('들어온 지 1분이 안 됐으면 "방금 다시 들어왔어요"라고 한다', async () => {
+  open(restocks([{ ...back, restockedAt: minutesAgo(0) }]))
+  const hero = await section(/기다리던 그래픽카드/)
+  expect(await hero.findByText('방금 다시 들어왔어요')).toBeInTheDocument()
+})
+
 it('다시 들어온 상품이 모두 품절이면 지금 살 수 있는 상품을, 그것도 없으면 상품 보기만 보여 준다', async () => {
   open(restocks([soldOutAgain], [item(product(3, 'RTX 3050 미니'))]))
   const hero = await section(/기다리던 그래픽카드/)
