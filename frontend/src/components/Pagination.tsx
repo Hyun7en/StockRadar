@@ -34,7 +34,7 @@ function PageButton({ current, ...props }: { current?: boolean } & ButtonHTMLAtt
     <button
       type="button"
       aria-current={current ? 'page' : undefined}
-      className={`min-w-8 rounded-sm border px-1.5 py-1 text-sm tabular-nums disabled:opacity-40 sm:px-3 sm:text-base ${current ? 'border-gold bg-gold font-semibold text-mask' : 'border-pad enabled:hover:border-silk'}`}
+      className={`min-w-8 rounded-sm border px-1.5 py-1 text-sm tabular-nums disabled:opacity-40 sm:px-3 sm:text-base ${current ? 'border-silk bg-silk font-semibold text-mask' : 'border-pad enabled:hover:border-silk'}`}
       {...props}
     />
   )

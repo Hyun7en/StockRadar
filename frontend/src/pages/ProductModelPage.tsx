@@ -45,7 +45,7 @@ export default function ProductModelPage() {
             key={m.slug}
             to={`/products/${m.slug}`}
             className={({ isActive }) =>
-              `rounded-sm border px-3 py-1 text-sm ${isActive ? 'border-gold bg-gold font-semibold text-mask' : 'border-pad text-silk-dim hover:border-silk hover:text-silk'}`
+              `rounded-sm border px-3 py-1 text-sm ${isActive ? 'border-silk bg-silk font-semibold text-mask' : 'border-pad text-silk-dim hover:border-silk hover:text-silk'}`
             }
           >
             {m.displayName}

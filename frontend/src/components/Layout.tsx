@@ -47,7 +47,7 @@ export default function Layout() {
                 end={item.to === '/'}
                 className={({ isActive }) =>
                   isActive
-                    ? 'font-semibold underline decoration-gold decoration-2 underline-offset-8'
+                    ? 'font-semibold underline decoration-silk decoration-2 underline-offset-8'
                     : 'text-silk-dim hover:text-silk'
                 }
               >

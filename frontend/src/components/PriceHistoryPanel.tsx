@@ -26,7 +26,7 @@ export default function PriceHistoryPanel({ productStoreId }: { productStoreId: 
             type="button"
             aria-pressed={p.days === days}
             onClick={() => setDays(p.days)}
-            className={`rounded-sm px-3 py-1.5 ${p.days === days ? 'bg-gold font-semibold text-mask' : 'text-silk-dim hover:text-silk'}`}
+            className={`rounded-sm px-3 py-1.5 ${p.days === days ? 'bg-silk font-semibold text-mask' : 'text-silk-dim hover:text-silk'}`}
           >
             {p.label}
           </button>
