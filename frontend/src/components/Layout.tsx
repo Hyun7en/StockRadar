@@ -12,6 +12,7 @@ import ThemeToggle from './ThemeToggle'
 const menu = [
   { to: '/', label: '홈' },
   { to: '/products', label: '상품' },
+  { to: '/ai', label: 'AI용 추천' },
   { to: '/boards', label: '커뮤니티' },
   { to: '/inquiry', label: '고객문의' },
 ]
@@ -55,15 +56,18 @@ export default function Layout() {
             <Logo />
             StockRadar
           </Link>
-          {/* 휴대폰에서는 로고와 로그인 줄 아래로 내린다 */}
-          <nav aria-label="메뉴" className="order-last flex w-full flex-wrap gap-x-5.5 sm:order-none sm:w-auto">
+          {/*
+            로그인 확인 뒤에 로그인 메뉴가 나타나도 높이가 그대로이게 줄을 정해 둔다.
+            휴대폰은 로고·메뉴·로그인 세 줄, 넓어지면 메뉴만 아래로 내린 두 줄, 관리자 메뉴까지 들어가는 폭부터 한 줄
+          */}
+          <nav aria-label="메뉴" className="flex w-full gap-x-4 sm:gap-x-5.5 max-lg:sm:order-last lg:w-auto">
             {menu.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className={menuLink}>
                 {item.label}
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 sm:gap-x-4.5">
+          <div className="ml-auto flex items-center justify-end gap-x-2.5 max-sm:w-full sm:gap-x-4.5">
             {/* 사용자 정보를 받기 전에는 로그인 메뉴를 그리지 않는다 (깜빡임 방지) */}
             {me &&
               (loggedIn ? (

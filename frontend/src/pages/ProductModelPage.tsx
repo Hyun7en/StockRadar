@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import { memoryChoices, useCards } from '../api/cards'
 import { ApiError } from '../api/client'
 import { useTracking, type Tracking } from '../api/interests'
 import {
@@ -27,14 +28,15 @@ const PAGE_SIZE = 10
 
 /**
  * 모델별 상품 목록 (#249). /products는 첫 모델로 보낸다.
- * 조건, 순서, 쪽은 주소(?stock=1&sort=price&page=2)에 둬서 상세에 갔다가 돌아와도 그대로다.
+ * 조건, 순서, 쪽은 주소(?stock=1&memory=16&sort=price&page=2)에 둬서 상세에 갔다가 돌아와도 그대로다.
  */
 export default function ProductModelPage() {
   const { slug = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const { data: models, error: modelsError, refetch: refetchModels } = useProductModels()
+  const { data: cards, isPending: cardsPending } = useCards()
   const trends = usePriceTrends()
-  const { data: items, isPending, error, refetch, isFetching } = useProducts(slug)
+  const { data: items, isPending: itemsPending, error, refetch, isFetching } = useProducts(slug)
 
   if (!slug && models?.length) return <Navigate replace to={`/products/${models[0].slug}`} />
   if (error instanceof ApiError && error.status === 404) {
@@ -50,16 +52,23 @@ export default function ProductModelPage() {
 
   const onlyInStock = params.get('stock') === '1'
   const sort: ListSort = params.get('sort') === 'price' ? 'price' : 'stock'
+  // 용량이 둘인 모델에서만 고른다. 이 모델에 없는 용량이 주소에 있으면 무시한다
+  const memories = memoryChoices(cards ?? [], slug)
+  const memory = memories.find((gb) => String(gb) === params.get('memory')) ?? null
+  // 용량 목록을 받기 전에 다 보여 줬다가 줄이지 않는다
+  const isPending = itemsPending || (params.has('memory') && cardsPending)
   /** 조건을 바꾸면 1쪽으로 간다 */
-  const query = (next: { onlyInStock?: boolean; sort?: ListSort; page?: number }) => {
+  const query = (next: { onlyInStock?: boolean; memory?: number | null; sort?: ListSort; page?: number }) => {
     const q = new URLSearchParams()
     if (next.onlyInStock ?? onlyInStock) q.set('stock', '1')
+    const nextMemory = next.memory === undefined ? memory : next.memory
+    if (nextMemory) q.set('memory', String(nextMemory))
     if ((next.sort ?? sort) === 'price') q.set('sort', 'price')
     if (next.page) q.set('page', String(next.page + 1))
     return q
   }
 
-  const shown = items && arrange(items, onlyInStock, sort)
+  const shown = isPending ? undefined : items && arrange(items, onlyInStock, sort, memory)
   const totalPages = Math.max(Math.ceil((shown?.length ?? 0) / PAGE_SIZE), 1)
   const page = Math.min(Math.max((Number.parseInt(params.get('page') ?? '') || 1) - 1, 0), totalPages - 1)
   const content = shown?.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
@@ -68,7 +77,13 @@ export default function ProductModelPage() {
 
   return (
     <section className="space-y-7">
-      <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">그래픽카드</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">그래픽카드</h1>
+        {/* 보고 있던 모델이 첫 칸에 온다 */}
+        <Link to={`/compare?card=${slug}${memory ? `-${memory}` : ''}`} className={outlineButtonClass}>
+          모델 비교하기
+        </Link>
+      </div>
 
       {modelsError ? (
         <Notice kind="error">{modelsError.message}</Notice>
@@ -110,6 +125,23 @@ export default function ProductModelPage() {
           />
           재고 있는 것만
         </label>
+        {memories.length > 0 && (
+          <label className="flex items-center gap-2">
+            메모리
+            <select
+              value={memory ?? ''}
+              onChange={(e) => setParams(query({ memory: Number(e.target.value) || null }), { replace: true })}
+              className={`${inputClass} bg-page`}
+            >
+              <option value="">전체</option>
+              {memories.map((gb) => (
+                <option key={gb} value={gb}>
+                  {gb}GB
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="flex items-center gap-2">
           순서
           <select
@@ -131,7 +163,11 @@ export default function ProductModelPage() {
         <ProductList items={content} />
       ) : (
         <p className="py-10 break-keep text-dim">
-          {items?.length ? '지금은 모두 품절입니다. "재고 있는 것만"을 끄고 알림을 받아 보세요.' : '판매 중인 상품이 없습니다.'}
+          {!items?.length
+            ? '판매 중인 상품이 없습니다.'
+            : onlyInStock
+              ? '지금은 모두 품절입니다. "재고 있는 것만"을 끄고 알림을 받아 보세요.'
+              : `${memory}GB 상품이 없습니다.`}
         </p>
       )}
 

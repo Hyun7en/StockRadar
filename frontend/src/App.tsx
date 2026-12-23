@@ -3,9 +3,11 @@ import Layout from './components/Layout'
 import RequireLogin, { WaitForMe } from './components/RequireLogin'
 import AboutPage from './pages/AboutPage'
 import { AdminInquiryDetailPage, AdminInquiryListPage } from './pages/AdminInquiryPages'
+import AiPickerPage from './pages/AiPickerPage'
 import BoardDetailPage from './pages/BoardDetailPage'
 import { BoardEditPage, BoardWritePage } from './pages/BoardFormPage'
 import BoardListPage from './pages/BoardListPage'
+import ComparePage from './pages/ComparePage'
 import FindIdPage from './pages/FindIdPage'
 import HomePage from './pages/HomePage'
 import InquiryPage from './pages/InquiryPage'
@@ -29,6 +31,8 @@ export default function App() {
         <Route path="products" element={<ProductModelPage />} />
         <Route path="products/:slug" element={<ProductModelPage />} />
         <Route path="product-stores/:productStoreId" element={<ProductDetailPage />} />
+        <Route path="compare" element={<ComparePage />} />
+        <Route path="ai" element={<AiPickerPage />} />
         <Route path="boards" element={<BoardListPage />} />
         <Route path="boards/:boardId" element={<BoardDetailPage />} />
         <Route path="login" element={<LoginPage />} />

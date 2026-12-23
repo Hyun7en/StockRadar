@@ -1,3 +1,4 @@
+import type { ModelCard } from '../api/cards'
 import type { PriceTrend, Product, ProductModel, ProductItem } from '../api/products'
 import { ok, type Routes } from './renderApp'
 
@@ -29,6 +30,28 @@ export const model = (slug: string, displayName: string, over: Partial<ProductMo
   lowestPrice: 900_000,
   ...over,
 })
+
+const card = (slug: string, name: string, memoryGb: number, powerWatts: number, recommendedPsuWatts: number, inStockCount: number, lowestPrice: number | null): ModelCard =>
+  ({ slug, name, memoryGb, powerWatts, recommendedPsuWatts, inStockCount, lowestPrice })
+
+/** 서버가 주는 카드 15개. RTX 5090, RTX 3050 6GB, RX 7600은 품절이다 */
+export const cards: ModelCard[] = [
+  card('rtx5090', 'RTX 5090', 32, 575, 1000, 0, null),
+  card('rtx5080', 'RTX 5080', 16, 360, 850, 2, 1_689_000),
+  card('rtx5070ti', 'RTX 5070 Ti', 16, 300, 750, 4, 1_239_000),
+  card('rtx5070', 'RTX 5070', 12, 250, 650, 3, 910_000),
+  card('rtx5060ti', 'RTX 5060 Ti 8GB', 8, 180, 600, 2, 625_000),
+  card('rtx5060ti', 'RTX 5060 Ti 16GB', 16, 180, 600, 2, 699_000),
+  card('rtx5060', 'RTX 5060', 8, 145, 550, 4, 459_000),
+  card('rtx5050', 'RTX 5050', 8, 130, 550, 6, 329_000),
+  card('rtx3050', 'RTX 3050 6GB', 6, 70, 300, 0, null),
+  card('rtx3050', 'RTX 3050 8GB', 8, 130, 550, 6, 236_000),
+  card('rx9070xt', 'RX 9070 XT', 16, 304, 750, 3, 989_000),
+  card('rx9070', 'RX 9070', 16, 220, 650, 2, 869_000),
+  card('rx9060xt', 'RX 9060 XT 8GB', 8, 150, 450, 2, 429_000),
+  card('rx9060xt', 'RX 9060 XT 16GB', 16, 160, 450, 3, 549_000),
+  card('rx7600', 'RX 7600', 8, 165, 550, 0, null),
+]
 
 export const trend = (slug: string, over: Partial<PriceTrend> = {}): PriceTrend => ({
   slug,
