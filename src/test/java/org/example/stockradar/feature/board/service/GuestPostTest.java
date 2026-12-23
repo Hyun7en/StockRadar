@@ -39,6 +39,7 @@ import org.testcontainers.mysql.MySQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -352,5 +353,28 @@ class GuestPostTest {
         assertThat(comment(oldDeletedComment).getUpdatedAt()).isEqualTo(deletedCommentUpdatedAt);
         assertThat(board(oldBoard).getGuestNickname()).isEqualTo("손님");
         assertThat(board(oldBoard).getGuestPassword()).isNotNull();
+    }
+
+    @Test
+    void 지운_지_석_달이_지난_글만_본문과_댓글까지_완전히_지운다() {
+        String memberId = newMember("pw");
+        Long oldBoard = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
+        Long recentBoard = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
+        newGuestComment(oldBoard);
+        newGuestComment(recentBoard);
+        boardService.deleteBoardByAdmin(oldBoard);
+        boardService.deleteBoardByAdmin(recentBoard);
+        jdbc.update("UPDATE board SET deleted_at = ? WHERE board_id = ?", LocalDateTime.now().minusMonths(3).minusDays(1), oldBoard);
+
+        boardService.deleteOldSoftDeletedBoards();
+
+        for (String table : List.of("board", "board_content", "comments")) {
+            assertThat(rows(table, oldBoard)).as(table).isZero();
+            assertThat(rows(table, recentBoard)).as(table).isEqualTo(1);
+        }
+    }
+
+    private Integer rows(String table, Long boardId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE board_id = ?", Integer.class, boardId);
     }
 }
