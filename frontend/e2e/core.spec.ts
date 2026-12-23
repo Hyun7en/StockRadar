@@ -68,6 +68,54 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
   await expect(page.getByRole('link', { name: title })).toHaveCount(0)
 })
 
+test('비회원으로 글과 댓글을 쓰고, 고치고, 지운다 (#230)', async ({ page }) => {
+  const title = `E2E 비회원 글 ${Date.now()}`
+  const scrollWidth = () => page.evaluate(() => document.documentElement.scrollWidth)
+  // 휴대폰 폭에서 닉네임·비밀번호 칸이 넘치지 않는지도 본다
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/boards')
+  await page.getByRole('link', { name: '글쓰기' }).click()
+  await expect(page.getByRole('heading', { name: '글쓰기' })).toBeVisible()
+
+  const postFields = page.getByRole('group', { name: '비회원으로 쓰기' })
+  await postFields.getByLabel('닉네임').fill('E2E손님')
+  await postFields.getByLabel('글 비밀번호').fill('guest-pw1')
+  await page.getByLabel('제목', { exact: true }).fill(title)
+  await page.getByLabel('내용').fill('비회원 본문')
+  expect(await scrollWidth()).toBeLessThanOrEqual(360)
+  await page.getByRole('button', { name: '저장' }).click()
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
+  await expect(page.getByRole('article').locator('header')).toContainText('E2E손님비회원')
+
+  const commentFields = page.getByRole('group', { name: '비회원으로 쓰기' })
+  await commentFields.getByLabel('닉네임').fill('E2E나그네')
+  await commentFields.getByLabel('댓글 비밀번호').fill('guest-pw2')
+  await page.getByLabel('댓글', { exact: true }).fill('비회원 댓글입니다')
+  await page.getByRole('button', { name: '댓글 등록' }).click()
+  const comment = page.getByRole('listitem').filter({ hasText: '비회원 댓글입니다' })
+  await expect(comment).toContainText('E2E나그네비회원')
+  expect(await scrollWidth()).toBeLessThanOrEqual(360)
+
+  await page.getByRole('link', { name: '수정' }).click()
+  await page.getByLabel('제목', { exact: true }).fill(`${title} 고침`)
+  await page.getByLabel('글 비밀번호').fill('guest-pw1')
+  await page.getByRole('button', { name: '저장' }).click()
+  await expect(page.getByRole('heading', { name: `${title} 고침` })).toBeVisible()
+
+  await comment.getByRole('button', { name: '삭제' }).click()
+  await comment.getByLabel('비밀번호 확인').fill('guest-pw2')
+  await comment.getByRole('button', { name: '삭제 확인' }).click()
+  await expect(page.getByRole('heading', { name: '댓글 0개' })).toBeVisible()
+  await expect(comment).toHaveCount(0)
+
+  await page.getByRole('article').getByRole('button', { name: '삭제' }).click()
+  const confirm = page.getByRole('form', { name: '게시글 삭제' })
+  await confirm.getByLabel('비밀번호 확인').fill('guest-pw1')
+  await confirm.getByRole('button', { name: '삭제 확인' }).click()
+  await expect(page).toHaveURL(/\/boards$/)
+  await expect(page.getByRole('link', { name: `${title} 고침` })).toHaveCount(0)
+})
+
 test('휴대폰 폭에서 화면이 옆으로 넘치지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   for (const path of ['/', '/products', '/products/rtx5070', '/boards', '/login', '/signup']) {

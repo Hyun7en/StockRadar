@@ -26,6 +26,16 @@ describe('정적 페이지', () => {
     expect(screen.getByText(/CoolSMS/)).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: '고객문의' })[0]).toHaveAttribute('href', '/inquiry')
   })
+
+  it('개인정보 처리방침은 비회원의 수집 항목, IP 보관 기간, 비밀번호로 지우는 방법을 알려 준다 (#230)', async () => {
+    renderApp('/privacy', asGuest)
+    expect(await screen.findByText(/비회원\): 닉네임, 비밀번호\(암호화해 저장\), 작성 IP/)).toBeInTheDocument()
+    expect(screen.getByText(/비회원의 작성 IP: 쓴 날부터 3개월 뒤 지웁니다.*백업에 남은 사본은 그 뒤 16일 안에/)).toBeInTheDocument()
+    expect(screen.getByText(/삭제한 댓글은 화면에서 바로 사라지지만, 그 게시글이 완전히 지워질 때까지 보관합니다/)).toBeInTheDocument()
+    expect(screen.getByText(/비회원 게시글·댓글은 쓸 때 정한 비밀번호로 지울 수 있습니다/)).toHaveTextContent(
+      '비밀번호를 잊었으면 로그인한 뒤 고객문의로 알려 주세요.',
+    )
+  })
 })
 
 describe('예시 데이터 안내 (#193)', () => {

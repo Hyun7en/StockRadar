@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router'
 import Layout from './components/Layout'
-import RequireLogin from './components/RequireLogin'
+import RequireLogin, { WaitForMe } from './components/RequireLogin'
 import AboutPage from './pages/AboutPage'
 import { AdminInquiryDetailPage, AdminInquiryListPage } from './pages/AdminInquiryPages'
 import BoardDetailPage from './pages/BoardDetailPage'
@@ -37,10 +37,12 @@ export default function App() {
         <Route path="password-reset" element={<PasswordResetPage />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
-        <Route element={<RequireLogin />}>
-          <Route path="wishlist" element={<WishlistPage />} />
+        <Route element={<WaitForMe />}>
           <Route path="boards/new" element={<BoardWritePage />} />
           <Route path="boards/:boardId/edit" element={<BoardEditPage />} />
+        </Route>
+        <Route element={<RequireLogin />}>
+          <Route path="wishlist" element={<WishlistPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="profile/withdraw" element={<WithdrawPage />} />
           <Route path="inquiry" element={<InquiryPage />} />
