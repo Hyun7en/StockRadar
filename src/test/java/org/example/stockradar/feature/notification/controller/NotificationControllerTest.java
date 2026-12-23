@@ -9,6 +9,7 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -22,6 +23,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -70,6 +72,24 @@ class NotificationControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true));
         verify(interestProductService).registerInterestProduct(argThat(r -> r.getProductStoreId() == 7L), any());
+    }
+
+    @Test
+    void 관심상품_등록에_판매처_상품_ID가_없으면_400() throws Exception {
+        mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
+                        .content("{}").principal(me))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
+        verifyNoInteractions(interestProductService);
+    }
+
+    @Test
+    void 관심상품_목록의_음수_페이지는_첫_페이지() throws Exception {
+        given(interestProductService.getInterestProductsByMemberId(eq("me"), any())).willReturn(Page.empty());
+
+        mockMvc.perform(get("/api/v1/members/me/interests").param("page", "-1").principal(me))
+                .andExpect(status().isOk());
+        verify(interestProductService).getInterestProductsByMemberId(eq("me"), argThat(p -> p.getPageNumber() == 0));
     }
 
     @Test

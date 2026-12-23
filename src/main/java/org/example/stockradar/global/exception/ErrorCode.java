@@ -35,6 +35,12 @@ public enum ErrorCode {
     STOCK_INFO_NOT_FOUND(404, "ERR-203", "재고 정보 없음", "상품의 재고 정보를 찾을 수 없습니다."),
     PRODUCT_NOT_FOUND(404, "ERR-205", "상품 없음", "상품을 조회 할수 없습니다."),
 
+    // 405 Method Not Allowed
+    METHOD_NOT_ALLOWED(405, "ERR-037", "지원하지 않는 요청", "이 주소에서 지원하지 않는 요청 방식입니다."),
+
+    // 415 Unsupported Media Type
+    UNSUPPORTED_MEDIA_TYPE(415, "ERR-038", "지원하지 않는 형식", "요청 본문은 JSON으로 보내 주세요."),
+
     // 409 Conflict
     DUPLICATE_MEMBER(409, "ERR-022", "중복 회원", "이미 존재하는 이메일입니다."),
     DUPLICATE_NICKNAME(409, "ERR-034", "중복 닉네임", "이미 쓰고 있는 닉네임입니다. 다른 닉네임을 써 주세요."),

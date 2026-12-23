@@ -51,6 +51,19 @@ class SocialLoginServiceTest {
     }
 
     @Test
+    void 아이디_칸보다_긴_이메일은_쓰지_않고_제공자_ID로_새_회원을_만든다() {
+        // member.member_id는 50자. 그대로 저장하면 Data too long으로 로그인이 500이 된다 (#222)
+        String longEmail = "a".repeat(42) + "@test.com"; // 51자
+        given(memberRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+
+        String memberId = service.resolveMemberId(discord(longEmail, true), null);
+
+        assertThat(memberId).isEqualTo("discord_d-1");
+        verify(memberRepository, never()).findByMemberId(longEmail);
+        verify(memberRepository).save(argThat(m -> "discord_d-1".equals(m.getMemberId()) && "d-1".equals(m.getDiscordUserId())));
+    }
+
+    @Test
     void 연결된_소셜_계정이면_이메일과_상관없이_연결된_회원으로_로그인한다() {
         Member linked = member("me@test.com", "$2a$hash");
         linked.linkSocial("discord", "d-1");
