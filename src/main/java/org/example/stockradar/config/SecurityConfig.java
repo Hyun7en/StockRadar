@@ -75,7 +75,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/members").permitAll()
                         // 상품·게시판·댓글 조회는 공개
                         .requestMatchers(HttpMethod.GET,
-                                "/api/v1/products", "/api/v1/product-models", "/api/v1/product-stores/*/history",
+                                "/api/v1/products", "/api/v1/product-models", "/api/v1/restocks", "/api/v1/product-stores/*/history",
                                 "/api/v1/boards", "/api/v1/boards/*", "/api/v1/boards/*/comments"
                         ).permitAll()
                         // 글·댓글 쓰기는 비회원도 한다. 회원인지 비회원인지, 누가 고칠 수 있는지는 서비스가 정한다 (#215, ADR 0023)

@@ -530,7 +530,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 추적 중인 모델 목록 */
+        /** 추적 중인 모델 목록과 지금 재고 수·최저가 */
         get: operations["productModels"];
         put?: never;
         post?: never;
@@ -569,6 +569,26 @@ export interface paths {
         };
         /** 모델별 판매처 재고·가격 */
         get: operations["gpuProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/restocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 최근 14일에 다시 들어온 상품
+         * @description 최대 10개. 하나도 없으면 available에 지금 살 수 있는 상품을 준다
+         */
+        get: operations["restocks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -681,6 +701,12 @@ export interface components {
         };
         ApiResponseProfileResponse: {
             data: components["schemas"]["ProfileResponse"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
+        ApiResponseRestockBoardDto: {
+            data: components["schemas"]["RestockBoardDto"];
             errorCode: string;
             message: string;
             success: boolean;
@@ -918,6 +944,10 @@ export interface components {
         };
         ProductModelDto: {
             displayName: string;
+            /** Format: int32 */
+            inStockCount: number;
+            /** Format: int64 */
+            lowestPrice: number | null;
             slug: string;
         };
         ProductResponseDto: {
@@ -946,6 +976,16 @@ export interface components {
         ProfileUpdateRequest: {
             memberPhone?: string;
             nickname: string;
+        };
+        RestockBoardDto: {
+            available: components["schemas"]["RestockItemDto"][];
+            restocks: components["schemas"]["RestockItemDto"][];
+        };
+        RestockItemDto: {
+            dailyStock: (number | null)[];
+            product: components["schemas"]["ProductResponseDto"];
+            /** Format: date-time */
+            restockedAt: string | null;
         };
         SmsCodeRequest: {
             phone: string;
@@ -2694,6 +2734,44 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListProductResponseDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    restocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseRestockBoardDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */

@@ -43,4 +43,16 @@ public interface ProductStoreRepository extends JpaRepository<ProductStore, Long
             "FROM ProductStore ps JOIN ps.product p JOIN ps.store s " +
             "WHERE LOWER(p.productName) LIKE LOWER(CONCAT('%', :token, '%'))")
     List<ProductResponseDto> findDtosByProductNameContaining(@Param("token") String token);
+
+    /** 모든 판매처 상품. 추적 모델은 TrackedModel.matches로 고른다 */
+    @Query("SELECT new org.example.stockradar.feature.product.dto.ProductResponseDto(" +
+            "ps.productStoreId, p.productId, p.productName, ps.availability, ps.currentPrice, ps.lastUpdated, ps.productUrl, s.name) " +
+            "FROM ProductStore ps JOIN ps.product p JOIN ps.store s")
+    List<ProductResponseDto> findAllDtos();
+
+    /** 주소가 이 모양(LIKE)이 아닌 판매처 상품 */
+    @Query("SELECT new org.example.stockradar.feature.product.dto.ProductResponseDto(" +
+            "ps.productStoreId, p.productId, p.productName, ps.availability, ps.currentPrice, ps.lastUpdated, ps.productUrl, s.name) " +
+            "FROM ProductStore ps JOIN ps.product p JOIN ps.store s WHERE ps.productUrl NOT LIKE :productUrl")
+    List<ProductResponseDto> findDtosByProductUrlNotLike(@Param("productUrl") String productUrl);
 }

@@ -7,6 +7,7 @@ import org.example.stockradar.feature.product.TrackedModel;
 import org.example.stockradar.feature.product.dto.ProductHistoryDto;
 import org.example.stockradar.feature.product.dto.ProductModelDto;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
+import org.example.stockradar.feature.product.dto.RestockBoardDto;
 import org.example.stockradar.feature.product.service.ProductQueryService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -17,7 +18,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Arrays;
 import java.util.List;
 
 /** 상품 API. 화면은 React(frontend/)에 있다 (ADR 0010) */
@@ -29,10 +29,16 @@ public class ProductController {
     private final ProductQueryService productQueryService;
 
     /** 추적 중인 모델 목록 (ADR 0006) */
-    @Operation(summary = "추적 중인 모델 목록")
+    @Operation(summary = "추적 중인 모델 목록과 지금 재고 수·최저가")
     @GetMapping("/api/v1/product-models")
     public ResponseEntity<ApiResponse<List<ProductModelDto>>> productModels() {
-        return ResponseEntity.ok(ApiResponse.ok(Arrays.stream(TrackedModel.values()).map(ProductModelDto::from).toList()));
+        return ResponseEntity.ok(ApiResponse.ok(productQueryService.findModels()));
+    }
+
+    @Operation(summary = "최근 14일에 다시 들어온 상품", description = "최대 10개. 하나도 없으면 available에 지금 살 수 있는 상품을 준다")
+    @GetMapping("/api/v1/restocks")
+    public ResponseEntity<ApiResponse<RestockBoardDto>> restocks() {
+        return ResponseEntity.ok(ApiResponse.ok(productQueryService.findRestocks()));
     }
 
     /** 판매 중인 상품이 없으면 빈 목록을 돌려준다 (화면에서 '판매 중인 상품 없음' 표시) */

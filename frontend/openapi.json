@@ -2065,7 +2065,7 @@
             "description" : "서버·외부 발송 오류"
           }
         },
-        "summary" : "추적 중인 모델 목록",
+        "summary" : "추적 중인 모델 목록과 지금 재고 수·최저가",
         "tags" : [ "상품" ]
       }
     },
@@ -2171,6 +2171,46 @@
           }
         },
         "summary" : "모델별 판매처 재고·가격",
+        "tags" : [ "상품" ]
+      }
+    },
+    "/api/v1/restocks" : {
+      "get" : {
+        "description" : "최대 10개. 하나도 없으면 available에 지금 살 수 있는 상품을 준다",
+        "operationId" : "restocks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRestockBoardDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "최근 14일에 다시 들어온 상품",
         "tags" : [ "상품" ]
       }
     }
@@ -2470,6 +2510,23 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/ProfileResponse"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseRestockBoardDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/RestockBoardDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -3113,6 +3170,14 @@
           "displayName" : {
             "type" : "string"
           },
+          "inStockCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lowestPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
           "slug" : {
             "type" : "string"
           }
@@ -3192,6 +3257,42 @@
           }
         },
         "required" : [ "nickname" ]
+      },
+      "RestockBoardDto" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RestockItemDto"
+            }
+          },
+          "restocks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RestockItemDto"
+            }
+          }
+        }
+      },
+      "RestockItemDto" : {
+        "type" : "object",
+        "properties" : {
+          "dailyStock" : {
+            "type" : "array",
+            "items" : {
+              "type" : [ "integer", "null" ],
+              "format" : "int32"
+            }
+          },
+          "product" : {
+            "$ref" : "#/components/schemas/ProductResponseDto"
+          },
+          "restockedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }
       },
       "SmsCodeRequest" : {
         "type" : "object",
