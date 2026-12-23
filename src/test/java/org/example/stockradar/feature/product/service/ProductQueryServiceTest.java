@@ -31,7 +31,8 @@ class ProductQueryServiceTest {
     private final ProductStoreRepository repository = mock(ProductStoreRepository.class);
     private final PriceHistoryRepository prices = mock(PriceHistoryRepository.class);
     private final StockHistoryRepository stocks = mock(StockHistoryRepository.class);
-    private final ProductQueryService service = new ProductQueryService(repository, prices, stocks);
+    private final ProductQueryService service = new ProductQueryService(repository, prices, stocks,
+            new StockTimelineService(stocks, repository));
 
     private static ProductResponseDto dto(long id, String name, int availability, Long price) {
         return new ProductResponseDto(id, id, name, availability, price, LocalDateTime.now(), "https://x/" + id, "컴퓨존");

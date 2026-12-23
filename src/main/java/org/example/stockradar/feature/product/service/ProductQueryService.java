@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.product.service;
 
 import lombok.RequiredArgsConstructor;
+import org.example.stockradar.feature.demo.DemoCleanupScheduler;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.repository.PriceHistoryRepository;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
@@ -9,7 +10,11 @@ import org.example.stockradar.feature.product.TrackedModel;
 import org.example.stockradar.feature.product.dto.ProductHistoryDto;
 import org.example.stockradar.feature.product.dto.ProductHistoryDto.PricePoint;
 import org.example.stockradar.feature.product.dto.ProductHistoryDto.StockPoint;
+import org.example.stockradar.feature.product.dto.ProductModelDto;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
+import org.example.stockradar.feature.product.dto.RestockBoardDto;
+import org.example.stockradar.feature.product.dto.RestockItemDto;
+import org.example.stockradar.feature.product.dto.StockChange;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.stereotype.Service;
@@ -17,8 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -32,14 +39,62 @@ public class ProductQueryService {
     /** 이력 보관 기간과 같다 (ADR 0013) */
     private static final int MAX_HISTORY_DAYS = 365;
 
+    /** 홈에 보여 줄 상품 수 */
+    private static final int BOARD_SIZE = 10;
+
     /** 재고 있는 상품 먼저(확인 안 된 상품은 뒤로), 그 안에서 가격 낮은 순. 가격 없는(품절) 상품은 뒤로 */
     private static final Comparator<ProductResponseDto> DISPLAY_ORDER = Comparator
-            .comparing((ProductResponseDto p) -> p.getAvailability() == null || p.getAvailability() <= 0 || p.isStale())
+            .comparing((ProductResponseDto p) -> !isInStock(p))
             .thenComparing(ProductResponseDto::getPrice, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final ProductStoreRepository productStoreRepository;
     private final PriceHistoryRepository priceHistoryRepository;
     private final StockHistoryRepository stockHistoryRepository;
+    private final StockTimelineService stockTimelineService;
+
+    /** 오래 확인되지 않은 상품은 마지막 재고를 믿을 수 없다 (#142) */
+    private static boolean isInStock(ProductResponseDto product) {
+        return product.getAvailability() != null && product.getAvailability() > 0 && !product.isStale();
+    }
+
+    /** 추적 모델마다 지금 재고가 있는 상품 수와 최저가 */
+    @Transactional(readOnly = true)
+    public List<ProductModelDto> findModels() {
+        List<ProductResponseDto> inStock = productStoreRepository.findAllDtos().stream()
+                .filter(ProductQueryService::isInStock).toList();
+        return Arrays.stream(TrackedModel.values()).map(model -> {
+            List<ProductResponseDto> products = inStock.stream().filter(p -> model.matches(p.getProductName())).toList();
+            Long lowestPrice = products.stream().map(ProductResponseDto::getPrice)
+                    .filter(price -> price != null && price > 0).min(Comparator.naturalOrder()).orElse(null);
+            return ProductModelDto.of(model, products.size(), lowestPrice);
+        }).toList();
+    }
+
+    /** 최근 14일에 다시 들어온 상품. 없으면 지금 살 수 있는 상품. 5분마다 바뀌는 체험 상품(ADR 0020)은 늘 맨 위를 차지하므로 뺀다 */
+    @Transactional(readOnly = true)
+    public RestockBoardDto findRestocks() {
+        LocalDateTime now = LocalDateTime.now();
+        List<ProductResponseDto> products = productStoreRepository
+                .findDtosByProductUrlNotLike(DemoCleanupScheduler.TRIAL_PRODUCT_URL).stream()
+                .filter(p -> Arrays.stream(TrackedModel.values()).anyMatch(model -> model.matches(p.getProductName())))
+                .sorted(DISPLAY_ORDER)
+                .toList();
+        Map<Long, List<StockChange>> changes = stockTimelineService
+                .findChanges(products.stream().map(ProductResponseDto::getProductStoreId).toList(), now);
+
+        List<RestockItemDto> items = products.stream().map(p -> {
+            List<StockChange> own = changes.getOrDefault(p.getProductStoreId(), List.of());
+            return new RestockItemDto(p, StockTimelineService.lastRestock(own).orElse(null), StockTimelineService.dailyStock(own, now));
+        }).toList();
+        List<RestockItemDto> restocks = items.stream()
+                .filter(item -> item.restockedAt() != null)
+                .sorted(Comparator.comparing(RestockItemDto::restockedAt).reversed())
+                .limit(BOARD_SIZE).toList();
+        List<RestockItemDto> available = restocks.isEmpty()
+                ? items.stream().filter(item -> isInStock(item.product())).limit(BOARD_SIZE).toList()
+                : List.of();
+        return new RestockBoardDto(restocks, available);
+    }
 
     @Transactional(readOnly = true)
     public List<ProductResponseDto> findByModel(TrackedModel model) {

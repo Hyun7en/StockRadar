@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DemoCleanupScheduler {
 
     /** 5분마다 재고가 바뀌는 예시 상품의 주소. crawlingServer/demo.py가 붙이는 코드와 맞춘다 */
-    static final String TRIAL_PRODUCT_URL = "%/about?item=%-fast";
+    public static final String TRIAL_PRODUCT_URL = "%/about?item=%-fast";
 
     private final InterestProductRepository interestProductRepository;
 

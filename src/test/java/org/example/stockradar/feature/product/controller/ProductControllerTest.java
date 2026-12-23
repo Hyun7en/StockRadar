@@ -2,7 +2,10 @@ package org.example.stockradar.feature.product.controller;
 
 import org.example.stockradar.feature.product.TrackedModel;
 import org.example.stockradar.feature.product.dto.ProductHistoryDto;
+import org.example.stockradar.feature.product.dto.ProductModelDto;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
+import org.example.stockradar.feature.product.dto.RestockBoardDto;
+import org.example.stockradar.feature.product.dto.RestockItemDto;
 import org.example.stockradar.feature.product.service.ProductQueryService;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
@@ -12,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
@@ -82,11 +86,32 @@ class ProductControllerTest {
     }
 
     @Test
-    void 모델_목록은_추적_모델을_slug와_이름으로_준다() throws Exception {
+    void 모델_목록은_slug와_이름_재고_수_최저가를_준다() throws Exception {
+        given(service.findModels()).willReturn(List.of(
+                ProductModelDto.of(TrackedModel.RTX_3050, 0, null), ProductModelDto.of(TrackedModel.RTX_5060, 2, 450_000L)));
+
         mockMvc.perform(get("/api/v1/product-models"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(TrackedModel.values().length))
+                .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].slug").value("rtx3050"))
-                .andExpect(jsonPath("$.data[0].displayName").value("RTX 3050"));
+                .andExpect(jsonPath("$.data[0].displayName").value("RTX 3050"))
+                .andExpect(jsonPath("$.data[1].inStockCount").value(2))
+                .andExpect(jsonPath("$.data[1].lowestPrice").value(450000));
+    }
+
+    @Test
+    void 재입고_목록은_기록_전인_날을_null로_준다() throws Exception {
+        LocalDateTime restockedAt = LocalDateTime.of(2026, 12, 23, 9, 0);
+        ProductResponseDto product = new ProductResponseDto(7L, 3L, "지포스 RTX 5070", 1, 912_000L, LocalDateTime.now(), "https://x/7", "예시몰 A");
+        given(service.findRestocks()).willReturn(new RestockBoardDto(
+                List.of(new RestockItemDto(product, restockedAt, Arrays.asList(null, 0, 25))), List.of()));
+
+        mockMvc.perform(get("/api/v1/restocks"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.restocks[0].product.productStoreId").value(7))
+                .andExpect(jsonPath("$.data.restocks[0].restockedAt").value("2026-12-23T09:00:00"))
+                .andExpect(jsonPath("$.data.restocks[0].dailyStock[0]").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.restocks[0].dailyStock[2]").value(25))
+                .andExpect(jsonPath("$.data.available").isEmpty());
     }
 }
