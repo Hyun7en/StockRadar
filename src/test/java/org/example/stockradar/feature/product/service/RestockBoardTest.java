@@ -164,10 +164,12 @@ class RestockBoardTest {
         product("지포스 RTX 5060 체험", "https://x/about?item=rtx5060-fast", 380_000, now, 1);
         em.flush();
 
-        assertThat(service.findModels()).containsExactly(
-                new ProductModelDto("rtx3050", "RTX 3050", 0, null),
-                new ProductModelDto("rtx5060", "RTX 5060", 2, 450_000L),
+        List<ProductModelDto> models = service.findModels();
+        assertThat(models).extracting(ProductModelDto::slug).containsExactly("rtx5090", "rtx5080", "rtx5070ti", "rtx5070",
+                "rtx5060ti", "rtx5060", "rtx5050", "rtx3050", "rx9070xt", "rx9070", "rx9060xt", "rx7600");
+        assertThat(models).filteredOn(m -> m.inStockCount() > 0).containsExactly(
                 new ProductModelDto("rtx5060ti", "RTX 5060 Ti", 1, 640_000L),
-                new ProductModelDto("rtx5070", "RTX 5070", 0, null));
+                new ProductModelDto("rtx5060", "RTX 5060", 2, 450_000L));
+        assertThat(models).filteredOn(m -> m.inStockCount() == 0).hasSize(10).allMatch(m -> m.lowestPrice() == null);
     }
 }

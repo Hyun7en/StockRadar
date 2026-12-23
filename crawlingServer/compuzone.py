@@ -101,11 +101,13 @@ def parse_list(html: str) -> List[ListingItem]:
 
 
 def model_pattern(model: str) -> re.Pattern:
-    """'RTX 5060'이 'RTX 5060 Ti'와 섞이지 않도록 정확히 그 모델만 매칭."""
-    words = model.split()
-    body = r"\s*".join(re.escape(w) for w in words)
-    suffix = "" if model.lower().endswith("ti") else r"(?!\s*Ti\b)(?!\s*Super\b)"
-    return re.compile(rf"(?<![0-9A-Za-z]){body}(?![0-9]){suffix}", re.IGNORECASE)
+    """
+    'RX 9070'이 'RX 9070 XT'·'RX 9070 GRE'와 섞이지 않도록 정확히 그 모델만 매칭. 앱의 TrackedModel과 같은 규칙이다 (ADR 0026).
+    'Ti벤투스', 'Ti16GB'처럼 붙여 쓴 이름도 끊을 수 있게 \\b 대신 영문자가 이어지는지만 본다.
+    """
+    body = r"\s*".join(re.escape(word) for word in model.split())
+    end = r"(?![0-9])" if model[-1].isdigit() else r"(?![A-Za-z])"
+    return re.compile(rf"(?<![0-9A-Za-z]){body}{end}(?!\s*(?:Ti|Super|XTX|XT|GRE)(?![A-Za-z]))", re.IGNORECASE)
 
 
 def filter_model(items: List[ListingItem], model: str) -> List[ListingItem]:

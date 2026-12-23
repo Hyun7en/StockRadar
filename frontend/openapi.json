@@ -3452,6 +3452,10 @@
             "type" : [ "string", "null" ],
             "format" : "date-time"
           },
+          "memoryGb" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "price" : {
             "type" : [ "integer", "null" ],
             "format" : "int64"

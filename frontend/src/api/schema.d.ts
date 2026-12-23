@@ -1050,6 +1050,8 @@ export interface components {
             availability: number | null;
             /** Format: date-time */
             lastUpdated: string | null;
+            /** Format: int32 */
+            memoryGb: number | null;
             /** Format: int64 */
             price: number | null;
             /** Format: int64 */

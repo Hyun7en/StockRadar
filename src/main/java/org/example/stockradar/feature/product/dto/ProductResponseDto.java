@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import org.example.stockradar.feature.product.StockFreshness;
+import org.example.stockradar.feature.product.TrackedModel;
 
 import java.time.LocalDateTime;
 
@@ -33,6 +34,9 @@ public class ProductResponseDto {
     /** 판매처 이름 (출처 표시용, ADR 0006) */
     @Schema(nullable = true)
     private String storeName;
+    /** 메모리 용량(GB). 추적 모델이 아니거나 상품 이름으로 알 수 없으면 null (#251) */
+    @Schema(nullable = true)
+    private Integer memoryGb;
 
     // 쿼리에서 필요한 생성자 추가
     public ProductResponseDto(Long productStoreId, Long productId, String productName,
@@ -47,6 +51,7 @@ public class ProductResponseDto {
         this.stale = StockFreshness.isStale(lastUpdated);
         this.productUrl = productUrl;
         this.storeName = storeName;
+        this.memoryGb = TrackedModel.fromProductName(productName).map(model -> model.memoryOf(productName)).orElse(null);
     }
 
 }
