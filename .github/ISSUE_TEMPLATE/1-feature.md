@@ -16,4 +16,5 @@ labels: enhancement
 - [ ] 
 
 ## 참고
-<!-- 관련 이슈, ADR, 문서. 없으면 이 칸은 지워도 됨 -->
+<!-- 관련 이슈, ADR, 문서. 없으면 이 칸은 지워도 됨.
+     기능이 바뀌면 docs/features.md, 테이블이 바뀌면 docs/erd.md도 같은 PR에서 고침 -->
