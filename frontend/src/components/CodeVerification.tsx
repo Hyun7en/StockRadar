@@ -61,7 +61,7 @@ export default function CodeVerification({
   const showCode = needed && send.isSuccess && !verified
 
   return (
-    <div className="space-y-2 rounded border bg-white p-3">
+    <div role="group" aria-label={`${k.label} 인증`} className="space-y-2 border p-3">
       <div className="flex items-end gap-2">
         <div className="flex-1">
           <Field

@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { linkClass } from '../components/form'
 import { isDemo } from '../demo'
 
 /** 공개 사이트는 문자를 보내지 않는다 (ADR 0021) */
@@ -16,13 +17,13 @@ export default function AboutPage() {
   return (
     <section className="space-y-8">
       <header className="space-y-2">
-        <h1 className="text-2xl font-bold">StockRadar 소개</h1>
-        <p className="text-gray-600">
+        <h1 className="text-2xl font-semibold tracking-tight">StockRadar 소개</h1>
+        <p className="text-silk-dim">
           StockRadar는 PC 부품을 판매처별로 모아 재고와 가격을 보여 주고, 재고가 바뀌면 알림을 보내는 서비스입니다.
         </p>
       </header>
       {isDemo() && (
-        <section className="space-y-2 rounded border border-amber-300 bg-amber-50 p-4 text-sm">
+        <section className="space-y-2 border-l-2 border-gold bg-board p-4 text-sm">
           <h2 className="font-semibold">예시 데이터 안내</h2>
           <p>
             이 사이트의 판매처, 상품, 가격, 재고는 모두 만들어 낸 예시입니다. 실제 서비스라면 상품 이름을 눌렀을 때 이 화면 대신
@@ -38,17 +39,17 @@ export default function AboutPage() {
           </p>
         </section>
       )}
-      <ul className="grid gap-4 sm:grid-cols-3">
+      <ul className="grid gap-6 sm:grid-cols-3">
         {features().map((f) => (
-          <li key={f.title} className="space-y-1 rounded border bg-white p-4">
+          <li key={f.title} className="space-y-1 border-t pt-3">
             <h2 className="font-semibold">{f.title}</h2>
-            <p className="text-sm text-gray-600">{f.body}</p>
+            <p className="text-sm text-silk-dim">{f.body}</p>
           </li>
         ))}
       </ul>
-      <p className="text-sm text-gray-600">
+      <p className="text-sm text-silk-dim">
         궁금한 점은{' '}
-        <Link to="/inquiry" className="text-blue-600 hover:underline">
+        <Link to="/inquiry" className={`text-silk ${linkClass}`}>
           고객문의
         </Link>
         로 남겨 주세요.

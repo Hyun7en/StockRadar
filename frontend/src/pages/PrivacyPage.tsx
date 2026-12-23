@@ -1,11 +1,12 @@
 import { Link } from 'react-router'
 import type { ReactNode } from 'react'
+import { linkClass } from '../components/form'
 
 /** 개인정보 처리방침 (/privacy). 실제로 저장·전송하는 항목만 적는다 */
 export default function PrivacyPage() {
   return (
     <article className="max-w-3xl space-y-6 text-sm leading-relaxed">
-      <h1 className="text-2xl font-bold">개인정보 처리방침</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">개인정보 처리방침</h1>
 
       <Section title="1. 수집하는 항목">
         <ul className="list-inside list-disc">
@@ -50,11 +51,11 @@ export default function PrivacyPage() {
 
       <Section title="5. 이용자의 권리">
         <p>
-          <Link to="/profile" className="text-blue-600 hover:underline">
+          <Link to="/profile" className={linkClass}>
             내 정보
           </Link>
           에서 정보를 고치거나 탈퇴할 수 있고, 알림 채널은 관심상품 화면에서 끌 수 있습니다. 그 밖의 요청은{' '}
-          <Link to="/inquiry" className="text-blue-600 hover:underline">
+          <Link to="/inquiry" className={linkClass}>
             고객문의
           </Link>
           로 남겨 주세요.

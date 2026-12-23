@@ -7,13 +7,13 @@ import {
   formatWon,
   lastChecked,
   lowestInStock,
-  modelImage,
   stockLabel,
   useProductModels,
   useProducts,
   useTrackProduct,
   type Product,
 } from '../api/products'
+import { linkClass, smallOutlineButtonClass } from '../components/form'
 import PriceHistoryPanel from '../components/PriceHistoryPanel'
 import { isTrialProduct } from '../demo'
 
@@ -25,9 +25,9 @@ export default function ProductModelPage() {
 
   if (error instanceof ApiError && error.status === 404) {
     return (
-      <section className="space-y-4 text-center">
+      <section className="space-y-4">
         <p>추적하지 않는 모델입니다.</p>
-        <Link to="/products" className="text-blue-600 hover:underline">
+        <Link to="/products" className={linkClass}>
           상품 목록으로
         </Link>
       </section>
@@ -45,7 +45,7 @@ export default function ProductModelPage() {
             key={m.slug}
             to={`/products/${m.slug}`}
             className={({ isActive }) =>
-              `rounded-full border px-3 py-1 text-sm ${isActive ? 'border-blue-600 bg-blue-600 text-white' : 'bg-white hover:border-blue-500'}`
+              `rounded-sm border px-3 py-1 text-sm ${isActive ? 'border-gold bg-gold font-semibold text-mask' : 'border-pad text-silk-dim hover:border-silk hover:text-silk'}`
             }
           >
             {m.displayName}
@@ -53,33 +53,34 @@ export default function ProductModelPage() {
         ))}
       </nav>
 
-      <header className="flex gap-6">
-        <img src={modelImage(slug)} alt="" className="h-32 w-48 rounded bg-white object-contain" />
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold">NVIDIA {model?.displayName ?? slug}</h1>
-          <p className="text-gray-600">재입고 알림을 받으려면 상품의 알림 받기를 눌러 관심상품으로 등록하세요.</p>
-          <p className="text-sm text-gray-500">현재 {products?.length ?? 0}개 상품 추적 중</p>
-        </div>
+      {/* 제품 사진 대신 모델 이름을 크게 쓴다 (ADR 0024) */}
+      <header className="space-y-2">
+        <h1 className="text-4xl font-semibold tracking-tight">NVIDIA {model?.displayName ?? slug}</h1>
+        <p className="text-silk-dim">재입고 알림을 받으려면 상품의 알림 받기를 눌러 관심상품으로 등록하세요.</p>
+        <p className="text-sm text-silk-dim">현재 {products?.length ?? 0}개 상품 추적 중</p>
       </header>
 
-      <div className="flex flex-col gap-3 rounded border bg-white p-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 bg-board p-4 sm:flex-row sm:items-end sm:justify-between">
         {lowest ? (
-          <div>
-            <p className="text-sm text-gray-500">재고 있는 상품 중 최저가</p>
-            <p className="text-xl font-bold">
-              {formatWon(lowest.price!)}{' '}
-              <a href={lowest.productUrl} target="_blank" rel="noopener" className="text-sm font-normal text-blue-600 hover:underline">
-                ({lowest.storeName ? `${lowest.storeName} · ` : ''}
-                {lowest.productName})
+          <div className="space-y-1">
+            <p className="text-sm text-silk-dim">재고 있는 상품 중 최저가</p>
+            <p className="text-2xl font-semibold tabular-nums text-gold">{formatWon(lowest.price!)}</p>
+            <p className="text-sm">
+              <a href={lowest.productUrl} target="_blank" rel="noopener" className={linkClass}>
+                {lowest.productName}
               </a>
+              {lowest.storeName && <span className="ml-2 text-silk-dim">{lowest.storeName}</span>}
             </p>
           </div>
         ) : (
-          <p className="text-gray-500">{products ? '재고 있는 상품이 없습니다.' : ''}</p>
+          <p className="text-silk-dim">{products ? '재고 있는 상품이 없습니다.' : ''}</p>
         )}
-        <button type="button" onClick={() => refetch()} disabled={isFetching} className="self-start whitespace-nowrap text-sm text-gray-600 hover:text-blue-600 sm:self-auto">
-          {isFetching ? '불러오는 중…' : `${checkedAt ? `${checkedAt} 재고 확인 · ` : ''}새로고침`}
-        </button>
+        <div className="flex items-center gap-3 text-sm text-silk-dim">
+          {checkedAt && <span>{checkedAt} 재고 확인</span>}
+          <button type="button" onClick={() => refetch()} disabled={isFetching} className={smallOutlineButtonClass}>
+            {isFetching ? '불러오는 중…' : '새로고침'}
+          </button>
+        </div>
       </div>
 
       <ProductTable products={products} isPending={isPending} error={error} />
@@ -91,20 +92,20 @@ function ProductTable({ products, isPending, error }: { products?: Product[]; is
   const message = isPending ? '불러오는 중…' : error ? error.message : products?.length === 0 ? '판매 중인 상품이 없습니다.' : null
 
   return (
-    <table className="w-full border-collapse bg-white text-sm">
-      <thead className="border-b bg-gray-100 text-left">
+    <table className="w-full border-collapse bg-board text-sm">
+      <thead className="border-b text-left text-xs text-silk-dim">
         <tr>
-          <th className="hidden whitespace-nowrap p-2 sm:table-cell">판매처</th>
-          <th className="p-2">제품명</th>
-          <th className="whitespace-nowrap p-2">재고</th>
-          <th className="p-2">가격</th>
-          <th className="p-2">알림</th>
+          <th className="hidden whitespace-nowrap p-2 font-normal sm:table-cell">판매처</th>
+          <th className="p-2 font-normal">제품명</th>
+          <th className="whitespace-nowrap p-2 font-normal">재고</th>
+          <th className="p-2 font-normal">가격</th>
+          <th className="p-2 font-normal">알림</th>
         </tr>
       </thead>
       <tbody>
         {message ? (
           <tr>
-            <td colSpan={5} className={`p-6 text-center ${error ? 'text-red-600' : 'text-gray-500'}`}>
+            <td colSpan={5} className={`p-6 ${error ? 'text-alert' : 'text-silk-dim'}`}>
               {message}
             </td>
           </tr>
@@ -126,8 +127,8 @@ function ProductRow({ product }: { product: Product }) {
         <td className="hidden whitespace-nowrap p-2 sm:table-cell">{product.storeName ?? '-'}</td>
         <td className="p-2">
           {/* 휴대폰에서는 판매처 열을 숨기고 제품명 위에 보여 준다 */}
-          <span className="block text-xs text-gray-500 sm:hidden">{product.storeName ?? '-'}</span>
-          <a href={product.productUrl} target="_blank" rel="noopener" className="hover:text-blue-600 hover:underline">
+          <span className="block text-xs text-silk-dim sm:hidden">{product.storeName ?? '-'}</span>
+          <a href={product.productUrl} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">
             {product.productName ?? '제품명 없음'}
           </a>
         </td>
@@ -135,19 +136,19 @@ function ProductRow({ product }: { product: Product }) {
         <td className="p-2">
           {product.price ? (
             <>
-              <span className="block">{formatWon(product.price)}</span>
+              <span className="block tabular-nums">{formatWon(product.price)}</span>
               <button
                 type="button"
                 aria-expanded={open}
                 aria-controls={panelId}
                 onClick={() => setOpen(!open)}
-                className="whitespace-nowrap py-1 text-xs text-blue-600 hover:underline"
+                className={`whitespace-nowrap py-1 text-xs text-silk-dim ${linkClass}`}
               >
                 가격 추이 <span aria-hidden>{open ? '▴' : '▾'}</span>
               </button>
             </>
           ) : (
-            <span className="text-gray-400">가격 정보 없음</span>
+            <span className="text-silk-dim">가격 정보 없음</span>
           )}
         </td>
         <td className="p-2">
@@ -155,7 +156,7 @@ function ProductRow({ product }: { product: Product }) {
         </td>
       </tr>
       {open && (
-        <tr id={panelId} className="border-b bg-gray-50 last:border-0">
+        <tr id={panelId} className="border-b bg-mask last:border-0">
           <td colSpan={5} className="p-4">
             <PriceHistoryPanel productStoreId={product.productStoreId} />
           </td>
@@ -194,17 +195,17 @@ function TrackButton({ product }: { product: Product }) {
         type="button"
         onClick={onClick}
         disabled={track.isPending}
-        className="whitespace-nowrap rounded bg-blue-600 px-3 py-1 text-white hover:bg-blue-700 disabled:opacity-50"
+        className={smallOutlineButtonClass}
       >
         알림 받기
       </button>
       {notice && (
-        <span role="status" className="text-xs text-gray-600">
+        <span role="status" className="text-xs text-silk-dim">
           {notice}
           {track.isSuccess && (
             <>
               {' '}
-              <Link to="/wishlist" className="whitespace-nowrap text-blue-600 hover:underline">
+              <Link to="/wishlist" className={`whitespace-nowrap text-silk ${linkClass}`}>
                 목표가 설정
               </Link>
             </>

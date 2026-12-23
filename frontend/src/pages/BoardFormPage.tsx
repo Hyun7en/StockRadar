@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { isLoggedIn, useMe } from '../api/auth'
 import { useBoard, useCreateBoard, useUpdateBoard, type BoardInput } from '../api/boards'
 import { useProfile } from '../api/members'
-import { buttonClass, Field, Notice } from '../components/form'
+import { buttonClass, Field, hintClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass } from '../components/form'
 import { GuestFields, type GuestInfo } from '../components/guest'
 import NotFoundPage from './NotFoundPage'
 
@@ -48,7 +48,7 @@ function BoardEdit({ boardId }: { boardId: number }) {
   const update = useUpdateBoard(boardId)
   const navigate = useNavigate()
 
-  if (isPending) return <p className="text-gray-500">불러오는 중…</p>
+  if (isPending) return <p className="text-silk-dim">불러오는 중…</p>
   if (error) return <Notice kind="error">{error.message}</Notice>
   if (!board.guest) {
     // 회원 글은 로그인해야 고친다. 로그인 뒤 이 화면으로 돌아온다
@@ -94,12 +94,12 @@ function BoardForm({
   const [guestInfo, setGuestInfo] = useState<GuestInfo>({ guestNickname: '', guestPassword: '' })
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-bold">{heading}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
       {nickname && (
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-silk-dim">
           <strong>{nickname}</strong> 닉네임으로 올라갑니다.{' '}
           {/* 쓰던 글이 사라지지 않게 새 탭으로 연다. 돌아오면 바꾼 닉네임이 보인다 */}
-          <Link to="/profile" target="_blank" className="text-blue-600 hover:underline">
+          <Link to="/profile" target="_blank" className={`text-silk ${linkClass}`}>
             닉네임 바꾸기
           </Link>
         </p>
@@ -123,14 +123,14 @@ function BoardForm({
           onChange={(e) => setInput({ ...input, boardTitle: e.target.value })}
         />
         <label className="block space-y-1">
-          <span className="text-sm font-medium">내용</span>
+          <span className={labelClass}>내용</span>
           <textarea
             required
             maxLength={10000}
             rows={12}
             value={input.content}
             onChange={(e) => setInput({ ...input, content: e.target.value })}
-            className="w-full rounded border px-3 py-2"
+            className={`${inputClass} w-full`}
           />
         </label>
         {guest === 'edit' && (
@@ -143,7 +143,7 @@ function BoardForm({
               value={guestInfo.guestPassword}
               onChange={(e) => setGuestInfo({ ...guestInfo, guestPassword: e.target.value })}
             />
-            <p className="text-xs text-gray-500">비회원 글입니다. 쓸 때 정한 비밀번호를 넣어야 저장됩니다. 링크는 넣을 수 없습니다.</p>
+            <p className={hintClass}>비회원 글입니다. 쓸 때 정한 비밀번호를 넣어야 저장됩니다. 링크는 넣을 수 없습니다.</p>
           </div>
         )}
         {error && <Notice kind="error">{error}</Notice>}
@@ -151,7 +151,7 @@ function BoardForm({
           <button type="submit" disabled={pending} className={buttonClass}>
             저장
           </button>
-          <Link to={cancelTo} className="rounded border px-4 py-2 hover:bg-gray-50">
+          <Link to={cancelTo} className={outlineButtonClass}>
             취소
           </Link>
         </div>

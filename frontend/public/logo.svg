@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- 그래픽카드의 금색 단자 넷. 아래에서부터 금색이 찬 만큼 그날 재고가 있었고, 빈 테두리는 품절이다 (ADR 0024의 재고 띠) -->
+  <rect width="32" height="32" rx="3" fill="#1b2e2a"/>
+  <g fill="none" stroke="#6e8a81" stroke-width="1.5">
+    <rect x="11.25" y="5.75" width="2.5" height="20.5" rx="0.5"/>
+    <rect x="18.25" y="5.75" width="2.5" height="20.5" rx="0.5"/>
+    <rect x="25.25" y="5.75" width="2.5" height="20.5" rx="0.5"/>
+  </g>
+  <g fill="#e3b558">
+    <rect x="3.5" y="5" width="4" height="22" rx="0.75"/>
+    <rect x="10.5" y="18.5" width="4" height="8.5" rx="0.75"/>
+    <rect x="24.5" y="11" width="4" height="16" rx="0.75"/>
+  </g>
+</svg>

@@ -102,8 +102,8 @@ describe('회원가입', () => {
     'POST /api/v1/auth/sms-codes/verify': ok(null),
   }
 
-  // 이메일·휴대폰 인증 칸은 같은 모양이라, 칸(입력 이름)으로 범위를 좁혀 누른다
-  const box = (label: string) => within(screen.getByLabelText(label).closest('div.rounded') as HTMLElement)
+  // 이메일·휴대폰 인증 칸은 같은 모양이라, 칸 이름으로 범위를 좁혀 누른다 (모양 클래스에 기대지 않게)
+  const box = (label: string) => within(screen.getByRole('group', { name: `${label} 인증` }))
 
   async function fillForm(pwConfirm = 'pw123456') {
     await userEvent.type(await screen.findByLabelText('이메일'), 'new@test.com')

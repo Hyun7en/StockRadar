@@ -14,13 +14,10 @@ import {
   type Board,
 } from '../api/boards'
 import { useProfile } from '../api/members'
-import { buttonClass, Notice } from '../components/form'
+import { buttonClass, dangerButtonClass, inputClass, Notice, smallOutlineButtonClass } from '../components/form'
 import { GuestFields, WriterName, type GuestInfo } from '../components/guest'
 import Pagination from '../components/Pagination'
 import NotFoundPage from './NotFoundPage'
-
-const smallButton = 'whitespace-nowrap rounded border px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50'
-const dangerButton = 'whitespace-nowrap rounded border border-red-300 px-3 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50'
 
 export default function BoardDetailPage() {
   const { boardId } = useParams()
@@ -32,7 +29,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
   const { data: board, isPending, error } = useBoard(boardId)
   const { data: me } = useMe()
 
-  if (isPending) return <p className="text-gray-500">불러오는 중…</p>
+  if (isPending) return <p className="text-silk-dim">불러오는 중…</p>
   if (error) {
     return (
       <div className="space-y-3">
@@ -45,10 +42,16 @@ function BoardDetail({ boardId }: { boardId: number }) {
   return (
     <article className="space-y-8">
       <header className="space-y-2 border-b pb-4">
-        <h1 className="text-2xl font-bold">{board.boardTitle}</h1>
-        <p className="text-sm text-gray-500">
-          <WriterName nickname={board.nickname} guest={board.guest} /> · {formatDateTime(board.createdAt)}
-          {board.updatedAt && ` (수정 ${formatDateTime(board.updatedAt)})`} · 조회 {board.viewCount}
+        <h1 className="text-2xl font-semibold tracking-tight">{board.boardTitle}</h1>
+        <p className="flex flex-wrap gap-x-4 text-sm text-silk-dim">
+          <span>
+            <WriterName nickname={board.nickname} guest={board.guest} />
+          </span>
+          <span className="tabular-nums">
+            {formatDateTime(board.createdAt)}
+            {board.updatedAt && ` (수정 ${formatDateTime(board.updatedAt)})`}
+          </span>
+          <span>조회 {board.viewCount}</span>
         </p>
       </header>
       {/* 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
@@ -73,7 +76,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
 
 function BackToList() {
   return (
-    <Link to="/boards" className={smallButton}>
+    <Link to="/boards" className={smallOutlineButtonClass}>
       목록
     </Link>
   )
@@ -85,7 +88,7 @@ function OwnerActions({ board }: { board: Board }) {
   const navigate = useNavigate()
   return (
     <>
-      <Link to={`/boards/${board.boardId}/edit`} className={smallButton}>
+      <Link to={`/boards/${board.boardId}/edit`} className={smallOutlineButtonClass}>
         수정
       </Link>
       <PasswordConfirm
@@ -149,7 +152,7 @@ function PasswordConfirm({
     return (
       <button
         type="button"
-        className={dangerButton}
+        className={dangerButtonClass}
         onClick={() => {
           onOpen()
           setOpen(true)
@@ -213,15 +216,15 @@ function ConfirmForm({
             autoFocus
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-40 min-w-0 rounded border px-2 py-1 text-sm"
+            className={`${inputClass} w-40 min-w-0 py-1 text-sm`}
           />
         ) : (
           <span className="text-sm">삭제할까요?</span>
         )}
-        <button type="submit" disabled={pending} className={dangerButton}>
+        <button type="submit" disabled={pending} className={dangerButtonClass}>
           삭제 확인
         </button>
-        <button type="button" className={smallButton} onClick={onCancel}>
+        <button type="button" className={smallOutlineButtonClass} onClick={onCancel}>
           취소
         </button>
       </div>
@@ -237,13 +240,13 @@ function GuestIp({ kind, id }: { kind: 'boards' | 'comments'; id: number }) {
 
   if (!open) {
     return (
-      <button type="button" className={smallButton} onClick={() => setOpen(true)}>
+      <button type="button" className={smallOutlineButtonClass} onClick={() => setOpen(true)}>
         작성 IP 보기
       </button>
     )
   }
   if (error) return <Notice kind="error">{error.message}</Notice>
-  if (!data) return <span className="py-1 text-sm text-gray-500">불러오는 중…</span>
+  if (!data) return <span className="py-1 text-sm text-silk-dim">불러오는 중…</span>
   return (
     <span role="status" className="py-1 text-sm">
       {data.ip ? `작성 IP ${data.ip}` : '작성 IP는 3개월이 지나 지웠습니다.'}
@@ -265,14 +268,17 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
       <h2 className="font-semibold">댓글 {count}개</h2>
       <CommentForm boardId={boardId} onAdded={() => setPage(0)} />
       {error && <Notice kind="error">{error.message}</Notice>}
-      {data?.totalElements === 0 && <p className="text-sm text-gray-500">아직 댓글이 없습니다.</p>}
+      {data?.totalElements === 0 && <p className="text-sm text-silk-dim">아직 댓글이 없습니다.</p>}
       {data && data.totalElements > 0 && (
         <>
-          <ul className="divide-y rounded border bg-white">
+          <ul className="divide-y border-y">
             {data.content.map((comment) => (
-              <li key={comment.commentId} className="space-y-1 p-3">
-                <p className="text-sm text-gray-500">
-                  <WriterName nickname={comment.nickname} guest={comment.guest} /> · {formatDateTime(comment.createdAt)}
+              <li key={comment.commentId} className="space-y-1 py-3">
+                <p className="flex flex-wrap gap-x-4 text-sm text-silk-dim">
+                  <span>
+                    <WriterName nickname={comment.nickname} guest={comment.guest} />
+                  </span>
+                  <span className="tabular-nums">{formatDateTime(comment.createdAt)}</span>
                 </p>
                 <p className="whitespace-pre-wrap break-words">{comment.content}</p>
                 {comment.mine || (comment.guest && me?.role !== 'ADMIN') ? (
@@ -352,7 +358,7 @@ function CommentForm({ boardId, onAdded }: { boardId: number; onAdded: () => voi
           add.reset()
           setContent(e.target.value)
         }}
-        className="w-full rounded border px-3 py-2"
+        className={`${inputClass} w-full`}
       />
       <div className="flex items-center gap-3">
         <button type="submit" disabled={add.isPending || !content.trim()} className={buttonClass}>

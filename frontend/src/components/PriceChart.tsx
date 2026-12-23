@@ -2,10 +2,12 @@ import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, Responsive
 import { priceTicks, soldOutSpans, type TimelinePoint } from '../api/priceHistory'
 import { formatWon } from '../api/products'
 
-const LINE = '#2563eb' // blue-600
-const GRID = '#e5e7eb' // gray-200
-const TEXT = '#6b7280' // gray-500
-const SOLD_OUT = '#e5e7eb'
+// 그래프는 SVG 속성으로 색을 받아 index.css의 @theme 값을 그대로 적는다
+const LINE = '#e3b558' // gold
+const GRID = '#2f4a44' // trace
+const TEXT = '#9fb3ab' // silk-dim
+const SOLD_OUT = '#6e8a81' // pad, 옅게
+const BACKGROUND = '#13211f' // mask: 점의 테두리를 배경색으로 둬 선에서 떼어 보이게
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -33,7 +35,7 @@ export default function PriceChart({ timeline }: { timeline: TimelinePoint[] }) 
       <LineChart data={timeline} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} stroke={GRID} />
         {soldOutSpans(timeline).map((s) => (
-          <ReferenceArea key={s.from} x1={s.from} x2={s.to} fill={SOLD_OUT} fillOpacity={0.6} stroke="none" />
+          <ReferenceArea key={s.from} x1={s.from} x2={s.to} fill={SOLD_OUT} fillOpacity={0.25} stroke="none" />
         ))}
         <XAxis
           dataKey="time"
@@ -70,10 +72,10 @@ export default function PriceChart({ timeline }: { timeline: TimelinePoint[] }) 
           strokeWidth={2}
           strokeLinejoin="round"
           dot={false}
-          activeDot={{ r: 5, fill: LINE, stroke: '#fff', strokeWidth: 2 }}
+          activeDot={{ r: 5, fill: LINE, stroke: BACKGROUND, strokeWidth: 2 }}
           isAnimationActive={false}
         />
-        <ReferenceDot x={last.time} y={last.price} r={5} fill={LINE} stroke="#fff" strokeWidth={2} />
+        <ReferenceDot x={last.time} y={last.price} r={5} fill={LINE} stroke={BACKGROUND} strokeWidth={2} />
       </LineChart>
     </ResponsiveContainer>
   )
@@ -81,12 +83,10 @@ export default function PriceChart({ timeline }: { timeline: TimelinePoint[] }) 
 
 function ChartTooltip({ point }: { point: TimelinePoint }) {
   return (
-    <div className="rounded border bg-white px-3 py-2 text-xs shadow-sm">
-      <p className="text-sm font-semibold text-gray-900">{formatWon(point.price)}</p>
-      <p className="text-gray-500">
-        {new Date(point.time).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}
-        {!point.inStock && ' · 품절'}
-      </p>
+    <div className="space-y-0.5 rounded-sm border bg-board px-3 py-2 text-xs">
+      <p className="text-sm font-semibold tabular-nums">{formatWon(point.price)}</p>
+      <p className="text-silk-dim">{new Date(point.time).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+      {!point.inStock && <p className="text-silk-dim">품절</p>}
     </div>
   )
 }

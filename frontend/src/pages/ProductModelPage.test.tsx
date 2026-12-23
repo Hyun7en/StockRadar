@@ -32,7 +32,7 @@ describe('모델별 상품 화면', () => {
   it('판매처별 재고·가격과 최저가를 보여 준다', async () => {
     renderApp('/products/rtx5060', routes(guest))
 
-    await screen.findByText('지포스 RTX 5060 A')
+    await within(screen.getByRole('table')).findByText('지포스 RTX 5060 A') // 최저가 칸에도 같은 이름이 있어 표에서 찾는다
     const rows = screen.getAllByRole('row')
     expect(rows).toHaveLength(3) // 머리글 + 2
     expect(within(rows[1]).getByText('재고 있음')).toBeInTheDocument()
@@ -49,7 +49,7 @@ describe('모델별 상품 화면', () => {
   ])('%s: 로그인 확인(auth/me)은 화면당 한 번만 요청한다 (#106)', async (_, me) => {
     const fetchMock = renderApp('/products/rtx5060', routes(me))
 
-    await screen.findByText('지포스 RTX 5060 A')
+    await within(screen.getByRole('table')).findByText('지포스 RTX 5060 A') // 최저가 칸에도 같은 이름이 있어 표에서 찾는다
     await new Promise((r) => setTimeout(r, 50)) // 행이 생긴 뒤 붙는 구독의 재요청까지 기다린다
     const meCalls = fetchMock.mock.calls.filter(([url]) => url === '/api/v1/auth/me')
     expect(meCalls).toHaveLength(1)
@@ -58,7 +58,9 @@ describe('모델별 상품 화면', () => {
   it('크롤러가 재고를 확인한 시각을 보여 준다 (#142)', async () => {
     renderApp('/products/rtx5060', routes(guest))
 
-    expect(await screen.findByRole('button', { name: /12월 19일.*12:15 재고 확인 · 새로고침/ })).toBeInTheDocument()
+    // 시각은 글로, 새로고침은 따로 된 버튼으로 보인다 (가운뎃점으로 잇지 않음, ADR 0024)
+    expect(await screen.findByText(/12월 19일.*12:15 재고 확인/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '새로고침' })).toBeInTheDocument()
   })
 
   it('오래 확인되지 않은 상품은 확인 안 됨으로 보이고 최저가에서 빠진다 (#142)', async () => {
