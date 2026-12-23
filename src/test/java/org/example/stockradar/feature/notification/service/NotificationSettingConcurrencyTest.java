@@ -45,7 +45,7 @@ class NotificationSettingConcurrencyTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
     private static final NotificationSettingsDto EMAIL_ONLY = new NotificationSettingsDto(true, false, false);
     private static final NotificationSettingsDto DISCORD_ONLY = new NotificationSettingsDto(false, false, true);
@@ -122,7 +122,7 @@ class NotificationSettingConcurrencyTest {
 
     @Test
     void V10은_겹친_행에서_마지막_것만_남기고_같은_채널을_또_넣지_못하게_한다() throws Exception {
-        try (MySQLContainer old = new MySQLContainer("mysql:8.0")) {
+        try (MySQLContainer old = new MySQLContainer("mysql:8.4")) {
             old.start();
             var flyway = Flyway.configure().dataSource(old.getJdbcUrl(), old.getUsername(), old.getPassword());
             flyway.target("8").load().migrate();
