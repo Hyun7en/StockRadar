@@ -5,6 +5,7 @@ import ErrorBoundary from './ErrorBoundary'
 import { linkClass } from './form'
 import LoginNeededBanner from './LoginNeededBanner'
 import Logo from './Logo'
+import NotifyProvider from './NotifyProvider'
 import ThemeToggle from './ThemeToggle'
 
 const menu = [
@@ -86,10 +87,13 @@ export default function Layout() {
       </header>
       <LoginNeededBanner />
 
-      <main className="mx-auto w-full max-w-280 flex-1 px-6 pt-10 pb-16">
-        <ErrorBoundary resetKey={pathname}>
-          <Outlet />
-        </ErrorBoundary>
+      {/* 홈은 배너가 화면 폭을 다 쓰므로 여백을 스스로 정한다 */}
+      <main className={pathname === '/' ? 'w-full flex-1' : 'mx-auto w-full max-w-280 flex-1 px-6 pt-10 pb-16'}>
+        <NotifyProvider>
+          <ErrorBoundary resetKey={pathname}>
+            <Outlet />
+          </ErrorBoundary>
+        </NotifyProvider>
       </main>
 
       <footer className="border-t text-sm text-dim">

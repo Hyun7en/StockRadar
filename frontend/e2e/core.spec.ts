@@ -25,15 +25,54 @@ test('관심상품을 등록하고 지운다', async ({ page }) => {
   await page.goto('/login')
   await login(page)
 
-  await page.goto('/products/rtx5070')
-  await page.getByRole('row').filter({ hasText: product }).getByRole('button', { name: '알림 받기' }).click()
-  await expect(page.getByText('관심상품에 등록했습니다.')).toBeVisible()
+  // 누르면 글자만 바뀌고 줄과 버튼은 움직이지 않는다 (#247). 휴대폰 폭에서도 같다
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/products/rtx5070')
+    const row = page.getByRole('row').filter({ hasText: product })
+    const button = row.getByRole('button', { name: /^알림 받/ })
+    await expect(button).toHaveText(/^알림 받기/)
+    await button.scrollIntoViewIfNeeded()
+    const before = [await row.boundingBox(), await button.boundingBox()]
+    await button.click()
+    await expect(row.getByRole('button', { name: '알림 받는 중' })).toBeEnabled()
+    expect([await row.boundingBox(), await button.boundingBox()]).toEqual(before)
+    if (width === 1280) {
+      await button.click()
+      await expect(row.getByRole('button', { name: '알림 받기' })).toBeEnabled()
+    }
+  }
 
   await page.getByRole('link', { name: '관심상품' }).click()
   const row = page.getByRole('row').filter({ hasText: product })
   await expect(row).toContainText('그래픽카드')
   await row.getByRole('button', { name: '삭제' }).click()
   await expect(row).toHaveCount(0)
+})
+
+test('홈에서 지금 살 수 있는 상품과 모델별 시세를 보고 알림을 받는다 (#247)', async ({ page }) => {
+  await page.goto('/login')
+  await login(page)
+  await page.goto('/')
+
+  const banner = page.locator('section').filter({ has: page.getByRole('heading', { name: /기다리던 그래픽카드/ }) })
+  await expect(banner).toContainText(product)
+  await expect(banner).toContainText('890,000')
+  await expect(banner.getByRole('img', { name: /재고 있음, 지금 재고 있음$/ })).toBeVisible()
+  const card = page.getByRole('link', { name: /^RTX 5070/ })
+  await expect(card).toContainText('890,000')
+  await expect(card).toContainText('30일 최저')
+
+  // 배너와 상품 칸의 버튼이 함께 바뀐다
+  const on = page.getByRole('button', { name: '알림 받는 중' })
+  await banner.getByRole('button', { name: '알림 받기' }).click()
+  await expect(on).toHaveCount(2)
+  await expect(on.first()).toBeEnabled()
+  await on.first().click()
+  await expect(on).toHaveCount(0)
+
+  await card.click()
+  await expect(page.getByRole('heading', { name: 'NVIDIA RTX 5070' })).toBeVisible()
 })
 
 test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) => {

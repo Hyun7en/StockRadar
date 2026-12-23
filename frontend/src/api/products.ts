@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { api, type Schemas } from './client'
 
 export type ProductModel = Schemas['ProductModelDto']
@@ -13,11 +13,32 @@ export const productCategoryLabel = (category: string) => PRODUCT_CATEGORIES[cat
 /** 판매처별 상품. 품절이면 price가 null일 수 있다 */
 export type Product = Schemas['ProductResponseDto']
 
+/** 홈에 보여 주는 상품: 최근 14일의 하루별 재고 비율과 다시 들어온 시각 (#235) */
+export type RestockItem = Schemas['RestockItemDto']
+
+export type PriceTrend = Schemas['ModelPriceTrendDto']
+
 export function useProductModels() {
   return useQuery({
     queryKey: ['product-models'],
     queryFn: () => api<ProductModel[]>('/api/v1/product-models'),
-    staleTime: Infinity, // 추적 모델은 배포 때만 바뀐다
+    staleTime: 60_000, // 모델 이름은 그대로지만 재고 수와 최저가는 바뀐다
+  })
+}
+
+/** 모델별 최근 30일 시세 (#247) */
+export function usePriceTrends() {
+  return useQuery({
+    queryKey: ['price-trends'],
+    queryFn: () => api<PriceTrend[]>('/api/v1/product-models/price-trends'),
+  })
+}
+
+/** 최근 14일에 다시 들어온 상품과 지금 살 수 있는 상품 (#235, #247) */
+export function useRestocks() {
+  return useQuery({
+    queryKey: ['restocks'],
+    queryFn: () => api<Schemas['RestockBoardDto']>('/api/v1/restocks'),
   })
 }
 
@@ -25,16 +46,6 @@ export function useProducts(slug: string) {
   return useQuery({
     queryKey: ['products', slug],
     queryFn: () => api<Product[]>(`/api/v1/products?model=${encodeURIComponent(slug)}`),
-  })
-}
-
-/** 관심상품 등록 (재고가 바뀌면 알림) */
-export function useTrackProduct() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (productStoreId: number) =>
-      api<null>('/api/v1/members/me/interests', { method: 'POST', body: JSON.stringify({ productStoreId }) }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['interests'] }), // 관심상품 화면이 새 목록을 받도록
   })
 }
 
@@ -54,6 +65,49 @@ export function lastChecked(products: Product[]): string | null {
   return times.length === 0
     ? null
     : new Date(Math.max(...times)).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+/** 지난 시간: 방금, 12분 전, 3시간 전, 2일 전 */
+export function timeAgo(value: string, now = Date.now()): string {
+  const minutes = Math.floor((now - Date.parse(value)) / 60_000)
+  if (minutes < 1) return '방금'
+  if (minutes < 60) return `${minutes}분 전`
+  const hours = Math.floor(minutes / 60)
+  return hours < 24 ? `${hours}시간 전` : `${Math.floor(hours / 24)}일 전`
+}
+
+/** 14일 재고 그림을 글로. 예: 최근 14일 중 9일 재고 있음, 지금 재고 있음 */
+export function stockDaysLabel(days: (number | null)[], now: string): string {
+  const recorded = days.filter((d) => d !== null)
+  const inStock = recorded.filter((d) => d > 0).length
+  const period = recorded.length < days.length ? `기록이 있는 ${recorded.length}일` : `최근 ${days.length}일`
+  return `${period} 중 ${inStock}일 재고 있음, 지금 ${now}`
+}
+
+/** 하루 최저가를 잇는 계단선 (가로 하루 10, 세로 0~66). 재고가 없던 날(null)은 선을 끊는다 */
+export function trendPath(days: (number | null)[]): string {
+  const known = days.filter((d) => d !== null)
+  const min = Math.min(...known)
+  const max = Math.max(...known)
+  const y = (price: number) => (max === min ? 33 : Math.round(580 - ((price - min) / (max - min)) * 500) / 10)
+  return days
+    .map((price, i) => {
+      if (price === null) return ''
+      const start = i === 0 || days[i - 1] === null ? `M${i * 10} ${y(price)}` : `V${y(price)}`
+      return `${start}H${(i + 1) * 10}`
+    })
+    .join('')
+}
+
+export type CardKind = 'dual' | 'triple' | 'white' | 'mini'
+
+/** 상품 이름으로 고르는 카드 그림. 판매처 사진은 쓰지 않는다 (ADR 0006) */
+export function cardKind(productName: string | null): CardKind {
+  const name = productName ?? ''
+  if (/화이트|white/i.test(name)) return 'white'
+  if (/트리플/.test(name)) return 'triple'
+  if (/미니|\bmini\b/i.test(name)) return 'mini'
+  return 'dual'
 }
 
 export const formatWon = (price: number) => `₩${price.toLocaleString('ko-KR')}`
