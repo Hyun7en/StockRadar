@@ -48,7 +48,7 @@ function BoardEdit({ boardId }: { boardId: number }) {
   const update = useUpdateBoard(boardId)
   const navigate = useNavigate()
 
-  if (isPending) return <p className="text-silk-dim">불러오는 중…</p>
+  if (isPending) return <p className="text-dim">불러오는 중…</p>
   if (error) return <Notice kind="error">{error.message}</Notice>
   if (!board.guest) {
     // 회원 글은 로그인해야 고친다. 로그인 뒤 이 화면으로 돌아온다
@@ -96,10 +96,10 @@ function BoardForm({
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
       {nickname && (
-        <p className="text-sm text-silk-dim">
+        <p className="text-sm text-dim">
           <strong>{nickname}</strong> 닉네임으로 올라갑니다.{' '}
           {/* 쓰던 글이 사라지지 않게 새 탭으로 연다. 돌아오면 바꾼 닉네임이 보인다 */}
-          <Link to="/profile" target="_blank" className={`text-silk ${linkClass}`}>
+          <Link to="/profile" target="_blank" className={`text-ink ${linkClass}`}>
             닉네임 바꾸기
           </Link>
         </p>

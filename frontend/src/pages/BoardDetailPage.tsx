@@ -29,7 +29,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
   const { data: board, isPending, error } = useBoard(boardId)
   const { data: me } = useMe()
 
-  if (isPending) return <p className="text-silk-dim">불러오는 중…</p>
+  if (isPending) return <p className="text-dim">불러오는 중…</p>
   if (error) {
     return (
       <div className="space-y-3">
@@ -43,7 +43,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
     <article className="space-y-8">
       <header className="space-y-2 border-b pb-4">
         <h1 className="text-2xl font-semibold tracking-tight">{board.boardTitle}</h1>
-        <p className="flex flex-wrap gap-x-4 text-sm text-silk-dim">
+        <p className="flex flex-wrap gap-x-4 text-sm text-dim">
           <span>
             <WriterName nickname={board.nickname} guest={board.guest} />
           </span>
@@ -246,7 +246,7 @@ function GuestIp({ kind, id }: { kind: 'boards' | 'comments'; id: number }) {
     )
   }
   if (error) return <Notice kind="error">{error.message}</Notice>
-  if (!data) return <span className="py-1 text-sm text-silk-dim">불러오는 중…</span>
+  if (!data) return <span className="py-1 text-sm text-dim">불러오는 중…</span>
   return (
     <span role="status" className="py-1 text-sm">
       {data.ip ? `작성 IP ${data.ip}` : '작성 IP는 3개월이 지나 지웠습니다.'}
@@ -268,13 +268,13 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
       <h2 className="font-semibold">댓글 {count}개</h2>
       <CommentForm boardId={boardId} onAdded={() => setPage(0)} />
       {error && <Notice kind="error">{error.message}</Notice>}
-      {data?.totalElements === 0 && <p className="text-sm text-silk-dim">아직 댓글이 없습니다.</p>}
+      {data?.totalElements === 0 && <p className="text-sm text-dim">아직 댓글이 없습니다.</p>}
       {data && data.totalElements > 0 && (
         <>
           <ul className="divide-y border-y">
             {data.content.map((comment) => (
               <li key={comment.commentId} className="space-y-1 py-3">
-                <p className="flex flex-wrap gap-x-4 text-sm text-silk-dim">
+                <p className="flex flex-wrap gap-x-4 text-sm text-dim">
                   <span>
                     <WriterName nickname={comment.nickname} guest={comment.guest} />
                   </span>

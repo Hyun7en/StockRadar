@@ -9,13 +9,13 @@ type LoginState = { from?: string; message?: string } | null
 
 /**
  * 소셜 로그인: 백엔드 OAuth2 시작 주소로 페이지를 옮긴다 (개발 서버·배포 모두 같은 사이트로 프록시, ADR 0010).
- * 버튼 그림은 각 회사가 공식으로 주는 파일을 고치지 않고 쓴다(public/social). 사이트 색(ADR 0024)과 달라도 바꾸지 않는다.
- * 네이버(아이콘형)와 구글(어두운 화면용)은 동그란 버튼 그림 그대로다. 디스코드는 동그란 버튼 그림이 없어
+ * 버튼 그림은 각 회사가 공식으로 주는 파일을 고치지 않고 쓴다(public/social). 사이트 색과 달라도 바꾸지 않는다 (ADR 0025).
+ * 네이버(아이콘형)와 구글은 동그란 버튼 그림 그대로다. 구글은 밝은 화면용과 어두운 화면용이 따로 있다. 디스코드는 동그란 버튼 그림이 없어
  * 디스코드 색 원(circle)에 흰색 심볼을 올린다. 글자가 없으므로 이름은 aria-label과 title로 준다.
  */
-const socialLogins: { id: string; label: string; image: string; circle?: string }[] = [
+const socialLogins: { id: string; label: string; image: string; darkImage?: string; circle?: string }[] = [
   { id: 'naver', label: '네이버로 로그인', image: '/social/naver.png' },
-  { id: 'google', label: '구글로 로그인', image: '/social/google.png' },
+  { id: 'google', label: '구글로 로그인', image: '/social/google-light.png', darkImage: '/social/google-dark.png' },
   { id: 'discord', label: '디스코드로 로그인', image: '/social/discord.svg', circle: 'bg-[#5865F2]' },
 ]
 
@@ -53,7 +53,7 @@ export default function LoginPage() {
           <input type="checkbox" className="mt-1 size-4 shrink-0" aria-describedby="remember-hint" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
           <span className="text-sm">
             <span className="block">로그인 상태 유지</span>
-            <span id="remember-hint" className="text-silk-dim">14일 유지됩니다. 공용 PC에서는 쓰지 마세요.</span>
+            <span id="remember-hint" className="text-dim">14일 유지됩니다. 공용 PC에서는 쓰지 마세요.</span>
           </span>
         </label>
         {login.error && <Notice kind="error">{login.error.message}</Notice>}
@@ -62,7 +62,7 @@ export default function LoginPage() {
         </button>
       </form>
       <div className="flex justify-center gap-4">
-        {socialLogins.filter(({ id }) => !isProviderHidden(id)).map(({ id, label, image, circle }) => (
+        {socialLogins.filter(({ id }) => !isProviderHidden(id)).map(({ id, label, image, darkImage, circle }) => (
           // 라우터 이동이 아니라 페이지 이동 (서버가 소셜 로그인 화면으로 리다이렉트)
           <a
             key={id}
@@ -71,11 +71,12 @@ export default function LoginPage() {
             title={label}
             className={`flex size-12 items-center justify-center rounded-full hover:opacity-90 ${circle ?? ''}`}
           >
-            <img src={image} alt="" className={circle ? 'w-7' : 'size-12'} />
+            <img src={image} alt="" className={`${circle ? 'w-7' : 'size-12'} ${darkImage ? 'dark:hidden' : ''}`} />
+            {darkImage && <img src={darkImage} alt="" className="hidden size-12 dark:block" />}
           </a>
         ))}
       </div>
-      <p className="flex justify-center gap-4 text-sm text-silk-dim">
+      <p className="flex justify-center gap-4 text-sm text-dim">
         {!isDemo() && (
           <Link to="/find-id" className={linkClass}>
             아이디 찾기
@@ -85,14 +86,14 @@ export default function LoginPage() {
           비밀번호 재설정
         </Link>
       </p>
-      <p className="text-center text-sm text-silk-dim">
+      <p className="text-center text-sm text-dim">
         {/* 회원가입과 아이디 찾기는 문자 인증이 필요한데, 공개 사이트에서는 문자를 보내지 않는다 (ADR 0021) */}
         {isDemo() ? (
           '계정이 없으면 구글이나 디스코드로 로그인하세요.'
         ) : (
           <>
             계정이 없으신가요?{' '}
-            <Link to="/signup" className={`text-silk ${linkClass}`}>
+            <Link to="/signup" className={`text-ink ${linkClass}`}>
               회원가입
             </Link>
           </>

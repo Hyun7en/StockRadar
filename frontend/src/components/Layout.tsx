@@ -4,6 +4,8 @@ import { isDemo } from '../demo'
 import ErrorBoundary from './ErrorBoundary'
 import { linkClass } from './form'
 import LoginNeededBanner from './LoginNeededBanner'
+import Logo from './Logo'
+import ThemeToggle from './ThemeToggle'
 
 const menu = [
   { to: '/', label: '홈' },
@@ -12,7 +14,9 @@ const menu = [
   { to: '/inquiry', label: '고객문의' },
 ]
 
-const userMenu = 'hover:text-silk'
+/** 헤더의 링크와 버튼. 누르는 높이 44px, 지금 화면은 굵은 글자 (NavLink가 aria-current도 붙인다) */
+const menuItem = 'inline-flex min-h-11 items-center text-[15px]'
+const menuLink = ({ isActive }: { isActive: boolean }) => `${menuItem} ${isActive ? 'font-semibold' : 'text-dim hover:text-ink'}`
 
 export default function Layout() {
   const { data: me } = useMe()
@@ -24,83 +28,83 @@ export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col">
       {isDemo() && (
-        <p className="border-b bg-board text-sm text-silk-dim">
-          <span className="mx-auto block max-w-5xl px-4 py-2">
+        <p className="border-b bg-panel text-sm text-dim">
+          <span className="mx-auto block max-w-280 px-6 py-2">
             예시 데이터로 운영하는 체험 사이트입니다. 상품과 가격은 실제가 아닙니다.{' '}
-            <Link to="/about" className={`whitespace-nowrap text-silk ${linkClass}`}>
+            <Link to="/about" className={`whitespace-nowrap text-ink ${linkClass}`}>
               자세히
             </Link>
           </span>
         </p>
       )}
       <header className="border-b">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 whitespace-nowrap px-4 py-3">
-          <Link to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            {/* 로고는 16px 격자라 32px(2배)에서 선이 흐려지지 않는다 */}
-            <img src="/logo.svg" alt="" className="size-8" />
+        <div className="mx-auto flex max-w-280 flex-wrap items-center gap-x-7 whitespace-nowrap px-6 py-2.5">
+          <Link to="/" className="flex min-h-11 items-center gap-2.5 text-[19px] font-semibold tracking-tight">
+            <Logo />
             StockRadar
           </Link>
-          <nav className="order-last flex w-full gap-4 text-sm sm:order-none sm:w-auto">
+          {/* 휴대폰에서는 로고와 로그인 줄 아래로 내린다 */}
+          <nav aria-label="메뉴" className="order-last flex w-full flex-wrap gap-x-5.5 sm:order-none sm:w-auto">
             {menu.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) =>
-                  isActive
-                    ? 'font-semibold underline decoration-silk decoration-2 underline-offset-8'
-                    : 'text-silk-dim hover:text-silk'
-                }
-              >
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={menuLink}>
                 {item.label}
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex gap-4 text-sm text-silk-dim">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 sm:gap-x-4.5">
             {/* 사용자 정보를 받기 전에는 로그인 메뉴를 그리지 않는다 (깜빡임 방지) */}
             {me &&
               (loggedIn ? (
                 <>
-                  <Link to="/wishlist" className={userMenu}>
+                  <NavLink to="/wishlist" className={menuLink}>
                     관심상품
-                  </Link>
-                  <Link to="/profile" className={userMenu}>
+                  </NavLink>
+                  <NavLink to="/profile" className={menuLink}>
                     내 정보
-                  </Link>
+                  </NavLink>
                   {me.role === 'ADMIN' && (
-                    <Link to="/admin/inquiries" className={userMenu}>
+                    <NavLink to="/admin/inquiries" className={menuLink}>
                       문의 관리
-                    </Link>
+                    </NavLink>
                   )}
-                  <button type="button" className={userMenu} onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/') })}>
+                  <button
+                    type="button"
+                    className={`${menuItem} text-dim hover:text-ink`}
+                    onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/') })}
+                  >
                     로그아웃
                   </button>
                 </>
               ) : (
-                <Link to="/login" className={userMenu}>
+                <NavLink to="/login" className={menuLink}>
                   로그인
-                </Link>
+                </NavLink>
               ))}
+            <ThemeToggle />
           </div>
         </div>
       </header>
       <LoginNeededBanner />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+      <main className="mx-auto w-full max-w-280 flex-1 px-6 pt-10 pb-16">
         <ErrorBoundary resetKey={pathname}>
           <Outlet />
         </ErrorBoundary>
       </main>
 
-      <footer className="border-t text-xs text-silk-dim">
-        <div className="mx-auto flex max-w-5xl gap-4 px-4 py-4">
+      <footer className="border-t text-sm text-dim">
+        <div className="mx-auto flex max-w-280 flex-wrap gap-x-5.5 gap-y-2 px-6 py-5.5">
           <span>© StockRadar</span>
-          <Link to="/about" className="hover:text-silk">
+          <Link to="/about" className="hover:text-ink">
             소개
           </Link>
-          <Link to="/privacy" className="hover:text-silk">
+          <Link to="/privacy" className="font-semibold text-ink hover:underline">
             개인정보 처리방침
           </Link>
+          <Link to="/inquiry" className="hover:text-ink">
+            고객문의
+          </Link>
+          {isDemo() && <span className="sm:ml-auto">상품, 가격, 재고는 모두 예시입니다</span>}
         </div>
       </footer>
     </div>

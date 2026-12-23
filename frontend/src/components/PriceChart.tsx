@@ -2,12 +2,12 @@ import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, Responsive
 import { priceTicks, soldOutSpans, type TimelinePoint } from '../api/priceHistory'
 import { formatWon } from '../api/products'
 
-// 그래프는 SVG 속성으로 색을 받아 index.css의 @theme 값을 그대로 적는다
-const LINE = '#e3b558' // gold
-const GRID = '#2f4a44' // trace
-const TEXT = '#9fb3ab' // silk-dim
-const SOLD_OUT = '#6e8a81' // pad, 옅게
-const BACKGROUND = '#13211f' // mask: 점의 테두리를 배경색으로 둬 선에서 떼어 보이게
+// 색은 index.css의 변수를 쓴다. 화면을 바꾸면 그래프도 다시 그리지 않고 따라 바뀐다
+const LINE = 'var(--color-accent)'
+const GRID = 'var(--color-line)'
+const TEXT = 'var(--color-dim)'
+const SOLD_OUT = 'var(--color-mute)' // 옅게
+const BACKGROUND = 'var(--color-page)' // 점의 테두리를 배경색으로 둬 선에서 떼어 보이게
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -83,10 +83,10 @@ export default function PriceChart({ timeline }: { timeline: TimelinePoint[] }) 
 
 function ChartTooltip({ point }: { point: TimelinePoint }) {
   return (
-    <div className="space-y-0.5 rounded-sm border bg-board px-3 py-2 text-xs">
+    <div className="space-y-0.5 rounded-lg border bg-panel px-3 py-2 text-xs">
       <p className="text-sm font-semibold tabular-nums">{formatWon(point.price)}</p>
-      <p className="text-silk-dim">{new Date(point.time).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
-      {!point.inStock && <p className="text-silk-dim">품절</p>}
+      <p className="text-dim">{new Date(point.time).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+      {!point.inStock && <p className="text-dim">품절</p>}
     </div>
   )
 }

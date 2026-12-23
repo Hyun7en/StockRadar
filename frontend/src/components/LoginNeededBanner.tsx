@@ -23,16 +23,16 @@ export default function LoginNeededBanner() {
 
   if (!isLoginNeeded(latest) || latest === hidden) return null
   return (
-    <div role="status" aria-label="로그인 필요" className="sticky top-0 z-10 border-b-2 border-gold bg-board px-4 py-2 text-sm">
-      <div className="mx-auto flex max-w-5xl items-start gap-3">
+    <div role="status" aria-label="로그인 필요" className="sticky top-0 z-10 border-b-2 border-accent bg-panel px-6 py-2 text-sm">
+      <div className="mx-auto flex max-w-280 items-start gap-3">
         <p className="flex-1">
           로그인이 필요합니다. 쓰던 내용은 이 화면에 그대로 있습니다.{' '}
-          <a href="/login" target="_blank" rel="noopener noreferrer" className="font-semibold text-gold underline underline-offset-4">
+          <a href="/login" target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline underline-offset-4">
             새 탭에서 로그인
           </a>
           한 뒤 이 화면에서 다시 눌러 주세요.
         </p>
-        <button type="button" onClick={() => setHidden(latest)} className="shrink-0 text-silk-dim underline underline-offset-4 hover:text-silk">
+        <button type="button" onClick={() => setHidden(latest)} className="shrink-0 text-dim underline underline-offset-4 hover:text-ink">
           닫기
         </button>
       </div>
