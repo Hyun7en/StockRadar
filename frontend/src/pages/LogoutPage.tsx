@@ -11,5 +11,5 @@ export default function LogoutPage() {
     mutate(undefined, { onSettled: () => navigate('/', { replace: true }) })
   }, [mutate, navigate])
 
-  return <p className="text-gray-500">로그아웃 중…</p>
+  return <p className="text-silk-dim">로그아웃 중…</p>
 }

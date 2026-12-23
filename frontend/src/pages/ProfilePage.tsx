@@ -8,11 +8,19 @@ import {
   useUpdateProfile,
   type Profile,
 } from '../api/members'
-import { buttonClass, Field, NicknameField, Notice, passwordHint } from '../components/form'
+import {
+  buttonClass,
+  Field,
+  hintClass,
+  linkClass,
+  NicknameField,
+  Notice,
+  outlineButtonClass,
+  passwordHint,
+  smallOutlineButtonClass,
+} from '../components/form'
 import { PhoneVerification } from '../components/CodeVerification'
 import { isDemo, isProviderHidden } from '../demo'
-
-const smallButton = 'rounded border bg-white px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50'
 
 /** 내 정보: 닉네임·휴대폰 번호·비밀번호를 바꾸고 소셜 계정을 연결하거나 해제한다 */
 export default function ProfilePage() {
@@ -20,9 +28,9 @@ export default function ProfilePage() {
   const update = useUpdateProfile()
 
   return (
-    <section className="mx-auto max-w-sm space-y-6 break-keep">
-      <h1 className="text-2xl font-bold">내 정보</h1>
-      {isPending && <p className="text-gray-500">불러오는 중…</p>}
+    <section className="max-w-sm space-y-6 break-keep">
+      <h1 className="text-2xl font-semibold tracking-tight">내 정보</h1>
+      {isPending && <p className="text-silk-dim">불러오는 중…</p>}
       {error && <Notice kind="error">{error.message}</Notice>}
       {profile && (
         // 저장하면 서버 값으로 폼을 새로 그린다 (인증 상태도 초기화)
@@ -31,7 +39,7 @@ export default function ProfilePage() {
       {profile && <PasswordSection profile={profile} />}
       {profile && <SocialLinks linked={profile.linkedProviders} hasPassword={profile.hasPassword} />}
       <p className="border-t pt-6 text-right text-sm">
-        <Link to="/profile/withdraw" className="text-gray-500 hover:underline">
+        <Link to="/profile/withdraw" className={`text-silk-dim ${linkClass}`}>
           회원 탈퇴
         </Link>
       </p>
@@ -86,7 +94,7 @@ function ProfileForm({ profile, update }: { profile: Profile; update: ReturnType
             onProgress={() => setFormError(null)}
             needed={phoneChanged}
           />
-          <p className="text-xs text-gray-500">재고 알림 문자는 이 번호로 갑니다. 비우면 번호를 지웁니다.</p>
+          <p className={hintClass}>재고 알림 문자는 이 번호로 갑니다. 비우면 번호를 지웁니다.</p>
         </>
       )}
       {(formError || update.error) && <Notice kind="error">{formError ?? update.error?.message}</Notice>}
@@ -110,7 +118,7 @@ function PasswordSection({ profile }: { profile: Profile }) {
         {profile.hasPassword && !open && (
           <button
             type="button"
-            className={smallButton}
+            className={smallOutlineButtonClass}
             onClick={() => {
               change.reset()
               setOpen(true)
@@ -121,13 +129,13 @@ function PasswordSection({ profile }: { profile: Profile }) {
         )}
       </div>
       {!profile.hasPassword && (
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-silk-dim">
           소셜 로그인으로 가입해 비밀번호가 없습니다.
           {/* 이메일을 받지 못한 소셜 계정은 아이디가 이메일이 아니라 메일을 받을 수 없다 (ADR 0011) */}
           {profile.memberId.includes('@') && (
             <>
               {' '}
-              <Link to="/password-reset" className="text-blue-600 hover:underline">
+              <Link to="/password-reset" className={`text-silk ${linkClass}`}>
                 재설정 메일
               </Link>
               을 받으면 만들 수 있습니다.
@@ -163,14 +171,14 @@ function PasswordForm({ change, onClose }: { change: ReturnType<typeof useChange
     >
       <Field label="현재 비밀번호" type="password" autoComplete="current-password" required autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} />
       <Field label="새 비밀번호" type="password" autoComplete="new-password" required maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} />
-      <p className="text-xs text-gray-500">{passwordHint}</p>
+      <p className={hintClass}>{passwordHint}</p>
       <Field label="새 비밀번호 확인" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       {(formError || change.error) && <Notice kind="error">{formError ?? change.error?.message}</Notice>}
       <div className="flex gap-2">
         <button type="submit" disabled={change.isPending} className={`${buttonClass} flex-1`}>
           바꾸기
         </button>
-        <button type="button" className="rounded border bg-white px-4 py-2 hover:bg-gray-50" onClick={onClose}>
+        <button type="button" className={outlineButtonClass} onClick={onClose}>
           취소
         </button>
       </div>
@@ -211,32 +219,32 @@ function SocialLinks({ linked, hasPassword }: { linked: string[]; hasPassword: b
       {unlink.isSuccess && <Notice kind="success">{labelOf(unlink.variables)} 계정 연결을 해제했습니다.</Notice>}
       <ul className="space-y-2">
         {providers.filter(({ id }) => !isProviderHidden(id)).map(({ id, label }) => (
-          <li key={id} className="flex items-center justify-between rounded border bg-white px-3 py-2">
+          <li key={id} className="flex items-center justify-between bg-board px-3 py-2">
             <span>{label}</span>
             {linked.includes(id) ? (
               <span className="flex items-center gap-3">
-                <span className="text-sm text-green-700">연결됨</span>
+                <span className="text-sm text-silk">연결됨</span>
                 {canUnlink && (
                   <button
                     type="button"
                     disabled={unlink.isPending}
                     onClick={() => unlink.mutate(id)}
                     aria-label={`${label} 연결 해제`}
-                    className={smallButton}
+                    className={smallOutlineButtonClass}
                   >
                     해제
                   </button>
                 )}
               </span>
             ) : (
-              <button type="button" disabled={start.isPending} onClick={() => start.mutate(id)} className={buttonClass}>
+              <button type="button" disabled={start.isPending} onClick={() => start.mutate(id)} className={smallOutlineButtonClass}>
                 {label} 연결
               </button>
             )}
           </li>
         ))}
       </ul>
-      <p className="text-xs text-gray-500">
+      <p className={hintClass}>
         디스코드를 연결하고 StockRadar 봇과 같은 디스코드 서버에 있으면 재고 알림을 디스코드 DM으로도 받을 수 있습니다.
         {!canUnlink && ' 비밀번호가 없어 마지막 소셜 계정은 해제할 수 없습니다.'}
       </p>

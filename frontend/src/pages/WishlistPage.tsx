@@ -10,7 +10,15 @@ import {
   type NotificationSettings,
 } from '../api/interests'
 import { formatWon, productCategoryLabel, stockLabel } from '../api/products'
-import { buttonClass, Notice } from '../components/form'
+import {
+  buttonClass,
+  dangerButtonClass,
+  hintClass,
+  linkClass,
+  Notice,
+  smallButtonClass,
+  smallOutlineButtonClass,
+} from '../components/form'
 import Pagination from '../components/Pagination'
 import { isDemo } from '../demo'
 
@@ -18,8 +26,8 @@ export default function WishlistPage() {
   return (
     <section className="space-y-10">
       <div className="space-y-2">
-        <h1 className="text-2xl font-bold">관심상품</h1>
-        {isDemo() && <p className="text-sm text-gray-600">"5분마다 재고 변경" 상품은 재고가 들어왔다고 한 번 알린 뒤 자동으로 해제됩니다.</p>}
+        <h1 className="text-2xl font-semibold tracking-tight">관심상품</h1>
+        {isDemo() && <p className="text-sm text-silk-dim">"5분마다 재고 변경" 상품은 재고가 들어왔다고 한 번 알린 뒤 자동으로 해제됩니다.</p>}
       </div>
       <SettingsForm />
       <InterestTable />
@@ -42,7 +50,7 @@ function SettingsForm() {
   const draft = edited ?? saved
 
   return (
-    <div className="space-y-3 rounded border bg-white p-4">
+    <div className="space-y-3 bg-board p-4">
       <h2 className="font-semibold">알림 받을 채널</h2>
       {error && <Notice kind="error">{error.message}</Notice>}
       {draft && (
@@ -69,9 +77,9 @@ function SettingsForm() {
               </label>
             ))}
           </div>
-          <p className="text-xs text-gray-500">
+          <p className={hintClass}>
             Discord DM은{' '}
-            <Link to="/profile" className="text-blue-600 hover:underline">
+            <Link to="/profile" className={`text-silk ${linkClass}`}>
               내 정보
             </Link>
             에서 디스코드 계정을 연결하고, StockRadar 봇과 같은 디스코드 서버에 있어야 받을 수 있습니다.
@@ -102,13 +110,13 @@ function InterestTable() {
       },
     })
 
-  if (isPending) return <p className="text-gray-500">불러오는 중…</p>
+  if (isPending) return <p className="text-silk-dim">불러오는 중…</p>
   if (error) return <Notice kind="error">{error.message}</Notice>
   if (data.totalElements === 0) {
     return (
-      <p className="text-gray-600">
+      <p className="text-silk-dim">
         관심상품이 없습니다.{' '}
-        <Link to="/products" className="text-blue-600 hover:underline">
+        <Link to="/products" className={`text-silk ${linkClass}`}>
           상품 화면
         </Link>
         에서 알림 받기를 눌러 등록하세요.
@@ -120,13 +128,13 @@ function InterestTable() {
     <div className="space-y-4">
       <h2 className="font-semibold">내 관심상품 {data.totalElements}개</h2>
       {remove.error && <Notice kind="error">{remove.error.message}</Notice>}
-      <table className="w-full border-collapse bg-white text-sm">
-        <thead className="border-b bg-gray-100 text-left">
+      <table className="w-full border-collapse bg-board text-sm">
+        <thead className="border-b text-left text-xs text-silk-dim">
           <tr>
-            <th className="hidden whitespace-nowrap p-2 sm:table-cell">분류</th>
-            <th className="p-2">제품명</th>
-            <th className="whitespace-nowrap p-2">재고</th>
-            <th className="whitespace-nowrap p-2">가격</th>
+            <th className="hidden whitespace-nowrap p-2 font-normal sm:table-cell">분류</th>
+            <th className="p-2 font-normal">제품명</th>
+            <th className="whitespace-nowrap p-2 font-normal">재고</th>
+            <th className="whitespace-nowrap p-2 font-normal">가격</th>
             <th className="p-2" />
           </tr>
         </thead>
@@ -150,19 +158,19 @@ function InterestRow({ item, deleting, onDelete }: { item: Interest; deleting: b
       <tr className="border-b last:border-0">
         <td className="hidden whitespace-nowrap p-2 sm:table-cell">{item.category ? productCategoryLabel(item.category) : '-'}</td>
         <td className="break-keep p-2">
-          <a href={item.productUrl} target="_blank" rel="noopener" className="hover:text-blue-600 hover:underline">
+          <a href={item.productUrl} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">
             {item.productName}
           </a>
         </td>
         <td className={`whitespace-nowrap p-2 font-semibold ${stock.className}`}>{stock.text}</td>
         <td className="p-2">
-          <span className="block">{item.currentPrice ? formatWon(item.currentPrice) : '-'}</span>
+          <span className="block tabular-nums">{item.currentPrice ? formatWon(item.currentPrice) : '-'}</span>
           <button
             type="button"
             aria-expanded={editing}
             aria-controls={formId}
             onClick={() => setEditing(!editing)}
-            className="whitespace-nowrap py-1 text-xs text-blue-600 hover:underline"
+            className={`whitespace-nowrap py-1 text-xs text-silk-dim ${linkClass}`}
           >
             {item.targetPrice ? `목표가 ${formatWon(item.targetPrice)}` : '목표가 설정'}
           </button>
@@ -172,14 +180,14 @@ function InterestRow({ item, deleting, onDelete }: { item: Interest; deleting: b
             type="button"
             disabled={deleting}
             onClick={onDelete}
-            className="whitespace-nowrap rounded border border-red-300 px-3 py-1 text-red-600 hover:bg-red-50 disabled:opacity-50"
+            className={dangerButtonClass}
           >
             삭제
           </button>
         </td>
       </tr>
       {editing && (
-        <tr id={formId} className="border-b bg-gray-50 last:border-0">
+        <tr id={formId} className="border-b bg-mask last:border-0">
           <td colSpan={5} className="p-4">
             <TargetPriceForm item={item} onClose={() => setEditing(false)} />
           </td>
@@ -217,11 +225,11 @@ function TargetPriceForm({ item, onClose }: { item: Interest; onClose: () => voi
               save.reset()
               setDigits(e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9))
             }}
-            className="w-32 rounded border px-3 py-1.5 text-right"
+            className="w-32 rounded-sm border px-3 py-1 text-right tabular-nums"
           />
           원
         </label>
-        <button type="submit" disabled={save.isPending} className="rounded bg-blue-600 px-3 py-1.5 text-white hover:bg-blue-700 disabled:opacity-50">
+        <button type="submit" disabled={save.isPending} className={smallButtonClass}>
           저장
         </button>
         {item.targetPrice && (
@@ -229,16 +237,16 @@ function TargetPriceForm({ item, onClose }: { item: Interest; onClose: () => voi
             type="button"
             disabled={save.isPending}
             onClick={() => save.mutate(null, { onSuccess: onClose })}
-            className="rounded border px-3 py-1.5 hover:bg-gray-100 disabled:opacity-50"
+            className={smallOutlineButtonClass}
           >
             목표가 끄기
           </button>
         )}
-        <button type="button" onClick={onClose} className="rounded border px-3 py-1.5 hover:bg-gray-100">
+        <button type="button" onClick={onClose} className={smallOutlineButtonClass}>
           취소
         </button>
       </div>
-      <p className="text-xs text-gray-500">재고가 있고 이 가격 이하가 되면 위에서 고른 채널로 한 번 알려 드립니다.</p>
+      <p className={hintClass}>재고가 있고 이 가격 이하가 되면 위에서 고른 채널로 한 번 알려 드립니다.</p>
       {save.error && <Notice kind="error">{save.error.message}</Notice>}
     </form>
   )

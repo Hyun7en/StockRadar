@@ -1,12 +1,12 @@
 import { Link, useLocation } from 'react-router'
-import { Field, NicknameField } from './form'
+import { Field, hintClass, linkClass, NicknameField } from './form'
 
 /** 작성자 닉네임. 비회원 글·댓글이면 "비회원"을 붙인다 (#230). 닉네임에는 '비회원'을 쓸 수 없어 흉내 낼 수 없다 */
 export function WriterName({ nickname, guest }: { nickname: string; guest: boolean }) {
   return (
     <>
       {nickname}
-      {guest && <span className="ml-1 rounded bg-gray-100 px-1 text-xs text-gray-600">비회원</span>}
+      {guest && <span className="ml-1 inline-block whitespace-nowrap rounded-sm border border-pad px-1 text-xs text-silk-dim">비회원</span>}
     </>
   )
 }
@@ -20,8 +20,8 @@ export type GuestInfo = { guestNickname: string; guestPassword: string }
 export function GuestFields({ what, value, onChange }: { what: '글' | '댓글'; value: GuestInfo; onChange: (value: GuestInfo) => void }) {
   const { pathname } = useLocation()
   return (
-    <fieldset className="min-w-0 space-y-3 rounded border bg-gray-50 p-3">
-      <legend className="px-1 text-sm font-medium">비회원으로 쓰기</legend>
+    <fieldset className="min-w-0 space-y-3 border p-3">
+      <legend className="px-1 text-sm font-semibold">비회원으로 쓰기</legend>
       <div className="grid gap-3 sm:grid-cols-2">
         <NicknameField value={value.guestNickname} onChange={(guestNickname) => onChange({ ...value, guestNickname })} />
         <div className="space-y-1">
@@ -35,23 +35,23 @@ export function GuestFields({ what, value, onChange }: { what: '글' | '댓글';
             value={value.guestPassword}
             onChange={(e) => onChange({ ...value, guestPassword: e.target.value })}
           />
-          <p className="text-xs text-gray-500">4자 이상. {what === '글' ? '고치거나 지울' : '지울'} 때 씁니다.</p>
+          <p className={hintClass}>4자 이상. {what === '글' ? '고치거나 지울' : '지울'} 때 씁니다.</p>
         </div>
       </div>
-      <ul className="list-inside list-disc text-xs text-gray-600">
+      <ul className="list-inside list-disc text-xs text-silk-dim">
         <li>비밀번호를 잊으면 {what === '글' ? '고치거나 지울' : '지울'} 수 없습니다.</li>
         <li>링크(http://, https://, www.)는 넣을 수 없습니다.</li>
         <li>
           작성 IP를 3개월 동안 보관합니다 (
-          <Link to="/privacy" target="_blank" className="text-blue-600 hover:underline">
+          <Link to="/privacy" target="_blank" className={`text-silk ${linkClass}`}>
             개인정보 처리방침
           </Link>
           ).
         </li>
       </ul>
-      <p className="text-xs text-gray-600">
+      <p className="text-xs text-silk-dim">
         회원이면{' '}
-        <Link to="/login" state={{ from: pathname }} className="text-blue-600 hover:underline">
+        <Link to="/login" state={{ from: pathname }} className={`text-silk ${linkClass}`}>
           로그인
         </Link>
         하고 쓰세요.

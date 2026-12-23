@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { signup } from '../api/auth'
-import { buttonClass, Field, NicknameField, Notice, passwordHint } from '../components/form'
+import { buttonClass, Field, hintClass, NicknameField, Notice, passwordHint } from '../components/form'
 import CodeVerification, { PhoneVerification } from '../components/CodeVerification'
 
 /** 회원가입: 메일 인증을 마친 이메일과 휴대폰 인증을 마친 번호로만 가입된다 (CodeVerification) */
@@ -40,7 +40,7 @@ export default function SignupPage() {
 
   return (
     <section className="mx-auto max-w-sm space-y-6">
-      <h1 className="text-2xl font-bold">회원가입</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">회원가입</h1>
       <form onSubmit={onSubmit} className="space-y-4">
         <CodeVerification
           kind="email"
@@ -52,7 +52,7 @@ export default function SignupPage() {
           required
         />
         <Field label="비밀번호" type="password" autoComplete="new-password" required maxLength={72} value={form.memberPw} onChange={set('memberPw')} />
-        <p className="text-xs text-gray-500">{passwordHint}</p>
+        <p className={hintClass}>{passwordHint}</p>
         <Field label="비밀번호 확인" type="password" autoComplete="new-password" required value={form.memberPwConfirm} onChange={set('memberPwConfirm')} />
         <NicknameField value={form.nickname} onChange={(nickname) => setForm({ ...form, nickname })} />
 
