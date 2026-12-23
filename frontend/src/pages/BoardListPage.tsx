@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { formatDateTime, useBoards } from '../api/boards'
-import { buttonClass, inputClass, Notice } from '../components/form'
+import { buttonClass, inputClass, Notice, outlineButtonClass } from '../components/form'
 import { WriterName } from '../components/guest'
 import Pagination from '../components/Pagination'
 
@@ -97,7 +97,8 @@ function SearchForm({ initial, onSearch }: { initial: string; onSearch: (keyword
         onChange={(e) => setText(e.target.value)}
         className={`${inputClass} min-w-0 flex-1`}
       />
-      <button type="submit" className={buttonClass}>
+      {/* 금색 버튼은 화면의 주요 동작(글쓰기) 하나에만 (ADR 0024) */}
+      <button type="submit" className={outlineButtonClass}>
         검색
       </button>
     </form>
