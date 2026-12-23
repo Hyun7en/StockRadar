@@ -18,6 +18,7 @@ const board = (id: number, extra: object = {}) => ({
   updatedAt: null,
   nickname: '작성자',
   mine: false,
+  guest: false,
   ...extra,
 })
 const comment = (id: number, extra: object = {}) => ({
@@ -26,6 +27,7 @@ const comment = (id: number, extra: object = {}) => ({
   createdAt: '2026-12-02T11:00:00',
   nickname: '댓글러',
   mine: false,
+  guest: false,
   ...extra,
 })
 const page = (content: unknown[], number = 0, totalPages = 1) => ({
@@ -52,16 +54,19 @@ const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
 const bodyOf = (fetchMock: ReturnType<typeof renderApp>, key: string) => JSON.parse(calls(fetchMock, key)[0][1]!.body as string)
 
 describe('게시글 목록', () => {
-  it('목록을 보여 주고, 비로그인에게는 글쓰기 버튼이 없다', async () => {
+  it('목록을 보여 주고, 비회원 글에는 비회원 표시를 붙이고, 비로그인에게도 글쓰기 버튼이 있다 (#230)', async () => {
     renderApp('/boards', {
       ...asGuest,
-      'GET /api/v1/boards?page=0': ok(page([board(1, { commentCount: 2 }), board(2)])),
+      'GET /api/v1/boards?page=0': ok(page([board(1, { commentCount: 2 }), board(2, { nickname: '손님', guest: true })])),
     })
 
     expect(await screen.findByRole('link', { name: '글 1' })).toHaveAttribute('href', '/boards/1')
     expect(screen.getByLabelText('댓글 2개')).toBeInTheDocument()
     expect(screen.getAllByText('2026-12-02 10:15', { selector: 'td' })).toHaveLength(2)
-    expect(screen.queryByRole('link', { name: '글쓰기' })).not.toBeInTheDocument()
+    const [, first, second] = screen.getAllByRole('row')
+    expect(first).not.toHaveTextContent('비회원')
+    expect(second).toHaveTextContent('손님비회원')
+    expect(screen.getByRole('link', { name: '글쓰기' })).toHaveAttribute('href', '/boards/new')
   })
 
   it('제목으로 검색하고 결과가 없으면 알려 준다', async () => {
@@ -93,8 +98,8 @@ describe('게시글 목록', () => {
 })
 
 describe('게시글 상세', () => {
-  it('남의 글에는 수정·삭제가 없고, 비로그인은 댓글 대신 로그인 안내를 본다', async () => {
-    renderApp('/boards/1', {
+  it('남의 회원 글·댓글에는 수정·삭제가 없고, 비로그인은 비회원으로 댓글을 쓰는 칸을 본다 (#230)', async () => {
+    const fetchMock = renderApp('/boards/1', {
       ...asGuest,
       'GET /api/v1/boards/1': ok(board(1, { commentCount: 1 })),
       'GET /api/v1/boards/1/comments?page=0': ok(page([comment(1)])),
@@ -104,9 +109,12 @@ describe('게시글 상세', () => {
     expect(screen.getByText(/본문 1/)).toHaveTextContent('본문 1 둘째 줄')
     expect(await screen.findByText('댓글 1')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '댓글 1개' })).toBeInTheDocument()
-    expect(screen.getByText(/댓글을 쓰려면/)).toContainElement(screen.getAllByRole('link', { name: '로그인' })[1])
+    const guestFields = screen.getByRole('group', { name: '비회원으로 쓰기' })
+    expect(within(guestFields).getByLabelText('닉네임')).toBeInTheDocument()
+    expect(within(guestFields).getByLabelText('댓글 비밀번호')).toHaveAttribute('autocomplete', 'new-password')
     expect(screen.queryByRole('link', { name: '수정' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '삭제' })).not.toBeInTheDocument()
+    expect(calls(fetchMock, 'GET /api/v1/members/me')).toHaveLength(0)
   })
 
   it('없는 글이면 서버 메시지를 보여 준다', async () => {
@@ -276,11 +284,6 @@ describe('관리자 삭제 (#205)', () => {
 })
 
 describe('글쓰기·수정', () => {
-  it('비로그인은 로그인 화면으로 간다', async () => {
-    renderApp('/boards/new', asGuest)
-    expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
-  })
-
   it('어떤 닉네임으로 올라가는지 보여 주고, 새 탭에서 바꾸고 돌아오면 바뀐 닉네임이 보인다 (#199)', async () => {
     let nickname = '회원123456'
     renderApp('/boards/new', { ...asMember, 'GET /api/v1/members/me': () => ok({ ...profile, nickname }) })
@@ -341,5 +344,243 @@ describe('글쓰기·수정', () => {
     renderApp('/boards/1/edit', { ...asMember, 'GET /api/v1/boards/1': ok(board(1)) })
     expect(await screen.findByRole('alert')).toHaveTextContent('작성자만 수정할 수 있습니다.')
     expect(screen.queryByLabelText('제목')).not.toBeInTheDocument()
+  })
+})
+
+describe('비회원 글·댓글 (#230)', () => {
+  const guestBoard = (id: number, extra: object = {}) => board(id, { nickname: '손님', guest: true, ...extra })
+
+  async function fillGuestBoard(content = '내용입니다') {
+    const fields = await screen.findByRole('group', { name: '비회원으로 쓰기' })
+    await userEvent.type(within(fields).getByLabelText('닉네임'), '손님')
+    await userEvent.type(within(fields).getByLabelText('글 비밀번호'), 'pw1234')
+    await userEvent.type(screen.getByLabelText('제목'), '새 글')
+    await userEvent.type(screen.getByLabelText('내용'), content)
+    return fields
+  }
+
+  it('비로그인은 닉네임·비밀번호와 안내를 보고 비회원으로 쓴다. 회원 정보는 요청하지 않는다', async () => {
+    const fetchMock = renderApp('/boards/new', {
+      ...asGuest,
+      'POST /api/v1/boards': { status: 201, body: { success: true, data: { boardId: 7 } } },
+      'GET /api/v1/boards/7': ok(guestBoard(7, { boardTitle: '새 글' })),
+      'GET /api/v1/boards/7/comments?page=0': ok(page([])),
+    })
+
+    const fields = await fillGuestBoard()
+    expect(fields).toHaveTextContent('비밀번호를 잊으면 고치거나 지울 수 없습니다.')
+    expect(fields).toHaveTextContent('링크(http://, https://, www.)는 넣을 수 없습니다.')
+    expect(fields).toHaveTextContent('작성 IP를 3개월 동안 보관합니다')
+    const password = within(fields).getByLabelText('글 비밀번호')
+    expect(password).toHaveAttribute('type', 'password')
+    expect(password).toHaveAttribute('autocomplete', 'new-password')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByRole('heading', { name: '새 글' })).toBeInTheDocument()
+    expect(screen.getByText('비회원')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, 'POST /api/v1/boards')).toEqual({
+      boardTitle: '새 글',
+      content: '내용입니다',
+      guestNickname: '손님',
+      guestPassword: 'pw1234',
+    })
+    expect(calls(fetchMock, 'GET /api/v1/members/me')).toHaveLength(0)
+  })
+
+  it('서버가 거절하면 그 메시지를 보여 주고 쓴 내용은 남는다', async () => {
+    renderApp('/boards/new', {
+      ...asGuest,
+      'POST /api/v1/boards': fail(400, 'ERR-036', '비회원은 글과 댓글에 링크를 넣을 수 없습니다. 로그인하면 넣을 수 있습니다.'),
+    })
+
+    const fields = await fillGuestBoard('www.example.com 보세요')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('비회원은 글과 댓글에 링크를 넣을 수 없습니다.')
+    expect(screen.getByLabelText('제목')).toHaveValue('새 글')
+    expect(screen.getByLabelText('내용')).toHaveValue('www.example.com 보세요')
+    expect(within(fields).getByLabelText('닉네임')).toHaveValue('손님')
+    expect(within(fields).getByLabelText('글 비밀번호')).toHaveValue('pw1234')
+  })
+
+  it('로그인했는지 모르면 글쓰기 칸을 그리지 않고, 서버에 연결하지 못하면 다시 시도한다', async () => {
+    let me: { status?: number; body?: unknown } = { status: 500 }
+    renderApp('/boards/new', { 'GET /api/v1/auth/me': () => me })
+
+    expect(screen.getByText('불러오는 중…')).toBeInTheDocument()
+    expect(screen.queryByLabelText('제목')).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '서버에 연결하지 못했습니다' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('닉네임')).not.toBeInTheDocument()
+
+    me = ok(guest)
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(await screen.findByRole('group', { name: '비회원으로 쓰기' })).toBeInTheDocument()
+  })
+
+  it('로그인이 풀린 회원은 비회원 칸 없이 보내고 401이면 로그인 안내를 본다. 그 뒤 비로그인으로 확인돼도 비회원 칸으로 바꾸지 않는다', async () => {
+    let me: { memberId: string | null; role: string } = member
+    const fetchMock = renderApp('/boards/new', {
+      'GET /api/v1/auth/me': () => ok(me),
+      'GET /api/v1/members/me': { status: 401 },
+      'POST /api/v1/boards': { status: 401 },
+    })
+
+    await userEvent.type(await screen.findByLabelText('제목'), '쓰던 제목')
+    await userEvent.type(screen.getByLabelText('내용'), '쓰던 내용')
+    expect(screen.queryByRole('group', { name: '비회원으로 쓰기' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByRole('status', { name: '로그인 필요' })).toBeInTheDocument()
+    expect(bodyOf(fetchMock, 'POST /api/v1/boards')).toEqual({ boardTitle: '쓰던 제목', content: '쓰던 내용' })
+
+    // 탭으로 돌아와 me를 다시 받았더니 비로그인이다 (메뉴가 로그인으로 바뀐다)
+    me = guest
+    window.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '비회원으로 쓰기' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('제목')).toHaveValue('쓰던 제목')
+    expect(screen.getByLabelText('내용')).toHaveValue('쓰던 내용')
+  })
+
+  it('비로그인으로 회원 글 수정 화면을 열면 로그인 화면으로 가고, 로그인하면 돌아와 고친다', async () => {
+    let loggedIn = false
+    renderApp('/boards/1/edit', {
+      'GET /api/v1/auth/me': () => ok(loggedIn ? member : guest),
+      'GET /api/v1/boards/1': () => ok(board(1, { mine: loggedIn })),
+      'POST /api/v1/auth/login': () => {
+        loggedIn = true
+        return ok(member)
+      },
+    })
+
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('이메일'), 'user1@test.com')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await screen.findByRole('heading', { name: '글 수정' })).toBeInTheDocument()
+    expect(screen.getByLabelText('제목')).toHaveValue('글 1')
+    expect(screen.queryByLabelText('글 비밀번호')).not.toBeInTheDocument()
+  })
+
+  it('비회원 글은 내 글이 아니어도 수정 화면이 열리고, 저장할 때 글 비밀번호를 보낸다', async () => {
+    let saved = guestBoard(1)
+    const fetchMock = renderApp('/boards/1/edit', {
+      ...asGuest,
+      'GET /api/v1/boards/1': () => ok(saved),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      'PUT /api/v1/boards/1': (init) => {
+        const body = JSON.parse(init!.body as string)
+        if (body.guestPassword !== 'right') return fail(400, 'ERR-017', '비밀번호가 올바르지 않습니다.')
+        saved = { ...saved, boardTitle: body.boardTitle, content: body.content }
+        return ok(saved)
+      },
+    })
+
+    const title = await screen.findByLabelText('제목')
+    expect(screen.queryByRole('group', { name: '비회원으로 쓰기' })).not.toBeInTheDocument()
+    const password = screen.getByLabelText('글 비밀번호')
+    expect(password).toHaveAttribute('autocomplete', 'new-password')
+    await userEvent.clear(title)
+    await userEvent.type(title, '고친 제목')
+    await userEvent.type(password, 'wrong')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호가 올바르지 않습니다.')
+    expect(title).toHaveValue('고친 제목')
+
+    await userEvent.clear(password)
+    await userEvent.type(password, 'right')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByRole('heading', { name: '고친 제목' })).toBeInTheDocument()
+    expect(bodyOf(fetchMock, 'PUT /api/v1/boards/1')).toEqual({ boardTitle: '고친 제목', content: '본문 1\n둘째 줄', guestPassword: 'wrong' })
+    expect(calls(fetchMock, 'GET /api/v1/members/me')).toHaveLength(0)
+  })
+
+  it('비밀번호가 없는 소셜 회원도 비회원 글은 글 비밀번호를 넣어 지운다 (회원 정보로 판단하지 않는다)', async () => {
+    const fetchMock = renderApp('/boards/1', {
+      ...asMember,
+      'GET /api/v1/members/me': ok({ ...profile, linkedProviders: ['google'], hasPassword: false }),
+      'GET /api/v1/boards/1': ok(guestBoard(1)),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      'DELETE /api/v1/boards/1': ok(null),
+      'GET /api/v1/boards?page=0': ok(page([])),
+    })
+
+    expect(await screen.findByRole('link', { name: '수정' })).toHaveAttribute('href', '/boards/1/edit')
+    await userEvent.click(screen.getByRole('button', { name: '삭제' }))
+    const form = await screen.findByRole('form', { name: '게시글 삭제' })
+    const password = within(form).getByLabelText('비밀번호 확인')
+    expect(password).toHaveAttribute('autocomplete', 'new-password')
+    expect(within(form).queryByText('삭제할까요?')).not.toBeInTheDocument()
+    await userEvent.type(password, 'pw1234')
+    await userEvent.click(within(form).getByRole('button', { name: '삭제 확인' }))
+
+    expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, 'DELETE /api/v1/boards/1')).toEqual({ password: 'pw1234' })
+    expect(calls(fetchMock, 'GET /api/v1/members/me')).toHaveLength(0)
+  })
+
+  it('비로그인은 비회원으로 댓글을 쓰고, 비회원 댓글을 댓글 비밀번호로 지운다', async () => {
+    let comments = [comment(1, { nickname: '손님', guest: true })]
+    const fetchMock = renderApp('/boards/1', {
+      ...asGuest,
+      'GET /api/v1/boards/1': ok(board(1, { commentCount: 1 })),
+      'GET /api/v1/boards/1/comments?page=0': () => ok(page(comments)),
+      'POST /api/v1/boards/1/comments': () => {
+        comments = [comment(2, { content: '새 댓글', nickname: '나그네', guest: true }), ...comments]
+        return { status: 201, body: { success: true, data: { boardId: 1, content: '새 댓글' } } }
+      },
+      'DELETE /api/v1/comments/1': () => {
+        comments = comments.filter((c) => c.commentId !== 1)
+        return ok(null)
+      },
+    })
+
+    await screen.findByText('댓글 1')
+    const fields = screen.getByRole('group', { name: '비회원으로 쓰기' })
+    expect(fields).toHaveTextContent('비밀번호를 잊으면 지울 수 없습니다.')
+    await userEvent.type(within(fields).getByLabelText('닉네임'), '나그네')
+    await userEvent.type(within(fields).getByLabelText('댓글 비밀번호'), 'pw5678')
+    await userEvent.type(screen.getByLabelText('댓글'), '새 댓글')
+    await userEvent.click(screen.getByRole('button', { name: '댓글 등록' }))
+
+    expect(await screen.findByText('새 댓글')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, 'POST /api/v1/boards/1/comments')).toEqual({ content: '새 댓글', guestNickname: '나그네', guestPassword: 'pw5678' })
+
+    const item = screen.getByText('댓글 1').closest('li')!
+    expect(item).toHaveTextContent('손님비회원')
+    await userEvent.click(within(item).getByRole('button', { name: '삭제' }))
+    const form = await within(item).findByRole('form', { name: '댓글 삭제' })
+    await userEvent.type(within(form).getByLabelText('비밀번호 확인'), 'pw0000')
+    await userEvent.click(within(form).getByRole('button', { name: '삭제 확인' }))
+
+    await vi.waitFor(() => expect(screen.queryByText('댓글 1')).not.toBeInTheDocument())
+    expect(bodyOf(fetchMock, 'DELETE /api/v1/comments/1')).toEqual({ password: 'pw0000' })
+    expect(calls(fetchMock, 'GET /api/v1/members/me')).toHaveLength(0)
+  })
+
+  it('관리자는 비회원 글·댓글에 비밀번호 삭제 대신 관리자 삭제와 작성 IP 보기를 본다. IP는 눌렀을 때만 요청한다', async () => {
+    const fetchMock = renderApp('/boards/1', {
+      ...asAdmin,
+      'GET /api/v1/boards/1': ok(guestBoard(1, { commentCount: 2 })),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([comment(5, { nickname: '나그네', guest: true }), comment(6)])),
+      'GET /api/v1/admin/boards/1/ip': ok({ ip: '203.0.113.7' }),
+      'GET /api/v1/admin/comments/5/ip': ok({ ip: null }),
+    })
+
+    await screen.findByText('댓글 6')
+    expect(screen.queryByRole('link', { name: '수정' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '삭제' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: '관리자 삭제' })).toHaveLength(3)
+    const ipButtons = screen.getAllByRole('button', { name: '작성 IP 보기' })
+    expect(ipButtons).toHaveLength(2) // 글과 비회원 댓글. 회원 댓글에는 없다
+    expect(calls(fetchMock, 'GET /api/v1/admin/boards/1/ip')).toHaveLength(0)
+
+    await userEvent.click(ipButtons[0])
+    expect(await screen.findByText('작성 IP 203.0.113.7')).toBeInTheDocument()
+    expect(calls(fetchMock, 'GET /api/v1/admin/comments/5/ip')).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: '작성 IP 보기' }))
+    expect(await screen.findByText('작성 IP는 3개월이 지나 지웠습니다.')).toBeInTheDocument()
   })
 })

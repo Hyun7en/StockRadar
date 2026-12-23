@@ -7,11 +7,13 @@ export type Profile = Schemas['ProfileResponse']
 
 export type ProfileInput = Schemas['ProfileUpdateRequest']
 
-export function useProfile() {
+/** enabled: 비로그인 화면에서는 부르지 않는다 (401이 된다, #230) */
+export function useProfile({ enabled = true } = {}) {
   return useQuery({
     queryKey: ['profile'],
     queryFn: () => api<Profile>('/api/v1/members/me'),
     refetchOnWindowFocus: true, // 글쓰기 화면에서 새 탭으로 닉네임을 바꾸고 돌아왔을 때 (#199)
+    enabled,
   })
 }
 

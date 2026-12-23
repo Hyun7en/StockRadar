@@ -17,12 +17,18 @@ export function isLoggedIn(me: Me | undefined): boolean {
 const post = <T>(path: string, body?: unknown) =>
   api<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 
-/** 성공하면 서버가 HttpOnly 쿠키를 붙이고, 메뉴가 바로 바뀌도록 me를 채운다 */
+/**
+ * 성공하면 서버가 HttpOnly 쿠키를 붙이고, 메뉴가 바로 바뀌도록 me를 채운다.
+ * 로그인 전에 받은 글의 mine처럼 보는 사람에 따라 다른 값은 지워서 다시 받게 한다 (#230: 비로그인으로 연 수정 화면에 돌아올 때)
+ */
 export function useLogin() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (form: Schemas['LoginRequest']) => post<Me>('/api/v1/auth/login', form),
-    onSuccess: (me) => client.setQueryData(['me'], me),
+    onSuccess: (me) => {
+      client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+      client.setQueryData(['me'], me)
+    },
   })
 }
 
