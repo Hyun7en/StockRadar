@@ -6,6 +6,7 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
@@ -32,7 +33,15 @@ public class EmailVerificationService {
     private final SmtpMailService smtpMailService;
     private final MemberRepository memberRepository;
 
+    /** 예시 데이터로 운영하는 공개 서버(ADR 0020). 가입을 받지 않으므로 가입 인증 메일도 보내지 않는다 (#209) */
+    @Value("${app.demo.enabled:false}")
+    private boolean demo;
+
     public void sendCode(String email, String clientIp) {
+        // 화면에서 가입을 숨겨도 API로 아무 주소에나 메일을 보내 하루 발송 한도를 쓸 수 있다
+        if (demo) {
+            throw new BusinessException(ErrorCode.SIGNUP_CLOSED);
+        }
         // 메일 폭탄·발송 남용 방지: 이메일당 5회/시간, IP당 20회/시간
         if (!rateLimiter.tryAcquire("EMAIL_CODE:" + email, 5, Duration.ofHours(1))
                 || !rateLimiter.tryAcquire("EMAIL_CODE_IP:" + clientIp, 20, Duration.ofHours(1))) {

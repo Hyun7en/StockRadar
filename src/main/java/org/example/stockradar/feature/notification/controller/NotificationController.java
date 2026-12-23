@@ -52,7 +52,7 @@ public class NotificationController {
     @Operation(summary = "관심상품 등록 (등록 알림 메일 발송)")
     @ResponseStatus(HttpStatus.CREATED) // 문서에 201로 보이게 (실제 상태는 ResponseEntity가 정함)
     @PostMapping("/interests")
-    public ResponseEntity<ApiResponse<Void>> registerInterestProduct(@RequestBody InterestProductRequestDto request, Authentication authentication) {
+    public ResponseEntity<ApiResponse<Void>> registerInterestProduct(@Valid @RequestBody InterestProductRequestDto request, Authentication authentication) {
         String memberId = requireLogin(authentication);
 
         // 현재 로그인한 회원 정보 조회
@@ -72,7 +72,7 @@ public class NotificationController {
     @GetMapping("/interests")
     public ResponseEntity<ApiResponse<PageResponse<InterestProductResponseDto>>> getInterestProducts(Authentication authentication, @RequestParam(defaultValue = "0") int page) {
         String memberId = requireLogin(authentication);
-        Pageable pageable = PageRequest.of(page, 10, Sort.by("createdAt").descending());
+        Pageable pageable = PageRequest.of(Math.max(page, 0), 10, Sort.by("createdAt").descending());
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(interestProductService.getInterestProductsByMemberId(memberId, pageable))));
     }
 

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import App from '../App'
@@ -14,8 +15,8 @@ export const fail = (status: number, errorCode: string, message: string): Reply 
   body: { success: false, message, errorCode },
 })
 
-/** fetch를 경로별 가짜 응답으로 바꾸고 App을 path에서 그린다 */
-export function renderApp(path: string, routes: Routes) {
+/** fetch를 경로별 가짜 응답으로 바꾸고 App을 path에서 그린다. extra는 라우터 안에 함께 그린다(예: 뒤로 가기 버튼) */
+export function renderApp(path: string, routes: Routes, extra?: ReactNode) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     const route = routes[`${init?.method ?? 'GET'} ${url}`]
     const reply = typeof route === 'function' ? route(init) : (route ?? { status: 500 })
@@ -28,6 +29,7 @@ export function renderApp(path: string, routes: Routes) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <App />
+        {extra}
       </MemoryRouter>
     </QueryClientProvider>,
   )

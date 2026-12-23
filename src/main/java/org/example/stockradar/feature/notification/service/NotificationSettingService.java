@@ -8,11 +8,14 @@ import org.example.stockradar.feature.notification.dto.NotificationSettingsDto;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.example.stockradar.feature.notification.entity.NotificationSetting;
 import org.example.stockradar.feature.notification.repository.NotificationSettingRepository;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /** 회원별 알림 채널 설정(EMAIL / SMS / DISCORD) 조회·변경 */
 @Service
@@ -37,35 +40,31 @@ public class NotificationSettingService {
     }
 
     /**
-     * 사용자 알림 채널 설정 업데이트: 기존 설정을 삭제하고, DTO 값에 따라 새롭게 저장합니다.
+     * 채널마다 켬·끔을 저장한다. 있던 행은 고치고 없는 채널만 넣는다 (#218).
+     * 회원 행을 잠가 같은 회원의 저장을 하나씩 처리한다. 지우고 다시 넣으면 동시에 저장할 때 행이 겹치거나 한쪽이 실패했다.
      *
      * @param memberId    회원 식별자
      * @param settingsDto 알림 설정 DTO
      */
     @Transactional(rollbackFor = Exception.class)
     public void updateSettings(String memberId, NotificationSettingsDto settingsDto) {
-        List<NotificationSetting> existingSettings = notificationSettingRepository.findByMember_MemberId(memberId);
-        if (existingSettings != null && !existingSettings.isEmpty()) {
-            notificationSettingRepository.deleteAll(existingSettings);
-        }
-        Member member = memberRepository.findByMemberId(memberId);
-        List<NotificationSetting> newSettings = new ArrayList<>();
-        newSettings.add(NotificationSetting.builder()
-                .member(member)
-                .channel(NotificationChannel.EMAIL)
-                .enabled(settingsDto.isEmailNotification())
-                .build());
-        newSettings.add(NotificationSetting.builder()
-                .member(member)
-                .channel(NotificationChannel.SMS)
-                .enabled(settingsDto.isSmsNotification())
-                .build());
-        newSettings.add(NotificationSetting.builder()
-                .member(member)
-                .channel(NotificationChannel.DISCORD)
-                .enabled(settingsDto.isDiscordNotification())
-                .build());
-        notificationSettingRepository.saveAll(newSettings);
+        Member member = memberRepository.findForUpdateByMemberId(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        Map<NotificationChannel, NotificationSetting> existing = new EnumMap<>(NotificationChannel.class);
+        notificationSettingRepository.findByMember_MemberId(memberId).forEach(s -> existing.put(s.getChannel(), s));
+
+        Map<NotificationChannel, Boolean> wanted = Map.of(
+                NotificationChannel.EMAIL, settingsDto.isEmailNotification(),
+                NotificationChannel.SMS, settingsDto.isSmsNotification(),
+                NotificationChannel.DISCORD, settingsDto.isDiscordNotification());
+        wanted.forEach((channel, enabled) -> {
+            NotificationSetting setting = existing.get(channel);
+            if (setting != null) {
+                setting.changeEnabled(enabled);
+            } else {
+                notificationSettingRepository.save(NotificationSetting.builder().member(member).channel(channel).enabled(enabled).build());
+            }
+        });
         log.info("알림 설정 업데이트 완료: {}", settingsDto);
     }
 

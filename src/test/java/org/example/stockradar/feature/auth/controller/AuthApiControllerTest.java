@@ -179,6 +179,14 @@ class AuthApiControllerTest {
     }
 
     @Test
+    void 아이디_칸보다_긴_이메일로는_인증번호를_보내지_않는다() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/email-codes").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@test.com\"}"))  // 51자, 회원 아이디는 50자까지
+                .andExpect(status().isBadRequest());
+        verify(emailVerificationService, never()).sendCode(any(), any());
+    }
+
+    @Test
     void 이메일_형식이_아니면_인증번호를_보내지_않는다() throws Exception {
         mockMvc.perform(post("/api/v1/auth/email-codes").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"not-email\"}"))

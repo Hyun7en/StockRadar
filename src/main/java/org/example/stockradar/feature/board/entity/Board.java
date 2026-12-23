@@ -46,6 +46,18 @@ public class Board {
     @Column
     private LocalDateTime deletedAt;
 
+    // 비회원이 쓴 글 (#215, ADR 0023). 닉네임이 있으면 비회원 글이고 member는 비어 있다
+    @Column(length = 20)
+    private String guestNickname;
+
+    /** BCrypt. 응답에 내보내지 않는다 */
+    @Column(length = 100)
+    private String guestPassword;
+
+    /** 관리자만 본다. 작성 3개월 뒤 지운다 (GuestIpCleanupScheduler) */
+    @Column(length = 45)
+    private String guestIp;
+
     @PrePersist
     protected void onPrePersist() {
         if (this.viewCount == null) {
@@ -84,6 +96,10 @@ public class Board {
     public void addBoardContent(BoardContent boardContent) {
         this.boardContent = boardContent;
         boardContent.linkBoard(this);
+    }
+
+    public boolean isGuest() {
+        return this.guestNickname != null;
     }
 
     public void softDelete() {

@@ -6,7 +6,10 @@ import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
 vi.mock('../api/redirect', () => ({ redirectTo: vi.fn() }))
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 const member = { memberId: 'user1@test.com', role: 'MEMBER' }
 const admin = { memberId: 'admin@test.com', role: 'ADMIN' }
@@ -40,6 +43,24 @@ describe('내 정보', () => {
 
     expect(await screen.findByText('회원정보를 수정했습니다.')).toBeInTheDocument()
     expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ nickname: '새닉네임', memberPhone: '01011112222' }])
+  })
+
+  it('배포된 사이트는 문자를 보내지 않아 휴대폰 번호 칸이 없고, 저장해도 번호는 그대로다 (#213)', async () => {
+    vi.stubEnv('PROD', true)
+    const fetchMock = renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok(profile), 'PATCH /api/v1/members/me': patch })
+
+    await screen.findByLabelText('닉네임')
+    expect(screen.queryByLabelText('휴대폰 번호')).not.toBeInTheDocument()
+    expect(screen.queryByText(/재고 알림 문자/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByText('회원정보를 수정했습니다.')).toBeInTheDocument()
+    expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ nickname: '홍길동', memberPhone: '01011112222' }])
+  })
+
+  it('디스코드 DM을 받는 조건을 알려 준다 (#213)', async () => {
+    renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok(profile) })
+    expect(await screen.findByText(/StockRadar 봇과 같은 디스코드 서버/)).toBeInTheDocument()
   })
 
   it('남이 쓰는 닉네임이면 알려 주고, 규칙에 안 맞으면 보내지 않는다 (#199)', async () => {
