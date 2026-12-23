@@ -9,17 +9,17 @@ import {
   stockDaysLabel,
   stockLabel,
   timeAgo,
-  trendPath,
   usePriceTrends,
   useProductModels,
   useRestocks,
   type PriceTrend,
   type ProductModel,
-  type RestockItem,
+  type ProductItem,
 } from '../api/products'
 import { CardTile, HeroCard } from '../components/CardArt'
 import { buttonClass, Notice, outlineButtonClass } from '../components/form'
 import { WriterName } from '../components/guest'
+import { ModelPrice, ModelStock, TrendLine } from '../components/ModelSummary'
 import StockStrip from '../components/StockStrip'
 import TrackButton from '../components/TrackButton'
 
@@ -80,14 +80,18 @@ function Hero({ tracking }: { tracking: Tracking }) {
   )
 }
 
-function HeroProduct({ item: { product, restockedAt }, tracking }: { item: RestockItem; tracking: Tracking }) {
+function HeroProduct({ item: { product, restockedAt }, tracking }: { item: ProductItem; tracking: Tracking }) {
   const stock = stockLabel(product)
   const ago = restockedAt && timeAgo(restockedAt)
   return (
     <>
       <div className="space-y-0.5">
         <p className="text-[15px] text-dim">{ago ? `${ago === '방금' ? ago : `${ago}에`} 다시 들어왔어요` : '지금 살 수 있어요'}</p>
-        <p className="text-xl font-semibold break-keep">{product.productName ?? '제품명 없음'}</p>
+        <p className="text-xl font-semibold break-keep">
+          <Link to={`/product-stores/${product.productStoreId}`} className="underline-offset-4 hover:underline">
+            {product.productName ?? '제품명 없음'}
+          </Link>
+        </p>
         <p className="flex flex-wrap gap-x-3">
           <span className={`font-semibold ${stock.className}`}>{stock.text}</span>
           {product.price && <span className="tabular-nums">{formatWon(product.price)}</span>}
@@ -189,30 +193,16 @@ function ModelCard({ model, trend, failed }: { model: ProductModel; trend?: Pric
     <Link to={`/products/${model.slug}`} className="block h-54 rounded-xl bg-panel p-5 hover:outline hover:outline-mute">
       <span className="flex items-baseline justify-between">
         <span className="font-semibold">{model.displayName}</span>
-        <span className={`text-sm font-semibold ${soldOut ? 'text-dim' : 'text-accent'}`}>{soldOut ? '품절' : `재고 ${model.inStockCount}개`}</span>
+        <span className="text-sm font-semibold">
+          <ModelStock model={model} />
+        </span>
       </span>
       <span className="mt-1 block text-[26px] leading-10 font-semibold tracking-tight tabular-nums">
-        {soldOut ? (
-          '모두 품절'
-        ) : model.lowestPrice ? (
-          <>
-            {formatWon(model.lowestPrice)}
-            <span className="ml-1 text-sm font-normal tracking-normal text-dim">부터</span>
-          </>
-        ) : (
-          '가격 정보 없음'
-        )}
+        <ModelPrice model={model} />
       </span>
       {trend?.lowestPrice && trend.highestPrice ? (
         <>
-          <svg viewBox="0 0 300 66" preserveAspectRatio="none" aria-hidden="true" className="mt-2.5 mb-2 block h-16.5 w-full">
-            <path
-              d={trendPath(trend.dailyLowestPrices)}
-              className={`fill-none ${soldOut ? 'stroke-dim' : 'stroke-accent'}`}
-              strokeWidth="2"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
+          <TrendLine trend={trend} soldOut={soldOut} className="mt-2.5 mb-2 h-16.5" />
           <span className="flex justify-between text-[13px] tabular-nums text-dim">
             <span>30일 최저 {formatWon(trend.lowestPrice)}</span> <span>최고 {formatWon(trend.highestPrice)}</span>
           </span>
@@ -248,21 +238,19 @@ function Restocks() {
   )
 }
 
-function RestockRow({ item: { product, restockedAt, dailyStock } }: { item: RestockItem }) {
+function RestockRow({ item: { product, restockedAt, dailyStock } }: { item: ProductItem }) {
   const stock = stockLabel(product)
   // 들어왔다가 다시 빠진 상품
   const text = stock.text === '품절' ? '다시 품절' : stock.text
   return (
     <li className="space-y-2 py-3">
       <div className="flex items-baseline justify-between gap-3">
-        <a
-          href={product.productUrl}
-          target="_blank"
-          rel="noopener"
+        <Link
+          to={`/product-stores/${product.productStoreId}`}
           className="line-clamp-2 min-w-0 text-[15px] font-semibold break-keep underline-offset-4 hover:underline"
         >
           {product.productName ?? '제품명 없음'}
-        </a>
+        </Link>
         {restockedAt && (
           <time dateTime={restockedAt} className="shrink-0 text-[13px] tabular-nums text-dim">
             {timeAgo(restockedAt)}
@@ -299,18 +287,21 @@ function Available({ tracking }: { tracking: Tracking }) {
   )
 }
 
-function AvailableCard({ item: { product }, tracking }: { item: RestockItem; tracking: Tracking }) {
+function AvailableCard({ item: { product, lowestIn90Days }, tracking }: { item: ProductItem; tracking: Tracking }) {
   return (
     <li className="flex min-w-0 flex-col gap-3.5">
       <div className="rounded-xl bg-panel px-3 py-4 sm:px-4 sm:py-5">
         <CardTile kind={cardKind(product.productName)} />
       </div>
       <div className="flex-1 space-y-1">
-        <a href={product.productUrl} target="_blank" rel="noopener" className="block font-semibold break-keep underline-offset-4 hover:underline">
+        <Link to={`/product-stores/${product.productStoreId}`} className="block font-semibold break-keep underline-offset-4 hover:underline">
           {product.productName ?? '제품명 없음'}
-        </a>
+        </Link>
         <p className="text-sm text-dim">{product.storeName}</p>
-        <p className="text-xl font-semibold tabular-nums">{product.price ? formatWon(product.price) : '가격 정보 없음'}</p>
+        <p className="flex flex-wrap items-baseline gap-x-2 text-xl font-semibold tabular-nums">
+          {product.price ? formatWon(product.price) : '가격 정보 없음'}
+          {lowestIn90Days && <span className="text-sm text-accent">90일 최저가</span>}
+        </p>
       </div>
       <TrackButton product={product} tracking={tracking} className={`${outlineButtonClass} w-full`} />
     </li>

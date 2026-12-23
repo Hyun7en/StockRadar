@@ -77,7 +77,7 @@ describe('관심상품 화면', () => {
 
     const rows = within(await screen.findByRole('table')).getAllByRole('row')
     expect(rows).toHaveLength(3)
-    expect(within(rows[1]).getByRole('link', { name: '지포스 RTX 5060 1' })).toHaveAttribute('href', 'https://shop/1')
+    expect(within(rows[1]).getByRole('link', { name: '지포스 RTX 5060 1' })).toHaveAttribute('href', '/product-stores/1')
     expect(within(rows[1]).getByText('재고 있음')).toBeInTheDocument()
     expect(within(rows[2]).getByText('품절')).toBeInTheDocument()
     expect(screen.getByText('내 관심상품 2개')).toBeInTheDocument()

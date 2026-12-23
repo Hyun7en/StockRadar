@@ -25,18 +25,18 @@ export default function TrackButton({ product, tracking, className = smallOutlin
   const untrack = useDeleteInterest()
   const notify = useNotify()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const [confirming, setConfirming] = useState(false)
 
   const tracked = tracking.targets.has(productStoreId)
   const targetPrice = tracking.targets.get(productStoreId)
 
-  // 로그인 뒤 이 화면으로 돌아온다
-  const goLogin = () => navigate('/login', { state: { from: pathname } })
+  // 로그인 뒤 이 화면으로, 목록의 조건과 쪽까지 그대로 돌아온다
+  const goLogin = () => navigate('/login', { state: { from: pathname + search } })
   const onError = (e: Error) => (isLoginNeeded(e) ? goLogin() : notify(e.message))
 
   const start = () =>
-    track.mutate(productStoreId, {
+    track.mutate({ productStoreId }, {
       onSuccess: () =>
         isTrialProduct(productUrl)
           ? notify('알림을 받습니다. 재고가 들어오면 한 번 알리고 자동으로 해제합니다.')

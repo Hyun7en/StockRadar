@@ -1,26 +1,42 @@
 import { useState } from 'react'
-import { Link, NavLink, useParams } from 'react-router'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { useTracking, type Tracking } from '../api/interests'
 import {
+  arrange,
+  cardKind,
   formatWon,
   lastChecked,
-  lowestInStock,
   stockLabel,
+  timeAgo,
+  usePriceTrends,
   useProductModels,
   useProducts,
-  type Product,
+  type ListSort,
+  type ProductItem,
 } from '../api/products'
-import { chipClass, linkClass, selectedChipClass, smallOutlineButtonClass } from '../components/form'
+import { CardTile } from '../components/CardArt'
+import { chipClass, inputClass, linkClass, Notice, outlineButtonClass, selectedChipClass, smallOutlineButtonClass } from '../components/form'
+import { ModelPrice, ModelStock, TrendLine } from '../components/ModelSummary'
+import Pagination from '../components/Pagination'
 import PriceHistoryPanel from '../components/PriceHistoryPanel'
+import StockStrip from '../components/StockStrip'
 import TrackButton from '../components/TrackButton'
 
+const PAGE_SIZE = 10
+
+/**
+ * 모델별 상품 목록 (#249). /products는 첫 모델로 보낸다.
+ * 조건, 순서, 쪽은 주소(?stock=1&sort=price&page=2)에 둬서 상세에 갔다가 돌아와도 그대로다.
+ */
 export default function ProductModelPage() {
   const { slug = '' } = useParams()
-  const { data: models } = useProductModels()
-  const { data: products, isPending, error, refetch, isFetching } = useProducts(slug)
-  const model = models?.find((m) => m.slug === slug)
+  const [params, setParams] = useSearchParams()
+  const { data: models, error: modelsError, refetch: refetchModels } = useProductModels()
+  const trends = usePriceTrends()
+  const { data: items, isPending, error, refetch, isFetching } = useProducts(slug)
 
+  if (!slug && models?.length) return <Navigate replace to={`/products/${models[0].slug}`} />
   if (error instanceof ApiError && error.status === 404) {
     return (
       <section className="space-y-4">
@@ -32,133 +48,212 @@ export default function ProductModelPage() {
     )
   }
 
-  const lowest = products && lowestInStock(products)
-  const checkedAt = products && lastChecked(products)
+  const onlyInStock = params.get('stock') === '1'
+  const sort: ListSort = params.get('sort') === 'price' ? 'price' : 'stock'
+  /** 조건을 바꾸면 1쪽으로 간다 */
+  const query = (next: { onlyInStock?: boolean; sort?: ListSort; page?: number }) => {
+    const q = new URLSearchParams()
+    if (next.onlyInStock ?? onlyInStock) q.set('stock', '1')
+    if ((next.sort ?? sort) === 'price') q.set('sort', 'price')
+    if (next.page) q.set('page', String(next.page + 1))
+    return q
+  }
+
+  const shown = items && arrange(items, onlyInStock, sort)
+  const totalPages = Math.max(Math.ceil((shown?.length ?? 0) / PAGE_SIZE), 1)
+  const page = Math.min(Math.max((Number.parseInt(params.get('page') ?? '') || 1) - 1, 0), totalPages - 1)
+  const content = shown?.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+  const checkedAt = items && lastChecked(items)
+  const refresh = () => Promise.all([refetch(), refetchModels(), trends.refetch()])
 
   return (
-    <section className="space-y-6">
-      <nav className="flex flex-wrap gap-2">
-        {models?.map((m) => (
-          <NavLink
-            key={m.slug}
-            to={`/products/${m.slug}`}
-            className={({ isActive }) => (isActive ? selectedChipClass : chipClass)}
-          >
-            {m.displayName}
-          </NavLink>
-        ))}
-      </nav>
+    <section className="space-y-7">
+      <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">그래픽카드</h1>
 
-      {/* 제품 사진 대신 모델 이름을 크게 쓴다 (ADR 0025) */}
-      <header className="space-y-2">
-        <h1 className="text-4xl font-semibold tracking-tight">NVIDIA {model?.displayName ?? slug}</h1>
-        <p className="text-dim">재입고 알림을 받으려면 상품의 알림 받기를 눌러 관심상품으로 등록하세요.</p>
-        <p className="text-sm text-dim">현재 {products?.length ?? 0}개 상품 추적 중</p>
-      </header>
+      {modelsError ? (
+        <Notice kind="error">{modelsError.message}</Notice>
+      ) : (
+        // 불러오기 전에도 줄 수만큼 자리를 둔다 (모델 4개가 휴대폰에서 두 줄)
+        <nav aria-label="모델" className="flex min-h-22 flex-wrap gap-2 sm:min-h-10">
+          {models?.map((m) => (
+            // 모델을 바꿔도 조건과 순서는 둔다
+            <Link
+              key={m.slug}
+              to={{ pathname: `/products/${m.slug}`, search: query({}).toString() }}
+              aria-current={m.slug === slug ? 'page' : undefined}
+              className={m.slug === slug ? selectedChipClass : chipClass}
+            >
+              {m.displayName}
+            </Link>
+          ))}
+        </nav>
+      )}
 
-      <div className="flex flex-col gap-3 rounded-xl bg-panel p-4 sm:flex-row sm:items-end sm:justify-between">
-        {lowest ? (
-          <div className="space-y-1">
-            <p className="text-sm text-dim">재고 있는 상품 중 최저가</p>
-            <p className="text-2xl font-semibold tabular-nums text-accent">{formatWon(lowest.price!)}</p>
-            <p className="text-sm">
-              <a href={lowest.productUrl} target="_blank" rel="noopener" className={linkClass}>
-                {lowest.productName}
-              </a>
-              {lowest.storeName && <span className="ml-2 text-dim">{lowest.storeName}</span>}
-            </p>
-          </div>
-        ) : (
-          <p className="text-dim">{products ? '재고 있는 상품이 없습니다.' : ''}</p>
-        )}
-        <div className="flex items-center gap-3 text-sm text-dim">
-          {checkedAt && <span>{checkedAt} 재고 확인</span>}
-          <button type="button" onClick={() => refetch()} disabled={isFetching} className={smallOutlineButtonClass}>
-            {isFetching ? '불러오는 중…' : '새로고침'}
+      {!modelsError && <Summary slug={slug} />}
+
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-[15px]">
+        <div className="flex w-full items-center justify-between gap-3 sm:mr-auto sm:w-auto">
+          <p className="text-dim">
+            {shown && `상품 ${shown.length}개`}
+            {checkedAt && `, ${timeAgo(checkedAt)} 확인`}
+          </p>
+          <button type="button" onClick={refresh} disabled={isFetching} className={smallOutlineButtonClass}>
+            새로고침
           </button>
         </div>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            className="size-4.5"
+            checked={onlyInStock}
+            onChange={(e) => setParams(query({ onlyInStock: e.target.checked }), { replace: true })}
+          />
+          재고 있는 것만
+        </label>
+        <label className="flex items-center gap-2">
+          순서
+          <select
+            value={sort}
+            onChange={(e) => setParams(query({ sort: e.target.value as ListSort }), { replace: true })}
+            className={`${inputClass} bg-page`}
+          >
+            <option value="stock">재고 먼저</option>
+            <option value="price">가격 낮은 순</option>
+          </select>
+        </label>
       </div>
 
-      <ProductTable products={products} isPending={isPending} error={error} />
+      {error ? (
+        <Notice kind="error">{error.message}</Notice>
+      ) : isPending ? (
+        !modelsError && <Placeholders />
+      ) : content?.length ? (
+        <ProductList items={content} />
+      ) : (
+        <p className="py-10 break-keep text-dim">
+          {items?.length ? '지금은 모두 품절입니다. "재고 있는 것만"을 끄고 알림을 받아 보세요.' : '판매 중인 상품이 없습니다.'}
+        </p>
+      )}
+
+      <Pagination
+        page={{ content: content ?? [], number: page, size: PAGE_SIZE, totalElements: shown?.length ?? 0, totalPages, first: page === 0, last: page === totalPages - 1 }}
+        onChange={(p) => {
+          setParams(query({ page: p }))
+          window.scrollTo(0, 0) // 번호가 목록 아래에 있어서, 그대로 두면 새 쪽의 끝이 보인다
+        }}
+      />
     </section>
   )
 }
 
-function ProductTable({ products, isPending, error }: { products?: Product[]; isPending: boolean; error: Error | null }) {
-  const tracking = useTracking()
-  const message = isPending ? '불러오는 중…' : error ? error.message : products?.length === 0 ? '판매 중인 상품이 없습니다.' : null
-
+/** 재고 수, 지금 최저가, 30일 시세. 홈과 같은 API 값이라 숫자가 늘 같고, 체험 상품은 빠진다. 불러오는 동안에도 같은 자리를 둔다 */
+function Summary({ slug }: { slug: string }) {
+  const { data: models } = useProductModels()
+  const { data: trends, isError } = usePriceTrends()
+  const model = models?.find((m) => m.slug === slug)
+  const trend = trends?.find((t) => t.slug === slug)
+  const known = trend?.lowestPrice && trend.highestPrice
   return (
-    <table className="w-full border-collapse bg-panel text-sm">
-      <thead className="border-b text-left text-xs text-dim">
-        <tr>
-          <th className="hidden whitespace-nowrap p-2 font-normal sm:table-cell">판매처</th>
-          <th className="p-2 font-normal">제품명</th>
-          <th className="whitespace-nowrap p-2 font-normal">재고</th>
-          <th className="p-2 font-normal">가격</th>
-          <th className="p-2 font-normal">알림</th>
-        </tr>
-      </thead>
-      <tbody>
-        {message ? (
-          <tr>
-            <td colSpan={5} className={`p-6 ${error ? 'text-danger' : 'text-dim'}`}>
-              {message}
-            </td>
-          </tr>
-        ) : (
-          products?.map((p) => <ProductRow key={p.productStoreId} product={p} tracking={tracking} />)
+    <section
+      aria-label="모델 요약"
+      className="grid items-center gap-x-12 gap-y-5 rounded-xl bg-panel p-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+    >
+      <div className="min-h-25">
+        {model && (
+          <>
+            <p className="space-x-2.5 font-semibold">
+              <span>{model.displayName}</span> <ModelStock model={model} />
+            </p>
+            <p className="text-[34px] leading-tight font-semibold tracking-tight tabular-nums">
+              <ModelPrice model={model} />
+            </p>
+            <p className="mt-1 text-sm tabular-nums text-dim">
+              {known
+                ? `최근 30일 ${formatWon(trend.lowestPrice!)} ~ ${formatWon(trend.highestPrice!)}`
+                : isError
+                  ? '시세를 불러오지 못했습니다.'
+                  : trend && '최근 30일 동안 재고가 없었습니다.'}
+            </p>
+          </>
         )}
-      </tbody>
-    </table>
+      </div>
+      <div className="h-20">{model && known && <TrendLine trend={trend} soldOut={model.inStockCount === 0} className="h-full" />}</div>
+    </section>
   )
 }
 
-function ProductRow({ product, tracking }: { product: Product; tracking: Tracking }) {
+const listClass = 'divide-y border-y'
+
+function Placeholders() {
+  return (
+    <ul className={listClass}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <li key={i} className="h-60 md:h-28">
+          {i === 0 && <span className="sr-only">불러오는 중…</span>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ProductList({ items }: { items: ProductItem[] }) {
+  const tracking = useTracking()
+  return (
+    <ul aria-label="상품" className={listClass}>
+      {items.map((item) => (
+        <ProductRow key={item.product.productStoreId} item={item} tracking={tracking} />
+      ))}
+    </ul>
+  )
+}
+
+function ProductRow({ item: { product, dailyStock, lowestIn90Days }, tracking }: { item: ProductItem; tracking: Tracking }) {
   const stock = stockLabel(product)
   const [open, setOpen] = useState(false)
   const panelId = `price-history-${product.productStoreId}`
   return (
-    <>
-      <tr className="border-b last:border-0">
-        <td className="hidden whitespace-nowrap p-2 sm:table-cell">{product.storeName ?? '-'}</td>
-        <td className="p-2">
-          {/* 휴대폰에서는 판매처 열을 숨기고 제품명 위에 보여 준다 */}
-          <span className="block text-xs text-dim sm:hidden">{product.storeName ?? '-'}</span>
-          <a href={product.productUrl} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">
+    <li className="py-4">
+      {/* 휴대폰에서는 그림과 이름, 재고와 가격, 버튼을 세 줄로 쌓는다 */}
+      <div className="grid grid-cols-[124px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 md:grid-cols-[116px_minmax(0,1fr)_124px_124px_136px] md:gap-x-6">
+        <div className="rounded-lg bg-panel px-1.5 py-2">
+          <CardTile kind={cardKind(product.productName)} />
+        </div>
+        <div>
+          <Link to={`/product-stores/${product.productStoreId}`} className="text-[17px] font-semibold break-keep underline-offset-4 hover:underline">
             {product.productName ?? '제품명 없음'}
-          </a>
-        </td>
-        <td className={`whitespace-nowrap p-2 font-semibold ${stock.className}`}>{stock.text}</td>
-        <td className="p-2">
+          </Link>
+          <p className="text-sm text-dim">{product.storeName}</p>
+        </div>
+        <div className="space-y-1.5">
+          <StockStrip days={dailyStock} now={stock.text} />
+          <p className={`text-sm font-semibold ${stock.className}`}>{stock.text}</p>
+        </div>
+        <div>
           {product.price ? (
             <>
-              <span className="block tabular-nums">{formatWon(product.price)}</span>
+              <p className="text-lg font-semibold tabular-nums">{formatWon(product.price)}</p>
+              {lowestIn90Days && <p className="text-sm font-semibold text-accent">90일 최저가</p>}
               <button
                 type="button"
                 aria-expanded={open}
                 aria-controls={panelId}
                 onClick={() => setOpen(!open)}
-                className={`whitespace-nowrap py-1 text-xs text-dim ${linkClass}`}
+                className={`py-1 text-sm whitespace-nowrap text-dim ${linkClass}`}
               >
                 가격 추이 <span aria-hidden>{open ? '▴' : '▾'}</span>
               </button>
             </>
           ) : (
-            <span className="text-dim">가격 정보 없음</span>
+            <p className="text-sm text-dim">가격 정보 없음</p>
           )}
-        </td>
-        <td className="p-2">
-          <TrackButton product={product} tracking={tracking} />
-        </td>
-      </tr>
+        </div>
+        <TrackButton product={product} tracking={tracking} className={`${outlineButtonClass} w-34`} />
+      </div>
       {open && (
-        <tr id={panelId} className="border-b bg-page last:border-0">
-          <td colSpan={5} className="p-4">
-            <PriceHistoryPanel productStoreId={product.productStoreId} />
-          </td>
-        </tr>
+        <div id={panelId} className="mt-4 rounded-xl bg-panel p-5">
+          <PriceHistoryPanel productStoreId={product.productStoreId} />
+        </div>
       )}
-    </>
+    </li>
   )
 }
