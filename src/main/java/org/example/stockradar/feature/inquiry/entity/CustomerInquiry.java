@@ -3,7 +3,6 @@ package org.example.stockradar.feature.inquiry.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.stockradar.feature.auth.entity.Member;
-import org.example.stockradar.feature.inquiry.entity.CustomerInquiryProcessing;
 
 import java.time.LocalDateTime;
 
@@ -40,13 +39,6 @@ public class CustomerInquiry {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "memberId")
     private Member member;
-
-    // 1:1 관계 설정 (수정됨)
-    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL, mappedBy = "customerInquiry")
-    @ToString.Exclude // 순환 참조 방지
-    private CustomerInquiryProcessing customerInquiryProcessing;
-
-
 
     @PrePersist
     protected void onCreate() {
