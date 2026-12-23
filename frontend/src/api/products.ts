@@ -17,17 +17,7 @@ export function useProductModels() {
   return useQuery({
     queryKey: ['product-models'],
     queryFn: () => api<ProductModel[]>('/api/v1/product-models'),
-  })
-}
-
-export type RestockBoard = Schemas['RestockBoardDto']
-export type RestockItem = Schemas['RestockItemDto']
-
-/** 최근 14일에 다시 들어온 상품. 하나도 없으면 available에 지금 살 수 있는 상품이 온다 (#235) */
-export function useRestocks() {
-  return useQuery({
-    queryKey: ['restocks'],
-    queryFn: () => api<RestockBoard>('/api/v1/restocks'),
+    staleTime: Infinity, // 추적 모델은 배포 때만 바뀐다
   })
 }
 
@@ -64,15 +54,6 @@ export function lastChecked(products: Product[]): string | null {
   return times.length === 0
     ? null
     : new Date(Math.max(...times)).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-}
-
-/** 지난 시간: 방금, 12분 전, 3시간 전, 2일 전 */
-export function timeAgo(value: string, now = Date.now()): string {
-  const minutes = Math.floor((now - Date.parse(value)) / 60_000)
-  if (minutes < 1) return '방금'
-  if (minutes < 60) return `${minutes}분 전`
-  const hours = Math.floor(minutes / 60)
-  return hours < 24 ? `${hours}시간 전` : `${Math.floor(hours / 24)}일 전`
 }
 
 export const formatWon = (price: number) => `₩${price.toLocaleString('ko-KR')}`
