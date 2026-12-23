@@ -90,7 +90,7 @@ test('비회원으로 글과 댓글을 쓰고, 고치고, 지운다 (#230)', asy
   const commentFields = page.getByRole('group', { name: '비회원으로 쓰기' })
   await commentFields.getByLabel('닉네임').fill('E2E나그네')
   await commentFields.getByLabel('댓글 비밀번호').fill('guest-pw2')
-  await page.getByLabel('댓글').fill('비회원 댓글입니다')
+  await page.getByLabel('댓글', { exact: true }).fill('비회원 댓글입니다')
   await page.getByRole('button', { name: '댓글 등록' }).click()
   const comment = page.getByRole('listitem').filter({ hasText: '비회원 댓글입니다' })
   await expect(comment).toContainText('E2E나그네비회원')
