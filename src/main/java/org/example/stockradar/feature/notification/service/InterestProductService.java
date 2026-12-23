@@ -7,6 +7,7 @@ import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
 import org.example.stockradar.feature.notification.dto.InterestProductResponseDto;
+import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
 import org.example.stockradar.global.exception.BusinessException;
@@ -15,6 +16,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 /**
  * @author Hyun7en
@@ -73,6 +76,12 @@ public class InterestProductService {
                             .targetPrice(interestProduct.getTargetPrice())
                             .build();
                 });
+    }
+
+    /** 알림 받는 상품 전부의 번호와 목표가. 페이지로 나누지 않는다 (#247) */
+    @Transactional(readOnly = true)
+    public List<TrackedProductDto> getTrackedProducts(String memberId) {
+        return interestProductRepository.findTrackedProducts(memberId);
     }
 
     /** 목표가를 정하거나(원) 끈다(null). 이미 목표가 이하인 값은 알림이 바로 가 버리므로 받지 않는다 (#162) */

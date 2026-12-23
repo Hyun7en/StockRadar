@@ -41,6 +41,7 @@ public class ProductQueryService {
 
     /** 홈에 보여 줄 상품 수 */
     private static final int BOARD_SIZE = 10;
+    private static final int AVAILABLE_SIZE = 4;
 
     /** 재고 있는 상품 먼저(확인 안 된 상품은 뒤로), 그 안에서 가격 낮은 순. 가격 없는(품절) 상품은 뒤로 */
     private static final Comparator<ProductResponseDto> DISPLAY_ORDER = Comparator
@@ -53,14 +54,19 @@ public class ProductQueryService {
     private final StockTimelineService stockTimelineService;
 
     /** 오래 확인되지 않은 상품은 마지막 재고를 믿을 수 없다 (#142) */
-    private static boolean isInStock(ProductResponseDto product) {
+    static boolean isInStock(ProductResponseDto product) {
         return product.getAvailability() != null && product.getAvailability() > 0 && !product.isStale();
     }
 
-    /** 추적 모델마다 지금 재고가 있는 상품 수와 최저가 */
+    /** 5분마다 재고가 바뀌는 체험 상품(ADR 0020)을 뺀 상품. 넣으면 재입고 목록의 맨 위와 시세를 늘 차지한다 */
+    private List<ProductResponseDto> findRealProducts() {
+        return productStoreRepository.findDtosByProductUrlNotLike(DemoCleanupScheduler.TRIAL_PRODUCT_URL);
+    }
+
+    /** 추적 모델마다 지금 재고가 있는 상품 수와 최저가. 체험 상품은 세지 않는다 (#247) */
     @Transactional(readOnly = true)
     public List<ProductModelDto> findModels() {
-        List<ProductResponseDto> inStock = productStoreRepository.findAllDtos().stream()
+        List<ProductResponseDto> inStock = findRealProducts().stream()
                 .filter(ProductQueryService::isInStock).toList();
         return Arrays.stream(TrackedModel.values()).map(model -> {
             List<ProductResponseDto> products = inStock.stream().filter(p -> model.matches(p.getProductName())).toList();
@@ -70,12 +76,11 @@ public class ProductQueryService {
         }).toList();
     }
 
-    /** 최근 14일에 다시 들어온 상품. 없으면 지금 살 수 있는 상품. 5분마다 바뀌는 체험 상품(ADR 0020)은 늘 맨 위를 차지하므로 뺀다 */
+    /** 최근 14일에 다시 들어온 상품과 지금 살 수 있는 상품 */
     @Transactional(readOnly = true)
     public RestockBoardDto findRestocks() {
         LocalDateTime now = LocalDateTime.now();
-        List<ProductResponseDto> products = productStoreRepository
-                .findDtosByProductUrlNotLike(DemoCleanupScheduler.TRIAL_PRODUCT_URL).stream()
+        List<ProductResponseDto> products = findRealProducts().stream()
                 .filter(p -> Arrays.stream(TrackedModel.values()).anyMatch(model -> model.matches(p.getProductName())))
                 .sorted(DISPLAY_ORDER)
                 .toList();
@@ -90,9 +95,13 @@ public class ProductQueryService {
                 .filter(item -> item.restockedAt() != null)
                 .sorted(Comparator.comparing(RestockItemDto::restockedAt).reversed())
                 .limit(BOARD_SIZE).toList();
-        List<RestockItemDto> available = restocks.isEmpty()
-                ? items.stream().filter(item -> isInStock(item.product())).limit(BOARD_SIZE).toList()
-                : List.of();
+        // 모델마다 가장 싼 것 하나 (items가 DISPLAY_ORDER로 정렬돼 있다)
+        List<RestockItemDto> available = Arrays.stream(TrackedModel.values())
+                .flatMap(model -> items.stream()
+                        .filter(item -> isInStock(item.product()) && model.matches(item.product().getProductName()))
+                        .limit(1))
+                .sorted(Comparator.comparing(RestockItemDto::restockedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(AVAILABLE_SIZE).toList();
         return new RestockBoardDto(restocks, available);
     }
 

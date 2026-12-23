@@ -3,6 +3,7 @@ package org.example.stockradar.feature.notification.repository;
 import jakarta.persistence.LockModeType;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.product.entity.ProductStore;
+import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +25,10 @@ public interface InterestProductRepository extends JpaRepository<InterestProduct
     boolean existsByMemberAndProductStore(Member member, ProductStore productStore);
 
     Page<InterestProduct> findByMember_MemberId(String memberId, Pageable pageable);
+
+    @Query("SELECT new org.example.stockradar.feature.notification.dto.TrackedProductDto(ip.productStore.productStoreId, ip.targetPrice) "
+            + "FROM InterestProduct ip WHERE ip.member.memberId = :memberId ORDER BY ip.productStore.productStoreId")
+    List<TrackedProductDto> findTrackedProducts(@Param("memberId") String memberId);
 
     Optional<InterestProduct> findByMember_MemberIdAndProductStore_ProductStoreId(String memberId, Long productStoreId);
 

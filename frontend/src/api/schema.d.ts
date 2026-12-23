@@ -436,6 +436,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members/me/interests/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내가 알림 받는 상품의 번호와 목표가 (전부) */
+        get: operations["getTrackedProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members/me/interests/{productStoreId}": {
         parameters: {
             query?: never;
@@ -540,6 +557,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/product-models/price-trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 모델별 최근 30일 시세
+         * @description 하루마다 그날 재고가 있던 상품의 최저가 30개(오늘이 마지막). 종일 품절이거나 기록 전이면 null
+         */
+        get: operations["priceTrends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/product-stores/{productStoreId}/history": {
         parameters: {
             query?: never;
@@ -585,8 +622,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 최근 14일에 다시 들어온 상품
-         * @description 최대 10개. 하나도 없으면 available에 지금 살 수 있는 상품을 준다
+         * 최근 14일에 다시 들어온 상품과 지금 살 수 있는 상품
+         * @description restocks는 최대 10개, available은 모델마다 가장 싼 것 하나씩 최대 4개
          */
         get: operations["restocks"];
         put?: never;
@@ -643,6 +680,12 @@ export interface components {
             message: string;
             success: boolean;
         };
+        ApiResponseListModelPriceTrendDto: {
+            data: components["schemas"]["ModelPriceTrendDto"][];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponseListProductModelDto: {
             data: components["schemas"]["ProductModelDto"][];
             errorCode: string;
@@ -657,6 +700,12 @@ export interface components {
         };
         ApiResponseListString: {
             data: string[];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
+        ApiResponseListTrackedProductDto: {
+            data: components["schemas"]["TrackedProductDto"][];
             errorCode: string;
             message: string;
             success: boolean;
@@ -872,6 +921,14 @@ export interface components {
             memberPw: string;
             nickname: string;
         };
+        ModelPriceTrendDto: {
+            dailyLowestPrices: (number | null)[];
+            /** Format: int64 */
+            highestPrice: number | null;
+            /** Format: int64 */
+            lowestPrice: number | null;
+            slug: string;
+        };
         NotificationSettingsDto: {
             discordNotification: boolean;
             emailNotification: boolean;
@@ -1003,6 +1060,12 @@ export interface components {
             inStock: boolean;
         };
         TargetPriceRequestDto: {
+            /** Format: int64 */
+            targetPrice: number | null;
+        };
+        TrackedProductDto: {
+            /** Format: int64 */
+            productStoreId: number;
             /** Format: int64 */
             targetPrice: number | null;
         };
@@ -2348,6 +2411,44 @@ export interface operations {
             };
         };
     };
+    getTrackedProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListTrackedProductDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     deleteInterestProduct: {
         parameters: {
             query?: never;
@@ -2652,6 +2753,44 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListProductModelDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    priceTrends: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListModelPriceTrendDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
