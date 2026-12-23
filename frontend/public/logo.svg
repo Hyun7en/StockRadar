@@ -1,14 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- 그래픽카드의 금색 단자 넷. 아래에서부터 금색이 찬 만큼 그날 재고가 있었고, 빈 테두리는 품절이다 (ADR 0024의 재고 띠) -->
-  <rect width="32" height="32" rx="3" fill="#1b2e2a"/>
-  <g fill="none" stroke="#6e8a81" stroke-width="1.5">
-    <rect x="11.25" y="5.75" width="2.5" height="20.5" rx="0.5"/>
-    <rect x="18.25" y="5.75" width="2.5" height="20.5" rx="0.5"/>
-    <rect x="25.25" y="5.75" width="2.5" height="20.5" rx="0.5"/>
-  </g>
-  <g fill="#e3b558">
-    <rect x="3.5" y="5" width="4" height="22" rx="0.75"/>
-    <rect x="10.5" y="18.5" width="4" height="8.5" rx="0.75"/>
-    <rect x="24.5" y="11" width="4" height="16" rx="0.75"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- 그래픽카드 아랫부분: 위는 기판(trace, 테두리 pad), 아래 가장자리에 길이가 같은 금색 단자 다섯 개.
+       홈은 실제 카드처럼 한쪽으로 치우쳐 왼쪽 2개, 오른쪽 3개다. 파비콘으로도 쓰므로 16px 격자에 맞췄다 (ADR 0024) -->
+  <path fill="#6e8a81" d="M0 2H16V14H8V10H5V14H0Z"/>
+  <path fill="#2f4a44" d="M1 3H15V14H8V10H5V14H1Z"/>
+  <path fill="#e3b558" d="M2 9H3V14H2ZM4 9H5V14H4ZM8 9H9V14H8ZM10 9H11V14H10ZM12 9H13V14H12Z"/>
 </svg>

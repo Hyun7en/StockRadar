@@ -36,7 +36,8 @@ export default function Layout() {
       <header className="border-b">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 whitespace-nowrap px-4 py-3">
           <Link to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <img src="/logo.svg" alt="" className="h-7 w-7" />
+            {/* 로고는 16px 격자라 32px(2배)에서 선이 흐려지지 않는다 */}
+            <img src="/logo.svg" alt="" className="size-8" />
             StockRadar
           </Link>
           <nav className="order-last flex w-full gap-4 text-sm sm:order-none sm:w-auto">
