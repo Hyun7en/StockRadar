@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
@@ -138,6 +139,20 @@ describe('모델별 상품 화면', () => {
 
       await rows()
       expect(page(shown)).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('조건이나 순서를 바꾸면 보던 자리에 있고, 상세로 가면 맨 위에서 시작한다', async () => {
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+      renderApp('/products/rtx5060', routes(guest, list))
+      await rows()
+
+      await userEvent.click(screen.getByLabelText('재고 있는 것만'))
+      expect(screen.getByLabelText('재고 있는 것만')).toBeChecked()
+      await userEvent.selectOptions(screen.getByLabelText('순서'), '가격 낮은 순')
+      expect(scrollTo).not.toHaveBeenCalled()
+
+      await userEvent.click((await rows()).map((row) => within(row).getByRole('link'))[0])
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0)
     })
 
     it('모델을 바꿔도 조건과 순서는 두고 1쪽부터 보여 준다', async () => {

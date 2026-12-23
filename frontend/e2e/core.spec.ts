@@ -90,8 +90,13 @@ test('목록에서 상품 상세로 가서 목표가를 저장하고, 돌아오�
   await login(page)
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/products/rtx5070')
+  await expect(listRow(page)).toBeVisible()
+  // 조금 내려서 조건을 바꿔도 보던 자리에 있다
+  await page.evaluate(() => window.scrollTo(0, 150))
   await page.getByLabel('재고 있는 것만').check()
   await page.getByLabel('순서').selectOption({ label: '가격 낮은 순' })
+  await expect(page).toHaveURL(/stock=1&sort=price$/)
+  expect(await page.evaluate(() => window.scrollY)).toBe(150)
   await listRow(page).getByRole('link', { name: product }).click()
 
   await expect(page.getByRole('heading', { name: product, level: 1 })).toBeVisible()
