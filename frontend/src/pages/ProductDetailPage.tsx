@@ -78,7 +78,8 @@ function Overview({ item: { product, dailyStock, lowestIn90Days } }: { item: Pro
         <div className="space-y-1">
           <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em] break-keep">{product.productName ?? '제품명 없음'}</h1>
           <p className="space-x-2.5 text-dim">
-            <span>{product.storeName}</span> {product.lastUpdated && <span>{timeAgo(product.lastUpdated)} 확인</span>}
+            <span>{product.storeName}</span> {product.memoryGb && <span>{product.memoryGb}GB</span>}{' '}
+            {product.lastUpdated && <span>{timeAgo(product.lastUpdated)} 확인</span>}
           </p>
         </div>
         <div>
@@ -232,7 +233,8 @@ function Others({ products }: { products: Product[] }) {
                   {p.productName ?? '제품명 없음'}
                 </Link>
                 <p className="space-x-2 text-sm text-dim">
-                  <span>{p.storeName}</span> <span className={`font-semibold ${stock.className}`}>{stock.text}</span>
+                  <span>{p.storeName}</span> {p.memoryGb && <span>{p.memoryGb}GB</span>}{' '}
+                  <span className={`font-semibold ${stock.className}`}>{stock.text}</span>
                 </p>
                 <p className="font-semibold tabular-nums">{p.price ? formatWon(p.price) : '가격 정보 없음'}</p>
               </div>

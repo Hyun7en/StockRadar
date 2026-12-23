@@ -72,6 +72,19 @@ it('상품의 지금 상태와 같은 모델의 다른 상품을 보여 준다',
   const others = within(screen.getByRole('heading', { name: '같은 모델의 다른 상품' }).closest('section')!)
   expect(others.getByRole('link', { name: '지포스 RTX 5070 듀얼팬' })).toHaveAttribute('href', '/product-stores/8')
   expect(others.getByRole('listitem')).toHaveTextContent('예시몰 A 재고 있음₩910,000')
+  expect(screen.queryByText(/GB/)).not.toBeInTheDocument()
+})
+
+it('메모리 용량을 알면 판매처 옆에 보여 준다 (#251)', async () => {
+  open(guest, {
+    'GET /api/v1/product-stores/7': ok(detail({
+      item: item({ ...white, memoryGb: 16 }),
+      others: [product(8, '지포스 RTX 5060 Ti 듀얼팬', { price: 910_000, memoryGb: 8 })],
+    })),
+  })
+
+  expect((await screen.findByText('16GB')).closest('p')).toHaveTextContent(/^예시몰 A 16GB/)
+  expect(screen.getByText('8GB').closest('p')).toHaveTextContent('예시몰 A 8GB 재고 있음')
 })
 
 it('추적하지 않는 모델이면 모델 링크와 다른 상품이 없다', async () => {

@@ -153,7 +153,7 @@ python demo.py                # 판매처에 접속하지 않고 예시 상품�
 pip install -r requirements-dev.txt && python -m pytest tests   # 테스트
 ```
 
-- 수집 대상은 컴퓨존·아이코다 그래픽카드이고, 추적 모델은 `targets.py`에 있습니다 (RTX 3050, 5060, 5060 Ti, 5070). 대상 선정 이유는 [ADR 0006](docs/adr/0006-crawl-targets.md)에 있습니다.
+- 수집 대상은 컴퓨존·아이코다 그래픽카드이고, 추적 모델은 `targets.py`에 있습니다 (RTX 5050~5090과 3050, RX 7600·9060 XT·9070·9070 XT, 모두 12개). 대상 선정 이유는 [ADR 0006](docs/adr/0006-crawl-targets.md)과 [ADR 0026](docs/adr/0026-twelve-tracked-models.md)에 있습니다.
 - 목록을 받는 방법과 파싱은 `compuzone.py`, Kafka 메시지 형식은 `messages.py`에 있습니다. 요청 사이에는 3초 간격을 둡니다.
 - 크롤러는 DB에 직접 쓰지 않습니다. Spring Boot의 `CrawlResultConsumer` → `CrawlIngestService`가 저장하고, 저장 직후 `StockChangeService`가 재고 변화를 감지해 알립니다. 발행에 실패한 알림은 `StockChangeScheduler`가 1분마다 다시 시도합니다.
 - 공개 서버는 실제 크롤러를 돌리지 않고 `demo.py`의 예시 데이터로 운영합니다. 이유는 [ADR 0020](docs/adr/0020-public-demo-data.md)에 있습니다.
