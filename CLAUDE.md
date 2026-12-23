@@ -58,7 +58,8 @@ org.example.stockradar
     ├── product/       상품 도메인: 엔티티(Product, ProductStore, PriceHistory 등), 재고 변화 감지·스케줄러, 상품 API(TrackedModel). 화면은 frontend/src/pages/Product*
     ├── notification/  관심상품, 알림 설정, 채널별 Kafka 토픽으로 발송·이력 기록
     ├── board/         게시판·댓글
-    └── inquiry/       고객문의 접수와 관리자 답변
+    ├── inquiry/       고객문의 접수와 관리자 답변
+    └── demo/          공개 서버(예시 데이터)에서만 켜지는 자동 정리 (app.demo.enabled, ADR 0020)
 
 frontend/src                React (ADR 0010)
 ├── api/               client.ts(공통 api(): ApiResponse.data 꺼내기, 실패는 ApiError), 영역별 조회 훅
@@ -70,6 +71,8 @@ frontend/src                React (ADR 0010)
 
 - 변경 후 `./gradlew clean build`가 통과해야 한다. 버그 수정은 재현 테스트를 먼저 쓴다.
 - 화면을 바꿨으면 프론트 검증(lint·test·build)에 더해 `bootTestRun` + `npm run dev`로 띄워 실제 페이지를 확인한다 (JS 오류, 실패한 요청, 링크).
+- 완료 보고와 PR에는 실행한 명령과 결과를 적는다. 로컬에서 못 돌린 것은 CI 결과로 확인하고, 확인 전에는 완료라고 하지 않는다.
+- 테스트를 통과시키려고 테스트를 삭제·스킵·완화하지 않는다. 테스트가 틀렸다고 판단되면 고치기 전에 이유를 먼저 말한다.
 
 ## 결정 기록
 

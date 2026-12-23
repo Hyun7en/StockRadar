@@ -14,6 +14,7 @@ public enum ErrorCode {
     VERIFY_CODE_MISMATCH(400, "ERR-026", "인증번호 불일치", "인증번호가 일치하지 않거나 만료되었습니다."),
     EMAIL_NOT_VERIFIED(400, "ERR-031", "이메일 미인증", "이메일 인증이 완료되지 않았습니다."),
     INVALID_RESET_TOKEN(400, "ERR-030", "재설정 링크 만료", "유효하지 않거나 만료된 링크입니다. 비밀번호 재설정을 다시 요청해주세요."),
+    GUEST_LINK_NOT_ALLOWED(400, "ERR-036", "링크 금지", "비회원은 글과 댓글에 링크를 넣을 수 없습니다. 로그인하면 넣을 수 있습니다."),
 
     // 401 Unauthorized
     UNAUTHORIZED(401, "ERR-002", "인증 실패", "인증 정보가 없거나 유효하지 않습니다."),
@@ -22,6 +23,7 @@ public enum ErrorCode {
     // 403 Forbidden
     FORBIDDEN(403, "ERR-003", "접근 거부", "해당 리소스에 대한 접근 권한이 없습니다."),
     NOT_AUTHOR(403, "ERR-018", "작성자 아님", "작성자만 수정/삭제할 수 있습니다."),
+    SIGNUP_CLOSED(403, "ERR-035", "가입 불가", "공개 사이트에서는 회원가입을 받지 않습니다. 구글이나 디스코드로 로그인하세요."),
 
     // 404 Not Found
     RESOURCE_NOT_FOUND(404, "ERR-004", "리소스 없음", "요청하신 리소스를 찾을 수 없습니다."),
@@ -33,8 +35,15 @@ public enum ErrorCode {
     STOCK_INFO_NOT_FOUND(404, "ERR-203", "재고 정보 없음", "상품의 재고 정보를 찾을 수 없습니다."),
     PRODUCT_NOT_FOUND(404, "ERR-205", "상품 없음", "상품을 조회 할수 없습니다."),
 
+    // 405 Method Not Allowed
+    METHOD_NOT_ALLOWED(405, "ERR-037", "지원하지 않는 요청", "이 주소에서 지원하지 않는 요청 방식입니다."),
+
+    // 415 Unsupported Media Type
+    UNSUPPORTED_MEDIA_TYPE(415, "ERR-038", "지원하지 않는 형식", "요청 본문은 JSON으로 보내 주세요."),
+
     // 409 Conflict
     DUPLICATE_MEMBER(409, "ERR-022", "중복 회원", "이미 존재하는 이메일입니다."),
+    DUPLICATE_NICKNAME(409, "ERR-034", "중복 닉네임", "이미 쓰고 있는 닉네임입니다. 다른 닉네임을 써 주세요."),
     DUPLICATE_INTEREST_PRODUCT(409, "ERR-023", "중복 관심 상품", "이미 관심 상품으로 등록되어 있습니다."),
     INQUIRY_ALREADY_ANSWERED(409, "ERR-029", "답변 완료 문의", "이미 답변한 문의입니다."),
     LAST_LOGIN_METHOD(409, "ERR-032", "마지막 로그인 방법", "로그인할 수 있는 방법이 이 소셜 계정뿐이라 해제할 수 없습니다. 비밀번호를 먼저 만들어 주세요."),

@@ -1,15 +1,26 @@
 package org.example.stockradar.feature.auth.repository;
 
+import jakarta.persistence.LockModeType;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
     Member findByMemberId(String memberId);
+
+    /** 같은 회원의 요청을 하나씩 처리할 때 회원 행을 잠근다 (알림 설정 저장, #218) */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM Member m WHERE m.memberId = :memberId")
+    Optional<Member> findForUpdateByMemberId(@Param("memberId") String memberId);
+
+    /** 대소문자만 다른 닉네임도 같은 것으로 본다 (컬럼 정렬 규칙, #199) */
+    boolean existsByNickname(String nickname);
 
     // 소셜 로그인: 제공자 고유 ID로 연결된 회원 (#80)
     Member findByDiscordUserId(String discordUserId);

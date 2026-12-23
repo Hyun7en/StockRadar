@@ -25,6 +25,8 @@ services:
       KAFKA_BROKER: kafka:9092
       # 화면 주소 = Vercel 도메인. 소셜 로그인 후 이동, 비밀번호 재설정 링크에 쓴다
       FRONTEND_URL: https://${DOMAIN}
+      # 예시 데이터로 운영하는 동안만 켠다. 아래 crawler의 demo.py와 짝이다 (ADR 0020)
+      APP_DEMO_ENABLED: "true"
     mem_limit: 1g
     depends_on:
       mysql:
@@ -34,20 +36,23 @@ services:
       kafka:
         condition: service_started
 
+  # 실제 크롤러(coroutine.py) 대신 예시 데이터를 보낸다. 판매처에서 수집한 데이터는 공개하지 않는다 (ADR 0020)
   crawler:
     build: ./crawlingServer
+    command: python demo.py
     restart: unless-stopped
     logging: *logging
     environment:
       CRAWLER_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      CRAWL_INTERVAL_SECONDS: ${CRAWL_INTERVAL_SECONDS:-600}
+      DEMO_API_URL: http://app:8099
+      DEMO_SITE_URL: https://${DOMAIN}
     mem_limit: 256m
     depends_on:
       - kafka
       - app
 
   mysql:
-    image: mysql:8.0
+    image: mysql:8.4
     restart: unless-stopped
     logging: *logging
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
@@ -67,7 +72,7 @@ services:
 
   # 매일 DB 백업 → ./backups (#152). 복구는 deploy/restore.sh
   backup:
-    image: mysql:8.0
+    image: mysql:8.4
     restart: unless-stopped
     logging: *logging
     entrypoint: ["bash", "/backup.sh"]

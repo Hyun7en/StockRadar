@@ -8,6 +8,7 @@ import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
@@ -27,8 +28,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MemberService {
 
-    private static final int CONFIRM_MAX_FAILURES = 5;
-    private static final Duration CONFIRM_WINDOW = Duration.ofMinutes(15);
+    /** 현재 비밀번호 확인(비밀번호 변경·탈퇴, 글·댓글 삭제 #216)이 함께 쓰는 실패 횟수 */
+    public static final String CONFIRM_FAIL_KEY = "PW_CONFIRM_FAIL:";
+    public static final int CONFIRM_MAX_FAILURES = 5;
+    public static final Duration CONFIRM_WINDOW = Duration.ofMinutes(15);
 
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
@@ -38,20 +41,28 @@ public class MemberService {
     private final LoginSessionService loginSessionService;
     private final RedisRateLimiter rateLimiter;
 
+    /** 예시 데이터로 운영하는 공개 서버(ADR 0020). 가입을 받지 않는다 (ADR 0021, #209) */
+    @Value("${app.demo.enabled:false}")
+    private boolean demo;
+
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(String memberId) {
         return ProfileResponse.from(findMember(memberId));
     }
 
-    /** 이름은 그대로 바꾸고, 휴대폰 번호는 바뀔 때만 SMS 인증을 확인한다 (알림 문자가 남의 번호로 가지 않게) */
+    /** 닉네임은 남이 쓰지 않을 때만 바꾸고, 휴대폰 번호는 바뀔 때만 SMS 인증을 확인한다 (알림 문자가 남의 번호로 가지 않게) */
     @Transactional
     public ProfileResponse updateProfile(String memberId, ProfileUpdateRequest request) {
         Member member = findMember(memberId);
+        // 내 닉네임의 대소문자만 바꾸는 것은 중복이 아니다. 인증을 쓰기 전에 봐야 중복 오류로 인증이 날아가지 않는다
+        if (!request.nickname().equalsIgnoreCase(member.getNickname())) {
+            requireNewNickname(request.nickname());
+        }
         String phone = StringUtils.hasText(request.memberPhone()) ? request.memberPhone().strip() : null;
         if (phone != null && !phone.equals(member.getMemberPhone())) {
             phoneVerificationService.consumeVerified(phone);
         }
-        member.setUserName(request.userName().strip());
+        member.setNickname(request.nickname());
         member.setMemberPhone(phone);
         return ProfileResponse.from(member);
     }
@@ -78,7 +89,7 @@ public class MemberService {
 
     /** 로그인한 회원이 본인인지 비밀번호로 다시 확인한다. 로그인된 채로 둔 화면에서 비밀번호를 맞히지 못하게 실패를 센다 */
     void confirmPassword(Member member, String password) {
-        String key = "PW_CONFIRM_FAIL:" + member.getMemberId();
+        String key = CONFIRM_FAIL_KEY + member.getMemberId();
         if (rateLimiter.isBlocked(key, CONFIRM_MAX_FAILURES)) {
             throw new BusinessException(ErrorCode.TOO_MANY_REQUESTS, "비밀번호를 여러 번 틀렸습니다. 잠시 후 다시 시도해주세요.");
         }
@@ -97,12 +108,22 @@ public class MemberService {
         return member;
     }
 
+    private void requireNewNickname(String nickname) {
+        if (memberRepository.existsByNickname(nickname)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
+        }
+    }
+
     // 회원가입
     public void signUp(MemberSignupDto signupDto) {
+        if (demo) {
+            throw new BusinessException(ErrorCode.SIGNUP_CLOSED);
+        }
         // 중복 체크
         if (memberRepository.findByMemberId(signupDto.memberId()) != null) {
             throw new BusinessException(ErrorCode.DUPLICATE_MEMBER);
         }
+        requireNewNickname(signupDto.nickname());
         // 이 이메일과 번호로 인증을 마쳤는지 (중복 검사 뒤에 써야 중복 오류로 인증이 날아가지 않는다)
         emailVerificationService.consumeVerified(signupDto.memberId());
         phoneVerificationService.consumeVerified(signupDto.memberPhone());
@@ -114,7 +135,7 @@ public class MemberService {
         Member member = new Member(
                 signupDto.memberId(),
                 hashedPw,
-                signupDto.userName(),
+                signupDto.nickname(),
                 signupDto.memberPhone(),
                 Role.MEMBER  // 회원가입 시 무조건 MEMBER
         );

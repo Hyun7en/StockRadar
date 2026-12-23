@@ -1,10 +1,10 @@
 # 배포
 
-화면(React)은 Vercel에, 백엔드 전체(Spring·MySQL·Redis·Kafka·크롤러)는 VM 한 대에 docker compose로 올린다. 브라우저는 Vercel 주소 하나만 보고, Vercel이 `/api`·`/oauth2`·`/login/oauth2`를 백엔드로 넘긴다 ([ADR 0010](adr/0010-frontend-react.md)).
+화면(React)은 Vercel에, 백엔드 전체(Spring·MySQL·Redis·Kafka·예시 데이터)는 VM 한 대에 docker compose로 올린다. 공개 서버는 실제 크롤러 대신 예시 데이터(`crawlingServer/demo.py`)로 운영한다 ([ADR 0020](adr/0020-public-demo-data.md)). 브라우저는 Vercel 주소 하나만 보고, Vercel이 `/api`·`/oauth2`·`/login/oauth2`를 백엔드로 넘긴다 ([ADR 0010](adr/0010-frontend-react.md)).
 
 ```
 브라우저 ─ https://DOMAIN (Vercel) ─ rewrites ─ https://BACKEND_DOMAIN (VM: Caddy → app:8099)
-                                                    app ─ mysql, redis, kafka ← crawler(10분마다)
+                                                    app ─ mysql, redis, kafka ← crawler(예시 데이터, 1분마다)
 ```
 
 | 이름 | 예 | 쓰는 곳 |
@@ -32,7 +32,9 @@ curl https://BACKEND_DOMAIN/api/v1/product-models        # {"success":true,...}
 `.env`에 채울 것:
 - `DB_USERNAME`, `DB_PASSWORD`: MySQL 컨테이너가 처음 뜰 때 이 계정을 만든다 (`DB_URL`은 compose가 채운다).
 - `DOMAIN`, `BACKEND_DOMAIN`
-- OAuth `*_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`(Gmail 앱 비밀번호), `COOLSMS_*`
+- OAuth `*_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`(Gmail 앱 비밀번호). `*_CLIENT_ID`가 하나라도 비면 앱이 뜨지 않으므로, 쓰지 않는 네이버는 `none`처럼 아무 값이나 넣는다.
+- `COOLSMS_*`는 비워 둔다. 공개 사이트에서는 문자를 보내지 않는다 ([ADR 0021](adr/0021-public-site-login.md)).
+- `ADMIN_EMAIL`: Redis가 멈췄을 때 알림 메일을 받을 주소. 비워 두면 메일 없이 로그만 남는다.
 - `DISCORD_BOT_TOKEN`: 비워 두면 봇 없이 뜨고 디스코드 알림만 발송 실패로 기록된다.
 - `REDIS_HOST`, `REDIS_PORT`, `KAFKA_BROKER`는 compose가 채우므로 비워 둔다.
 
@@ -51,16 +53,29 @@ DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data` 볼륨에 남는�
 각 콘솔의 redirect URI를 프론트 주소로 등록한다. 로그인 쿠키가 프론트 도메인에 붙어야 하기 때문이다.
 
 - 구글: `https://DOMAIN/login/oauth2/code/google`
-- 네이버: `https://DOMAIN/login/oauth2/code/naver` (서비스 URL도 `https://DOMAIN`)
 - 디스코드: `https://DOMAIN/login/oauth2/code/discord`
+- 네이버는 등록하지 않는다. 검수를 받기 전에는 등록한 아이디만 로그인할 수 있어 배포용 화면에서 버튼을 뺐다 ([ADR 0021](adr/0021-public-site-login.md)).
 
 ## 5. 배포 후 확인
 
-- [ ] `https://DOMAIN` 접속, 상품 화면에 데이터가 보인다 (크롤러 첫 수집 후. 첫 회는 토픽 생성 전이라 한 모델이 빠질 수 있다).
-- [ ] 회원가입(메일 인증번호 수신)과 로그인, 새로고침 후에도 로그인 유지.
-- [ ] 소셜 로그인 3종이 로그인 후 `https://DOMAIN`으로 돌아온다.
+- [ ] `https://DOMAIN` 접속, 화면 위에 "예시 데이터" 안내가 있고 상품 화면에 `[예시]` 상품만 보인다 (앱이 뜬 뒤 1~2분). 상품 이름을 누르면 우리 사이트의 소개 화면이 열린다.
+- [ ] 구글과 디스코드 로그인이 끝나면 `https://DOMAIN`으로 돌아오고, 새로고침 후에도 유지된다.
+- [ ] 소셜 계정으로 로그인해 "5분마다 재고 변경" 상품을 등록하면 메일이 온다. 재고가 들어왔다는 메일이 오면 1분 안에 관심상품에서 사라진다.
 - [ ] 로그인 실패를 몇 번 낸 뒤 VM에서 `docker compose -f docker-compose.prod.yml exec redis redis-cli --scan --pattern 'RATE:LOGIN_FAIL_IP:*'`의 IP가 내 공인 IP다. Vercel IP가 보이면 IP 기준 제한이 모든 사용자를 하나로 센다.
 - [ ] 브라우저 개발자 도구에서 `/api` 응답 헤더의 `x-vercel-cache`가 `HIT`가 아니다.
+
+### 관리자 계정과 글 정리
+
+관리자는 소셜 로그인으로 한 번 로그인한 뒤 DB에서 바꾼다. 남의 글을 지우는 화면은 아직 없어서 이것도 DB에서 한다.
+
+```bash
+docker compose -f docker-compose.prod.yml exec mysql mysql -uroot -p stockradar   # 비밀번호는 DB_PASSWORD
+```
+```sql
+SELECT member_code, member_id, role FROM member;
+UPDATE member SET role = 'ADMIN' WHERE member_code = 내_번호;
+UPDATE board SET deleted_at = NOW(6) WHERE board_id = 글_번호;   -- 글 주소 /boards/글_번호
+```
 
 ## 6. DB 백업과 복구
 

@@ -23,7 +23,7 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     // 목록·상세·검색 모두 탈퇴한 회원의 글(member가 NULL)도 나오도록 LEFT JOIN 한다 (#167)
     // 목록 조회: 모든 Board를 DTO로 반환 (목록 페이지용). 개수는 내용·회원을 붙이지 않고 센다 (#154)
     @Query(value = "SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
-            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode,m.memberId, m.userName) " +
+            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode, m.memberId, m.nickname, b.guestNickname) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
             "LEFT JOIN b.member m " +
@@ -34,7 +34,7 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
 
     // 상세 조회: boardId를 기반으로 BoardResponseDto 반환 (Board, BoardContent, Member join)
     @Query("SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
-            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode, m.memberId, m.userName) " +
+            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode, m.memberId, m.nickname, b.guestNickname) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
             "LEFT JOIN b.member m " +
@@ -69,7 +69,7 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     // 검색: 제목에 keyword가 포함된 결과를 DTO로 반환.
     // ngram FULLTEXT는 흔한 단어에서 LIKE보다 느리고 한 글자 검색이 안 되어 쓰지 않는다 (#154)
     @Query(value = "SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
-            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode,m.memberId, m.userName) " +
+            "b.boardId, b.boardTitle, bc.content, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, m.memberCode, m.memberId, m.nickname, b.guestNickname) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
             "LEFT JOIN b.member m " +
@@ -82,6 +82,14 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     // 3개월마다 삭제할 게시물 찾기
     @Query("SELECT b FROM Board b WHERE b.deletedAt IS NOT NULL AND b.deletedAt <= :threeMonthsAgo")
     List<Board> findAllByDeletedAtBefore(LocalDateTime threeMonthsAgo);
+
+    /**
+     * 작성 3개월이 지난 비회원 글의 IP를 지운다 (#215, ADR 0023). 지운 글도 포함한다.
+     * 쿼리로 바꿔 수정 시각(updatedAt)이 찍히지 않는다
+     */
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Board b SET b.guestIp = NULL WHERE b.guestIp IS NOT NULL AND b.createdAt < :before")
+    int clearGuestIpBefore(@Param("before") LocalDateTime before);
 
     /** 탈퇴한 회원의 글을 작성자 없이 남긴다 (#167) */
     @Modifying

@@ -1,7 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -12,13 +12,20 @@ import java.time.LocalDateTime;
 
 @Service
 @Slf4j
-@RequiredArgsConstructor
 public class RedisSmtpService {
     private final RedisTemplate<String, String> redisTemplate;
     private final SmtpMailService smtpMailService;
+    /** 장애 알림을 받을 주소 (ADMIN_EMAIL). 비어 있으면 메일 없이 로그만 남긴다 */
+    private final String adminEmail;
+
+    public RedisSmtpService(RedisTemplate<String, String> redisTemplate, SmtpMailService smtpMailService,
+                            @Value("${app.admin-email:}") String adminEmail) {
+        this.redisTemplate = redisTemplate;
+        this.smtpMailService = smtpMailService;
+        this.adminEmail = adminEmail;
+    }
 
     // 이메일 알림 관련 설정
-    private static final String ADMIN_EMAIL = "krt8599@naver.com";
     private static final int MAX_RETRY_COUNT = 3;
     private static final long RETRY_DELAY_MS = 1000; // 1초
 
@@ -70,6 +77,10 @@ public class RedisSmtpService {
      * Redis 서버 다운 알림 이메일 발송
      */
     private void sendRedisDownAlert(Exception exception) {
+        if (adminEmail == null || adminEmail.isBlank()) {
+            log.warn("Redis 서버 다운: 관리자 메일 주소(ADMIN_EMAIL)가 없어 알림 메일을 보내지 않습니다");
+            return;
+        }
         String subject = "[긴급] Redis 서버 다운 알림";
         String body = String.format(
                 "Redis 서버 연결이 %d번 실패하여 서버가 다운된 것으로 판단됩니다.\n\n" +
@@ -82,7 +93,7 @@ public class RedisSmtpService {
         );
 
         try {
-            smtpMailService.sendMail(ADMIN_EMAIL, subject, body);
+            smtpMailService.sendMail(adminEmail, subject, body);
             lastAlertTime = LocalDateTime.now();
             log.info("Redis 서버 다운 알림 이메일 발송 완료");
         } catch (Exception e) {

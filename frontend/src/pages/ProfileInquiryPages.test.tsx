@@ -6,7 +6,10 @@ import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
 vi.mock('../api/redirect', () => ({ redirectTo: vi.fn() }))
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 const member = { memberId: 'user1@test.com', role: 'MEMBER' }
 const admin = { memberId: 'admin@test.com', role: 'ADMIN' }
@@ -19,7 +22,7 @@ const bodies = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   calls(fetchMock, key).map(([, init]) => JSON.parse(init!.body as string))
 
 describe('내 정보', () => {
-  const profile = { memberId: 'user1@test.com', userName: '홍길동', memberPhone: '01011112222', linkedProviders: ['discord'], hasPassword: true }
+  const profile = { memberId: 'user1@test.com', nickname: '홍길동', memberPhone: '01011112222', linkedProviders: ['discord'], hasPassword: true }
   const patch = (init?: RequestInit) => ok({ ...profile, ...JSON.parse(init!.body as string) })
 
   it('비로그인은 로그인 화면으로 간다', async () => {
@@ -27,19 +30,58 @@ describe('내 정보', () => {
     expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
   })
 
-  it('번호를 그대로 두면 인증 없이 이름만 바꾼다', async () => {
+  it('번호를 그대로 두면 인증 없이 닉네임만 바꾼다', async () => {
     const fetchMock = renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok(profile), 'PATCH /api/v1/members/me': patch })
 
-    const name = await screen.findByLabelText('이름')
+    const name = await screen.findByLabelText('닉네임')
     expect(screen.getByLabelText('이메일')).toHaveValue('user1@test.com')
     expect(screen.getByLabelText('휴대폰 번호')).toHaveValue('01011112222')
     expect(screen.queryByRole('button', { name: '인증번호 받기' })).not.toBeInTheDocument()
     await userEvent.clear(name)
-    await userEvent.type(name, '새이름')
+    await userEvent.type(name, '새닉네임')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
 
     expect(await screen.findByText('회원정보를 수정했습니다.')).toBeInTheDocument()
-    expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ userName: '새이름', memberPhone: '01011112222' }])
+    expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ nickname: '새닉네임', memberPhone: '01011112222' }])
+  })
+
+  it('배포된 사이트는 문자를 보내지 않아 휴대폰 번호 칸이 없고, 저장해도 번호는 그대로다 (#213)', async () => {
+    vi.stubEnv('PROD', true)
+    const fetchMock = renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok(profile), 'PATCH /api/v1/members/me': patch })
+
+    await screen.findByLabelText('닉네임')
+    expect(screen.queryByLabelText('휴대폰 번호')).not.toBeInTheDocument()
+    expect(screen.queryByText(/재고 알림 문자/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByText('회원정보를 수정했습니다.')).toBeInTheDocument()
+    expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ nickname: '홍길동', memberPhone: '01011112222' }])
+  })
+
+  it('디스코드 DM을 받는 조건을 알려 준다 (#213)', async () => {
+    renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok(profile) })
+    expect(await screen.findByText(/StockRadar 봇과 같은 디스코드 서버/)).toBeInTheDocument()
+  })
+
+  it('남이 쓰는 닉네임이면 알려 주고, 규칙에 안 맞으면 보내지 않는다 (#199)', async () => {
+    const fetchMock = renderApp('/profile', {
+      ...asMember,
+      'GET /api/v1/members/me': ok(profile),
+      'PATCH /api/v1/members/me': fail(409, 'ERR-034', '이미 쓰고 있는 닉네임입니다. 다른 닉네임을 써 주세요.'),
+    })
+
+    const name = await screen.findByLabelText('닉네임')
+    await userEvent.clear(name)
+    await userEvent.type(name, '홍 길동')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(name).toBeInvalid()
+    expect(calls(fetchMock, 'PATCH /api/v1/members/me')).toHaveLength(0)
+
+    await userEvent.clear(name)
+    await userEvent.type(name, '레이더')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('이미 쓰고 있는 닉네임입니다.')
+    expect(name).toHaveValue('레이더')
   })
 
   it('번호를 바꾸면 인증을 마쳐야 저장된다', async () => {
@@ -67,7 +109,7 @@ describe('내 정보', () => {
 
     expect(await screen.findByText('회원정보를 수정했습니다.')).toBeInTheDocument()
     expect(bodies(fetchMock, 'POST /api/v1/auth/sms-codes/verify')).toEqual([{ phone: '01033334444', code: '123456' }])
-    expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ userName: '홍길동', memberPhone: '01033334444' }])
+    expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ nickname: '홍길동', memberPhone: '01033334444' }])
     // 저장 뒤에는 새 번호가 현재 번호라 다시 인증 버튼이 없다
     expect(screen.getByLabelText('휴대폰 번호')).toHaveValue('01033334444')
     expect(screen.getByLabelText('휴대폰 번호')).toBeEnabled()
@@ -153,7 +195,7 @@ describe('내 정보', () => {
 })
 
 describe('회원 탈퇴', () => {
-  const profile = { memberId: 'user1@test.com', userName: '홍길동', memberPhone: null, linkedProviders: ['naver'], hasPassword: true }
+  const profile = { memberId: 'user1@test.com', nickname: '홍길동', memberPhone: null, linkedProviders: ['naver'], hasPassword: true }
 
   it('내용을 확인하고 비밀번호가 맞아야 탈퇴되고, 끝나면 페이지를 새로 연다', async () => {
     const fetchMock = renderApp('/profile', {

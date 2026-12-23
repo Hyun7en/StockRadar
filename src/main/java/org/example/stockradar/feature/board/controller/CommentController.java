@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.example.stockradar.config.OpenApiConfig;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,7 +32,7 @@ import org.springframework.web.bind.annotation.*;
 
 //RestController 사용해서 해보기
 @Slf4j
-@Tag(name = "댓글", description = "조회는 공개, 작성·삭제는 로그인 필요")
+@Tag(name = "댓글", description = "조회는 공개, 작성·삭제는 회원 또는 비회원 닉네임·비밀번호")
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -39,16 +40,24 @@ public class CommentController {
 
     private final CommentService commentService;
 
-    // 댓글 삽입 (Insert)
-    @Operation(summary = "댓글 작성")
+    // 댓글 삽입 (Insert). 로그인했으면 회원 댓글, 아니면 guestNickname·guestPassword로 비회원 댓글 (#215)
+    @Operation(summary = "댓글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @ResponseStatus(HttpStatus.CREATED) // 문서에 201로 보이게 (실제 상태는 ResponseEntity가 정함)
     @PostMapping("/boards/{boardId}/comments")
-    public ResponseEntity<ApiResponse<CommentRequestDto>> insertComment(@PathVariable Long boardId, @Valid @RequestBody CommentRequestDto commentDto, Authentication authentication) {
+    public ResponseEntity<ApiResponse<CommentRequestDto>> insertComment(@PathVariable Long boardId, @Valid @RequestBody CommentRequestDto commentDto,
+                                                                        Authentication authentication, HttpServletRequest httpRequest) {
         commentDto.setBoardId(boardId);
         log.info("Insert comment request: boardId={}", boardId);
-        String memberId = requireLogin(authentication);
-        CommentRequestDto savedComment = commentService.insertComment(commentDto, memberId);
+        String memberId = LoginState.memberIdOrNull(authentication, httpRequest);
+        CommentRequestDto savedComment;
+        if (memberId != null) {
+            savedComment = commentService.insertComment(commentDto, memberId);
+        } else if (commentDto.hasGuestInfo()) {
+            savedComment = commentService.insertGuestComment(commentDto, httpRequest.getRemoteAddr());
+        } else {
+            throw LoginState.loginOrGuestRequired();
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(savedComment));
     }
 
@@ -62,24 +71,18 @@ public class CommentController {
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(commentService.getComments(boardId, pageable, viewerId))));
     }
 
-    /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."}. 비밀번호가 없는 소셜 회원은 null */
-    @Operation(summary = "댓글 삭제 (작성자, 비밀번호 확인)")
+    /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."}. 회원 댓글은 계정 비밀번호(없는 소셜 회원은 null), 비회원 댓글은 댓글 비밀번호 */
+    @Operation(summary = "댓글 삭제 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호)")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @DeleteMapping("/comments/{commentId}")
-    public ResponseEntity<ApiResponse<Void>> softDeleteComment(@PathVariable Long commentId, @RequestBody CommentDeleteRequestDto request, Authentication authentication) {
+    public ResponseEntity<ApiResponse<Void>> softDeleteComment(@PathVariable Long commentId, @RequestBody CommentDeleteRequestDto request,
+                                                               Authentication authentication, HttpServletRequest httpRequest) {
         request.setCommentId(commentId);
-        String memberId = requireLogin(authentication);
+        String memberId = LoginState.memberIdOrNull(authentication, httpRequest);
         log.info("Delete comment request: commentId={}", request.getCommentId());
         if (!commentService.softDeleteComment(request, memberId)) {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
         }
         return ResponseEntity.ok(ApiResponse.ok(null, "댓글 삭제에 성공했습니다."));
-    }
-
-    private String requireLogin(Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "로그인 해주세요.");
-        }
-        return authentication.getName();
     }
 }

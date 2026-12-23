@@ -12,6 +12,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
+import org.example.stockradar.global.security.RedisRateLimiter;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
@@ -38,14 +39,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import(BoardService.class)
+@Import({BoardService.class, BoardWriteGuard.class})
 class BoardViewCountTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
     @MockitoBean PasswordEncoder passwordEncoder;
+    @MockitoBean RedisRateLimiter rateLimiter; // 비회원 제한·비밀번호 실패 횟수 (BoardWriteGuard)
 
     @Autowired BoardService boardService;
     @Autowired BoardRepository boardRepository;
@@ -53,7 +55,7 @@ class BoardViewCountTest {
 
     private Long newBoard() {
         String memberId = UUID.randomUUID() + "@test.com";
-        memberRepository.save(new Member(memberId, "pw", "작성자", null, Role.MEMBER));
+        memberRepository.save(new Member(memberId, "pw", memberId.substring(0, 12), null, Role.MEMBER));
         return boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
     }
 

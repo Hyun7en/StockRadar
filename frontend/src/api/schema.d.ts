@@ -4,6 +4,74 @@
  */
 
 export interface paths {
+    "/api/v1/admin/boards/{boardId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 게시글 삭제 (관리자) */
+        delete: operations["deleteBoard_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/boards/{boardId}/ip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 비회원 글 작성 IP (관리자, 지운 글 포함, 3개월 보관) */
+        get: operations["boardIp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 댓글 삭제 (관리자) */
+        delete: operations["deleteComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/comments/{commentId}/ip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 비회원 댓글 작성 IP (관리자, 지운 댓글 포함, 3개월 보관) */
+        get: operations["commentIp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/inquiries": {
         parameters: {
             query?: never;
@@ -235,7 +303,7 @@ export interface paths {
         /** 게시글 목록 (최신순, keyword로 제목 검색) */
         get: operations["getBoards"];
         put?: never;
-        /** 게시글 작성 */
+        /** 게시글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호) */
         post: operations["createBoard"];
         delete?: never;
         options?: never;
@@ -252,10 +320,10 @@ export interface paths {
         };
         /** 게시글 상세 (조회수 1 증가) */
         get: operations["getBoard"];
-        /** 게시글 수정 (작성자만) */
+        /** 게시글 수정 (회원 글은 작성자, 비회원 글은 글 비밀번호) */
         put: operations["updateBoard"];
         post?: never;
-        /** 게시글 삭제 (작성자, 비밀번호 확인) */
+        /** 게시글 삭제 (회원 글은 작성자 계정 비밀번호, 비회원 글은 글 비밀번호) */
         delete: operations["deleteBoard"];
         options?: never;
         head?: never;
@@ -272,7 +340,7 @@ export interface paths {
         /** 댓글 목록 */
         get: operations["getComments"];
         put?: never;
-        /** 댓글 작성 */
+        /** 댓글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호) */
         post: operations["insertComment"];
         delete?: never;
         options?: never;
@@ -290,7 +358,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** 댓글 삭제 (작성자, 비밀번호 확인) */
+        /** 댓글 삭제 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호) */
         delete: operations["softDeleteComment"];
         options?: never;
         head?: never;
@@ -537,6 +605,12 @@ export interface components {
             message: string;
             success: boolean;
         };
+        ApiResponseGuestIpResponse: {
+            data: components["schemas"]["GuestIpResponse"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponseInquiryAnswerResultDto: {
             data: components["schemas"]["InquiryAnswerResultDto"];
             errorCode: string;
@@ -637,6 +711,10 @@ export interface components {
         BoardRequestDto: {
             boardTitle: string;
             content: string;
+            /** @description 비회원 닉네임. 로그인했으면 무시한다 */
+            guestNickname?: string | null;
+            /** @description 비회원 글 비밀번호. 쓸 때 정하고 고칠 때 확인한다 */
+            guestPassword?: string | null;
         };
         BoardResponseDto: {
             /** Format: int64 */
@@ -647,10 +725,11 @@ export interface components {
             content: string;
             /** Format: date-time */
             createdAt: string;
+            guest: boolean;
             mine: boolean;
+            nickname: string;
             /** Format: date-time */
             updatedAt: string | null;
-            userName: string;
             /** Format: int64 */
             viewCount: number;
         };
@@ -665,6 +744,10 @@ export interface components {
             /** Format: int64 */
             commentId?: number;
             content: string;
+            /** @description 비회원 닉네임. 로그인했으면 무시한다 */
+            guestNickname?: string | null;
+            /** @description 비회원 댓글 비밀번호 */
+            guestPassword?: string | null;
         };
         CommentResponseDto: {
             /** Format: int64 */
@@ -672,10 +755,11 @@ export interface components {
             content: string;
             /** Format: date-time */
             createdAt: string;
+            guest: boolean;
             mine: boolean;
+            nickname: string;
             /** Format: date-time */
             updatedAt: string | null;
-            userName: string;
         };
         CustomerInquiryProcessingRequestDto: {
             processingContent: string;
@@ -726,6 +810,9 @@ export interface components {
         FindIdRequest: {
             phone: string;
         };
+        GuestIpResponse: {
+            ip: string | null;
+        };
         InquiryAnswerResultDto: {
             mailSent: boolean;
         };
@@ -757,7 +844,7 @@ export interface components {
             memberId: string;
             memberPhone: string;
             memberPw: string;
-            userName: string;
+            nickname: string;
         };
         NotificationSettingsDto: {
             discordNotification: boolean;
@@ -854,11 +941,11 @@ export interface components {
             linkedProviders: string[];
             memberId: string;
             memberPhone: string | null;
-            userName: string;
+            nickname: string;
         };
         ProfileUpdateRequest: {
             memberPhone?: string;
-            userName: string;
+            nickname: string;
         };
         SmsCodeRequest: {
             phone: string;
@@ -896,6 +983,166 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    deleteBoard_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                boardId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    boardIp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                boardId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGuestIpResponse"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    commentIp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGuestIpResponse"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getApiCustomerInquiryProcessing: {
         parameters: {
             query?: never;

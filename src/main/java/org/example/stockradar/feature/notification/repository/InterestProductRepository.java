@@ -44,4 +44,10 @@ public interface InterestProductRepository extends JpaRepository<InterestProduct
     @Modifying
     @Query("DELETE FROM InterestProduct e WHERE e.member.memberCode = :memberCode")
     void deleteByMemberCode(@Param("memberCode") Long memberCode);
+
+    /** 주소가 이 모양(LIKE)인 상품의 등록 중, 등록한 뒤에 재입고 알림을 보낸 것을 지운다. 체험 서버 정리용 (#201) */
+    @Modifying
+    @Query("DELETE FROM InterestProduct ip WHERE EXISTS (SELECT 1 FROM ProductStore ps WHERE ps = ip.productStore "
+            + "AND ps.productUrl LIKE :productUrl AND ps.lastNotifiedAvailability = 1 AND ps.lastNotifiedAt > ip.createdAt)")
+    int deleteAfterRestockNotified(@Param("productUrl") String productUrl);
 }

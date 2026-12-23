@@ -12,11 +12,15 @@ import {
 import { formatWon, productCategoryLabel, stockLabel } from '../api/products'
 import { buttonClass, Notice } from '../components/form'
 import Pagination from '../components/Pagination'
+import { isDemo } from '../demo'
 
 export default function WishlistPage() {
   return (
     <section className="space-y-10">
-      <h1 className="text-2xl font-bold">관심상품</h1>
+      <div className="space-y-2">
+        <h1 className="text-2xl font-bold">관심상품</h1>
+        {isDemo() && <p className="text-sm text-gray-600">"5분마다 재고 변경" 상품은 재고가 들어왔다고 한 번 알린 뒤 자동으로 해제됩니다.</p>}
+      </div>
       <SettingsForm />
       <InterestTable />
     </section>
@@ -50,7 +54,8 @@ function SettingsForm() {
           className="space-y-3"
         >
           <div className="flex gap-6">
-            {channels.map(({ key, label }) => (
+            {/* 공개 사이트는 문자를 보내지 않는다 (ADR 0021) */}
+            {channels.filter(({ key }) => !(isDemo() && key === 'smsNotification')).map(({ key, label }) => (
               <label key={key} className="flex items-center gap-2">
                 <input
                   type="checkbox"
@@ -64,6 +69,13 @@ function SettingsForm() {
               </label>
             ))}
           </div>
+          <p className="text-xs text-gray-500">
+            Discord DM은{' '}
+            <Link to="/profile" className="text-blue-600 hover:underline">
+              내 정보
+            </Link>
+            에서 디스코드 계정을 연결하고, StockRadar 봇과 같은 디스코드 서버에 있어야 받을 수 있습니다.
+          </p>
           <div className="flex items-center gap-3">
             <button type="submit" disabled={save.isPending} className={buttonClass}>
               설정 저장

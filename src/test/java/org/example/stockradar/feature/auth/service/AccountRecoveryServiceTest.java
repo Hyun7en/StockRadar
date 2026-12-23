@@ -9,9 +9,13 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.mail.MailSendException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -19,6 +23,7 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -31,6 +36,7 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.*;
 
 @SuppressWarnings("unchecked")
+@ExtendWith(OutputCaptureExtension.class)
 class AccountRecoveryServiceTest {
 
     private final MemberRepository members = mock(MemberRepository.class);
@@ -95,6 +101,20 @@ class AccountRecoveryServiceTest {
         verify(values).set(startsWith("PW_RESET:"), eq("me@test.com"), any(Duration.class));
         verify(limiter).tryAcquire(eq("PW_RESET_MAIL:me@test.com"), anyInt(), any());
         verifyNoMoreInteractions(mail);
+    }
+
+    @Test
+    void 메일을_보내지_못해도_없는_이메일과_같이_끝나고_토큰을_지운다(CapturedOutput output) {
+        // 회원만 500이면 가입 여부가 드러난다. SMTP 오류 메시지에는 받는 주소가 들어갈 수 있다 (#209)
+        given(members.findByMemberId("me@test.com")).willReturn(member("me@test.com"));
+        willThrow(new MailSendException("550 5.1.1 <me@test.com> rejected")).given(mail).sendMail(any(), any(), any());
+
+        assertThatCode(() -> service.sendResetMail("me@test.com", "1.2.3.4")).doesNotThrowAnyException();
+
+        ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
+        verify(values).set(key.capture(), eq("me@test.com"), any(Duration.class));
+        verify(redis).delete(key.getValue());
+        assertThat(output).contains("비밀번호 재설정 메일 발송 실패").doesNotContain("me@test.com");
     }
 
     @Test

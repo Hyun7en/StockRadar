@@ -1,17 +1,25 @@
 package org.example.stockradar.feature.notification.service;
 
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 /** 화면 Thymeleaf를 지운 뒤에도 알림 메일 템플릿이 그려지고, 값은 HTML 이스케이프되는지 */
 class EmailTemplateTest {
 
-    private final EmailService emailService = new EmailService(mock(JavaMailSender.class), engine());
+    private final JavaMailSender mailSender = mock(JavaMailSender.class);
+    private final EmailService emailService = new EmailService(mailSender, engine());
 
     private static SpringTemplateEngine engine() {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
@@ -45,5 +53,20 @@ class EmailTemplateTest {
     void 등록_완료_알림_본문() {
         assertThat(emailService.generateEmailContent("registration", "RTX 5070", "https://shop.test/p", ""))
                 .contains("관심 상품 등록 완료");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "stockChange | 재고 있음 | [StockRadar] 재고 변경: RTX 5070 · 재고 있음",
+            "targetPrice | 850,000원 (목표가 860,000원) | [StockRadar] 목표가 도달: RTX 5070 · 850,000원 (목표가 860,000원)",
+            "registration | '' | [StockRadar] 관심 상품 등록: RTX 5070"})
+    void 메일_제목에_알림_종류와_상품이_보인다(String type, String status, String subject) throws Exception {
+        given(mailSender.createMimeMessage()).willReturn(new MimeMessage((Session) null));
+
+        assertThat(emailService.sendEmailNotification("me@test.com", type, "RTX 5070", "https://shop.test/p", status)).isTrue();
+
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(sent.capture());
+        assertThat(sent.getValue().getSubject()).isEqualTo(subject);
     }
 }

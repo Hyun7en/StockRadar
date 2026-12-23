@@ -33,6 +33,10 @@ public class NotificationSetting {
     // 해당 채널 알림 활성화 여부
     private boolean enabled;
 
+    public void changeEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
     /**
      * 회원과 채널을 입력받아 기본 알림 설정 객체를 생성합니다.
      * 이메일 채널인 경우 기본 활성화(true), 그 외 채널은 기본 비활성화(false)로 설정합니다.

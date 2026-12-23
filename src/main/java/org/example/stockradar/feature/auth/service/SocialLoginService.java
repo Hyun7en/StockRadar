@@ -10,6 +10,8 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.concurrent.ThreadLocalRandom;
+
 /**
  * 소셜 로그인 → 회원 결정 (#80).
  * 소셜 계정은 제공자 고유 ID로 식별하고, 이메일이 같다는 이유만으로 기존 회원에 로그인시키지 않는다.
@@ -55,8 +57,10 @@ public class SocialLoginService {
 
         // 처음 보는 소셜 계정: 인증된 이메일만 아이디로 쓰고, 아니면 제공자 ID로 아이디를 만든다.
         // ASCII 밖 글자가 있으면 비슷한 주소의 다른 회원이 찾아질 수 있어 이메일을 쓰지 않는다 (#174)
+        // 아이디 칸(50자)보다 긴 이메일도 쓰지 않는다 (#222)
         String email = EmailAddress.normalize(profile.email());
         String memberId = profile.emailVerified() && email != null && EmailAddress.isAscii(email)
+                && email.length() <= EmailAddress.MAX_LENGTH
                 ? email
                 : profile.provider() + "_" + profile.providerId();
         Member existing = memberRepository.findByMemberId(memberId);
@@ -71,11 +75,19 @@ public class SocialLoginService {
             return existing.getMemberId();
         }
 
-        Member member = new Member(memberId, "",
-                profile.name() != null ? profile.name() : profile.provider() + " 사용자", "", Role.MEMBER);
+        Member member = new Member(memberId, "", newNickname(), "", Role.MEMBER);
         member.linkSocial(profile.provider(), profile.providerId());
         memberRepository.save(member);
         return memberId;
+    }
+
+    /** 소셜로 가입한 회원의 첫 닉네임. 제공자가 주는 이름은 실명일 수 있어 쓰지 않는다 (#199) */
+    private String newNickname() {
+        String nickname;
+        do {
+            nickname = "회원" + ThreadLocalRandom.current().nextInt(100_000, 1_000_000);
+        } while (memberRepository.existsByNickname(nickname));
+        return nickname;
     }
 
     private Member findLinked(SocialProfile profile) {

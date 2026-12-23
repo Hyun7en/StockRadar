@@ -12,6 +12,7 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -49,6 +50,16 @@ class MemberServiceTest {
     }
 
     @Test
+    void 공개_서버에서는_가입을_받지_않는다() {
+        // 화면은 가입을 숨겼지만 API는 열려 있었다 (#209)
+        ReflectionTestUtils.setField(service, "demo", true);
+
+        assertThatThrownBy(() -> service.signUp(dto))
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.SIGNUP_CLOSED);
+        verifyNoInteractions(memberRepository, email, phone);
+    }
+
+    @Test
     void 인증하지_않은_번호면_저장하지_않는다() {
         willThrow(new BusinessException(ErrorCode.PHONE_NOT_VERIFIED)).given(phone).consumeVerified("01012345678");
 
@@ -82,13 +93,44 @@ class MemberServiceTest {
     }
 
     @Test
-    void 번호가_같으면_인증_없이_이름만_바꾼다() {
+    void 번호가_같으면_인증_없이_닉네임만_바꾼다() {
         Member member = existing();
 
-        service.updateProfile("me@test.com", new ProfileUpdateRequest(" 새이름 ", "01011112222"));
+        service.updateProfile("me@test.com", new ProfileUpdateRequest("새이름", "01011112222"));
 
-        assertThat(member.getUserName()).isEqualTo("새이름");
+        assertThat(member.getNickname()).isEqualTo("새이름");
         verify(phone, never()).consumeVerified(any());
+    }
+
+    @Test
+    void 남이_쓰는_닉네임으로_가입하면_인증을_쓰지_않고_409() {
+        given(memberRepository.existsByNickname("새회원")).willReturn(true);
+
+        assertThatThrownBy(() -> service.signUp(dto)).extracting("errorCode").isEqualTo(ErrorCode.DUPLICATE_NICKNAME);
+        verifyNoInteractions(phone, email);
+        verify(memberRepository, never()).save(any());
+    }
+
+    @Test
+    void 남이_쓰는_닉네임으로는_바꿀_수_없고_번호_인증도_그대로_남는다() {
+        Member member = existing();
+        given(memberRepository.existsByNickname("남의닉네임")).willReturn(true);
+
+        assertThatThrownBy(() -> service.updateProfile("me@test.com", new ProfileUpdateRequest("남의닉네임", "01033334444")))
+                .extracting("errorCode").isEqualTo(ErrorCode.DUPLICATE_NICKNAME);
+        assertThat(member.getNickname()).isEqualTo("나");
+        verifyNoInteractions(phone);
+    }
+
+    @Test
+    void 내_닉네임은_대소문자만_바꿀_수_있다() {
+        Member member = existing();
+        member.setNickname("radar");
+        given(memberRepository.existsByNickname("Radar")).willReturn(true); // DB는 대소문자를 구분하지 않아 내 닉네임이 찾아진다
+
+        service.updateProfile("me@test.com", new ProfileUpdateRequest("Radar", "01011112222"));
+
+        assertThat(member.getNickname()).isEqualTo("Radar");
     }
 
     @Test
@@ -109,7 +151,7 @@ class MemberServiceTest {
         assertThatThrownBy(() -> service.updateProfile("me@test.com", new ProfileUpdateRequest("다른이름", "01033334444")))
                 .extracting("errorCode").isEqualTo(ErrorCode.PHONE_NOT_VERIFIED);
         assertThat(member.getMemberPhone()).isEqualTo("01011112222");
-        assertThat(member.getUserName()).isEqualTo("나");
+        assertThat(member.getNickname()).isEqualTo("나");
     }
 
     @Test

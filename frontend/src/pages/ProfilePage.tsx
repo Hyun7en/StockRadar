@@ -8,12 +8,13 @@ import {
   useUpdateProfile,
   type Profile,
 } from '../api/members'
-import { buttonClass, Field, Notice, passwordHint } from '../components/form'
+import { buttonClass, Field, NicknameField, Notice, passwordHint } from '../components/form'
 import { PhoneVerification } from '../components/CodeVerification'
+import { isDemo, isProviderHidden } from '../demo'
 
 const smallButton = 'rounded border bg-white px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50'
 
-/** 내 정보: 이름·휴대폰 번호·비밀번호를 바꾸고 소셜 계정을 연결하거나 해제한다 */
+/** 내 정보: 닉네임·휴대폰 번호·비밀번호를 바꾸고 소셜 계정을 연결하거나 해제한다 */
 export default function ProfilePage() {
   const { data: profile, isPending, error } = useProfile()
   const update = useUpdateProfile()
@@ -25,7 +26,7 @@ export default function ProfilePage() {
       {error && <Notice kind="error">{error.message}</Notice>}
       {profile && (
         // 저장하면 서버 값으로 폼을 새로 그린다 (인증 상태도 초기화)
-        <ProfileForm key={`${profile.userName}|${profile.memberPhone}`} profile={profile} update={update} />
+        <ProfileForm key={`${profile.nickname}|${profile.memberPhone}`} profile={profile} update={update} />
       )}
       {profile && <PasswordSection profile={profile} />}
       {profile && <SocialLinks linked={profile.linkedProviders} hasPassword={profile.hasPassword} />}
@@ -38,9 +39,9 @@ export default function ProfilePage() {
   )
 }
 
-/** 이름과 휴대폰 번호. 번호를 바꿀 때만 새 번호로 SMS 인증을 받는다 */
+/** 닉네임과 휴대폰 번호. 번호를 바꿀 때만 새 번호로 SMS 인증을 받는다 */
 function ProfileForm({ profile, update }: { profile: Profile; update: ReturnType<typeof useUpdateProfile> }) {
-  const [userName, setUserName] = useState(profile.userName)
+  const [nickname, setNickname] = useState(profile.nickname)
   const [phone, setPhone] = useState(profile.memberPhone ?? '')
   const [verified, setVerified] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -59,33 +60,35 @@ function ProfileForm({ profile, update }: { profile: Profile; update: ReturnType
           setFormError('바꾼 휴대폰 번호를 먼저 인증해 주세요.')
           return
         }
-        update.mutate({ userName: userName.trim(), memberPhone: phone.trim() })
+        update.mutate({ nickname, memberPhone: phone.trim() })
       }}
       className="space-y-4"
     >
       <Field label="이메일" value={profile.memberId} disabled />
-      <Field
-        label="이름"
-        required
-        maxLength={50}
-        value={userName}
-        onChange={(e) => {
+      <NicknameField
+        value={nickname}
+        onChange={(next) => {
           edited()
-          setUserName(e.target.value)
+          setNickname(next)
         }}
       />
-      <PhoneVerification
-        phone={phone}
-        onPhoneChange={(next) => {
-          edited()
-          setPhone(next)
-        }}
-        verified={verified}
-        onVerified={() => setVerified(true)}
-        onProgress={() => setFormError(null)}
-        needed={phoneChanged}
-      />
-      <p className="text-xs text-gray-500">재고 알림 문자는 이 번호로 갑니다. 비우면 번호를 지웁니다.</p>
+      {/* 공개 사이트는 문자를 보내지 않아 번호를 인증할 수 없다 (ADR 0021). 저장할 때 번호는 그대로 보낸다 */}
+      {!isDemo() && (
+        <>
+          <PhoneVerification
+            phone={phone}
+            onPhoneChange={(next) => {
+              edited()
+              setPhone(next)
+            }}
+            verified={verified}
+            onVerified={() => setVerified(true)}
+            onProgress={() => setFormError(null)}
+            needed={phoneChanged}
+          />
+          <p className="text-xs text-gray-500">재고 알림 문자는 이 번호로 갑니다. 비우면 번호를 지웁니다.</p>
+        </>
+      )}
       {(formError || update.error) && <Notice kind="error">{formError ?? update.error?.message}</Notice>}
       {update.isSuccess && <Notice kind="success">회원정보를 수정했습니다.</Notice>}
       <button type="submit" disabled={update.isPending} className={`${buttonClass} w-full`}>
@@ -207,7 +210,7 @@ function SocialLinks({ linked, hasPassword }: { linked: string[]; hasPassword: b
       {(start.error ?? unlink.error) && <Notice kind="error">{(start.error ?? unlink.error)?.message}</Notice>}
       {unlink.isSuccess && <Notice kind="success">{labelOf(unlink.variables)} 계정 연결을 해제했습니다.</Notice>}
       <ul className="space-y-2">
-        {providers.map(({ id, label }) => (
+        {providers.filter(({ id }) => !isProviderHidden(id)).map(({ id, label }) => (
           <li key={id} className="flex items-center justify-between rounded border bg-white px-3 py-2">
             <span>{label}</span>
             {linked.includes(id) ? (
@@ -234,7 +237,7 @@ function SocialLinks({ linked, hasPassword }: { linked: string[]; hasPassword: b
         ))}
       </ul>
       <p className="text-xs text-gray-500">
-        디스코드를 연결하면 재고 알림을 디스코드 DM으로도 받을 수 있습니다.
+        디스코드를 연결하고 StockRadar 봇과 같은 디스코드 서버에 있으면 재고 알림을 디스코드 DM으로도 받을 수 있습니다.
         {!canUnlink && ' 비밀번호가 없어 마지막 소셜 계정은 해제할 수 없습니다.'}
       </p>
     </div>

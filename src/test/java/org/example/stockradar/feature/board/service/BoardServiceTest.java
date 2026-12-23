@@ -7,6 +7,7 @@ import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
+import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -22,8 +23,8 @@ class BoardServiceTest {
 
     private final BoardRepository boardRepository = mock(BoardRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
-    private final BoardService boardService =
-            new BoardService(boardRepository, mock(MemberRepository.class), passwordEncoder);
+    private final BoardService boardService = new BoardService(boardRepository, mock(MemberRepository.class),
+            new BoardWriteGuard(mock(MemberRepository.class), passwordEncoder, mock(RedisRateLimiter.class)));
 
     private Board boardWrittenBy(String memberId) {
         Member author = new Member(memberId, "hashed", "작성자", null, Role.MEMBER);

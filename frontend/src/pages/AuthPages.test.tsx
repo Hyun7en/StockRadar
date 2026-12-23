@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 const guest = { memberId: null, role: 'GUEST' }
 const member = { memberId: 'user1@test.com', role: 'MEMBER' }
@@ -53,6 +56,26 @@ describe('로그인', () => {
   })
 })
 
+describe('공개 사이트의 로그인 화면 (#196)', () => {
+  it('배포된 사이트에는 쓸 수 없는 회원가입, 아이디 찾기, 네이버가 없다', async () => {
+    vi.stubEnv('PROD', true)
+    renderApp('/login', base)
+    expect(await screen.findByRole('link', { name: '구글로 로그인' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '디스코드로 로그인' })).toBeInTheDocument()
+    expect(screen.getByText('계정이 없으면 구글이나 디스코드로 로그인하세요.')).toBeInTheDocument()
+    for (const name of ['네이버로 로그인', '회원가입', '아이디 찾기']) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+    }
+  })
+
+  it('개발 화면에는 모두 있다', async () => {
+    renderApp('/login', base)
+    for (const name of ['네이버로 로그인', '회원가입', '아이디 찾기']) {
+      expect(await screen.findByRole('link', { name })).toBeInTheDocument()
+    }
+  })
+})
+
 describe('로그아웃', () => {
   it('메뉴의 로그아웃은 서버에 알리고 비로그인 메뉴로 바꾼다', async () => {
     const fetchMock = renderApp('/', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })
@@ -86,7 +109,7 @@ describe('회원가입', () => {
     await userEvent.type(await screen.findByLabelText('이메일'), 'new@test.com')
     await userEvent.type(screen.getByLabelText('비밀번호'), 'pw123456')
     await userEvent.type(screen.getByLabelText('비밀번호 확인'), pwConfirm)
-    await userEvent.type(screen.getByLabelText('이름'), '새회원')
+    await userEvent.type(screen.getByLabelText('닉네임'), '새회원')
     await userEvent.type(screen.getByLabelText('휴대폰 번호'), '01012345678')
   }
 
@@ -117,7 +140,7 @@ describe('회원가입', () => {
     expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes')).toEqual([{ phone: '01012345678' }])
     expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes/verify')).toEqual([{ phone: '01012345678', code: '123456' }])
     expect(calls(fetchMock, 'POST /api/v1/members')).toEqual([
-      { memberId: 'new@test.com', memberPw: 'pw123456', userName: '새회원', memberPhone: '01012345678' },
+      { memberId: 'new@test.com', memberPw: 'pw123456', nickname: '새회원', memberPhone: '01012345678' },
     ])
   })
 

@@ -10,11 +10,20 @@
     "url" : "http://localhost"
   } ],
   "tags" : [ {
+    "description" : "글·댓글 삭제, 비회원 작성 IP (ADMIN 권한 필요)",
+    "name" : "관리자 게시판"
+  }, {
     "description" : "문의 목록·상세·답변 (ADMIN 권한 필요)",
     "name" : "관리자 문의"
   }, {
+    "description" : "조회는 공개, 작성·삭제는 회원 또는 비회원 닉네임·비밀번호",
+    "name" : "댓글"
+  }, {
     "description" : "회원가입, 내 정보, 소셜 계정 연결",
     "name" : "회원"
+  }, {
+    "description" : "조회는 공개, 작성·수정·삭제는 회원 또는 비회원 닉네임·비밀번호",
+    "name" : "게시판"
   }, {
     "description" : "로그인·로그아웃과 가입용 SMS·메일 인증번호 (공개)",
     "name" : "인증"
@@ -25,16 +34,214 @@
     "description" : "문의 접수 (로그인 필요)",
     "name" : "고객문의"
   }, {
-    "description" : "조회는 공개, 작성·수정·삭제는 로그인 필요",
-    "name" : "게시판"
-  }, {
-    "description" : "조회는 공개, 작성·삭제는 로그인 필요",
-    "name" : "댓글"
-  }, {
     "description" : "관심상품 등록·조회·삭제와 채널별 알림 설정 (로그인 필요)",
     "name" : "관심상품·알림"
   } ],
   "paths" : {
+    "/api/v1/admin/boards/{boardId}" : {
+      "delete" : {
+        "operationId" : "deleteBoard_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "게시글 삭제 (관리자)",
+        "tags" : [ "관리자 게시판" ]
+      }
+    },
+    "/api/v1/admin/boards/{boardId}/ip" : {
+      "get" : {
+        "operationId" : "boardIp",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseGuestIpResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "비회원 글 작성 IP (관리자, 지운 글 포함, 3개월 보관)",
+        "tags" : [ "관리자 게시판" ]
+      }
+    },
+    "/api/v1/admin/comments/{commentId}" : {
+      "delete" : {
+        "operationId" : "deleteComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "댓글 삭제 (관리자)",
+        "tags" : [ "관리자 게시판" ]
+      }
+    },
+    "/api/v1/admin/comments/{commentId}/ip" : {
+      "get" : {
+        "operationId" : "commentIp",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseGuestIpResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "비회원 댓글 작성 IP (관리자, 지운 댓글 포함, 3개월 보관)",
+        "tags" : [ "관리자 게시판" ]
+      }
+    },
     "/api/v1/admin/inquiries" : {
       "get" : {
         "operationId" : "getApiCustomerInquiryProcessing",
@@ -769,7 +976,7 @@
         "security" : [ {
           "cookieAuth" : [ ]
         } ],
-        "summary" : "게시글 작성",
+        "summary" : "게시글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)",
         "tags" : [ "게시판" ]
       }
     },
@@ -830,7 +1037,7 @@
         "security" : [ {
           "cookieAuth" : [ ]
         } ],
-        "summary" : "게시글 삭제 (작성자, 비밀번호 확인)",
+        "summary" : "게시글 삭제 (회원 글은 작성자 계정 비밀번호, 비회원 글은 글 비밀번호)",
         "tags" : [ "게시판" ]
       },
       "get" : {
@@ -935,7 +1142,7 @@
         "security" : [ {
           "cookieAuth" : [ ]
         } ],
-        "summary" : "게시글 수정 (작성자만)",
+        "summary" : "게시글 수정 (회원 글은 작성자, 비회원 글은 글 비밀번호)",
         "tags" : [ "게시판" ]
       }
     },
@@ -1051,7 +1258,7 @@
         "security" : [ {
           "cookieAuth" : [ ]
         } ],
-        "summary" : "댓글 작성",
+        "summary" : "댓글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)",
         "tags" : [ "댓글" ]
       }
     },
@@ -1112,7 +1319,7 @@
         "security" : [ {
           "cookieAuth" : [ ]
         } ],
-        "summary" : "댓글 삭제 (작성자, 비밀번호 확인)",
+        "summary" : "댓글 삭제 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호)",
         "tags" : [ "댓글" ]
       }
     },
@@ -2038,6 +2245,23 @@
           }
         }
       },
+      "ApiResponseGuestIpResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/GuestIpResponse"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseInquiryAnswerResultDto" : {
         "type" : "object",
         "properties" : {
@@ -2329,7 +2553,17 @@
           },
           "content" : {
             "type" : "string",
-            "minLength" : 1
+            "maxLength" : 10000,
+            "minLength" : 0
+          },
+          "guestNickname" : {
+            "type" : [ "string", "null" ],
+            "description" : "비회원 닉네임. 로그인했으면 무시한다"
+          },
+          "guestPassword" : {
+            "type" : [ "string", "null" ],
+            "description" : "비회원 글 비밀번호. 쓸 때 정하고 고칠 때 확인한다",
+            "writeOnly" : true
           }
         },
         "required" : [ "boardTitle", "content" ]
@@ -2355,15 +2589,18 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "guest" : {
+            "type" : "boolean"
+          },
           "mine" : {
             "type" : "boolean"
+          },
+          "nickname" : {
+            "type" : "string"
           },
           "updatedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
-          },
-          "userName" : {
-            "type" : "string"
           },
           "viewCount" : {
             "type" : "integer",
@@ -2398,6 +2635,15 @@
             "type" : "string",
             "maxLength" : 225,
             "minLength" : 0
+          },
+          "guestNickname" : {
+            "type" : [ "string", "null" ],
+            "description" : "비회원 닉네임. 로그인했으면 무시한다"
+          },
+          "guestPassword" : {
+            "type" : [ "string", "null" ],
+            "description" : "비회원 댓글 비밀번호",
+            "writeOnly" : true
           }
         },
         "required" : [ "content" ]
@@ -2416,15 +2662,18 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "guest" : {
+            "type" : "boolean"
+          },
           "mine" : {
             "type" : "boolean"
+          },
+          "nickname" : {
+            "type" : "string"
           },
           "updatedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
-          },
-          "userName" : {
-            "type" : "string"
           }
         }
       },
@@ -2511,7 +2760,8 @@
           "email" : {
             "type" : "string",
             "format" : "email",
-            "minLength" : 1,
+            "maxLength" : 50,
+            "minLength" : 0,
             "pattern" : "^[\\x21-\\x7E]*$"
           }
         },
@@ -2563,6 +2813,14 @@
         },
         "required" : [ "phone" ]
       },
+      "GuestIpResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ip" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "InquiryAnswerResultDto" : {
         "type" : "object",
         "properties" : {
@@ -2578,7 +2836,8 @@
             "type" : "integer",
             "format" : "int64"
           }
-        }
+        },
+        "required" : [ "productStoreId" ]
       },
       "InterestProductResponseDto" : {
         "type" : "object",
@@ -2636,7 +2895,8 @@
           "memberId" : {
             "type" : "string",
             "format" : "email",
-            "minLength" : 1
+            "maxLength" : 50,
+            "minLength" : 0
           },
           "memberPhone" : {
             "type" : "string",
@@ -2647,12 +2907,13 @@
             "minLength" : 1,
             "pattern" : "^(?=.*[A-Za-z])(?=.*[0-9])[\\x21-\\x7E]{8,72}$"
           },
-          "userName" : {
+          "nickname" : {
             "type" : "string",
-            "minLength" : 1
+            "minLength" : 1,
+            "pattern" : "^(?!.*(관리자|운영자|[Aa][Dd][Mm][Ii][Nn]|비회원|탈퇴한))[가-힣A-Za-z0-9_]{2,12}$"
           }
         },
-        "required" : [ "memberId", "memberPhone", "memberPw", "userName" ]
+        "required" : [ "memberId", "memberPhone", "memberPw", "nickname" ]
       },
       "NotificationSettingsDto" : {
         "type" : "object",
@@ -2912,7 +3173,7 @@
           "memberPhone" : {
             "type" : [ "string", "null" ]
           },
-          "userName" : {
+          "nickname" : {
             "type" : "string"
           }
         }
@@ -2925,13 +3186,12 @@
             "maxLength" : 20,
             "minLength" : 0
           },
-          "userName" : {
+          "nickname" : {
             "type" : "string",
-            "maxLength" : 50,
-            "minLength" : 0
+            "pattern" : "^(?!.*(관리자|운영자|[Aa][Dd][Mm][Ii][Nn]|비회원|탈퇴한))[가-힣A-Za-z0-9_]{2,12}$"
           }
         },
-        "required" : [ "userName" ]
+        "required" : [ "nickname" ]
       },
       "SmsCodeRequest" : {
         "type" : "object",

@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 const member = { memberId: 'user1@test.com', role: 'MEMBER' }
 const item = (id: number, availability = 1, category = 'GraphicsCard') => ({
@@ -187,5 +190,47 @@ describe('알림 채널 설정', () => {
     expect(await screen.findByText('저장했습니다.')).toBeInTheDocument()
     const [, init] = calls(fetchMock, 'PUT /api/v1/members/me/notification-settings')[0]
     expect(JSON.parse(String(init?.body))).toEqual({ emailNotification: true, smsNotification: true, discordNotification: false })
+  })
+})
+
+describe('알림 채널 안내 (#213)', () => {
+  const channelForm = async () => within((await screen.findByRole('heading', { name: '알림 받을 채널' })).parentElement!)
+
+  it('배포된 사이트는 문자를 보내지 않아 SMS를 고를 수 없다', async () => {
+    vi.stubEnv('PROD', true)
+    renderApp('/wishlist', routes())
+    const form = await channelForm()
+    expect(await form.findByRole('checkbox', { name: '이메일' })).toBeInTheDocument()
+    expect(form.getByRole('checkbox', { name: 'Discord' })).toBeInTheDocument()
+    expect(form.queryByRole('checkbox', { name: 'SMS' })).not.toBeInTheDocument()
+  })
+
+  it('개발 화면에는 SMS가 있다', async () => {
+    renderApp('/wishlist', routes())
+    const form = await channelForm()
+    expect(await form.findByRole('checkbox', { name: 'SMS' })).toBeInTheDocument()
+  })
+
+  it('디스코드 DM을 받는 조건과 계정 연결 화면을 알려 준다', async () => {
+    renderApp('/wishlist', routes())
+    const form = await channelForm()
+    expect(await form.findByText(/StockRadar 봇과 같은 디스코드 서버/)).toBeInTheDocument()
+    expect(form.getByRole('link', { name: '내 정보' })).toHaveAttribute('href', '/profile')
+  })
+})
+
+describe('체험 서버 안내 (#195)', () => {
+  const notice = /한 번 알린 뒤 자동으로 해제됩니다/
+
+  it('배포된 사이트에서는 체험 상품이 자동으로 해제된다고 알려 준다', async () => {
+    vi.stubEnv('PROD', true)
+    renderApp('/wishlist', routes())
+    expect(await screen.findByText(notice)).toBeInTheDocument()
+  })
+
+  it('개발 화면에는 안내가 없다', async () => {
+    renderApp('/wishlist', routes())
+    expect(await screen.findByRole('heading', { name: '관심상품' })).toBeInTheDocument()
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
   })
 })

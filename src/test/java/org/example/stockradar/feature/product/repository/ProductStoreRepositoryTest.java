@@ -37,7 +37,7 @@ class ProductStoreRepositoryTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
     @Autowired TestEntityManager em;
     @Autowired ProductStoreRepository productStoreRepository;
@@ -115,6 +115,16 @@ class ProductStoreRepositoryTest {
         assertThat(interestProductRepository.findWithMemberByProductStoreId(storeB.getProductStoreId())).isEmpty();
         assertThatThrownBy(() -> interestProductRepository.saveAndFlush(
                 InterestProduct.builder().member(member).productStore(ps).build()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void 닉네임은_대소문자만_달라도_같은_것으로_본다() {
+        memberRepository.saveAndFlush(new Member("n1@test.com", "pw", "Radar레이더", null, Role.MEMBER));
+
+        assertThat(memberRepository.existsByNickname("rADAR레이더")).isTrue();
+        assertThat(memberRepository.existsByNickname("Radar레이다")).isFalse();
+        assertThatThrownBy(() -> memberRepository.saveAndFlush(new Member("n2@test.com", "pw", "radar레이더", null, Role.MEMBER)))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 

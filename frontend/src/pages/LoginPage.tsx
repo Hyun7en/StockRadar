@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useLogin } from '../api/auth'
 import { buttonClass, Field, Notice } from '../components/form'
+import { isDemo, isProviderHidden } from '../demo'
 
 /** 다른 화면이 넘겨 준 state: from(로그인 뒤 돌아갈 경로), message(가입 완료 안내 등) */
 type LoginState = { from?: string; message?: string } | null
@@ -56,7 +57,7 @@ export default function LoginPage() {
         </button>
       </form>
       <div className="space-y-2">
-        {socialLogins.map(({ id, label, className }) => (
+        {socialLogins.filter(({ id }) => !isProviderHidden(id)).map(({ id, label, className }) => (
           // 라우터 이동이 아니라 페이지 이동 (서버가 소셜 로그인 화면으로 리다이렉트)
           <a key={id} href={`/oauth2/authorization/${id}${rememberMe ? '?remember=true' : ''}`} className={`block rounded px-4 py-2 text-center font-medium hover:opacity-90 ${className}`}>
             {label}
@@ -64,18 +65,27 @@ export default function LoginPage() {
         ))}
       </div>
       <p className="flex justify-center gap-4 text-sm">
-        <Link to="/find-id" className="text-gray-600 hover:underline">
-          아이디 찾기
-        </Link>
+        {!isDemo() && (
+          <Link to="/find-id" className="text-gray-600 hover:underline">
+            아이디 찾기
+          </Link>
+        )}
         <Link to="/password-reset" className="text-gray-600 hover:underline">
           비밀번호 재설정
         </Link>
       </p>
       <p className="text-center text-sm text-gray-600">
-        계정이 없으신가요?{' '}
-        <Link to="/signup" className="text-blue-600 hover:underline">
-          회원가입
-        </Link>
+        {/* 회원가입과 아이디 찾기는 문자 인증이 필요한데, 공개 사이트에서는 문자를 보내지 않는다 (ADR 0021) */}
+        {isDemo() ? (
+          '계정이 없으면 구글이나 디스코드로 로그인하세요.'
+        ) : (
+          <>
+            계정이 없으신가요?{' '}
+            <Link to="/signup" className="text-blue-600 hover:underline">
+              회원가입
+            </Link>
+          </>
+        )}
       </p>
     </section>
   )

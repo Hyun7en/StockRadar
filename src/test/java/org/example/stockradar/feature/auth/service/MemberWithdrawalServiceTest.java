@@ -9,6 +9,7 @@ import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
+import org.example.stockradar.feature.board.service.BoardWriteGuard;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
@@ -44,12 +45,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({MemberWithdrawalService.class, MemberService.class, BoardService.class, CommentService.class})
+@Import({MemberWithdrawalService.class, MemberService.class, BoardService.class, CommentService.class, BoardWriteGuard.class})
 class MemberWithdrawalServiceTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
     /** 회원 번호로 개인 데이터를 저장하는 테이블 → 회원 컬럼 */
     private static final Map<String, String> PERSONAL = Map.of(
@@ -87,7 +88,8 @@ class MemberWithdrawalServiceTest {
     }
 
     private Member member(String password) {
-        return memberRepository.save(new Member(UUID.randomUUID() + "@test.com", password, "이름", "01012345678", Role.MEMBER));
+        String id = UUID.randomUUID().toString();
+        return memberRepository.save(new Member(id + "@test.com", password, id.substring(0, 12), "01012345678", Role.MEMBER));
     }
 
     private void comment(Long boardId, String content, Member author) {
@@ -133,15 +135,15 @@ class MemberWithdrawalServiceTest {
     void 글과_댓글은_작성자_없이_남고_다른_회원이_건드릴_수_없다() {
         withdrawalService.withdraw(me.getMemberId(), "my-pw");
 
-        assertThat(boardService.findBoard(myBoard).getUserName()).isEqualTo("탈퇴한 회원");
+        assertThat(boardService.findBoard(myBoard).getNickname()).isEqualTo("탈퇴한 회원");
         CommentResponseDto mine = commentService.getComments(otherBoard, PageRequest.of(0, 10), other.getMemberId()).getContent().get(0);
         assertThat(mine.getContent()).isEqualTo("내 댓글");
-        assertThat(mine.getUserName()).isEqualTo("탈퇴한 회원");
+        assertThat(mine.getNickname()).isEqualTo("탈퇴한 회원");
         assertThat(mine.isMine()).isFalse();
         // 남의 댓글과 글은 그대로
         assertThat(commentService.getComments(myBoard, PageRequest.of(0, 10), null).getContent())
-                .extracting(CommentResponseDto::getUserName).containsExactly("이름");
-        assertThat(boardService.findBoard(otherBoard).getUserName()).isEqualTo("이름");
+                .extracting(CommentResponseDto::getNickname).containsExactly(other.getNickname());
+        assertThat(boardService.findBoard(otherBoard).getNickname()).isEqualTo(other.getNickname());
 
         assertThatThrownBy(() -> boardService.deleteBoard(myBoard, "my-pw", other.getMemberId()))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
@@ -152,10 +154,10 @@ class MemberWithdrawalServiceTest {
         String memberId = me.getMemberId();
         withdrawalService.withdraw(memberId, "my-pw");
 
-        memberRepository.save(new Member(memberId, "hashed", "새 이름", null, Role.MEMBER));
+        memberRepository.save(new Member(memberId, "hashed", me.getNickname(), null, Role.MEMBER));
 
         assertThat(boardService.findBoard(myBoard).markMine(memberId).isMine()).isFalse();
-        assertThat(boardService.findBoard(myBoard).getUserName()).isEqualTo("탈퇴한 회원");
+        assertThat(boardService.findBoard(myBoard).getNickname()).isEqualTo("탈퇴한 회원");
     }
 
     @Test
@@ -165,7 +167,7 @@ class MemberWithdrawalServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
 
         assertThat(PERSONAL.keySet()).allSatisfy(table -> assertThat(rows(table, me)).as(table).isOne());
-        assertThat(boardService.findBoard(myBoard).getUserName()).isEqualTo("이름");
+        assertThat(boardService.findBoard(myBoard).getNickname()).isEqualTo(me.getNickname());
         verifyNoInteractions(sessions);
     }
 

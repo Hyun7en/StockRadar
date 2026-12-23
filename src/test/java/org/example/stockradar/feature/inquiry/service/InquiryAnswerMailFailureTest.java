@@ -41,7 +41,7 @@ class InquiryAnswerMailFailureTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
     @MockitoBean SmtpMailService mailService;
 
@@ -52,7 +52,7 @@ class InquiryAnswerMailFailureTest {
 
     @Test
     void 메일이_실패해도_답변은_저장되고_실패를_알린다() {
-        Member member = memberRepository.save(new Member(UUID.randomUUID() + "@test.com", "pw", "문의자", null, Role.MEMBER));
+        Member member = memberRepository.save(new Member(UUID.randomUUID() + "@test.com", "pw", UUID.randomUUID().toString().substring(0, 12), null, Role.MEMBER));
         Long inquiryId = inquiryRepository.save(CustomerInquiry.builder()
                 .inquiryCategory(1).inquiryTitle("문의").inquiryContent("내용").inquiryStatus(0).member(member)
                 .build()).getInquiryId();
@@ -69,7 +69,7 @@ class InquiryAnswerMailFailureTest {
     /** 관리자 문의 목록·상세는 트랜잭션 안에서 문의자(지연 로딩)를 읽어야 한다 (#129: open-in-view를 끄면 트랜잭션 밖 지연 로딩이 터진다) */
     @Test
     void 관리자_문의_목록과_상세는_트랜잭션_밖에서_불러도_문의자를_읽는다() {
-        Member member = memberRepository.save(new Member(UUID.randomUUID() + "@test.com", "pw", "문의자", null, Role.MEMBER));
+        Member member = memberRepository.save(new Member(UUID.randomUUID() + "@test.com", "pw", UUID.randomUUID().toString().substring(0, 12), null, Role.MEMBER));
         Long inquiryId = inquiryRepository.save(CustomerInquiry.builder()
                 .inquiryCategory(1).inquiryTitle("문의").inquiryContent("내용").inquiryStatus(0).member(member)
                 .build()).getInquiryId();
@@ -84,7 +84,7 @@ class InquiryAnswerMailFailureTest {
     /** 목록은 문의자를 함께 읽어, 문의마다 회원을 따로 조회하지 않는다 (#141) */
     @Test
     void 미처리_문의_조회는_문의자를_함께_가져온다() {
-        Member member = memberRepository.save(new Member(UUID.randomUUID() + "@test.com", "pw", "문의자", null, Role.MEMBER));
+        Member member = memberRepository.save(new Member(UUID.randomUUID() + "@test.com", "pw", UUID.randomUUID().toString().substring(0, 12), null, Role.MEMBER));
         inquiryRepository.save(CustomerInquiry.builder()
                 .inquiryCategory(1).inquiryTitle("문의").inquiryContent("내용").inquiryStatus(0).member(member)
                 .build());

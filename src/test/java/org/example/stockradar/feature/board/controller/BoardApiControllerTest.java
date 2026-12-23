@@ -20,6 +20,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -85,7 +86,7 @@ class BoardApiControllerTest {
         mockMvc.perform(get("/api/v1/boards/3").principal(me))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mine").value(true))
-                .andExpect(jsonPath("$.data.userName").value("작성자"))
+                .andExpect(jsonPath("$.data.nickname").value("작성자"))
                 .andExpect(jsonPath("$.data.memberId").doesNotExist())
                 .andExpect(jsonPath("$.data.memberCode").doesNotExist());
     }
@@ -120,11 +121,63 @@ class BoardApiControllerTest {
     }
 
     @Test
+    void 본문이_10000자를_넘으면_저장하지_않고_400() throws Exception {
+        String body = "{\"boardTitle\":\"제목\",\"content\":\"%s\"}";
+
+        mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted("가".repeat(10_001))).principal(me))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted("가".repeat(10_001))).principal(me))
+                .andExpect(status().isBadRequest());
+        verify(boardService, never()).saveBoard(any(), any());
+        verify(boardService, never()).updateBoard(any(), any(), any());
+    }
+
+    @Test
     void 비로그인_작성은_401() throws Exception {
         mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"boardTitle\":\"제목\",\"content\":\"내용\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.UNAUTHORIZED.getErrorCode()));
+    }
+
+    @Test
+    void 비로그인이면_비회원_정보로_작성하고_요청_IP를_넘긴다() throws Exception {
+        given(boardService.saveGuestBoard(any(), eq("127.0.0.1"))).willReturn(Board.builder().boardId(9L).build());
+
+        mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"boardTitle\":\"제목\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.boardId").value(9));
+        verify(boardService).saveGuestBoard(argThat(r -> "손님".equals(r.getGuestNickname()) && "1234".equals(r.getGuestPassword())), eq("127.0.0.1"));
+        verify(boardService, never()).saveBoard(any(), any());
+    }
+
+    @Test
+    void 로그인했으면_비회원_정보가_와도_회원_글로_쓴다() throws Exception {
+        given(boardService.saveBoard(any(), eq("me@test.com"))).willReturn(Board.builder().boardId(9L).build());
+
+        mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"boardTitle\":\"제목\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}")
+                        .principal(me))
+                .andExpect(status().isCreated());
+        verify(boardService, never()).saveGuestBoard(any(), any());
+    }
+
+    @Test
+    void 비로그인_수정과_삭제는_서비스가_대상_글을_보고_정한다() throws Exception {
+        // 비회원 글은 글 비밀번호로, 회원 글이면 서비스가 401을 준다 (#215, GuestPostTest)
+        given(boardService.findBoard(3L)).willReturn(boardBy(null));
+        given(boardService.deleteBoard(3L, "1234", null)).willReturn(true);
+
+        mockMvc.perform(put("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"boardTitle\":\"새 제목\",\"content\":\"새 내용\",\"guestPassword\":\"1234\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mine").value(false));
+        verify(boardService).updateBoard(eq(3L), argThat(r -> "1234".equals(r.getGuestPassword())), isNull());
+        mockMvc.perform(delete("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"1234\"}"))
+                .andExpect(status().isOk());
     }
 
     @Test

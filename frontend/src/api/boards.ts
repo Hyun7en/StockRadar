@@ -8,6 +8,9 @@ export type Comment = Schemas['CommentResponseDto']
 
 export type BoardInput = Schemas['BoardRequestDto']
 
+/** 회원은 content만, 비회원은 닉네임·비밀번호도 보낸다 (#230) */
+export type CommentInput = Pick<Schemas['CommentRequestDto'], 'content' | 'guestNickname' | 'guestPassword'>
+
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
 
 /** 서버 LocalDateTime(2026-12-02T10:15:30) → 2026-12-02 10:15 */
@@ -63,6 +66,15 @@ export function useDeleteBoard(boardId: number) {
   })
 }
 
+/** 관리자 삭제 (#205). 서버가 ADMIN만 허용한다 */
+export function useAdminDeleteBoard(boardId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<null>(`/api/v1/admin/boards/${boardId}`, { method: 'DELETE' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['boards'] }),
+  })
+}
+
 export function useComments(boardId: number, page: number) {
   return useQuery({
     queryKey: ['comments', boardId, page],
@@ -86,8 +98,25 @@ function useCommentChanged(boardId: number) {
 export function useAddComment(boardId: number) {
   const changed = useCommentChanged(boardId)
   return useMutation({
-    mutationFn: (content: string) => api<unknown>(`/api/v1/boards/${boardId}/comments`, json('POST', { content })),
+    mutationFn: (input: CommentInput) => api<unknown>(`/api/v1/boards/${boardId}/comments`, json('POST', input)),
     onSuccess: () => changed(1),
+  })
+}
+
+/** 관리자용 비회원 작성 IP (#215). 버튼을 눌렀을 때만 요청한다. 3개월이 지나 지웠으면 ip가 null */
+export function useGuestIp(kind: 'boards' | 'comments', id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['guest-ip', kind, id],
+    queryFn: () => api<Schemas['GuestIpResponse']>(`/api/v1/admin/${kind}/${id}/ip`),
+    enabled,
+  })
+}
+
+export function useAdminDeleteComment(boardId: number) {
+  const changed = useCommentChanged(boardId)
+  return useMutation({
+    mutationFn: (commentId: number) => api<null>(`/api/v1/admin/comments/${commentId}`, { method: 'DELETE' }),
+    onSuccess: () => changed(-1),
   })
 }
 

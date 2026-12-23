@@ -19,15 +19,20 @@ import org.example.stockradar.feature.auth.service.PhoneVerificationService;
 import org.example.stockradar.feature.auth.service.RememberLoginRequestResolver;
 import org.example.stockradar.feature.auth.service.RoutingOAuth2UserService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
+import org.example.stockradar.feature.board.controller.BoardAdminController;
 import org.example.stockradar.feature.board.controller.BoardApiController;
+import org.example.stockradar.feature.board.controller.CommentController;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.service.BoardService;
+import org.example.stockradar.feature.board.service.CommentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -35,15 +40,22 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, CommentController.class, BoardAdminController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
         "spring.security.oauth2.client.registration.naver.client-id=test",
         "spring.security.oauth2.client.registration.google.client-id=test",
@@ -73,6 +85,8 @@ class SecurityConfigTest {
     MemberRepository members;
     @MockitoBean
     BoardService boardService;
+    @MockitoBean
+    CommentService commentService;
 
     @BeforeEach
     void setUp() {
@@ -106,6 +120,75 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/auth/me").cookie(SESSION)).andExpect(status().isServiceUnavailable());
         // 세션 쿠키가 없는 사람은 Redis를 보지 않으므로 그대로 비로그인이다
         mockMvc.perform(get("/api/v1/auth/me")).andExpect(jsonPath("$.data.role").value("GUEST"));
+    }
+
+    private static final String GUEST_POST = "{\"boardTitle\":\"제목\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}";
+    private static final String GUEST_COMMENT = "{\"content\":\"댓글\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}";
+    private static final String PASSWORD = "{\"password\":\"1234\"}";
+
+    @Test
+    void 로그인하지_않아도_닉네임과_비밀번호로_글과_댓글을_쓴다() throws Exception {
+        given(boardService.saveGuestBoard(any(), any())).willReturn(Board.builder().boardId(9L).build());
+        given(commentService.insertGuestComment(any(), any())).willAnswer(inv -> inv.getArgument(0));
+
+        mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON).content(GUEST_POST)).andExpect(status().isCreated());
+        mockMvc.perform(post("/api/v1/boards/1/comments").contentType(MediaType.APPLICATION_JSON).content(GUEST_COMMENT))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void 세션을_확인하지_못하면_글과_댓글을_쓰고_고치고_지우는_요청은_503이다() throws Exception {
+        // 로그인한 회원을 비회원으로 다루거나 "로그인하세요"(401)로 보내지 않는다 (ADR 0019, #215)
+        given(sessions.getMemberId("s1")).willThrow(new RedisConnectionFailureException("연결 실패"));
+
+        mockMvc.perform(post("/api/v1/boards").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(GUEST_POST))
+                .andExpect(status().isServiceUnavailable());
+        mockMvc.perform(put("/api/v1/boards/1").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(GUEST_POST))
+                .andExpect(status().isServiceUnavailable());
+        mockMvc.perform(delete("/api/v1/boards/1").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(PASSWORD))
+                .andExpect(status().isServiceUnavailable());
+        mockMvc.perform(post("/api/v1/boards/1/comments").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(GUEST_COMMENT))
+                .andExpect(status().isServiceUnavailable());
+        mockMvc.perform(delete("/api/v1/comments/2").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(PASSWORD))
+                .andExpect(status().isServiceUnavailable());
+        verifyNoInteractions(boardService, commentService);
+    }
+
+    @Test
+    void 작성_IP는_관리자만_본다() throws Exception {
+        given(sessions.getMemberId("admin")).willReturn("admin@test.com");
+        given(sessions.extendIfRemembered("admin")).willReturn(null);
+        given(members.findByMemberId("admin@test.com")).willReturn(new Member("admin@test.com", "pw", "운영", null, Role.ADMIN));
+        given(boardService.findGuestIp(1L)).willReturn("1.2.3.4");
+        given(commentService.findGuestIp(2L)).willReturn("5.6.7.8");
+        Cookie admin = new Cookie("SESSION_ID", "admin");
+
+        mockMvc.perform(get("/api/v1/admin/boards/1/ip")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/admin/boards/1/ip").cookie(SESSION)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/comments/2/ip").cookie(SESSION)).andExpect(status().isForbidden());
+        verifyNoInteractions(commentService);
+
+        mockMvc.perform(get("/api/v1/admin/boards/1/ip").cookie(admin)).andExpect(jsonPath("$.data.ip").value("1.2.3.4"));
+        mockMvc.perform(get("/api/v1/admin/comments/2/ip").cookie(admin)).andExpect(jsonPath("$.data.ip").value("5.6.7.8"));
+    }
+
+    @Test
+    void 관리자_삭제는_관리자만_할_수_있다() throws Exception {
+        given(sessions.getMemberId("admin")).willReturn("admin@test.com");
+        given(sessions.extendIfRemembered("admin")).willReturn(null);
+        given(members.findByMemberId("admin@test.com")).willReturn(new Member("admin@test.com", "pw", "운영", null, Role.ADMIN));
+        Cookie admin = new Cookie("SESSION_ID", "admin");
+
+        mockMvc.perform(delete("/api/v1/admin/boards/1")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/v1/admin/boards/1").cookie(SESSION)).andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/v1/admin/comments/2").cookie(SESSION)).andExpect(status().isForbidden());
+        verify(boardService, never()).deleteBoardByAdmin(1L);
+        verify(commentService, never()).deleteCommentByAdmin(2L);
+
+        mockMvc.perform(delete("/api/v1/admin/boards/1").cookie(admin)).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/comments/2").cookie(admin)).andExpect(status().isOk());
+        verify(boardService).deleteBoardByAdmin(1L);
+        verify(commentService).deleteCommentByAdmin(2L);
     }
 
     @Test

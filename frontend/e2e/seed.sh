@@ -9,7 +9,7 @@ mysql() {
 
 # 비밀번호: E2e-pass1! (BCrypt)
 mysql <<'SQL'
-INSERT INTO member (member_id, member_pw, user_name, role, created_at, last_modified_at)
+INSERT INTO member (member_id, member_pw, nickname, role, created_at, last_modified_at)
 VALUES ('e2e@example.com', '$2a$14$SQGURJsxWBW6arNZ6Q59XONW5.WZE0OWd.9EWrz5BLuV2vPJ5uyJG', '테스트회원', 'MEMBER', NOW(6), NOW(6))
 ON DUPLICATE KEY UPDATE member_pw = VALUES(member_pw);
 SQL

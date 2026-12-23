@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 const models = [
   { slug: 'rtx3050', displayName: 'RTX 3050' },
@@ -180,6 +183,23 @@ describe('모델별 상품 화면', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('관심상품에 등록했습니다.')
     expect(sent).toEqual({ productStoreId: 11 })
+  })
+
+  it('배포된 사이트에서 체험 상품을 등록하면 자동으로 해제된다고 바로 알려 준다 (#201)', async () => {
+    vi.stubEnv('PROD', true)
+    renderApp('/products/rtx5060', routes(member, {
+      'GET /api/v1/products?model=rtx5060': ok([{ ...products[0], productUrl: 'https://demo/about?item=rtx5060-fast' }, products[1]]),
+      'POST /api/v1/members/me/interests': { status: 201, body: { success: true, data: null } },
+    }))
+
+    await screen.findByRole('link', { name: '관심상품' })
+    const [trial, regular] = await screen.findAllByRole('button', { name: '알림 받기' })
+    await userEvent.click(trial)
+    await userEvent.click(regular)
+
+    const notices = await screen.findAllByRole('status')
+    expect(notices[0]).toHaveTextContent('재고가 들어오면 한 번 알리고 자동으로 해제합니다.')
+    expect(notices[1]).not.toHaveTextContent('해제')
   })
 
   it('이미 등록한 상품은 서버 메시지를 보여 준다', async () => {

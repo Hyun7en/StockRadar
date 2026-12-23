@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { isLoggedIn, useMe } from '../api/auth'
 import { formatDateTime, useBoards } from '../api/boards'
 import { buttonClass, Notice } from '../components/form'
+import { WriterName } from '../components/guest'
 import Pagination from '../components/Pagination'
 
 /** 커뮤니티 목록. 검색어와 페이지는 주소(?keyword=&page=)에 둬서 뒤로 가기로 돌아올 수 있다 */
@@ -11,7 +11,6 @@ export default function BoardListPage() {
   const keyword = params.get('keyword') ?? ''
   const page = Math.max(Number(params.get('page')) || 0, 0)
   const { data, isPending, error } = useBoards(keyword, page)
-  const { data: me } = useMe()
 
   const go = (next: { keyword?: string; page?: number }) => {
     const query = new URLSearchParams()
@@ -25,11 +24,10 @@ export default function BoardListPage() {
     <section className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">커뮤니티</h1>
-        {isLoggedIn(me) && (
-          <Link to="/boards/new" className={buttonClass}>
-            글쓰기
-          </Link>
-        )}
+        {/* 로그인하지 않았으면 비회원으로 쓴다 (#230) */}
+        <Link to="/boards/new" className={buttonClass}>
+          글쓰기
+        </Link>
       </div>
 
       {/* key: 주소의 검색어가 바뀌면(뒤로 가기 등) 입력칸도 맞춘다 */}
@@ -64,7 +62,9 @@ export default function BoardListPage() {
                         </span>
                       )}
                     </td>
-                    <td className="p-2">{board.userName}</td>
+                    <td className="p-2">
+                      <WriterName nickname={board.nickname} guest={board.guest} />
+                    </td>
                     <td className="p-2 text-gray-500">{formatDateTime(board.createdAt)}</td>
                     <td className="p-2 text-right text-gray-500">{board.viewCount}</td>
                   </tr>
