@@ -81,7 +81,7 @@ function RestockRow({ item: { product, restockedAt, dailyStock } }: { item: Rest
           <a href={product.productUrl} target="_blank" rel="noopener" className="font-semibold underline-offset-4 hover:underline">
             {product.productName ?? '제품명 없음'}
           </a>{' '}
-          <span className="ml-1 text-sm whitespace-nowrap text-silk-dim">{product.storeName}</span>
+          <span className="text-sm whitespace-nowrap text-silk-dim">{product.storeName}</span>
         </p>
         {restockedAt && (
           <time dateTime={restockedAt} className="shrink-0 text-sm tabular-nums text-silk-dim">
@@ -91,8 +91,11 @@ function RestockRow({ item: { product, restockedAt, dailyStock } }: { item: Rest
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <StockStrip days={dailyStock} now={text} />
-        <span className={`text-sm font-semibold whitespace-nowrap ${stock.className}`}>{text}</span>
-        {product.price && <span className="text-sm tabular-nums">{formatWon(product.price)}</span>}
+        {/* 휴대폰에서는 재고와 가격을 두 줄로 쌓아 버튼까지 한 줄에 둔다 */}
+        <div className="flex flex-col text-sm sm:flex-row sm:gap-4">
+          <span className={`font-semibold whitespace-nowrap ${stock.className}`}>{text}</span>
+          {product.price && <span className="tabular-nums">{formatWon(product.price)}</span>}
+        </div>
         <div className="ml-auto">
           <TrackButton product={product} />
         </div>
@@ -159,7 +162,9 @@ function RecentPosts() {
                 )}
               </p>
               <p className="flex gap-3 text-xs text-silk-dim">
-                <WriterName nickname={board.nickname} guest={board.guest} />
+                <span>
+                  <WriterName nickname={board.nickname} guest={board.guest} />
+                </span>
                 <time dateTime={board.createdAt}>{timeAgo(board.createdAt)}</time>
               </p>
             </li>
