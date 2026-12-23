@@ -32,7 +32,6 @@ public enum ErrorCode {
     BOARD_NOT_FOUND(404, "ERR-019", "게시글 없음", "게시글을 찾을 수 없습니다."),
     COMMENT_NOT_FOUND(404, "ERR-020", "댓글 없음", "댓글을 찾을 수 없습니다."),
     INTEREST_PRODUCT_NOT_FOUND(404, "ERR-021", "관심 상품 없음", "관심 상품을 찾을 수 없습니다."),
-    STOCK_INFO_NOT_FOUND(404, "ERR-203", "재고 정보 없음", "상품의 재고 정보를 찾을 수 없습니다."),
     PRODUCT_NOT_FOUND(404, "ERR-205", "상품 없음", "상품을 조회 할수 없습니다."),
 
     // 405 Method Not Allowed

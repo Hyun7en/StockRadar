@@ -80,8 +80,6 @@ coolsms:
   sender: ${COOLSMS_SENDER:}
 
 app:
-  # 비밀번호 재설정 메일 링크 등에 쓰는 외부 접속 주소
-  base-url: ${APP_BASE_URL:http://localhost:8099}
   # React 화면 주소 (ADR 0010). 옛 화면 주소를 React로 넘길 때 쓴다
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   # Redis 장애 알림 메일을 받을 주소. 비우면 메일 없이 로그만 남김

@@ -119,6 +119,5 @@ discord:
     token: ${DISCORD_BOT_TOKEN}
 
 app:
-  base-url: https://${DOMAIN}
   cookie:
     secure: true
