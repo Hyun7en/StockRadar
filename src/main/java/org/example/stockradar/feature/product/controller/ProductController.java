@@ -5,9 +5,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.product.TrackedModel;
 import org.example.stockradar.feature.product.dto.ModelPriceTrendDto;
+import org.example.stockradar.feature.product.dto.ProductDetailDto;
 import org.example.stockradar.feature.product.dto.ProductHistoryDto;
 import org.example.stockradar.feature.product.dto.ProductModelDto;
-import org.example.stockradar.feature.product.dto.ProductResponseDto;
+import org.example.stockradar.feature.product.dto.ProductItemDto;
 import org.example.stockradar.feature.product.dto.RestockBoardDto;
 import org.example.stockradar.feature.product.service.ModelPriceTrendService;
 import org.example.stockradar.feature.product.service.ProductQueryService;
@@ -51,12 +52,18 @@ public class ProductController {
     }
 
     /** 판매 중인 상품이 없으면 빈 목록을 돌려준다 (화면에서 '판매 중인 상품 없음' 표시) */
-    @Operation(summary = "모델별 판매처 재고·가격")
+    @Operation(summary = "모델별 판매처 재고·가격과 최근 14일 재고")
     @GetMapping("/api/v1/products")
-    public ResponseEntity<ApiResponse<List<ProductResponseDto>>> gpuProducts(@RequestParam("model") String slug) {
+    public ResponseEntity<ApiResponse<List<ProductItemDto>>> gpuProducts(@RequestParam("model") String slug) {
         TrackedModel model = TrackedModel.fromSlug(slug)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "추적하지 않는 모델입니다: " + slug));
         return ResponseEntity.ok(ApiResponse.ok(productQueryService.findByModel(model)));
+    }
+
+    @Operation(summary = "판매처 상품 상세와 같은 모델의 다른 상품")
+    @GetMapping("/api/v1/product-stores/{productStoreId}")
+    public ResponseEntity<ApiResponse<ProductDetailDto>> product(@PathVariable Long productStoreId) {
+        return ResponseEntity.ok(ApiResponse.ok(productQueryService.findDetail(productStoreId)));
     }
 
     @Operation(summary = "판매처 상품의 가격·재고 변화", description = "최근 days일(1~365). 바뀐 시점만 오래된 순으로 준다")

@@ -577,6 +577,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/product-stores/{productStoreId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 판매처 상품 상세와 같은 모델의 다른 상품 */
+        get: operations["product"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/product-stores/{productStoreId}/history": {
         parameters: {
             query?: never;
@@ -604,7 +621,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 모델별 판매처 재고·가격 */
+        /** 모델별 판매처 재고·가격과 최근 14일 재고 */
         get: operations["gpuProducts"];
         put?: never;
         post?: never;
@@ -686,14 +703,14 @@ export interface components {
             message: string;
             success: boolean;
         };
-        ApiResponseListProductModelDto: {
-            data: components["schemas"]["ProductModelDto"][];
+        ApiResponseListProductItemDto: {
+            data: components["schemas"]["ProductItemDto"][];
             errorCode: string;
             message: string;
             success: boolean;
         };
-        ApiResponseListProductResponseDto: {
-            data: components["schemas"]["ProductResponseDto"][];
+        ApiResponseListProductModelDto: {
+            data: components["schemas"]["ProductModelDto"][];
             errorCode: string;
             message: string;
             success: boolean;
@@ -738,6 +755,12 @@ export interface components {
         };
         ApiResponsePageResponseInterestProductResponseDto: {
             data: components["schemas"]["PageResponseInterestProductResponseDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
+        ApiResponseProductDetailDto: {
+            data: components["schemas"]["ProductDetailDto"];
             errorCode: string;
             message: string;
             success: boolean;
@@ -894,6 +917,8 @@ export interface components {
         InterestProductRequestDto: {
             /** Format: int64 */
             productStoreId: number;
+            /** Format: int64 */
+            targetPrice?: number | null;
         };
         InterestProductResponseDto: {
             /** Format: int32 */
@@ -991,6 +1016,12 @@ export interface components {
             /** Format: int64 */
             price: number;
         };
+        ProductDetailDto: {
+            item: components["schemas"]["ProductItemDto"];
+            modelName: string | null;
+            modelSlug: string | null;
+            others: components["schemas"]["ProductResponseDto"][];
+        };
         ProductHistoryDto: {
             /** Format: date-time */
             from: string;
@@ -998,6 +1029,13 @@ export interface components {
             stocks: components["schemas"]["StockPoint"][];
             /** Format: date-time */
             to: string;
+        };
+        ProductItemDto: {
+            dailyStock: (number | null)[];
+            lowestIn90Days: boolean;
+            product: components["schemas"]["ProductResponseDto"];
+            /** Format: date-time */
+            restockedAt: string | null;
         };
         ProductModelDto: {
             displayName: string;
@@ -1035,14 +1073,8 @@ export interface components {
             nickname: string;
         };
         RestockBoardDto: {
-            available: components["schemas"]["RestockItemDto"][];
-            restocks: components["schemas"]["RestockItemDto"][];
-        };
-        RestockItemDto: {
-            dailyStock: (number | null)[];
-            product: components["schemas"]["ProductResponseDto"];
-            /** Format: date-time */
-            restockedAt: string | null;
+            available: components["schemas"]["ProductItemDto"][];
+            restocks: components["schemas"]["ProductItemDto"][];
         };
         SmsCodeRequest: {
             phone: string;
@@ -2813,6 +2845,46 @@ export interface operations {
             };
         };
     };
+    product: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productStoreId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProductDetailDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     history: {
         parameters: {
             query?: {
@@ -2872,7 +2944,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListProductResponseDto"];
+                    "*/*": components["schemas"]["ApiResponseListProductItemDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */

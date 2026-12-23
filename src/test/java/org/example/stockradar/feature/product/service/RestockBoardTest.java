@@ -2,7 +2,7 @@ package org.example.stockradar.feature.product.service;
 
 import org.example.stockradar.feature.product.dto.ProductModelDto;
 import org.example.stockradar.feature.product.dto.RestockBoardDto;
-import org.example.stockradar.feature.product.dto.RestockItemDto;
+import org.example.stockradar.feature.product.dto.ProductItemDto;
 import org.example.stockradar.feature.product.dto.StockChange;
 import org.example.stockradar.feature.product.entity.Product;
 import org.example.stockradar.feature.product.entity.ProductStore;
@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ProductQueryService.class, StockTimelineService.class})
+@Import({ProductQueryService.class, StockTimelineService.class, PriceTimelineService.class})
 class RestockBoardTest {
 
     @Container
@@ -87,7 +87,7 @@ class RestockBoardTest {
         RestockBoardDto board = board();
 
         assertThat(board.restocks()).extracting(item -> item.product().getProductStoreId()).containsExactly(soldOutAgain, twice);
-        assertThat(board.restocks()).extracting(RestockItemDto::restockedAt).containsExactly(now.minusDays(2), now.minusDays(3));
+        assertThat(board.restocks()).extracting(ProductItemDto::restockedAt).containsExactly(now.minusDays(2), now.minusDays(3));
         assertThat(board.restocks()).extracting(item -> item.product().getAvailability()).containsExactly(0, 1);
         assertThat(board.restocks()).allSatisfy(item -> assertThat(item.dailyStock()).hasSize(14).doesNotContainNull());
         assertThat(board.restocks().get(0).dailyStock().subList(0, 11)).containsOnly(0);

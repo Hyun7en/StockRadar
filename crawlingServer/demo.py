@@ -112,7 +112,7 @@ async def saved_urls(session) -> set:
             params = {"model": model.replace(" ", "").lower()}
             async with session.get(f"{API_URL}/api/v1/products", params=params) as response:
                 response.raise_for_status()
-                urls |= {product["productUrl"] for product in (await response.json())["data"]}
+                urls |= {item["product"]["productUrl"] for item in (await response.json())["data"]}
     except (aiohttp.ClientError, asyncio.TimeoutError) as e:
         logger.info("앱을 기다리는 중: %s", type(e).__name__)
         return set()

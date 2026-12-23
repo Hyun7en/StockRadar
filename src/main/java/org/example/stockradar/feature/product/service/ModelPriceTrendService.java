@@ -7,7 +7,6 @@ import org.example.stockradar.feature.product.dto.ModelPriceTrendDto;
 import org.example.stockradar.feature.product.dto.PriceChange;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.example.stockradar.feature.product.dto.StockChange;
-import org.example.stockradar.feature.product.repository.PriceHistoryRepository;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +30,7 @@ public class ModelPriceTrendService {
     static final int DAYS = 30;
 
     private final ProductStoreRepository productStoreRepository;
-    private final PriceHistoryRepository priceHistoryRepository;
+    private final PriceTimelineService priceTimelineService;
     private final StockTimelineService stockTimelineService;
 
     /** 5분마다 재고가 바뀌는 체험 상품(ADR 0020)은 뺀다 */
@@ -67,13 +66,8 @@ public class ModelPriceTrendService {
 
     /** 상품마다 from부터의 기록과 그 직전 기록 하나. 1년 넘게 그대로라 이력이 지워진 상품(ADR 0013)은 현재가가 이어진 것으로 본다 */
     private Map<Long, List<PriceChange>> findPriceChanges(List<ProductResponseDto> products, LocalDateTime from) {
-        if (products.isEmpty()) {
-            return Map.of();
-        }
-        List<Long> ids = products.stream().map(ProductResponseDto::getProductStoreId).toList();
-        Map<Long, List<PriceChange>> changes = new HashMap<>();
-        Stream.concat(priceHistoryRepository.findLastBefore(ids, from).stream(), priceHistoryRepository.findSince(ids, from).stream())
-                .forEach(change -> changes.computeIfAbsent(change.productStoreId(), id -> new ArrayList<>()).add(change));
+        Map<Long, List<PriceChange>> changes = priceTimelineService
+                .findChangesSince(products.stream().map(ProductResponseDto::getProductStoreId).toList(), from);
         for (ProductResponseDto p : products) {
             if (p.getPrice() != null) {
                 changes.computeIfAbsent(p.getProductStoreId(), id -> List.of(new PriceChange(id, p.getPrice(), from)));

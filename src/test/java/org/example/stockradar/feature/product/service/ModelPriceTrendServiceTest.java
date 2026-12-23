@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ModelPriceTrendService.class, StockTimelineService.class})
+@Import({ModelPriceTrendService.class, StockTimelineService.class, PriceTimelineService.class})
 class ModelPriceTrendServiceTest {
 
     @Container
