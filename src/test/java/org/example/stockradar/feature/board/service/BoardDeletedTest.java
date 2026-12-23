@@ -43,7 +43,7 @@ class BoardDeletedTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
     @MockitoBean PasswordEncoder passwordEncoder;
     @MockitoBean RedisRateLimiter rateLimiter; // 비회원 제한·비밀번호 실패 횟수 (BoardWriteGuard)

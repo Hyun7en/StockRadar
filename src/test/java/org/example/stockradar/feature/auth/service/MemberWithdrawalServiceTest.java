@@ -50,7 +50,7 @@ class MemberWithdrawalServiceTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
     /** 회원 번호로 개인 데이터를 저장하는 테이블 → 회원 컬럼 */
     private static final Map<String, String> PERSONAL = Map.of(

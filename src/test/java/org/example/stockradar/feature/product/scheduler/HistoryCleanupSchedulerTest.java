@@ -32,7 +32,7 @@ class HistoryCleanupSchedulerTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
     @Autowired TestEntityManager em;
     @Autowired HistoryCleanupScheduler scheduler;
@@ -63,7 +63,7 @@ class HistoryCleanupSchedulerTest {
 
     @Test
     void V4는_이미_있는_상품의_재고를_첫_기록으로_남긴다() throws Exception {
-        try (MySQLContainer old = new MySQLContainer("mysql:8.0")) {
+        try (MySQLContainer old = new MySQLContainer("mysql:8.4")) {
             old.start();
             var flyway = Flyway.configure().dataSource(old.getJdbcUrl(), old.getUsername(), old.getPassword());
             flyway.target("3").load().migrate();

@@ -37,7 +37,7 @@ class NotificationLogServiceTest {
 
     @Container
     @ServiceConnection
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.0");
+    static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
     @Autowired NotificationLogService service;
     @Autowired NotificationLogRepository repository;
