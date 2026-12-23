@@ -3,6 +3,8 @@ import { expect, login, member, product, test } from './fixtures.ts'
 test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('navigation').getByRole('link', { name: '상품', exact: true }).click()
+  // 홈에도 RTX 5070 링크가 있어 상품 화면이 열린 뒤에 고른다
+  await expect(page.getByRole('heading', { name: '그래픽카드' })).toBeVisible()
   await page.getByRole('link', { name: /RTX 5070/ }).click()
 
   const row = page.getByRole('row').filter({ hasText: product })
@@ -11,6 +13,15 @@ test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다'
 
   await row.getByRole('button', { name: '가격 추이' }).click()
   await expect(page.locator('.recharts-line path').first()).toBeVisible()
+})
+
+test('홈은 처음 수집된 상품을 재입고로 보지 않고, 지금 살 수 있는 상품으로 보여 준다 (#235)', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: '지금 살 수 있는 상품' })).toBeVisible()
+  const row = page.getByRole('listitem').filter({ hasText: product })
+  await expect(row).toContainText('재고 있음')
+  await expect(row.getByRole('img', { name: /재고 있음, 지금 재고 있음$/ })).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'RTX 5070', exact: true }) })).toContainText(/재고 \d+개/)
 })
 
 test('비로그인으로 관심상품을 열면 로그인한 뒤 그 화면으로 돌아온다', async ({ page }) => {

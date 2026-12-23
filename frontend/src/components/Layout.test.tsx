@@ -20,14 +20,14 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('레이아웃 메뉴', () => {
   it('비로그인이면 로그인 링크만 보인다', async () => {
-    renderAt('/', { memberId: null, role: 'GUEST' })
+    renderAt('/about', { memberId: null, role: 'GUEST' })
 
     expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '관심상품' })).not.toBeInTheDocument()
   })
 
   it('회원이면 관심상품·내 정보가 보이고 관리자 메뉴는 없다', async () => {
-    renderAt('/', { memberId: 'user1', role: 'MEMBER' })
+    renderAt('/about', { memberId: 'user1', role: 'MEMBER' })
 
     expect(await screen.findByRole('link', { name: '관심상품' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '로그인' })).not.toBeInTheDocument()
@@ -35,7 +35,7 @@ describe('레이아웃 메뉴', () => {
   })
 
   it('관리자면 문의 관리 메뉴가 보인다', async () => {
-    renderAt('/', { memberId: 'admin', role: 'ADMIN' })
+    renderAt('/about', { memberId: 'admin', role: 'ADMIN' })
 
     expect(await screen.findByRole('link', { name: '문의 관리' })).toBeInTheDocument()
   })
@@ -49,7 +49,7 @@ describe('레이아웃 메뉴', () => {
 
 describe('푸터', () => {
   it('소개와 개인정보 처리방침으로 간다', async () => {
-    renderAt('/', { memberId: null, role: 'GUEST' })
+    renderAt('/about', { memberId: null, role: 'GUEST' })
     expect(await screen.findByRole('link', { name: '소개' })).toHaveAttribute('href', '/about')
     expect(screen.getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute('href', '/privacy')
   })
