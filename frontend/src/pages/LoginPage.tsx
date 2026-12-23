@@ -9,12 +9,14 @@ type LoginState = { from?: string; message?: string } | null
 
 /**
  * 소셜 로그인: 백엔드 OAuth2 시작 주소로 페이지를 옮긴다 (개발 서버·배포 모두 같은 사이트로 프록시, ADR 0010).
- * 버튼 색은 각 회사가 정한 색이다. 사이트 색(ADR 0024)과 달라도 바꾸지 않는다.
+ * 버튼 그림은 각 회사가 공식으로 주는 파일을 고치지 않고 쓴다(public/social). 사이트 색(ADR 0024)과 달라도 바꾸지 않는다.
+ * 네이버(아이콘형)와 구글(어두운 화면용)은 동그란 버튼 그림 그대로다. 디스코드는 동그란 버튼 그림이 없어
+ * 디스코드 색 원(circle)에 흰색 심볼을 올린다. 글자가 없으므로 이름은 aria-label과 title로 준다.
  */
-const socialLogins = [
-  { id: 'naver', label: '네이버로 로그인', className: 'bg-[#03C75A] text-[#fff]' },
-  { id: 'google', label: '구글로 로그인', className: 'border border-[#8e918f] bg-[#131314] text-[#e3e3e3]' }, // 구글의 어두운 화면용 버튼
-  { id: 'discord', label: '디스코드로 로그인', className: 'bg-[#5865F2] text-[#fff]' },
+const socialLogins: { id: string; label: string; image: string; circle?: string }[] = [
+  { id: 'naver', label: '네이버로 로그인', image: '/social/naver.png' },
+  { id: 'google', label: '구글로 로그인', image: '/social/google.png' },
+  { id: 'discord', label: '디스코드로 로그인', image: '/social/discord.svg', circle: 'bg-[#5865F2]' },
 ]
 
 export default function LoginPage() {
@@ -59,11 +61,17 @@ export default function LoginPage() {
           로그인
         </button>
       </form>
-      <div className="space-y-2">
-        {socialLogins.filter(({ id }) => !isProviderHidden(id)).map(({ id, label, className }) => (
+      <div className="flex gap-4">
+        {socialLogins.filter(({ id }) => !isProviderHidden(id)).map(({ id, label, image, circle }) => (
           // 라우터 이동이 아니라 페이지 이동 (서버가 소셜 로그인 화면으로 리다이렉트)
-          <a key={id} href={`/oauth2/authorization/${id}${rememberMe ? '?remember=true' : ''}`} className={`block rounded-sm px-4 py-2 text-center font-semibold hover:opacity-90 ${className}`}>
-            {label}
+          <a
+            key={id}
+            href={`/oauth2/authorization/${id}${rememberMe ? '?remember=true' : ''}`}
+            aria-label={label}
+            title={label}
+            className={`flex size-12 items-center justify-center rounded-full hover:opacity-90 ${circle ?? ''}`}
+          >
+            <img src={image} alt="" className={circle ? 'w-7' : 'size-12'} />
           </a>
         ))}
       </div>
