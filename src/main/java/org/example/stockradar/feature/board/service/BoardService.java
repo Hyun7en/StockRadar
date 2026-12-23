@@ -7,8 +7,10 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.entity.BoardContent;
 import org.example.stockradar.feature.board.repository.BoardRepository;
+import org.example.stockradar.feature.product.TrackedModel;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.data.domain.Page;
@@ -33,11 +35,12 @@ public class BoardService {
     private final MemberRepository memberRepository;
     private final BoardWriteGuard guard;
 
-    /**
-     * 게시글 목록 조회 (DTO 프로젝션 사용)
-     */
-    public Page<BoardResponseDto> findBoardListDto(Pageable pageable) {
-        return boardRepository.findBoardListDto(pageable);
+    /** 최신순 목록. 조건은 null이면 보지 않는다. keyword는 제목 검색 (#255) */
+    public Page<BoardResponseDto> findBoards(BoardCategory category, String model, String keyword, Pageable pageable) {
+        if (model != null && TrackedModel.fromSlug(model).isEmpty()) {
+            throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "추적하지 않는 모델입니다: " + model);
+        }
+        return boardRepository.findBoardListDto(category, model, keyword, pageable);
     }
 
     /**
@@ -55,6 +58,8 @@ public class BoardService {
         // Board 엔터티 생성 (빌더 사용)
         Board board = Board.builder()
                 .boardTitle(boardRequestDto.getBoardTitle())
+                .category(boardRequestDto.getCategory())
+                .model(toSlug(boardRequestDto.getModel()))
                 .member(member)
                 .build();
 
@@ -74,10 +79,13 @@ public class BoardService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Board saveGuestBoard(BoardRequestDto request, String ip) {
+        String model = toSlug(request.getModel()); // 거절할 글로 횟수 제한을 쓰지 않게 먼저 본다
         String passwordHash = guard.admitGuestPost(request.getGuestNickname(), request.getGuestPassword(), ip,
                 request.getBoardTitle(), request.getContent());
         Board board = Board.builder()
                 .boardTitle(request.getBoardTitle())
+                .category(request.getCategory())
+                .model(model)
                 .guestNickname(request.getGuestNickname())
                 .guestPassword(passwordHash)
                 .guestIp(ip)
@@ -125,8 +133,8 @@ public class BoardService {
             checkOwner(board, memberId);
         }
 
-        // Board 엔터티의 도메인 메서드를 통해 제목,내용 업데이트 (필요에 따라 추가 업데이트 로직 작성)
-        board.updateBoard(boardRequestDto.getBoardTitle());
+        // Board 엔터티의 도메인 메서드를 통해 제목,말머리,모델 업데이트. 모델은 null이면 연결을 푼다
+        board.updateBoard(boardRequestDto.getBoardTitle(), boardRequestDto.getCategory(), toSlug(boardRequestDto.getModel()));
         // BoardContent 업데이트: 엔터티 내 도메인 메서드 updateContent() 사용
         if (board.getBoardContent() != null) {
             board.getBoardContent().updateContent(boardRequestDto.getContent());
@@ -179,6 +187,15 @@ public class BoardService {
                 .getGuestIp();
     }
 
+    /** 쓸 때만 추적 모델인지 확인한다. 이미 저장된 값은 나중에 추적 모델에서 빠져도 그대로 읽는다 (#255) */
+    private static String toSlug(String model) {
+        if (model == null) {
+            return null;
+        }
+        return TrackedModel.fromSlug(model).map(TrackedModel::getSlug)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT, "추적하지 않는 모델입니다."));
+    }
+
     // 회원 글은 작성자 본인만 수정/삭제 가능. 비로그인이면 401 (세션을 확인하지 못한 경우는 컨트롤러가 503으로 먼저 막는다)
     private void checkOwner(Board board, String memberId) {
         if (memberId == null) {
@@ -203,12 +220,5 @@ public class BoardService {
         boardRepository.deleteAll(boardsToDelete);
 
         log.info("Deleted old soft deleted boards");
-    }
-
-    /**
-     * 게시글 제목 검색 (DTO 프로젝션 사용)
-     */
-    public Page<BoardResponseDto> searchBoards(String keyword, Pageable pageable) {
-        return boardRepository.findBoardListDtoByKeyword(keyword, pageable);
     }
 }

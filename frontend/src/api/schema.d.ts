@@ -300,7 +300,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 게시글 목록 (최신순, keyword로 제목 검색) */
+        /**
+         * 게시글 목록 (최신순)
+         * @description category(말머리), model(모델 slug), keyword(제목 검색)는 선택이고 함께 쓸 수 있다
+         */
         get: operations["getBoards"];
         put?: never;
         /** 게시글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호) */
@@ -834,16 +837,22 @@ export interface components {
         };
         BoardRequestDto: {
             boardTitle: string;
+            /** @enum {string} */
+            category: "RESTOCK" | "QUESTION" | "REVIEW" | "FREE";
             content: string;
             /** @description 비회원 닉네임. 로그인했으면 무시한다 */
             guestNickname?: string | null;
             /** @description 비회원 글 비밀번호. 쓸 때 정하고 고칠 때 확인한다 */
             guestPassword?: string | null;
+            /** @description 글의 모델 slug (예: rtx5070). null이면 모델을 연결하지 않는다 */
+            model?: string | null;
         };
         BoardResponseDto: {
             /** Format: int64 */
             boardId: number;
             boardTitle: string;
+            /** @enum {string} */
+            category: "RESTOCK" | "QUESTION" | "REVIEW" | "FREE";
             /** Format: int64 */
             commentCount: number;
             content: string;
@@ -851,6 +860,7 @@ export interface components {
             createdAt: string;
             guest: boolean;
             mine: boolean;
+            model: string | null;
             nickname: string;
             /** Format: date-time */
             updatedAt: string | null;
@@ -1859,6 +1869,8 @@ export interface operations {
     getBoards: {
         parameters: {
             query?: {
+                category?: "RESTOCK" | "QUESTION" | "REVIEW" | "FREE";
+                model?: string;
                 keyword?: string;
                 page?: number;
             };

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.*;
 import org.example.stockradar.feature.auth.entity.Member;
+import org.example.stockradar.feature.board.entity.BoardCategory;
 
 import java.time.LocalDateTime;
 
@@ -18,6 +19,10 @@ public class BoardResponseDto {
     private Long boardId;
     private String boardTitle;
     private String content;
+    private BoardCategory category;
+    /** 글의 모델 slug. 지금 추적하지 않는 모델일 수 있다 (#255) */
+    @Schema(nullable = true)
+    private String model;
     private Long viewCount;
     private Long commentCount;
     private LocalDateTime createdAt;
@@ -39,19 +44,21 @@ public class BoardResponseDto {
     public BoardResponseDto(Long boardId, String boardTitle, String content, Long viewCount, Long commentCount,
                             LocalDateTime createdAt, LocalDateTime updatedAt,
                             Long memberCode, String memberId, String nickname) {
-        this(boardId, boardTitle, content, viewCount, commentCount, createdAt, updatedAt, memberCode, memberId, nickname, null);
+        this(boardId, boardTitle, content, BoardCategory.FREE, null, viewCount, commentCount, createdAt, updatedAt, memberCode, memberId, nickname, null);
     }
 
     /**
      * BoardRepository의 JPQL 생성자 프로젝션용. 탈퇴한 회원의 글은 작성자 정보가 모두 null이고,
      * 비회원 글은 회원 정보 대신 guestNickname이 있다 (#215)
      */
-    public BoardResponseDto(Long boardId, String boardTitle, String content, Long viewCount, Long commentCount,
-                            LocalDateTime createdAt, LocalDateTime updatedAt,
+    public BoardResponseDto(Long boardId, String boardTitle, String content, BoardCategory category, String model,
+                            Long viewCount, Long commentCount, LocalDateTime createdAt, LocalDateTime updatedAt,
                             Long memberCode, String memberId, String nickname, String guestNickname) {
         this.boardId = boardId;
         this.boardTitle = boardTitle;
         this.content = content;
+        this.category = category;
+        this.model = model;
         this.viewCount = viewCount;
         this.commentCount = commentCount;
         this.createdAt = createdAt;

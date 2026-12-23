@@ -122,7 +122,7 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/auth/me")).andExpect(jsonPath("$.data.role").value("GUEST"));
     }
 
-    private static final String GUEST_POST = "{\"boardTitle\":\"제목\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}";
+    private static final String GUEST_POST = "{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}";
     private static final String GUEST_COMMENT = "{\"content\":\"댓글\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}";
     private static final String PASSWORD = "{\"password\":\"1234\"}";
 

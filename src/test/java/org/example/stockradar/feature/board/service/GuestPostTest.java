@@ -9,6 +9,7 @@ import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.entity.Comments;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
@@ -48,6 +49,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 /**
  * 비회원 글·댓글 (#215). 실제 MySQL에서 V9 스키마와 서비스 트랜잭션을 확인한다.
@@ -143,7 +146,7 @@ class GuestPostTest {
         assertThat(detail.isGuest()).isTrue();
         assertThat(detail.getNickname()).isEqualTo("손님");
         assertThat(detail.isMine()).isFalse();
-        assertThat(boardService.findBoardListDto(PageRequest.of(0, 50)).getContent())
+        assertThat(boardService.findBoards(null, null, null, PageRequest.of(0, 50)).getContent())
                 .filteredOn(b -> b.getBoardId().equals(boardId)).singleElement()
                 .satisfies(b -> assertThat(b.isGuest()).isTrue());
 
@@ -202,6 +205,46 @@ class GuestPostTest {
         assertThatThrownBy(() -> boardService.updateBoard(boardId, guestPost("제목", "https://a.com", "1234"), null))
                 .extracting(GuestPostTest::code).isEqualTo(ErrorCode.GUEST_LINK_NOT_ALLOWED);
         assertThat(board(boardId).getUpdatedAt()).isNull();
+    }
+
+    @Test
+    void 비회원도_말머리와_모델을_고르고_고칠_때_모델_연결을_풀_수_있다() {
+        BoardRequestDto post = guestPost("제목", "내용", "1234");
+        post.setCategory(BoardCategory.RESTOCK);
+        post.setModel("RTX5070"); // 저장은 정해진 slug로 한다
+        Long boardId = boardService.saveGuestBoard(post, "1.2.3.4").getBoardId();
+
+        assertThat(boardService.findBoard(boardId).getCategory()).isEqualTo(BoardCategory.RESTOCK);
+        assertThat(boardService.findBoard(boardId).getModel()).isEqualTo("rtx5070");
+
+        post.setCategory(BoardCategory.QUESTION);
+        post.setModel(null);
+        boardService.updateBoard(boardId, post, null);
+
+        assertThat(boardService.findBoard(boardId).getCategory()).isEqualTo(BoardCategory.QUESTION);
+        assertThat(boardService.findBoard(boardId).getModel()).isNull();
+    }
+
+    @Test
+    void 추적하지_않는_모델은_쓸_때와_고칠_때_거절하고_횟수_제한을_쓰지_않는다() {
+        String memberId = newMember("pw");
+        Long boardId = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
+        BoardRequestDto post = guestPost("제목", "내용", "1234");
+        post.setModel("rtx4070");
+
+        assertThatThrownBy(() -> boardService.saveGuestBoard(post, "1.2.3.4"))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.INVALID_INPUT);
+        verify(rateLimiter, never()).tryAcquire(anyString(), anyInt(), any());
+        assertThatThrownBy(() -> boardService.saveBoard(post, memberId))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThatThrownBy(() -> boardService.updateBoard(boardId, post, memberId))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
+    @Test
+    void 추적하지_않는_모델로_목록을_찾으면_상품_목록과_같은_404() {
+        assertThatThrownBy(() -> boardService.findBoards(null, "rtx4070", null, PageRequest.of(0, 10)))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
     }
 
     @Test
