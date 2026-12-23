@@ -77,6 +77,33 @@ test('휴대폰 폭에서 화면이 옆으로 넘치지 않는다', async ({ pag
   }
 })
 
+test('페이지가 많아도 휴대폰 폭에서 페이지 번호가 넘치지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  // 실제 목록 응답에서 페이지 정보만 30쪽(글 300개)으로 바꾼다 (#224)
+  await page.route(/\/api\/v1\/boards\?/, async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    const number = Number(new URL(route.request().url()).searchParams.get('page') ?? 0)
+    body.data = { ...body.data, number, totalPages: 30, totalElements: 300, first: number === 0, last: number === 29 }
+    await route.fulfill({ response, json: body })
+  })
+
+  await page.goto('/boards?page=9')
+  const nav = page.getByRole('navigation', { name: '페이지' })
+  // 한 줄인지: 버튼의 윗변이 모두 같다
+  const rows = () => nav.getByRole('button').evaluateAll((buttons) => new Set(buttons.map((b) => b.getBoundingClientRect().top)).size)
+  await expect(nav.getByRole('button')).toHaveText(['‹', '1', '9', '10', '11', '30', '›'])
+  await expect(nav.getByRole('button', { name: '10', exact: true })).toHaveAttribute('aria-current', 'page')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  expect(await rows()).toBe(1)
+  await test.info().attach('페이지 번호 (360px)', { body: await nav.screenshot(), contentType: 'image/png' })
+
+  await nav.getByRole('button', { name: '30', exact: true }).click()
+  await expect(page).toHaveURL(/page=29/)
+  await expect(nav.getByRole('button')).toHaveText(['‹', '1', '26', '27', '28', '29', '30', '›'])
+  expect(await rows()).toBe(1)
+})
+
 test.describe('글을 쓰다 로그인이 끝났을 때 (#226)', () => {
   // 로그아웃한 뒤 저장해서 나는 401 하나는 이 테스트가 일부러 만든다
   test.use({ allowedErrors: /^401 POST .*\/api\/v1\/boards$|^콘솔: Failed to load resource: .*401/ })
