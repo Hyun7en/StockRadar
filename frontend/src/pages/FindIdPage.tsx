@@ -12,7 +12,7 @@ export default function FindIdPage() {
   const find = useMutation({ mutationFn: () => findIds(phone) })
 
   return (
-    <section className="max-w-sm space-y-6">
+    <section className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">아이디 찾기</h1>
       <p className="text-sm text-silk-dim">가입할 때 쓴 휴대폰 번호를 인증해 주세요.</p>
       <PhoneVerification phone={phone} onPhoneChange={setPhone} verified={verified} onVerified={() => setVerified(true)} required />

@@ -39,7 +39,7 @@ export default function SignupPage() {
   }
 
   return (
-    <section className="max-w-sm space-y-6">
+    <section className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">회원가입</h1>
       <form onSubmit={onSubmit} className="space-y-4">
         <CodeVerification

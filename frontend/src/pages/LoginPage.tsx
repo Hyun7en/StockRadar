@@ -35,7 +35,7 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="max-w-sm space-y-6">
+    <section className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">로그인</h1>
       {state?.message && <Notice kind="success">{state.message}</Notice>}
       {params.has('withdrawn') && <Notice kind="success">탈퇴했습니다. 그동안 이용해 주셔서 감사합니다.</Notice>}
@@ -61,7 +61,7 @@ export default function LoginPage() {
           로그인
         </button>
       </form>
-      <div className="flex gap-4">
+      <div className="flex justify-center gap-4">
         {socialLogins.filter(({ id }) => !isProviderHidden(id)).map(({ id, label, image, circle }) => (
           // 라우터 이동이 아니라 페이지 이동 (서버가 소셜 로그인 화면으로 리다이렉트)
           <a
@@ -75,7 +75,7 @@ export default function LoginPage() {
           </a>
         ))}
       </div>
-      <p className="flex gap-4 text-sm text-silk-dim">
+      <p className="flex justify-center gap-4 text-sm text-silk-dim">
         {!isDemo() && (
           <Link to="/find-id" className={linkClass}>
             아이디 찾기
@@ -85,7 +85,7 @@ export default function LoginPage() {
           비밀번호 재설정
         </Link>
       </p>
-      <p className="text-sm text-silk-dim">
+      <p className="text-center text-sm text-silk-dim">
         {/* 회원가입과 아이디 찾기는 문자 인증이 필요한데, 공개 사이트에서는 문자를 보내지 않는다 (ADR 0021) */}
         {isDemo() ? (
           '계정이 없으면 구글이나 디스코드로 로그인하세요.'

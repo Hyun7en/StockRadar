@@ -9,7 +9,7 @@ export default function PasswordResetPage() {
   const [params] = useSearchParams()
   const token = params.get('token')
   return (
-    <section className="max-w-sm space-y-6">
+    <section className="mx-auto max-w-sm space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">비밀번호 재설정</h1>
       {token ? <NewPasswordForm token={token} /> : <RequestMailForm />}
     </section>
