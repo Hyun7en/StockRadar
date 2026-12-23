@@ -57,7 +57,7 @@ export default function BoardListPage() {
                         {board.boardTitle}
                       </Link>
                       {board.commentCount > 0 && (
-                        <span className="ml-1 tabular-nums text-gold" aria-label={`댓글 ${board.commentCount}개`}>
+                        <span className="ml-1 tabular-nums text-silk" aria-label={`댓글 ${board.commentCount}개`}>
                           [{board.commentCount}]
                         </span>
                       )}

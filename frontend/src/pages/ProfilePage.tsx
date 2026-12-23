@@ -223,7 +223,7 @@ function SocialLinks({ linked, hasPassword }: { linked: string[]; hasPassword: b
             <span>{label}</span>
             {linked.includes(id) ? (
               <span className="flex items-center gap-3">
-                <span className="text-sm text-gold">연결됨</span>
+                <span className="text-sm text-silk">연결됨</span>
                 {canUnlink && (
                   <button
                     type="button"

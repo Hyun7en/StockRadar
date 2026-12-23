@@ -23,7 +23,7 @@ export default function AboutPage() {
         </p>
       </header>
       {isDemo() && (
-        <section className="space-y-2 border-l-2 border-gold bg-board p-4 text-sm">
+        <section className="space-y-2 border-l-2 border-pad bg-board p-4 text-sm">
           <h2 className="font-semibold">예시 데이터 안내</h2>
           <p>
             이 사이트의 판매처, 상품, 가격, 재고는 모두 만들어 낸 예시입니다. 실제 서비스라면 상품 이름을 눌렀을 때 이 화면 대신
