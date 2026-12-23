@@ -14,7 +14,6 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
@@ -32,7 +31,7 @@ public class BoardService {
 
     private final BoardRepository boardRepository;
     private final MemberRepository memberRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final BoardWriteGuard guard;
 
     /**
      * 게시글 목록 조회 (DTO 프로젝션 사용)
@@ -70,6 +69,24 @@ public class BoardService {
     }
 
     /**
+     * 비회원 글 등록 (#215). 로그인하지 않은 사람이 닉네임·비밀번호를 넣었을 때만 부른다.
+     * ip는 관리자만 보고 3개월 뒤 지운다 (ADR 0023)
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public Board saveGuestBoard(BoardRequestDto request, String ip) {
+        String passwordHash = guard.admitGuestPost(request.getGuestNickname(), request.getGuestPassword(), ip,
+                request.getBoardTitle(), request.getContent());
+        Board board = Board.builder()
+                .boardTitle(request.getBoardTitle())
+                .guestNickname(request.getGuestNickname())
+                .guestPassword(passwordHash)
+                .guestIp(ip)
+                .build();
+        board.addBoardContent(BoardContent.builder().content(request.getContent()).build());
+        return boardRepository.save(board);
+    }
+
+    /**
      * 게시글 상세 조회 (DTO 프로젝션 사용). 조회수를 올린 뒤 읽어서 응답에 이번 조회가 반영된다 (#101)
      */
     @Transactional(rollbackFor = Exception.class)
@@ -92,13 +109,21 @@ public class BoardService {
     }
 
     /**
-     * 게시글 수정 처리
+     * 게시글 수정 처리. memberId: 로그인한 회원, 비로그인은 null.
+     * 비회원 글은 로그인과 관계없이 글 비밀번호(guestPassword)로만 고친다 (#215)
      */
     @Transactional(rollbackFor = Exception.class)
     public Board updateBoard(Long boardId, BoardRequestDto boardRequestDto, String memberId) {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
-        checkOwner(board, memberId);
+        if (board.isGuest()) {
+            if (!guard.matchesGuest("BOARD:" + boardId, boardRequestDto.getGuestPassword(), board.getGuestPassword())) {
+                throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
+            }
+            guard.rejectLinks(boardRequestDto.getBoardTitle(), boardRequestDto.getContent());
+        } else {
+            checkOwner(board, memberId);
+        }
 
         // Board 엔터티의 도메인 메서드를 통해 제목,내용 업데이트 (필요에 따라 추가 업데이트 로직 작성)
         board.updateBoard(boardRequestDto.getBoardTitle());
@@ -111,18 +136,23 @@ public class BoardService {
     }
 
     /**
-     * 게시글 삭제 처리
+     * 게시글 삭제 처리. 비밀번호가 틀리면 false.
+     * 비회원 글은 글 비밀번호로, 회원 글은 작성자의 계정 비밀번호로 확인한다 (#215, #216)
      */
     @Transactional(rollbackFor = Exception.class)
     public boolean deleteBoard(Long boardId, String password, String memberId) {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
-        checkOwner(board, memberId);
-        Member member = board.getMember();
-
-        // 비밀번호 검증 (소셜 로그인으로만 가입해 비밀번호가 없는 회원은 건너뛴다, #168)
-        if (member.hasPassword() && !passwordEncoder.matches(password, member.getMemberPw())) {
-            return false;
+        if (board.isGuest()) {
+            if (!guard.matchesGuest("BOARD:" + boardId, password, board.getGuestPassword())) {
+                return false;
+            }
+        } else {
+            checkOwner(board, memberId);
+            // 소셜 로그인으로만 가입해 비밀번호가 없는 회원은 건너뛴다 (#168)
+            if (!guard.matchesMember(board.getMember(), password)) {
+                return false;
+            }
         }
 
         // 실제 삭제 대신 `deletedAt` 업데이트 (소프트 딜리트)
@@ -141,8 +171,19 @@ public class BoardService {
         log.info("관리자가 게시글 삭제: boardId={}", boardId);
     }
 
-    // 작성자 본인만 수정/삭제 가능
+    /** 관리자용 작성 IP (#215). 지운 글도 본다. 회원 글이거나 3개월이 지나 지웠으면 null */
+    @Transactional(readOnly = true)
+    public String findGuestIp(Long boardId) {
+        return boardRepository.findById(boardId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND))
+                .getGuestIp();
+    }
+
+    // 회원 글은 작성자 본인만 수정/삭제 가능. 비로그인이면 401 (세션을 확인하지 못한 경우는 컨트롤러가 503으로 먼저 막는다)
     private void checkOwner(Board board, String memberId) {
+        if (memberId == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "로그인 해주세요.");
+        }
         if (board.getMember() == null || !board.getMember().getMemberId().equals(memberId)) {
             throw new BusinessException(ErrorCode.NOT_AUTHOR);
         }

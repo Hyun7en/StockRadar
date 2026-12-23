@@ -9,6 +9,7 @@ import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
+import org.example.stockradar.feature.board.service.BoardWriteGuard;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
@@ -44,7 +45,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({MemberWithdrawalService.class, MemberService.class, BoardService.class, CommentService.class})
+@Import({MemberWithdrawalService.class, MemberService.class, BoardService.class, CommentService.class, BoardWriteGuard.class})
 class MemberWithdrawalServiceTest {
 
     @Container

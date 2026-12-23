@@ -21,10 +21,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -53,11 +55,48 @@ class CommentControllerTest {
     }
 
     @Test
-    void 비로그인_댓글_삭제는_401() throws Exception {
+    void 비로그인_댓글_삭제는_서비스가_댓글을_보고_정한다() throws Exception {
+        // 비회원 댓글은 로그인 없이 댓글 비밀번호로 지운다. 회원 댓글이면 서비스가 401을 준다 (#215, GuestPostTest)
+        given(commentService.softDeleteComment(any(), isNull())).willReturn(true);
+
         mockMvc.perform(delete("/api/v1/comments/1").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\"pw\"}"))
+                        .content("{\"password\":\"1234\"}"))
+                .andExpect(status().isOk());
+        verify(commentService).softDeleteComment(argThat(r -> r.getCommentId() == 1L && "1234".equals(r.getPassword())), isNull());
+    }
+
+    @Test
+    void 비로그인이면_비회원_정보로_댓글을_달고_요청_IP를_넘긴다() throws Exception {
+        given(commentService.insertGuestComment(any(), eq("127.0.0.1"))).willAnswer(inv -> inv.getArgument(0));
+
+        mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"hi\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.boardId").value(5))
+                // 받은 비밀번호를 응답으로 돌려주지 않는다
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("1234"))));
+        verify(commentService).insertGuestComment(argThat(r -> r.getBoardId() == 5L && "손님".equals(r.getGuestNickname())), eq("127.0.0.1"));
+        verify(commentService, never()).insertComment(any(), any());
+    }
+
+    @Test
+    void 비회원_정보도_없는_비로그인_댓글은_401() throws Exception {
+        mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"hi\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.UNAUTHORIZED.getErrorCode()));
+        verify(commentService, never()).insertGuestComment(any(), any());
+    }
+
+    @Test
+    void 로그인했으면_비회원_정보가_와도_회원_댓글로_단다() throws Exception {
+        given(commentService.insertComment(any(), eq("me"))).willAnswer(inv -> inv.getArgument(0));
+
+        mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"hi\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}")
+                        .principal(new UsernamePasswordAuthenticationToken("me", null, List.of())))
+                .andExpect(status().isCreated());
+        verify(commentService, never()).insertGuestComment(any(), any());
     }
 
     @Test

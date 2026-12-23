@@ -32,6 +32,18 @@ public class Comments {
     @Column
     private LocalDateTime deletedAt;
 
+    // 비회원이 쓴 댓글 (#215, ADR 0023). 닉네임이 있으면 비회원 댓글이고 member는 비어 있다
+    @Column(length = 20)
+    private String guestNickname;
+
+    /** BCrypt. 응답에 내보내지 않는다 */
+    @Column(length = 100)
+    private String guestPassword;
+
+    /** 관리자만 본다. 작성 3개월 뒤 지운다 (GuestIpCleanupScheduler) */
+    @Column(length = 45)
+    private String guestIp;
+
     //맴버와 관계설정 해
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "memberId")
@@ -52,6 +64,10 @@ public class Comments {
     @PreUpdate
     protected void onPreUpdate() {
         updatedAt = LocalDateTime.now();
+    }
+
+    public boolean isGuest() {
+        return this.guestNickname != null;
     }
 
     public void softDelete() {
