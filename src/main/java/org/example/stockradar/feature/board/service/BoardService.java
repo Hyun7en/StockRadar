@@ -7,6 +7,7 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardLikeDto;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.dto.MyBoardDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.entity.BoardContent;
@@ -122,6 +123,12 @@ public class BoardService {
     @Transactional(readOnly = true)
     public List<BoardResponseDto> findPopular() {
         return boardRepository.findPopular(LocalDateTime.now().minusDays(30), Limit.of(5));
+    }
+
+    /** 내가 쓴 글, 최신순 (#263) */
+    @Transactional(readOnly = true)
+    public Page<MyBoardDto> findMyBoards(String memberId, Pageable pageable) {
+        return boardRepository.findMine(memberId, pageable);
     }
 
     /** memberId: 로그인한 회원, 비로그인은 null */

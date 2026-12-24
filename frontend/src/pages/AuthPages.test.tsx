@@ -23,7 +23,7 @@ describe('로그인', () => {
     await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
     await userEvent.click(screen.getByRole('button', { name: '로그인' }))
 
-    expect(await screen.findByRole('link', { name: '관심상품' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '내 정보' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: /기다리던 그래픽카드/ })).toBeInTheDocument()
     expect(calls(fetchMock, 'POST /api/v1/auth/login')).toEqual([{ memberId: 'user1@test.com', memberPw: 'pw', rememberMe: false }])
   })
@@ -40,7 +40,7 @@ describe('로그인', () => {
     await userEvent.type(screen.getByLabelText('이메일'), 'user1@test.com')
     await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
     await userEvent.click(screen.getByRole('button', { name: '로그인' }))
-    await screen.findByRole('link', { name: '관심상품' })
+    await screen.findByRole('link', { name: '내 정보' })
     expect(calls(fetchMock, 'POST /api/v1/auth/login')).toEqual([{ memberId: 'user1@test.com', memberPw: 'pw', rememberMe: true }])
   })
 
@@ -77,16 +77,17 @@ describe('공개 사이트의 로그인 화면 (#196)', () => {
 })
 
 describe('로그아웃', () => {
-  it('메뉴의 로그아웃은 서버에 알리고 비로그인 메뉴로 바꾼다', async () => {
-    const fetchMock = renderApp('/', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })
+  it('내 정보의 로그아웃은 서버에 알리고, 로그인 화면이 아니라 홈으로 간다', async () => {
+    const fetchMock = renderApp('/profile', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })
 
-    await userEvent.click(await screen.findByRole('button', { name: '로그아웃' }))
+    await userEvent.click(await screen.findByRole('link', { name: '로그아웃' }))
 
     expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /기다리던 그래픽카드/ })).toBeInTheDocument()
     expect(calls(fetchMock, 'POST /api/v1/auth/logout')).toHaveLength(1)
   })
 
-  it('/logout 주소(옛 화면 링크)도 로그아웃 후 홈으로', async () => {
+  it('/logout 주소로 바로 들어와도 로그아웃 후 홈으로', async () => {
     const fetchMock = renderApp('/logout', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })
 
     expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()

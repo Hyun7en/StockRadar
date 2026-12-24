@@ -1,0 +1,129 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { Link, useLocation } from 'react-router'
+import { CATEGORY_NAMES, useCommentChanged, useDeleteBoard, useDeleteComment, useMyBoards, useMyComments, type MyBoard, type MyComment } from '../api/boards'
+import { PostTime } from '../components/board'
+import { textButtonClass } from '../components/form'
+import MyList from '../components/MyList'
+import { useNotify } from '../components/notify'
+import { usePageParam } from '../components/pageParam'
+import { DeleteButton } from '../components/WriteConfirm'
+
+/** 첫 줄이 탭 줄 바로 아래에서 시작한다 */
+const list = '-mt-7'
+const row = 'flex flex-col gap-x-6 gap-y-3 py-4 sm:flex-row sm:items-center sm:justify-between'
+const titleLink = 'text-[17px] font-semibold wrap-anywhere underline-offset-4 hover:underline'
+const info = 'flex flex-wrap gap-x-3.5 text-sm text-dim'
+
+/** 지금 보고 있는 목록의 주소. 글을 보거나 고친 뒤 이 쪽으로 돌아온다 */
+const useHere = () => {
+  const { pathname, search } = useLocation()
+  return pathname + search
+}
+
+/** 내가 쓴 글 (#263) */
+export function MyPostsPage() {
+  return (
+    <div className={list}>
+      <MyList
+        title="내가 쓴 글"
+        query={useMyBoards(usePageParam())}
+        empty={{ text: '아직 쓴 글이 없습니다.', to: '/boards/new', action: '글쓰기' }}
+        itemKey={(board) => board.boardId}
+        Row={PostItem}
+      />
+    </div>
+  )
+}
+
+function PostItem({ item: board, removed }: { item: MyBoard; removed: () => void }) {
+  const { boardId } = board
+  const remove = useDeleteBoard(boardId)
+  const client = useQueryClient()
+  const notify = useNotify()
+  const here = useHere()
+  const done = (message: string) => {
+    notify(message)
+    removed()
+  }
+  return (
+    <li className={row}>
+      <div className="min-w-0">
+        <Link to={`/boards/${boardId}`} state={{ list: here }} className={titleLink}>
+          {board.boardTitle}
+        </Link>
+        <p className={info}>
+          <span>{CATEGORY_NAMES[board.category]}</span>
+          <PostTime value={board.createdAt} />
+          <span className="tabular-nums">
+            추천 {board.likeCount}, 댓글 {board.commentCount}
+          </span>
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-x-4.5">
+        <Link to={`/boards/${boardId}/edit`} state={{ returnTo: here }} className={textButtonClass}>
+          수정
+        </Link>
+        <DeleteButton
+          kind="boards"
+          id={boardId}
+          what="글"
+          ask="account"
+          remove={remove.mutateAsync}
+          onRemoved={() => done('글을 지웠습니다.')}
+          onGone={() => client.invalidateQueries({ queryKey: ['boards'] }).then(() => done('이미 지워진 글입니다.'))}
+        />
+      </div>
+    </li>
+  )
+}
+
+/** 내가 쓴 댓글과 답글 (#263). 누르면 원래 글로 간다 */
+export function MyCommentsPage() {
+  return (
+    <div className={list}>
+      <MyList
+        title="내가 쓴 댓글"
+        query={useMyComments(usePageParam())}
+        empty={{ text: '아직 쓴 댓글이 없습니다.', to: '/boards', action: '커뮤니티 보기' }}
+        itemKey={(comment) => comment.commentId}
+        Row={CommentItem}
+      />
+    </div>
+  )
+}
+
+function CommentItem({ item: comment, removed }: { item: MyComment; removed: () => void }) {
+  const { commentId, boardId } = comment
+  const remove = useDeleteComment(boardId)
+  const changed = useCommentChanged(boardId)
+  const notify = useNotify()
+  const here = useHere()
+  const done = (message: string) => {
+    notify(message)
+    removed()
+  }
+  return (
+    <li className={row}>
+      <div className="min-w-0">
+        <Link to={`/boards/${boardId}`} state={{ list: here }} className={`${titleLink} line-clamp-3`}>
+          {comment.content}
+        </Link>
+        <p className={info}>
+          <span className="wrap-anywhere">{comment.boardTitle}</span>
+          <PostTime value={comment.createdAt} />
+        </p>
+      </div>
+      <div className="flex shrink-0">
+        <DeleteButton
+          kind="comments"
+          id={commentId}
+          what="댓글"
+          ask="account"
+          remove={(password) => remove.mutateAsync({ commentId, password })}
+          onRemoved={() => done('댓글을 지웠습니다.')}
+          onGone={() => changed(-1).then(() => done('이미 지워진 댓글입니다.'))}
+        />
+      </div>
+    </li>
+  )
+}

@@ -66,16 +66,12 @@ const solidHover = 'hover:brightness-95 dark:hover:brightness-110'
 
 /** 화면의 주요 동작 (저장, 로그인, 글쓰기 등) */
 export const buttonClass = `${button} ${solidHover} border-accent bg-accent text-on-accent`
-/** 좁은 자리의 주요 동작 (목표가 저장 등). 표의 행마다 반복되는 버튼은 파란 재고 표시를 가리지 않게 테두리 버튼을 쓴다 */
-export const smallButtonClass = `${smallButton} ${solidHover} border-accent bg-accent font-semibold text-on-accent`
 /** 주요 동작 옆의 취소 */
 export const outlineButtonClass = `${button} border-mute hover:border-ink`
 /** 목록, 수정, 새로고침 같은 보조 동작 */
 export const smallOutlineButtonClass = `${smallButton} border-mute hover:border-ink`
 /** 글과 댓글의 수정, 삭제처럼 내용보다 눈에 띄면 안 되는 동작. 누르는 높이는 44px이고 줄 높이는 늘리지 않는다 */
 export const textButtonClass = '-my-2.5 inline-flex min-h-11 items-center whitespace-nowrap text-sm text-dim hover:text-ink'
-/** 삭제 */
-export const dangerButtonClass = `${smallButton} border-danger text-danger hover:bg-danger hover:text-on-accent`
 /** 되돌릴 수 없는 마지막 확인 (탈퇴하기) */
 export const solidDangerButtonClass = `${button} ${solidHover} border-danger bg-danger text-on-accent`
 

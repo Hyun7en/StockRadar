@@ -33,6 +33,15 @@ public class StockTimelineService {
         return findChangesSince(productStoreIds, firstDay(now).atStartOfDay());
     }
 
+    /** 상품마다 14일 재고 띠. 상품이 여럿이어도 한 번에 읽는다 (#263) */
+    @Transactional(readOnly = true)
+    public Map<Long, List<Integer>> findDailyStock(Collection<Long> productStoreIds, LocalDateTime now) {
+        Map<Long, List<StockChange>> changes = findChanges(productStoreIds, now);
+        Map<Long, List<Integer>> result = new HashMap<>();
+        productStoreIds.forEach(id -> result.put(id, dailyStock(changes.getOrDefault(id, List.of()), now)));
+        return result;
+    }
+
     /**
      * 상품마다 from부터의 기록과 그 직전 기록 하나를 오래된 순으로 준다. 직전 기록은 기간을 시작할 때의 재고다.
      * 이력 전체를 읽지 않는다: 5분마다 바뀌는 체험 상품은 1년에 10만 줄이 넘는다.

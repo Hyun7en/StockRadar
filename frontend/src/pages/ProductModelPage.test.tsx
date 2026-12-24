@@ -364,10 +364,10 @@ describe('모델별 상품 화면', () => {
     await userEvent.click(screen.getByRole('button', { name: '로그인' }))
 
     expect(await screen.findByText('지포스 RTX 5060 A')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '관심상품' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '내 정보' })).toBeInTheDocument()
   })
 
-  it('회원은 관심상품으로 등록한다', async () => {
+  it('회원은 내 상품에 넣는다', async () => {
     let sent: unknown
     renderApp('/products/rtx5060', routes(member, {
       'POST /api/v1/members/me/interests': (init) => {
@@ -378,7 +378,7 @@ describe('모델별 상품 화면', () => {
 
     await clickFirstTrackButton()
 
-    expect(await screen.findByText(/^관심상품에 등록했습니다\./)).toHaveClass('sr-only') // 버튼 글자로 이미 보이므로 화면 읽기 프로그램에만 알린다
+    expect(await screen.findByText(/^내 상품에 넣었습니다\./)).toHaveClass('sr-only') // 버튼 글자로 이미 보이므로 화면 읽기 프로그램에만 알린다
     expect(sent).toEqual({ productStoreId: 11 })
   })
 
@@ -397,7 +397,7 @@ describe('모델별 상품 화면', () => {
 
     await waitFor(() => expect(normal).toBeEnabled())
     await userEvent.click(normal)
-    expect(await screen.findByText(/^관심상품에 등록했습니다\./)).not.toHaveTextContent('해제')
+    expect(await screen.findByText(/^내 상품에 넣었습니다\./)).not.toHaveTextContent('해제')
   })
 
   it('이미 등록한 상품은 서버 메시지를 보여 준다', async () => {

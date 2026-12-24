@@ -72,6 +72,28 @@ export function useBoard(boardId: number, { keepFresh = false } = {}) {
   })
 }
 
+export type MyBoard = Schemas['MyBoardDto']
+
+export type MyComment = Schemas['MyCommentDto']
+
+/** 내가 쓴 글 (#263). 글을 쓰거나 지우면 다른 글 목록과 함께 다시 받는다 */
+export function useMyBoards(page: number) {
+  return useQuery({
+    queryKey: ['boards', 'mine', page],
+    queryFn: () => api<Page<MyBoard>>(`/api/v1/members/me/boards?page=${page}`),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** 내가 쓴 댓글과 답글 (#263) */
+export function useMyComments(page: number) {
+  return useQuery({
+    queryKey: ['comments', 'mine', page],
+    queryFn: () => api<Page<MyComment>>(`/api/v1/members/me/comments?page=${page}`),
+    placeholderData: keepPreviousData,
+  })
+}
+
 export function useCreateBoard() {
   const client = useQueryClient()
   return useMutation({
@@ -153,7 +175,7 @@ export function useCommentChanged(boardId: number) {
       board && { ...board, commentCount: Math.max(board.commentCount + delta, 0) },
     )
     client.invalidateQueries({ queryKey: ['boards'] })
-    return client.invalidateQueries({ queryKey: ['comments', boardId] })
+    return client.invalidateQueries({ predicate: ({ queryKey: [name, of] }) => name === 'comments' && (of === boardId || of === 'mine') })
   }
 }
 

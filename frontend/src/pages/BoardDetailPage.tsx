@@ -169,9 +169,10 @@ const useListPath = () => (useLocation().state as { list?: string } | null)?.lis
 
 /** 보던 말머리, 검색어, 쪽으로 돌아간다. 주소로 바로 들어왔으면 전체 목록으로 (#255) */
 function BackToList() {
+  const list = useListPath()
   return (
-    <Link to={useListPath()} className="block w-fit text-[15px] text-dim underline-offset-4 hover:underline">
-      커뮤니티로 돌아가기
+    <Link to={list} className="block w-fit text-[15px] text-dim underline-offset-4 hover:underline">
+      {list.startsWith('/profile') ? '내 정보로 돌아가기' : '커뮤니티로 돌아가기'}
     </Link>
   )
 }

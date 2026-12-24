@@ -2,6 +2,7 @@ package org.example.stockradar.feature.board.repository;
 
 import jakarta.persistence.LockModeType;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.dto.MyBoardDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.springframework.data.domain.Limit;
@@ -67,6 +68,13 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
             "WHERE b.deletedAt IS NULL AND b.createdAt >= :since AND b.likeCount > 0 " +
             "ORDER BY b.likeCount DESC, b.createdAt DESC")
     List<BoardResponseDto> findPopular(@Param("since") LocalDateTime since, Limit limit);
+
+    /** 내가 쓴 글 (#263) */
+    @Query("SELECT new org.example.stockradar.feature.board.dto.MyBoardDto(" +
+            "b.boardId, b.boardTitle, b.category, b.createdAt, b.likeCount, b.commentCount) " +
+            "FROM Board b WHERE b.member.memberId = :memberId AND b.deletedAt IS NULL " +
+            "ORDER BY b.createdAt DESC, b.boardId DESC")
+    Page<MyBoardDto> findMine(@Param("memberId") String memberId, Pageable pageable);
 
     /**
      * 조회수 +1 (#101). DB에서 원자적으로 올려 동시 조회에도 유실이 없고,

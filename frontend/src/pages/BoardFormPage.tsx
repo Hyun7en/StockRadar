@@ -57,6 +57,9 @@ function BoardEdit({ boardId }: { boardId: number }) {
   const client = useQueryClient()
   const navigate = useNavigate()
   const notify = useNotify()
+  // 내가 쓴 글에서 왔으면 저장하든 취소하든 그 목록으로, 아니면 글로 돌아간다 (#263)
+  const returnTo = (state as { returnTo?: string } | null)?.returnTo
+  const [backTo, backState] = returnTo ? [returnTo, undefined] : [`/boards/${boardId}`, state]
   // 이 화면을 떠나면 함께 사라진다
   const [password, setPassword] = useState(() => heldGuestPassword(boardId))
   useEffect(dropGuestPassword, [])
@@ -95,11 +98,14 @@ function BoardEdit({ boardId }: { boardId: number }) {
       initial={{ category: board.category, model: board.model, boardTitle: board.boardTitle, content: board.content }}
       pending={update.isPending}
       error={update.error?.message}
-      cancelTo={`/boards/${boardId}`}
-      cancelState={state}
+      cancelTo={backTo}
+      cancelState={backState}
       onSubmit={(input) =>
         update.mutate(password === null ? input : { ...input, guestPassword: password }, {
-          onSuccess: () => navigate(`/boards/${boardId}`, { replace: true, state }),
+          onSuccess: () => {
+            if (returnTo) notify('글을 저장했습니다.')
+            navigate(backTo, { replace: true, state: backState })
+          },
         })
       }
     />

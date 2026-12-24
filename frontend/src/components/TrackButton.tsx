@@ -40,7 +40,7 @@ export default function TrackButton({ product, tracking, className = smallOutlin
       onSuccess: () =>
         isTrialProduct(productUrl)
           ? notify('알림을 받습니다. 재고가 들어오면 한 번 알리고 자동으로 해제합니다.')
-          : notify('관심상품에 등록했습니다. 재고가 바뀌면 알려 드립니다.', { quiet: true }),
+          : notify('내 상품에 넣었습니다. 재고가 바뀌면 알려 드립니다.', { quiet: true }),
       onError,
     })
   const stop = () =>

@@ -21,7 +21,7 @@ const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
 const bodies = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   calls(fetchMock, key).map(([, init]) => JSON.parse(init!.body as string))
 
-describe('내 정보', () => {
+describe('회원 정보', () => {
   const profile = { memberId: 'user1@test.com', nickname: '홍길동', memberPhone: '01011112222', linkedProviders: ['discord'], hasPassword: true }
   const patch = (init?: RequestInit) => ok({ ...profile, ...JSON.parse(init!.body as string) })
 
@@ -205,7 +205,7 @@ describe('회원 탈퇴', () => {
         JSON.parse(init!.body as string).password === 'my-pw12' ? ok(null) : fail(400, 'ERR-017', '현재 비밀번호가 올바르지 않습니다.'),
     })
 
-    await userEvent.click(await screen.findByRole('link', { name: '회원 탈퇴' }))
+    await userEvent.click(await screen.findByRole('link', { name: '탈퇴 안내 보기' }))
     await userEvent.type(await screen.findByLabelText('비밀번호'), 'wrong')
     expect(screen.getByRole('button', { name: '탈퇴하기' })).toBeDisabled()
     await userEvent.click(screen.getByRole('checkbox', { name: /user1@test.com 계정을 탈퇴합니다/ }))

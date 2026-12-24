@@ -5,6 +5,7 @@ import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.product.StockFreshness;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
+import org.example.stockradar.feature.product.service.StockTimelineService;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
 import org.example.stockradar.feature.notification.dto.InterestProductResponseDto;
 import org.example.stockradar.feature.notification.dto.TrackedProductDto;
@@ -17,7 +18,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @author Hyun7en
@@ -30,6 +33,7 @@ public class InterestProductService {
 
     private final ProductStoreRepository productStoreRepository;
     private final InterestProductRepository interestProductRepository;
+    private final StockTimelineService stockTimelineService;
 
     //관심상품 추가. 목표가를 함께 정할 수 있고, 받을 수 없는 목표가면 등록하지 않는다 (#249)
     @Transactional(rollbackFor = Exception.class)
@@ -64,21 +68,25 @@ public class InterestProductService {
     //관심상품 조회
     @Transactional(readOnly = true)
     public Page<InterestProductResponseDto> getInterestProductsByMemberId(String memberId, Pageable pageable) {
-        return interestProductRepository.findByMember_MemberId(memberId, pageable)
-                .map(interestProduct -> {
-                    ProductStore productStore = interestProduct.getProductStore();
-                    return InterestProductResponseDto.builder()
-                            .productStoreId(productStore.getProductStoreId())
-                            .productName(productStore.getProduct().getProductName())
-                            .category(productStore.getProduct().getCategory() != null
-                                    ? productStore.getProduct().getCategory().getCategoryName() : null)
-                            .productUrl(productStore.getProductUrl())
-                            .availability(productStore.getAvailability())
-                            .stale(StockFreshness.isStale(productStore.getLastUpdated()))
-                            .currentPrice(productStore.getCurrentPrice())
-                            .targetPrice(interestProduct.getTargetPrice())
-                            .build();
-                });
+        Page<InterestProduct> interests = interestProductRepository.findByMember_MemberId(memberId, pageable);
+        Map<Long, List<Integer>> dailyStock = stockTimelineService.findDailyStock(
+                interests.map(interest -> interest.getProductStore().getProductStoreId()).getContent(), LocalDateTime.now());
+        return interests.map(interestProduct -> {
+            ProductStore productStore = interestProduct.getProductStore();
+            return InterestProductResponseDto.builder()
+                    .productStoreId(productStore.getProductStoreId())
+                    .productName(productStore.getProduct().getProductName())
+                    .category(productStore.getProduct().getCategory() != null
+                            ? productStore.getProduct().getCategory().getCategoryName() : null)
+                    .productUrl(productStore.getProductUrl())
+                    .storeName(productStore.getStore().getName())
+                    .availability(productStore.getAvailability())
+                    .stale(StockFreshness.isStale(productStore.getLastUpdated()))
+                    .currentPrice(productStore.getCurrentPrice())
+                    .targetPrice(interestProduct.getTargetPrice())
+                    .dailyStock(dailyStock.get(productStore.getProductStoreId()))
+                    .build();
+        });
     }
 
     /** 알림 받는 상품 전부의 번호와 목표가. 페이지로 나누지 않는다 (#247) */
