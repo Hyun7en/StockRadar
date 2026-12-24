@@ -27,7 +27,6 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -114,14 +113,8 @@ class GuestPostTest {
     }
 
     private Long newGuestComment(Long boardId) {
-        commentService.insertGuestComment(CommentRequestDto.builder().boardId(boardId).content("댓글")
+        return commentService.insertGuestComment(CommentRequestDto.builder().boardId(boardId).content("댓글")
                 .guestNickname("손님").guestPassword("1234").build(), "5.6.7.8");
-        return newestCommentId(boardId);
-    }
-
-    private Long newestCommentId(Long boardId) {
-        return commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, PageRequest.of(0, 1, Sort.by("commentId").descending()))
-                .getContent().get(0).getCommentId();
     }
 
     private Board board(Long boardId) {
@@ -315,8 +308,7 @@ class GuestPostTest {
     void 비로그인으로는_회원_댓글을_지울_수_없다() {
         String memberId = newMember("pw");
         Long boardId = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
-        commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content("회원 댓글").build(), memberId);
-        Long commentId = newestCommentId(boardId);
+        Long commentId = commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content("회원 댓글").build(), memberId);
 
         assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), null))
                 .extracting(GuestPostTest::code).isEqualTo(ErrorCode.UNAUTHORIZED);

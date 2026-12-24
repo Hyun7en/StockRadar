@@ -67,16 +67,31 @@ class CommentControllerTest {
 
     @Test
     void 비로그인이면_비회원_정보로_댓글을_달고_요청_IP를_넘긴다() throws Exception {
-        given(commentService.insertGuestComment(any(), eq("127.0.0.1"))).willAnswer(inv -> inv.getArgument(0));
+        given(commentService.insertGuestComment(any(), eq("127.0.0.1"))).willReturn(7L);
+        given(commentService.findPage(7L, 10)).willReturn(2);
 
         mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"hi\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.boardId").value(5))
+                .andExpect(jsonPath("$.data.commentId").value(7))
+                .andExpect(jsonPath("$.data.page").value(2))
                 // 받은 비밀번호를 응답으로 돌려주지 않는다
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("1234"))));
         verify(commentService).insertGuestComment(argThat(r -> r.getBoardId() == 5L && "손님".equals(r.getGuestNickname())), eq("127.0.0.1"));
         verify(commentService, never()).insertComment(any(), any());
+    }
+
+    @Test
+    void 답글은_부모_번호를_넘기고_부모가_있는_쪽을_준다() throws Exception {
+        given(commentService.insertComment(argThat(r -> r.getParentId() == 3L), eq("me"))).willReturn(8L);
+        given(commentService.findPage(3L, 10)).willReturn(1);
+
+        mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"hi\",\"parentId\":3}")
+                        .principal(new UsernamePasswordAuthenticationToken("me", null, List.of())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.commentId").value(8))
+                .andExpect(jsonPath("$.data.page").value(1));
     }
 
     @Test
@@ -90,7 +105,7 @@ class CommentControllerTest {
 
     @Test
     void 로그인했으면_비회원_정보가_와도_회원_댓글로_단다() throws Exception {
-        given(commentService.insertComment(any(), eq("me"))).willAnswer(inv -> inv.getArgument(0));
+        given(commentService.insertComment(any(), eq("me"))).willReturn(7L);
 
         mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"hi\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}")
@@ -125,14 +140,15 @@ class CommentControllerTest {
 
     @Test
     void 경로의_ID로_댓글을_등록하고_지운다() throws Exception {
-        given(commentService.insertComment(any(), eq("me"))).willAnswer(inv -> inv.getArgument(0));
+        given(commentService.insertComment(any(), eq("me"))).willReturn(7L);
         given(commentService.softDeleteComment(any(), eq("me"))).willReturn(true);
         UsernamePasswordAuthenticationToken me = new UsernamePasswordAuthenticationToken("me", null, List.of());
 
         mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"hi\"}").principal(me))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.boardId").value(5));
+                .andExpect(jsonPath("$.data.commentId").value(7));
+        verify(commentService).insertComment(argThat(r -> r.getBoardId() == 5L), eq("me"));
 
         mockMvc.perform(delete("/api/v1/comments/9").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"pw\"}").principal(me))

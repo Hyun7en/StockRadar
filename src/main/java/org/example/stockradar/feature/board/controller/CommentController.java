@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.stockradar.feature.board.dto.CommentCreatedDto;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
@@ -19,7 +20,6 @@ import org.example.stockradar.global.response.ApiResponse;
 import org.example.stockradar.global.response.PageResponse;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -38,35 +38,38 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class CommentController {
 
+    private static final int PAGE_SIZE = 10;
+
     private final CommentService commentService;
 
     // 댓글 삽입 (Insert). 로그인했으면 회원 댓글, 아니면 guestNickname·guestPassword로 비회원 댓글 (#215)
-    @Operation(summary = "댓글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)")
+    @Operation(summary = "댓글과 답글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @ResponseStatus(HttpStatus.CREATED) // 문서에 201로 보이게 (실제 상태는 ResponseEntity가 정함)
     @PostMapping("/boards/{boardId}/comments")
-    public ResponseEntity<ApiResponse<CommentRequestDto>> insertComment(@PathVariable Long boardId, @Valid @RequestBody CommentRequestDto commentDto,
+    public ResponseEntity<ApiResponse<CommentCreatedDto>> insertComment(@PathVariable Long boardId, @Valid @RequestBody CommentRequestDto commentDto,
                                                                         Authentication authentication, HttpServletRequest httpRequest) {
         commentDto.setBoardId(boardId);
         log.info("Insert comment request: boardId={}", boardId);
         String memberId = LoginState.memberIdOrNull(authentication, httpRequest);
-        CommentRequestDto savedComment;
+        Long commentId;
         if (memberId != null) {
-            savedComment = commentService.insertComment(commentDto, memberId);
+            commentId = commentService.insertComment(commentDto, memberId);
         } else if (commentDto.hasGuestInfo()) {
-            savedComment = commentService.insertGuestComment(commentDto, httpRequest.getRemoteAddr());
+            commentId = commentService.insertGuestComment(commentDto, httpRequest.getRemoteAddr());
         } else {
             throw LoginState.loginOrGuestRequired();
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(savedComment));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(
+                new CommentCreatedDto(commentId, commentService.findPage(commentDto.getParentId() != null ? commentDto.getParentId() : commentId, PAGE_SIZE))));
     }
 
-    // 댓글 목록 조회 (페이징 처리 포함)
-    @Operation(summary = "댓글 목록")
+    /** 답글은 쪽 수에 넣지 않고, 그 댓글과 함께 모두 준다 (#259) */
+    @Operation(summary = "댓글 목록 (오래된 순)", description = "댓글 10개씩, 답글은 replies에 모두. 지운 댓글은 답글이 남아 있을 때만 deleted=true로 자리를 남긴다")
     @GetMapping("/boards/{boardId}/comments")
     public ResponseEntity<ApiResponse<PageResponse<CommentResponseDto>>> getComments(@PathVariable Long boardId, @RequestParam(defaultValue = "0") int page,
                                                                             Authentication authentication) {
-        Pageable pageable = PageRequest.of(Math.max(page, 0), 10, Sort.by("createdAt").descending());
+        Pageable pageable = PageRequest.of(Math.max(page, 0), PAGE_SIZE);
         String viewerId = authentication == null ? null : authentication.getName();
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(commentService.getComments(boardId, pageable, viewerId))));
     }

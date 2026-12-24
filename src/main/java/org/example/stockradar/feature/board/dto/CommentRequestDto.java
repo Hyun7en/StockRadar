@@ -26,6 +26,9 @@ public class CommentRequestDto {
     @Size(max = 225, message = "댓글은 225자까지 쓸 수 있습니다.")
     private String content;
 
+    @Schema(nullable = true, description = "답글을 달 댓글의 번호. 글에 바로 쓰는 댓글이면 null")
+    private Long parentId;
+
     /** 비회원 작성 (#215). 로그인했으면 무시한다. 규칙은 BoardWriteGuard에서 본다 */
     @Schema(nullable = true, description = "비회원 닉네임. 로그인했으면 무시한다")
     private String guestNickname;

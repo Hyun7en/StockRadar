@@ -1204,6 +1204,7 @@
     },
     "/api/v1/boards/{boardId}/comments" : {
       "get" : {
+        "description" : "댓글 10개씩, 답글은 replies에 모두. 지운 댓글은 답글이 남아 있을 때만 deleted=true로 자리를 남긴다",
         "operationId" : "getComments",
         "parameters" : [ {
           "in" : "path",
@@ -1255,7 +1256,7 @@
             "description" : "서버·외부 발송 오류"
           }
         },
-        "summary" : "댓글 목록",
+        "summary" : "댓글 목록 (오래된 순)",
         "tags" : [ "댓글" ]
       },
       "post" : {
@@ -1284,7 +1285,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseCommentRequestDto"
+                  "$ref" : "#/components/schemas/ApiResponseCommentCreatedDto"
                 }
               }
             },
@@ -1314,7 +1315,7 @@
         "security" : [ {
           "cookieAuth" : [ ]
         } ],
-        "summary" : "댓글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)",
+        "summary" : "댓글과 답글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)",
         "tags" : [ "댓글" ]
       }
     },
@@ -2577,11 +2578,11 @@
           }
         }
       },
-      "ApiResponseCommentRequestDto" : {
+      "ApiResponseCommentCreatedDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
-            "$ref" : "#/components/schemas/CommentRequestDto"
+            "$ref" : "#/components/schemas/CommentCreatedDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -3139,6 +3140,20 @@
           }
         }
       },
+      "CommentCreatedDto" : {
+        "type" : "object",
+        "properties" : {
+          "commentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "새 댓글이 있는 목록의 쪽 (0부터). 답글이면 그 댓글이 있는 쪽"
+          }
+        }
+      },
       "CommentDeleteRequestDto" : {
         "type" : "object",
         "properties" : {
@@ -3175,6 +3190,11 @@
             "type" : [ "string", "null" ],
             "description" : "비회원 댓글 비밀번호",
             "writeOnly" : true
+          },
+          "parentId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "답글을 달 댓글의 번호. 글에 바로 쓰는 댓글이면 null"
           }
         },
         "required" : [ "content" ]
@@ -3193,6 +3213,9 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "deleted" : {
+            "type" : "boolean"
+          },
           "guest" : {
             "type" : "boolean"
           },
@@ -3201,6 +3224,12 @@
           },
           "nickname" : {
             "type" : "string"
+          },
+          "replies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CommentResponseDto"
+            }
           },
           "updatedAt" : {
             "type" : [ "string", "null" ],
