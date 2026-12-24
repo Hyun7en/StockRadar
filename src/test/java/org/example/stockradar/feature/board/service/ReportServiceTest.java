@@ -36,6 +36,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
@@ -46,11 +47,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -90,6 +93,7 @@ class ReportServiceTest {
     @Autowired MemberRepository memberRepository;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManagerFactory emf;
+    @Autowired TransactionTemplate transactionTemplate;
 
     private final Map<String, Integer> counts = new ConcurrentHashMap<>();
     private String author;
@@ -474,6 +478,47 @@ class ReportServiceTest {
         assertThat(runAtOnce(requests)).allMatch(ErrorCode.BOARD_NOT_FOUND::equals);
 
         assertThat(count("resolved_at IS NULL")).isZero();
+    }
+
+    /** 지우는 트랜잭션이 글을 읽은 뒤 글 행을 잠그기 전에 커밋된 신고. 그 트랜잭션의 스냅샷에는 보이지 않는다 */
+    @Test
+    void 작성자가_글을_지우며_비밀번호를_확인하는_사이에_들어온_댓글_신고도_끝난다() {
+        Long before = comment(null, "전부터 있던 댓글");
+        given(passwordEncoder.matches("pw", "hash")).willAnswer(call -> {
+            inOtherThread(() -> reportCommentAndNewReply(before));
+            return true;
+        });
+
+        assertThat(boardService.deleteBoard(boardId, "pw", author)).isTrue();
+
+        assertBothClosed();
+    }
+
+    @Test
+    void 관리자가_글을_지우는_사이에_들어온_댓글_신고도_끝난다() {
+        Long before = comment(null, "전부터 있던 댓글");
+
+        transactionTemplate.executeWithoutResult(status -> {
+            boardService.findBoard(boardId);
+            inOtherThread(() -> reportCommentAndNewReply(before));
+            boardService.deleteBoardByAdmin(boardId);
+        });
+
+        assertBothClosed();
+    }
+
+    private void reportCommentAndNewReply(Long commentId) {
+        reportService.reportAsGuest(ReportTarget.comment(commentId), spam("a@test.com"), "1.1.1.1");
+        reportService.reportAsGuest(ReportTarget.comment(comment(commentId, "방금 단 답글")), spam("b@test.com"), "1.1.1.1");
+    }
+
+    private void assertBothClosed() {
+        assertThat(count("result = 'DELETED' AND email IS NULL")).isEqualTo(2);
+        assertThat(count("resolved_at IS NULL")).isZero();
+    }
+
+    private static void inOtherThread(Runnable work) {
+        CompletableFuture.runAsync(work).orTimeout(20, TimeUnit.SECONDS).join();
     }
 
     @Test

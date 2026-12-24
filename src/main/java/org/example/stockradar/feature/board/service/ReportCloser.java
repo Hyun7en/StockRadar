@@ -32,10 +32,7 @@ public class ReportCloser {
     public void boardDeleted(Long boardId) {
         reportRepository.flush(); // 글을 지운 것을 먼저 써서 글 행을 잠근다. 신고도 글 행부터 잠그므로 이 뒤로는 들어오지 못한다
         close(ReportTarget.board(boardId), ReportResult.DELETED);
-        List<Long> commentIds = reportRepository.findOpenCommentIds(boardId);
-        if (!commentIds.isEmpty()) {
-            close(ReportTarget.Type.COMMENT, reportRepository.findOpenByComments(commentIds), ReportResult.DELETED);
-        }
+        close(ReportTarget.Type.COMMENT, reportRepository.findOpenByCommentsOf(boardId), ReportResult.DELETED);
     }
 
     /** 댓글을 지웠다. 답글은 남으므로 답글의 신고는 그대로 둔다 */

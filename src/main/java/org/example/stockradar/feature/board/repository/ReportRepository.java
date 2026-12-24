@@ -34,10 +34,13 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     @Query("SELECT r FROM Report r WHERE r.commentId IN :commentIds AND r.resolvedAt IS NULL")
     List<Report> findOpenByComments(@Param("commentIds") Collection<Long> commentIds);
 
-    /** 글이 지워지면 함께 안 보이게 되는 댓글 중 신고된 것 */
-    @Query("SELECT DISTINCT r.commentId FROM Report r JOIN Comments c ON c.commentId = r.commentId " +
-            "WHERE c.board.boardId = :boardId AND r.resolvedAt IS NULL")
-    List<Long> findOpenCommentIds(@Param("boardId") Long boardId);
+    /**
+     * 글이 지워지면 함께 안 보이게 되는 댓글의 처리할 신고.
+     * 댓글과 신고를 모두 잠그고 읽어(FOR UPDATE) 글 행을 잠그기 전에 커밋된 댓글과 신고도 보인다. 순서는 댓글 → 신고 (STRAIGHT_JOIN)
+     */
+    @Query(value = "SELECT r.* FROM comments c STRAIGHT_JOIN report r ON r.comment_id = c.comment_id " +
+            "WHERE c.board_id = :boardId AND r.resolved_at IS NULL FOR UPDATE", nativeQuery = true)
+    List<Report> findOpenByCommentsOf(@Param("boardId") Long boardId);
 
     /** 처리하지 않은 신고를 대상마다 묶은 것. 최근에 신고된 대상부터 */
     @Query(value = "SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Group(" +
