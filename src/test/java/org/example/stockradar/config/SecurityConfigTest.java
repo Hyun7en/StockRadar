@@ -155,6 +155,19 @@ class SecurityConfigTest {
     }
 
     @Test
+    void 추천은_회원만_하고_인기글은_누구나_본다() throws Exception {
+        mockMvc.perform(put("/api/v1/boards/1/like")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/v1/boards/1/like")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(boardService);
+
+        mockMvc.perform(get("/api/v1/boards/popular")).andExpect(status().isOk());
+        mockMvc.perform(put("/api/v1/boards/1/like").cookie(SESSION)).andExpect(status().isOk());
+        verify(boardService).like(1L, "me@test.com");
+        mockMvc.perform(delete("/api/v1/boards/1/like").cookie(SESSION)).andExpect(status().isOk());
+        verify(boardService).unlike(1L, "me@test.com");
+    }
+
+    @Test
     void 작성_IP는_관리자만_본다() throws Exception {
         given(sessions.getMemberId("admin")).willReturn("admin@test.com");
         given(sessions.extendIfRemembered("admin")).willReturn(null);

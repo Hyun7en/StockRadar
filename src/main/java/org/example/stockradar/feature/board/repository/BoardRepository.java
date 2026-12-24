@@ -1,11 +1,14 @@
 package org.example.stockradar.feature.board.repository;
 
+import jakarta.persistence.LockModeType;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -26,7 +29,7 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
      * 검색은 LIKE로 한다: ngram FULLTEXT는 흔한 단어에서 더 느리고 한 글자 검색이 안 된다 (#154)
      */
     @Query(value = "SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
-            "b.boardId, b.boardTitle, bc.content, b.category, b.model, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, " +
+            "b.boardId, b.boardTitle, bc.content, b.category, b.model, b.viewCount, b.commentCount, b.likeCount, b.createdAt, b.updatedAt, " +
             "m.memberCode, m.memberId, m.nickname, b.guestNickname) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
@@ -45,7 +48,7 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
 
     // 상세 조회: boardId를 기반으로 BoardResponseDto 반환 (Board, BoardContent, Member join)
     @Query("SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
-            "b.boardId, b.boardTitle, bc.content, b.category, b.model, b.viewCount, b.commentCount, b.createdAt, b.updatedAt, " +
+            "b.boardId, b.boardTitle, bc.content, b.category, b.model, b.viewCount, b.commentCount, b.likeCount, b.createdAt, b.updatedAt, " +
             "m.memberCode, m.memberId, m.nickname, b.guestNickname) " +
             "FROM Board b " +
             "JOIN b.boardContent bc " +
@@ -53,6 +56,17 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
             "WHERE b.boardId = :boardId " +
             "AND b.deletedAt IS NULL")
     BoardResponseDto findBoardResponseDtoByBoardId(@Param("boardId") Long boardId);
+
+    /** 인기글 (#257): since 뒤에 쓴 글 중 추천이 있는 것을 추천이 많은 순, 같으면 최신순으로 */
+    @Query("SELECT new org.example.stockradar.feature.board.dto.BoardResponseDto(" +
+            "b.boardId, b.boardTitle, bc.content, b.category, b.model, b.viewCount, b.commentCount, b.likeCount, b.createdAt, b.updatedAt, " +
+            "m.memberCode, m.memberId, m.nickname, b.guestNickname) " +
+            "FROM Board b " +
+            "JOIN b.boardContent bc " +
+            "LEFT JOIN b.member m " +
+            "WHERE b.deletedAt IS NULL AND b.createdAt >= :since AND b.likeCount > 0 " +
+            "ORDER BY b.likeCount DESC, b.createdAt DESC")
+    List<BoardResponseDto> findPopular(@Param("since") LocalDateTime since, Limit limit);
 
     /**
      * 조회수 +1 (#101). DB에서 원자적으로 올려 동시 조회에도 유실이 없고,
@@ -77,6 +91,46 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Board b SET b.commentCount = b.commentCount - 1 WHERE b.boardId = :boardId AND b.commentCount > 0")
     int decrementCommentCount(@Param("boardId") Long boardId);
+
+    /** 글 행을 잠그고 읽는다. 추천을 넣고 지우기 전에 불러, 같은 글의 추천이 차례로 처리되게 한다 (#257, 순서는 #107과 같다) */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Board b WHERE b.boardId = :boardId AND b.deletedAt IS NULL")
+    Optional<Board> findForLike(@Param("boardId") Long boardId);
+
+    /** 이미 추천했으면 넣지 않고 0을 돌려준다. 추천 수는 이 줄 수만큼만 바꾼다 (#257) */
+    @Modifying
+    @Query(value = "INSERT IGNORE INTO board_like (board_id, member_code, created_at) VALUES (:boardId, :memberCode, :now)", nativeQuery = true)
+    int insertLike(@Param("boardId") Long boardId, @Param("memberCode") Long memberCode, @Param("now") LocalDateTime now);
+
+    /** 추천하지 않았으면 0 */
+    @Modifying
+    @Query(value = "DELETE FROM board_like WHERE board_id = :boardId AND member_code = :memberCode", nativeQuery = true)
+    int deleteLike(@Param("boardId") Long boardId, @Param("memberCode") Long memberCode);
+
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Board b SET b.likeCount = b.likeCount + :delta WHERE b.boardId = :boardId")
+    void addLikeCount(@Param("boardId") Long boardId, @Param("delta") int delta);
+
+    @Query(value = "SELECT COUNT(*) FROM board_like l JOIN member m ON m.member_code = l.member_code " +
+            "WHERE l.board_id = :boardId AND m.member_id = :memberId", nativeQuery = true)
+    long countLike(@Param("boardId") Long boardId, @Param("memberId") String memberId);
+
+    /** 탈퇴 1: 추천한 글을 먼저 잠근다. 추천과 같은 순서(글 → 추천)라 서로 기다리다 멈추지 않는다 (#257) */
+    @Query(value = "SELECT b.board_id FROM board b " +
+            "WHERE b.board_id IN (SELECT l.board_id FROM board_like l WHERE l.member_code = :memberCode) " +
+            "ORDER BY b.board_id FOR UPDATE", nativeQuery = true)
+    List<Long> lockLikedBoards(@Param("memberCode") Long memberCode);
+
+    /** 탈퇴 2: 추천한 글의 추천 수를 줄인다 */
+    @Modifying
+    @Query(value = "UPDATE board b JOIN board_like l ON l.board_id = b.board_id " +
+            "SET b.like_count = b.like_count - 1 WHERE l.member_code = :memberCode", nativeQuery = true)
+    void decrementLikeCounts(@Param("memberCode") Long memberCode);
+
+    /** 탈퇴 3: 추천을 지운다 */
+    @Modifying
+    @Query(value = "DELETE FROM board_like WHERE member_code = :memberCode", nativeQuery = true)
+    void deleteLikes(@Param("memberCode") Long memberCode);
 
     // 3개월마다 삭제할 게시물 찾기
     @Query("SELECT b FROM Board b WHERE b.deletedAt IS NOT NULL AND b.deletedAt <= :threeMonthsAgo")

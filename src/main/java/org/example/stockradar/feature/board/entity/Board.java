@@ -46,6 +46,11 @@ public class Board {
     @Column(nullable = false, columnDefinition = "bigint default 0")
     private Long commentCount;
 
+    /** 추천 수 (#257). board_like의 줄 수와 같다 */
+    @Column(nullable = false)
+    @Builder.Default
+    private Long likeCount = 0L;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 

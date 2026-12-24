@@ -13,12 +13,14 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -122,6 +124,40 @@ class BoardListTest {
         assertThat(listed.getModel()).isEqualTo("rtx4070");
         assertThat(boardRepository.findBoardResponseDtoByBoardId(listed.getBoardId()).getModel()).isEqualTo("rtx4070");
         assertThat(boardRepository.findByBoardIdAndDeletedAtIsNull(listed.getBoardId())).isPresent();
+    }
+
+    private void set(String title, String assignment) {
+        em.getEntityManager().createNativeQuery("UPDATE board SET " + assignment + " WHERE board_title = '" + title + "'").executeUpdate();
+    }
+
+    private List<BoardResponseDto> popular(LocalDateTime since) {
+        return boardRepository.findPopular(since, Limit.of(5));
+    }
+
+    @Test
+    void 인기글은_추천이_많은_순이고_같으면_최신순이다() {
+        LocalDateTime since = LocalDateTime.of(2026, 1, 1, 0, 0);
+        assertThat(popular(since)).isEmpty(); // 추천이 없으면 나오지 않는다
+
+        set("RTX 5060 재고", "like_count = 2");
+        set("RTX 5070 재고", "like_count = 2");
+        set("파워 질문", "like_count = 3, member_code = NULL"); // 탈퇴한 회원의 글도 남긴다
+        set("지운 재고 글", "like_count = 9");
+
+        assertThat(popular(since)).extracting(BoardResponseDto::getBoardTitle)
+                .containsExactly("파워 질문", "RTX 5070 재고", "RTX 5060 재고");
+        assertThat(popular(since).get(0).getLikeCount()).isEqualTo(3L);
+        assertThat(popular(since).get(0).getNickname()).isEqualTo("탈퇴한 회원");
+        assertThat(boardRepository.findPopular(since, Limit.of(1))).hasSize(1);
+    }
+
+    @Test
+    void 기간보다_먼저_쓴_글은_인기글에서_뺀다() {
+        set("RTX 5060 재고", "like_count = 5, created_at = '2026-01-31 23:59:59.999999'");
+        set("RTX 5070 재고", "like_count = 1, created_at = '2026-02-01 00:00:00'");
+
+        assertThat(popular(LocalDateTime.of(2026, 2, 1, 0, 0))).extracting(BoardResponseDto::getBoardTitle)
+                .containsExactly("RTX 5070 재고");
     }
 
     private static List<String> titles(Page<BoardResponseDto> page) {

@@ -1,5 +1,6 @@
 package org.example.stockradar.feature.board.controller;
 
+import org.example.stockradar.feature.board.dto.BoardLikeDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
@@ -108,6 +109,31 @@ class BoardApiControllerTest {
                 .andExpect(jsonPath("$.data.nickname").value("작성자"))
                 .andExpect(jsonPath("$.data.memberId").doesNotExist())
                 .andExpect(jsonPath("$.data.memberCode").doesNotExist());
+    }
+
+    @Test
+    void 상세는_내가_추천했는지_주고_추천과_취소는_바뀐_수를_준다() throws Exception {
+        given(boardService.findBoardResponseDtoByBoardId(3L)).willAnswer(inv -> boardBy("a@test.com"));
+        given(boardService.isLiked(3L, "me@test.com")).willReturn(true);
+        given(boardService.like(3L, "me@test.com")).willReturn(new BoardLikeDto(8, true));
+        given(boardService.unlike(3L, "me@test.com")).willReturn(new BoardLikeDto(7, false));
+
+        mockMvc.perform(get("/api/v1/boards/3").principal(me)).andExpect(jsonPath("$.data.liked").value(true));
+        mockMvc.perform(get("/api/v1/boards/3")).andExpect(jsonPath("$.data.liked").value(false));
+        mockMvc.perform(put("/api/v1/boards/3/like").principal(me))
+                .andExpect(jsonPath("$.data.likeCount").value(8)).andExpect(jsonPath("$.data.liked").value(true));
+        mockMvc.perform(delete("/api/v1/boards/3/like").principal(me))
+                .andExpect(jsonPath("$.data.likeCount").value(7)).andExpect(jsonPath("$.data.liked").value(false));
+    }
+
+    @Test
+    void 인기글은_글_번호로_읽히지_않는다() throws Exception {
+        given(boardService.findPopular()).willReturn(List.of(boardBy("a@test.com")));
+
+        mockMvc.perform(get("/api/v1/boards/popular"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].boardTitle").value("제목"))
+                .andExpect(jsonPath("$.data[0].memberId").doesNotExist());
     }
 
     @Test

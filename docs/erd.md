@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V10까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V12까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -21,6 +21,8 @@ erDiagram
     member |o--o{ board : "작성 (비회원, 탈퇴는 NULL)"
     board |o--o| board_content : "본문"
     board |o--o{ comments : "댓글"
+    board ||--o{ board_like : "추천"
+    member ||--o{ board_like : "추천한 글"
     member |o--o{ comments : "작성 (비회원, 탈퇴는 NULL)"
 
     member |o--o{ customer_inquiry : "문의"
@@ -131,6 +133,7 @@ erDiagram
         varchar model "모델 slug (rtx5070). 고르지 않으면 NULL"
         bigint view_count
         bigint comment_count
+        bigint like_count "board_like의 줄 수와 같다"
         varchar guest_nickname "있으면 비회원 글"
         varchar guest_password "BCrypt"
         varchar guest_ip "3개월 뒤 지움"
@@ -155,6 +158,11 @@ erDiagram
         datetime updated_at
         datetime deleted_at
     }
+    board_like {
+        bigint board_id PK, FK
+        bigint member_code PK, FK
+        datetime created_at
+    }
     customer_inquiry {
         bigint inquiry_id PK
         bigint member_id FK "member.member_code"
@@ -175,11 +183,13 @@ erDiagram
     member |o--o{ board : ""
     board |o--o| board_content : ""
     board |o--o{ comments : ""
+    board ||--o{ board_like : ""
+    member ||--o{ board_like : ""
     member |o--o{ comments : ""
     member |o--o{ customer_inquiry : ""
     customer_inquiry |o--o| inquiry_processing : ""
 ```
 
-- 글과 댓글은 지우면 `deleted_at`만 찍고, 지운 지 3개월이 지난 글은 본문, 댓글과 함께 완전히 지웁니다.
-- 회원이 탈퇴하면 글과 댓글은 작성자 없이 남기고, 문의, 관심상품, 알림 설정과 이력은 지웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
+- 글과 댓글은 지우면 `deleted_at`만 찍고, 지운 지 3개월이 지난 글은 본문, 댓글, 추천과 함께 완전히 지웁니다.
+- 회원이 탈퇴하면 글과 댓글은 작성자 없이 남기고, 문의, 관심상품, 추천, 알림 설정과 이력은 지웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
 - 비회원 글은 `guest_*` 컬럼을 씁니다. ([ADR 0023](adr/0023-guest-posts.md))
