@@ -1328,3 +1328,132 @@ describe('비회원 글·댓글 (#230)', () => {
     expect(await screen.findByText('작성 IP는 3개월이 지나 지웠습니다.')).toBeInTheDocument()
   })
 })
+
+describe('신고 (#265)', () => {
+  const REPORT = 'POST /api/v1/boards/1/reports'
+  const REPORT_COMMENT = 'POST /api/v1/comments/11/reports'
+  const replied = comment(1, { replies: [comment(11, { nickname: '답글러' })] })
+  const open = (extra: Routes = {}, who: Routes = asGuest) =>
+    renderApp('/boards/1', {
+      ...who,
+      'GET /api/v1/boards/1': ok(board(1, { commentCount: 2 })),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([replied])),
+      ...extra,
+    })
+  const accepted = { status: 201, body: { success: true, data: null } }
+  const openDialog = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: '신고' }))
+    return within(screen.getByRole('dialog', { name: '글 신고' }))
+  }
+
+  it('이유를 고르지 않고 누르면 알려 주고 커서를 첫 이유에 둔다', async () => {
+    const fetchMock = open()
+    const dialog = await openDialog()
+    expect(dialog.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual([
+      '광고·도배', '욕설·비방', '개인정보 노출', '저작권 침해', '불법 정보', '기타',
+    ])
+
+    await userEvent.click(dialog.getByRole('button', { name: '신고하기' }))
+    expect(dialog.getByRole('alert')).toHaveTextContent('신고 이유를 골라 주세요.')
+    expect(dialog.getByRole('radio', { name: '광고·도배' })).toHaveFocus()
+    expect(dialog.getByRole('radiogroup', { name: '신고 이유' })).toHaveAccessibleDescription('신고 이유를 골라 주세요.')
+    expect(calls(fetchMock, REPORT)).toHaveLength(0)
+
+    await userEvent.click(dialog.getByRole('radio', { name: '기타' }))
+    expect(dialog.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('비회원이 신고하면 접수됐다고 알리고, 확인을 누르면 닫힌다', async () => {
+    const fetchMock = open({ [REPORT]: accepted })
+    const dialog = await openDialog()
+    await userEvent.click(dialog.getByRole('radio', { name: '개인정보 노출' }))
+    await userEvent.type(dialog.getByLabelText('자세한 내용 (선택)'), ' 전화번호가 있습니다 ')
+    const email = dialog.getByLabelText('결과를 받을 이메일 (선택)')
+    expect(email).toHaveAccessibleDescription('결과를 알려 드리는 데만 쓰고, 보낸 뒤 지웁니다.')
+    await userEvent.type(email, 'a@example.com{Enter}')
+
+    expect(await dialog.findByText('신고를 접수했습니다. 관리자가 확인한 뒤 처리합니다.')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, REPORT)).toEqual({ reason: 'PRIVACY', detail: '전화번호가 있습니다', email: 'a@example.com' })
+    expect(dialog.queryByRole('radio')).not.toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: '확인' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('이메일 모양이 틀리면 보내지 않고, 비워 두면 null로 보낸다', async () => {
+    const fetchMock = open({ [REPORT]: accepted })
+    const dialog = await openDialog()
+    await userEvent.click(dialog.getByRole('radio', { name: '기타' }))
+    const email = dialog.getByLabelText('결과를 받을 이메일 (선택)')
+    await userEvent.type(email, '주소아님')
+    await userEvent.click(dialog.getByRole('button', { name: '신고하기' }))
+    expect(dialog.getByRole('alert')).toHaveTextContent('이메일 주소를 확인해 주세요.')
+    expect(email).toHaveFocus()
+    expect(calls(fetchMock, REPORT)).toHaveLength(0)
+
+    await userEvent.clear(email)
+    await userEvent.click(dialog.getByRole('button', { name: '신고하기' }))
+    await dialog.findByRole('button', { name: '확인' })
+    expect(bodyOf(fetchMock, REPORT)).toEqual({ reason: 'OTHER', detail: null, email: null })
+  })
+
+  it.each([
+    ['이미 신고했으면', fail(409, 'ERR-042', '이미 신고했습니다.'), '이미 신고했습니다.'],
+    ['횟수를 넘겼으면', fail(429, 'ERR-024', '잠시 후 다시 시도해 주세요.'), '잠시 후 다시 시도해 주세요.'],
+  ])('%s 이유를 보여 주고 쓰던 내용을 남긴다', async (_, reply, message) => {
+    open({ [REPORT]: reply })
+    const dialog = await openDialog()
+    await userEvent.click(dialog.getByRole('radio', { name: '욕설·비방' }))
+    await userEvent.type(dialog.getByLabelText('자세한 내용 (선택)'), '두 번째 줄')
+    await userEvent.click(dialog.getByRole('button', { name: '신고하기' }))
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(message)
+    expect(dialog.getByRole('radio', { name: '욕설·비방' })).toBeChecked()
+    expect(dialog.getByLabelText('자세한 내용 (선택)')).toHaveValue('두 번째 줄')
+    expect(dialog.getByRole('button', { name: '신고하기' })).toHaveFocus()
+  })
+
+  it('보내는 동안에는 다시 보낼 수 없고 닫히지 않는다', async () => {
+    const fetchMock = open({ [REPORT]: accepted })
+    const dialog = await openDialog()
+    const reply = fetchMock.getMockImplementation()!
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url.endsWith('/reports')) await held
+      return reply(url, init)
+    })
+    await userEvent.click(dialog.getByRole('radio', { name: '기타' }))
+    await userEvent.dblClick(dialog.getByRole('button', { name: '신고하기' }))
+    expect(dialog.getByRole('button', { name: '신고하기' })).toBeDisabled()
+    expect(dialog.getByRole('button', { name: '취소' })).toBeDisabled()
+    await userEvent.type(dialog.getByLabelText('결과를 받을 이메일 (선택)'), '{Enter}')
+    release()
+    await dialog.findByRole('button', { name: '확인' })
+    expect(calls(fetchMock, REPORT)).toHaveLength(1)
+  })
+
+  it('답글도 신고한다. 그사이 지워졌으면 창을 닫고 알린다', async () => {
+    const fetchMock = open({ [REPORT_COMMENT]: fail(404, 'ERR-020', '댓글을 찾을 수 없습니다.') })
+    await userEvent.click(await screen.findByRole('button', { name: '답글러 답글 신고' }))
+    const dialog = within(screen.getByRole('dialog', { name: '답글 신고' }))
+    await userEvent.click(dialog.getByRole('radio', { name: '광고·도배' }))
+    await userEvent.click(dialog.getByRole('button', { name: '신고하기' }))
+
+    expect(await screen.findByText('이미 지워진 답글입니다.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(calls(fetchMock, REPORT_COMMENT)).toHaveLength(1)
+  })
+
+  it('내 글과 내 댓글, 지운 댓글, 관리자에게는 신고 버튼이 없다', async () => {
+    const mine = [comment(1, { mine: true }), comment(2, { deleted: true, content: '', nickname: '', replies: [comment(21, { mine: true })] })]
+    open({ 'GET /api/v1/boards/1': ok(board(1, { mine: true })), 'GET /api/v1/boards/1/comments?page=0': ok(page(mine)) }, asMember)
+    await screen.findByText('삭제된 댓글입니다')
+    expect(screen.queryByRole('button', { name: /신고$/ })).not.toBeInTheDocument()
+    cleanup()
+
+    open({}, asAdmin)
+    await waitFor(() => expect(screen.getAllByRole('button', { name: '관리자 삭제' })).toHaveLength(3))
+    expect(screen.queryByRole('button', { name: /신고$/ })).not.toBeInTheDocument()
+  })
+})

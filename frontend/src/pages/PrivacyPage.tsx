@@ -14,6 +14,7 @@ export default function PrivacyPage() {
           <li>소셜 로그인(네이버·구글·Discord): 제공자가 주는 이메일과 계정 고유 ID(Discord는 알림에도 씁니다). 이름은 저장하지 않습니다</li>
           <li>서비스 이용 중: 알림 받는 상품과 목표가, 알림 채널 설정, 알림 발송 기록, 게시글·댓글, 고객문의</li>
           <li>로그인하지 않고 쓰는 게시글·댓글(비회원): 닉네임, 비밀번호(암호화해 저장), 작성 IP</li>
+          <li>글과 댓글 신고: 신고 이유, 자세한 내용(선택), 결과를 받을 이메일(선택)</li>
         </ul>
       </Section>
 
@@ -23,6 +24,7 @@ export default function PrivacyPage() {
           <li>재고와 목표가 알림 발송(이메일·SMS·Discord)</li>
           <li>비밀번호 재설정 메일, 고객문의 답변</li>
           <li>비회원 게시글·댓글: 고치거나 지울 때 비밀번호 확인, 도배와 불법 게시물 대응(작성 IP)</li>
+          <li>신고할 때 남긴 이메일: 신고 처리 결과를 알리는 메일 한 번</li>
         </ul>
       </Section>
 
@@ -30,7 +32,7 @@ export default function PrivacyPage() {
         <p>알림과 인증 메시지를 보내기 위해 아래 서비스에 받는 사람 정보와 메시지 내용을 전달합니다.</p>
         <ul className="list-inside list-disc">
           <li>CoolSMS: SMS 인증번호, 재고 알림 문자</li>
-          <li>Gmail(SMTP): 재고 알림·비밀번호 재설정·문의 답변 메일</li>
+          <li>Gmail(SMTP): 재고 알림·비밀번호 재설정·문의 답변·신고 결과 메일</li>
           <li>Discord: 재고 알림 DM</li>
         </ul>
       </Section>
@@ -45,6 +47,10 @@ export default function PrivacyPage() {
           <li>
             비회원의 작성 IP: 쓴 날부터 3개월 뒤 지웁니다(게시글·댓글을 지워도 같습니다). 백업에 남은 사본은 그 뒤 16일 안에 지워집니다.
             닉네임과 비밀번호는 게시글·댓글과 함께 보관하고 함께 지웁니다.
+          </li>
+          <li>
+            신고할 때 남긴 이메일: 신고를 처리해 결과를 보낼 때 지웁니다. 백업에 남은 사본은 그 뒤 16일 안에 지워집니다. 신고 이유와 내용은
+            신고된 게시글이 완전히 지워질 때까지 보관하고, 탈퇴하면 누가 신고했는지와 이메일을 바로 지웁니다.
           </li>
         </ul>
       </Section>
