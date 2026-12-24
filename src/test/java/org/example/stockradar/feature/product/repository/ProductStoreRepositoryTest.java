@@ -4,6 +4,7 @@ import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.product.entity.*;
+import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
@@ -116,6 +117,20 @@ class ProductStoreRepositoryTest {
         assertThatThrownBy(() -> interestProductRepository.saveAndFlush(
                 InterestProduct.builder().member(member).productStore(ps).build()))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void 알림_받는_상품은_내_것만_목표가와_함께_준다() {
+        Member me = memberRepository.save(new Member("me@test.com", "pw", "나", null, Role.MEMBER));
+        Member other = memberRepository.save(new Member("other@test.com", "pw", "남", null, Role.MEMBER));
+        ProductStore a = em.find(ProductStore.class, storeA.getProductStoreId());
+        ProductStore b = em.find(ProductStore.class, storeB.getProductStoreId());
+        interestProductRepository.save(InterestProduct.builder().member(me).productStore(a).build());
+        interestProductRepository.save(InterestProduct.builder().member(me).productStore(b).targetPrice(500_000L).build());
+        interestProductRepository.saveAndFlush(InterestProduct.builder().member(other).productStore(a).targetPrice(1L).build());
+
+        assertThat(interestProductRepository.findTrackedProducts("me@test.com")).containsExactlyInAnyOrder(
+                new TrackedProductDto(a.getProductStoreId(), null), new TrackedProductDto(b.getProductStoreId(), 500_000L));
     }
 
     @Test

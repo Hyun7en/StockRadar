@@ -1,11 +1,13 @@
 package org.example.stockradar.feature.product.controller;
 
 import org.example.stockradar.feature.product.TrackedModel;
+import org.example.stockradar.feature.product.dto.ModelPriceTrendDto;
 import org.example.stockradar.feature.product.dto.ProductHistoryDto;
 import org.example.stockradar.feature.product.dto.ProductModelDto;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.example.stockradar.feature.product.dto.RestockBoardDto;
 import org.example.stockradar.feature.product.dto.RestockItemDto;
+import org.example.stockradar.feature.product.service.ModelPriceTrendService;
 import org.example.stockradar.feature.product.service.ProductQueryService;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
@@ -26,11 +28,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ProductControllerTest {
 
     private final ProductQueryService service = mock(ProductQueryService.class);
+    private final ModelPriceTrendService trendService = mock(ModelPriceTrendService.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new ProductController(service))
+        mockMvc = MockMvcBuilders.standaloneSetup(new ProductController(service, trendService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -97,6 +100,19 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.data[0].displayName").value("RTX 3050"))
                 .andExpect(jsonPath("$.data[1].inStockCount").value(2))
                 .andExpect(jsonPath("$.data[1].lowestPrice").value(450000));
+    }
+
+    @Test
+    void 시세는_재고가_없던_날을_null로_준다() throws Exception {
+        given(trendService.findTrends()).willReturn(List.of(
+                new ModelPriceTrendDto("rtx5070", 910_000L, 950_000L, Arrays.asList(null, 950_000L, 910_000L))));
+
+        mockMvc.perform(get("/api/v1/product-models/price-trends"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].slug").value("rtx5070"))
+                .andExpect(jsonPath("$.data[0].lowestPrice").value(910000))
+                .andExpect(jsonPath("$.data[0].dailyLowestPrices[0]").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data[0].dailyLowestPrices[2]").value(910000));
     }
 
     @Test

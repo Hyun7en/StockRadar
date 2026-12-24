@@ -1668,6 +1668,48 @@
         "tags" : [ "관심상품·알림" ]
       }
     },
+    "/api/v1/members/me/interests/summary" : {
+      "get" : {
+        "operationId" : "getTrackedProducts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListTrackedProductDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내가 알림 받는 상품의 번호와 목표가 (전부)",
+        "tags" : [ "관심상품·알림" ]
+      }
+    },
     "/api/v1/members/me/interests/{productStoreId}" : {
       "delete" : {
         "operationId" : "deleteInterestProduct",
@@ -2069,6 +2111,46 @@
         "tags" : [ "상품" ]
       }
     },
+    "/api/v1/product-models/price-trends" : {
+      "get" : {
+        "description" : "하루마다 그날 재고가 있던 상품의 최저가 30개(오늘이 마지막). 종일 품절이거나 기록 전이면 null",
+        "operationId" : "priceTrends",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListModelPriceTrendDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "모델별 최근 30일 시세",
+        "tags" : [ "상품" ]
+      }
+    },
     "/api/v1/product-stores/{productStoreId}/history" : {
       "get" : {
         "description" : "최근 days일(1~365). 바뀐 시점만 오래된 순으로 준다",
@@ -2176,7 +2258,7 @@
     },
     "/api/v1/restocks" : {
       "get" : {
-        "description" : "최대 10개. 하나도 없으면 available에 지금 살 수 있는 상품을 준다",
+        "description" : "restocks는 최대 10개, available은 모델마다 가장 싼 것 하나씩 최대 4개",
         "operationId" : "restocks",
         "responses" : {
           "200" : {
@@ -2210,7 +2292,7 @@
             "description" : "서버·외부 발송 오류"
           }
         },
-        "summary" : "최근 14일에 다시 들어온 상품",
+        "summary" : "최근 14일에 다시 들어온 상품과 지금 살 수 있는 상품",
         "tags" : [ "상품" ]
       }
     }
@@ -2339,6 +2421,26 @@
           }
         }
       },
+      "ApiResponseListModelPriceTrendDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ModelPriceTrendDto"
+            }
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseListProductModelDto" : {
         "type" : "object",
         "properties" : {
@@ -2386,6 +2488,26 @@
             "type" : "array",
             "items" : {
               "type" : "string"
+            }
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseListTrackedProductDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrackedProductDto"
             }
           },
           "errorCode" : {
@@ -2972,6 +3094,29 @@
         },
         "required" : [ "memberId", "memberPhone", "memberPw", "nickname" ]
       },
+      "ModelPriceTrendDto" : {
+        "type" : "object",
+        "properties" : {
+          "dailyLowestPrices" : {
+            "type" : "array",
+            "items" : {
+              "type" : [ "integer", "null" ],
+              "format" : "int64"
+            }
+          },
+          "highestPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "lowestPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        }
+      },
       "NotificationSettingsDto" : {
         "type" : "object",
         "properties" : {
@@ -3346,6 +3491,19 @@
             "format" : "int64",
             "maximum" : 100000000,
             "minimum" : 1
+          }
+        }
+      },
+      "TrackedProductDto" : {
+        "type" : "object",
+        "properties" : {
+          "productStoreId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "targetPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
           }
         }
       },

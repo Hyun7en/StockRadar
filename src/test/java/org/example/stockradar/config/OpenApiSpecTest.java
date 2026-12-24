@@ -18,6 +18,7 @@ import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingS
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationService;
 import org.example.stockradar.feature.notification.service.NotificationSettingService;
+import org.example.stockradar.feature.product.service.ModelPriceTrendService;
 import org.example.stockradar.feature.product.service.ProductQueryService;
 import org.junit.jupiter.api.Test;
 import org.springdoc.core.configuration.SpringDocConfiguration;
@@ -87,7 +88,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         NotificationService.class,
         NotificationSettingService.class,
         PhoneVerificationService.class,
-        ProductQueryService.class,
+        ProductQueryService.class, ModelPriceTrendService.class,
         LoginSessionService.class,
         SocialLinkIntentStore.class,
 })

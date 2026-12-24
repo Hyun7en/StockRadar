@@ -5,9 +5,12 @@ export type Me = Schemas['ViewResponseDto']
 
 export const GUEST: Me = { memberId: null, role: 'GUEST' }
 
-/** 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST (AuthApiController#me) */
-export function useMe() {
-  return useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/api/v1/auth/me') })
+/**
+ * 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST (AuthApiController#me).
+ * Layout이 늘 받아 두므로, 그 안의 화면이 값만 볼 때는 keepFresh로 다시 요청하지 않는다 (#106)
+ */
+export function useMe({ keepFresh = false } = {}) {
+  return useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/api/v1/auth/me'), staleTime: keepFresh ? Infinity : 0 })
 }
 
 export function isLoggedIn(me: Me | undefined): boolean {

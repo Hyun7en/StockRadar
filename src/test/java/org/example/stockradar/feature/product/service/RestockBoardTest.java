@@ -91,7 +91,23 @@ class RestockBoardTest {
         assertThat(board.restocks()).extracting(item -> item.product().getAvailability()).containsExactly(0, 1);
         assertThat(board.restocks()).allSatisfy(item -> assertThat(item.dailyStock()).hasSize(14).doesNotContainNull());
         assertThat(board.restocks().get(0).dailyStock().subList(0, 11)).containsOnly(0);
-        assertThat(board.available()).isEmpty();
+        // 재입고가 있어도 지금 살 수 있는 상품을 함께 준다 (#247)
+        assertThat(board.available()).extracting(item -> item.product().getProductStoreId()).first().isEqualTo(twice);
+        assertThat(board.available()).hasSize(2);
+    }
+
+    @Test
+    void 지금_살_수_있는_상품은_모델마다_가장_싼_것_하나씩_최근에_들어온_순서다() {
+        product("지포스 RTX 5070 비쌈", "https://x/1", 950_000, of(0, 1), of(20, 1));
+        Long cheap5070 = product("지포스 RTX 5070 쌈", "https://x/2", 900_000, of(0, 1), of(20, 5));
+        Long never = product("지포스 RTX 3050 계속 있음", "https://x/3", 250_000, of(1), of(40));
+        Long cheap5060 = product("지포스 RTX 5060 쌈", "https://x/4", 450_000, of(0, 1), of(20, 2));
+        product("지포스 RTX 5060 비쌈", "https://x/5", 470_000, of(1), of(40));
+        product("지포스 RTX 5060 체험", "https://x/about?item=rtx5060-fast", 400_000, of(0, 1), of(2, 1));
+        product("지포스 RTX 5060 Ti 품절", "https://x/6", 600_000, of(1, 0), of(20, 1));
+
+        assertThat(board().available()).extracting(item -> item.product().getProductStoreId())
+                .containsExactly(cheap5060, cheap5070, never);
     }
 
     @Test
@@ -145,6 +161,7 @@ class RestockBoardTest {
         product("지포스 RTX 5060 품절", "https://x/3", 400_000, now, 0);
         product("지포스 RTX 5060 오래 확인 안 됨", "https://x/4", 390_000, now.minusHours(3), 1);
         product("지포스 RTX 5060 Ti 다른 모델", "https://x/5", 640_000, now, 1);
+        product("지포스 RTX 5060 체험", "https://x/about?item=rtx5060-fast", 380_000, now, 1);
         em.flush();
 
         assertThat(service.findModels()).containsExactly(

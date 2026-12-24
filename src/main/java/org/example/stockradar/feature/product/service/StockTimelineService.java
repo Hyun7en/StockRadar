@@ -27,16 +27,21 @@ public class StockTimelineService {
     private final StockHistoryRepository stockHistoryRepository;
     private final ProductStoreRepository productStoreRepository;
 
+    /** 재고 띠에 쓰는 14일 */
+    @Transactional(readOnly = true)
+    public Map<Long, List<StockChange>> findChanges(Collection<Long> productStoreIds, LocalDateTime now) {
+        return findChangesSince(productStoreIds, firstDay(now).atStartOfDay());
+    }
+
     /**
-     * 상품마다 14일 안의 기록과 그 직전 기록 하나를 오래된 순으로 준다. 직전 기록은 기간을 시작할 때의 재고다.
+     * 상품마다 from부터의 기록과 그 직전 기록 하나를 오래된 순으로 준다. 직전 기록은 기간을 시작할 때의 재고다.
      * 이력 전체를 읽지 않는다: 5분마다 바뀌는 체험 상품은 1년에 10만 줄이 넘는다.
      */
     @Transactional(readOnly = true)
-    public Map<Long, List<StockChange>> findChanges(Collection<Long> productStoreIds, LocalDateTime now) {
+    public Map<Long, List<StockChange>> findChangesSince(Collection<Long> productStoreIds, LocalDateTime from) {
         if (productStoreIds.isEmpty()) {
             return Map.of();
         }
-        LocalDateTime from = firstDay(now).atStartOfDay();
         Map<Long, List<StockChange>> changes = new HashMap<>();
         stockHistoryRepository.findLastBefore(productStoreIds, from)
                 .forEach(change -> changes.computeIfAbsent(change.productStoreId(), id -> new ArrayList<>()).add(change));

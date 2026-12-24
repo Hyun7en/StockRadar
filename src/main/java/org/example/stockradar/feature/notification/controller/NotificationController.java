@@ -13,6 +13,7 @@ import org.example.stockradar.feature.notification.dto.InterestProductRequestDto
 import org.example.stockradar.feature.notification.dto.InterestProductResponseDto;
 import org.example.stockradar.feature.notification.dto.NotificationSettingsDto;
 import org.example.stockradar.feature.notification.dto.TargetPriceRequestDto;
+import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationService;
 import org.example.stockradar.feature.notification.service.NotificationSettingService;
@@ -27,6 +28,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 /**
  * @author Hyun7en
@@ -74,6 +77,12 @@ public class NotificationController {
         String memberId = requireLogin(authentication);
         Pageable pageable = PageRequest.of(Math.max(page, 0), 10, Sort.by("createdAt").descending());
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(interestProductService.getInterestProductsByMemberId(memberId, pageable))));
+    }
+
+    @Operation(summary = "내가 알림 받는 상품의 번호와 목표가 (전부)")
+    @GetMapping("/interests/summary")
+    public ResponseEntity<ApiResponse<List<TrackedProductDto>>> getTrackedProducts(Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok(interestProductService.getTrackedProducts(requireLogin(authentication))));
     }
 
     @Operation(summary = "관심상품 목표가 설정 (null이면 끔)")

@@ -1,0 +1,172 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, it, vi } from 'vitest'
+import { boardPage, homeRoutes, item, model, product, trend } from '../test/home'
+import { fail, ok, renderApp, type Routes } from '../test/renderApp'
+
+afterEach(() => vi.unstubAllGlobals())
+
+const open = (extra: Routes = {}) => renderApp('/', { ...homeRoutes, ...extra })
+const restocks = (restocked: unknown[], available: unknown[] = []) => ({ 'GET /api/v1/restocks': ok({ restocks: restocked, available }) })
+/** 제목이 있는 칸 */
+const section = async (title: string | RegExp) => within((await screen.findByRole('heading', { name: title })).closest('section')!)
+const minutesAgo = (minutes: number) => {
+  const d = new Date(Date.now() - minutes * 60_000)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 19)
+}
+
+const soldOutAgain = item(product(1, 'RTX 5060 듀얼팬', { availability: 0 }), minutesAgo(5), [...Array(13).fill(0), 20])
+const back = item(product(2, 'RTX 5070 화이트', { price: 951_000 }), minutesAgo(12), [null, null, ...Array(4).fill(0), ...Array(8).fill(100)])
+
+it('배너에는 가장 최근에 다시 들어왔고 지금도 재고가 있는 상품이 나온다', async () => {
+  open(restocks([soldOutAgain, back]))
+
+  const hero = await section(/기다리던 그래픽카드/)
+  expect(await hero.findByText('RTX 5070 화이트')).toBeInTheDocument()
+  expect(hero.getByText('12분 전에 다시 들어왔어요')).toBeInTheDocument()
+  expect(hero.getByText('₩951,000')).toBeInTheDocument()
+  expect(hero.getByRole('link', { name: '판매처에서 보기' })).toHaveAttribute('href', 'https://shop/2')
+  expect(hero.getByRole('img', { name: '기록이 있는 12일 중 8일 재고 있음, 지금 재고 있음' })).toBeInTheDocument()
+})
+
+it('들어온 지 1분이 안 됐으면 "방금 다시 들어왔어요"라고 한다', async () => {
+  open(restocks([{ ...back, restockedAt: minutesAgo(0) }]))
+  const hero = await section(/기다리던 그래픽카드/)
+  expect(await hero.findByText('방금 다시 들어왔어요')).toBeInTheDocument()
+})
+
+it('다시 들어온 상품이 모두 품절이면 지금 살 수 있는 상품을, 그것도 없으면 상품 보기만 보여 준다', async () => {
+  open(restocks([soldOutAgain], [item(product(3, 'RTX 3050 미니'))]))
+  const hero = await section(/기다리던 그래픽카드/)
+  expect(await hero.findByText('RTX 3050 미니')).toBeInTheDocument()
+  expect(hero.getByText('지금 살 수 있어요')).toBeInTheDocument()
+  expect(hero.queryByRole('link', { name: '상품 보기' })).not.toBeInTheDocument()
+})
+
+it('상품이 하나도 없으면 칸마다 없다고 알린다', async () => {
+  open()
+
+  expect(await screen.findByText('최근 14일 동안 다시 들어온 상품이 없습니다.')).toBeInTheDocument()
+  expect(screen.getByText(/지금 재고가 있는 상품이 없습니다\./)).toBeInTheDocument()
+  expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: '상품 보기' })).toHaveAttribute('href', '/products')
+  expect(screen.queryByRole('button', { name: '알림 받기' })).not.toBeInTheDocument()
+})
+
+it('모델이 4개 이하면 넘기는 버튼이 없고, 품절인 모델과 시세가 없는 모델도 보여 준다', async () => {
+  open({
+    'GET /api/v1/product-models': ok([
+      model('rtx5070', 'RTX 5070', { inStockCount: 3, lowestPrice: 910_000 }),
+      model('rtx5060', 'RTX 5060', { inStockCount: 0, lowestPrice: null }),
+    ]),
+    'GET /api/v1/product-models/price-trends': ok([
+      trend('rtx5070'),
+      trend('rtx5060', { lowestPrice: null, highestPrice: null, dailyLowestPrices: Array(30).fill(null) }),
+    ]),
+  })
+
+  const card = await screen.findByRole('link', { name: /^RTX 5070/ })
+  expect(card).toHaveAttribute('href', '/products/rtx5070')
+  expect(card).toHaveTextContent('재고 3개')
+  expect(card).toHaveTextContent('₩910,000부터')
+  await waitFor(() => expect(card).toHaveTextContent('30일 최저 ₩880,000 최고 ₩950,000'))
+  const soldOut = screen.getByRole('link', { name: /^RTX 5060/ })
+  expect(soldOut).toHaveTextContent('모두 품절')
+  expect(soldOut).toHaveTextContent('최근 30일 동안 재고가 없었습니다.')
+  expect(screen.queryByRole('button', { name: '다음 모델' })).not.toBeInTheDocument()
+})
+
+it('모델이 많으면 4개씩 넘기고, 처음과 끝에서는 버튼을 막는다', async () => {
+  open({ 'GET /api/v1/product-models': ok(Array.from({ length: 9 }, (_, i) => model(`m${i + 1}`, `모델${i + 1}`))) })
+  const shown = () => screen.getAllByRole('link', { name: /^모델\d/ }).map((a) => a.getAttribute('href'))
+
+  const next = await screen.findByRole('button', { name: '다음 모델' })
+  const previous = screen.getByRole('button', { name: '이전 모델' })
+  expect(screen.getByText('1 / 3')).toBeInTheDocument()
+  expect(previous).toBeDisabled()
+  expect(shown()).toEqual(['/products/m1', '/products/m2', '/products/m3', '/products/m4'])
+
+  await userEvent.click(next)
+  await userEvent.click(next)
+  expect(screen.getByText('3 / 3')).toBeInTheDocument()
+  expect(next).toBeDisabled()
+  expect(shown()).toEqual(['/products/m9'])
+})
+
+it('최근 다시 들어온 상품은 6개까지이고, 다시 품절된 것도 알려 준다', async () => {
+  open(restocks([soldOutAgain, ...Array.from({ length: 7 }, (_, i) => item(product(10 + i, `상품${i}`), minutesAgo(60)))]))
+
+  const list = await section('최근 다시 들어온 상품')
+  await list.findByText('RTX 5060 듀얼팬')
+  const rows = list.getAllByRole('listitem')
+  expect(rows).toHaveLength(6)
+  expect(rows[0]).toHaveTextContent('5분 전')
+  expect(within(rows[0]).getByText('다시 품절')).toBeInTheDocument()
+  expect(within(rows[0]).getByRole('img', { name: '최근 14일 중 1일 재고 있음, 지금 다시 품절' })).toBeInTheDocument()
+  expect(within(rows[1]).getByText('재고 있음')).toBeInTheDocument()
+})
+
+it('커뮤니티 새 글은 5개까지 보여 준다', async () => {
+  open({
+    'GET /api/v1/boards?page=0': ok(boardPage(Array.from({ length: 7 }, (_, i) => ({
+      boardId: i + 1, boardTitle: `글${i + 1}`, nickname: '조립초보', guest: i === 0, commentCount: i === 0 ? 3 : 0, createdAt: minutesAgo(30),
+    })))),
+  })
+
+  const posts = await section('커뮤니티 새 글')
+  expect(await posts.findByRole('link', { name: '글1' })).toHaveAttribute('href', '/boards/1')
+  const rows = posts.getAllByRole('listitem')
+  expect(rows).toHaveLength(5)
+  expect(rows[0]).toHaveTextContent('비회원')
+  expect(within(rows[0]).getByLabelText('댓글 3개')).toBeInTheDocument()
+})
+
+it('한 칸을 불러오지 못해도 나머지 칸은 보인다', async () => {
+  open({
+    'GET /api/v1/restocks': fail(500, 'ERR-500', '재입고를 불러오지 못했습니다.'),
+    'GET /api/v1/product-models': ok([model('rtx5070', 'RTX 5070')]),
+    'GET /api/v1/product-models/price-trends': { status: 500 },
+  })
+
+  const card = await screen.findByRole('link', { name: /^RTX 5070/ })
+  await waitFor(() => expect(card).toHaveTextContent('시세를 불러오지 못했습니다.'))
+  expect(card).toHaveTextContent('₩900,000부터')
+  expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
+  expect(await screen.findAllByText('재입고를 불러오지 못했습니다.')).toHaveLength(2)
+  expect(screen.getByRole('link', { name: '상품 보기' })).toBeInTheDocument()
+})
+
+it('같은 상품이 배너와 목록에 함께 있으면, 한쪽에서 눌러도 둘 다 "알림 받는 중"이 된다', async () => {
+  let interests: unknown[] = []
+  const fetchMock = open({
+    ...restocks([back], [back]),
+    'GET /api/v1/auth/me': ok({ memberId: 'user1', role: 'MEMBER' }),
+    'GET /api/v1/members/me/interests/summary': () => ok(interests),
+    'POST /api/v1/members/me/interests': () => {
+      interests = [{ productStoreId: 2, targetPrice: null }]
+      return { status: 201, body: { success: true, data: null } }
+    },
+  })
+
+  const buttons = await screen.findAllByRole('button', { name: '알림 받기' })
+  expect(buttons).toHaveLength(2)
+  await waitFor(() => expect(buttons[0]).toBeEnabled())
+  await userEvent.click(buttons[0])
+
+  expect(await screen.findAllByRole('button', { name: '알림 받는 중' })).toHaveLength(2)
+  // 로그인 확인은 버튼 수와 상관없이 한 번 (#106)
+  expect(fetchMock.mock.calls.filter(([url]) => url === '/api/v1/auth/me')).toHaveLength(1)
+})
+
+it('비로그인이 알림 받기를 누르면 로그인하고 홈으로 돌아온다', async () => {
+  open({ ...restocks([back], []), 'POST /api/v1/auth/login': ok({ memberId: 'user1', role: 'MEMBER' }), 'GET /api/v1/members/me/interests/summary': ok([]) })
+
+  const button = await screen.findByRole('button', { name: '알림 받기' })
+  await waitFor(() => expect(button).toBeEnabled())
+  await userEvent.click(button)
+  await userEvent.type(await screen.findByLabelText('이메일'), 'user1@test.com')
+  await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
+  await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+
+  expect(await screen.findByRole('heading', { name: /기다리던 그래픽카드/ })).toBeInTheDocument()
+})

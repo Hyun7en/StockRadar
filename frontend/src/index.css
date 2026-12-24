@@ -40,6 +40,44 @@
   --color-danger: #ff9a8f;
 }
 
+/*
+ * 그래픽카드 그림(components/CardArt.tsx)에만 쓰는 색. 화면의 글자나 면에는 쓰지 않는다.
+ * 어두운 화면의 작은 그림(card-tile)은 패널에 묻히지 않게 더 밝고, 흰 카드(card-white)는 두 화면에서 같다.
+ */
+:root {
+  --card-body: #2f353c;
+  --card-dark: #1e2328;
+  --card-light: #5c656f;
+  --card-metal: #aeb5bd;
+  --card-hole: #0f1215;
+}
+
+:root[data-theme='dark'] {
+  --card-body: #2a3754;
+  --card-dark: #1d2740;
+  --card-light: #5a6d98;
+  --card-metal: #8e9bb8;
+  --card-hole: #0a0f1a;
+}
+
+:root[data-theme='dark'] .card-tile {
+  --card-body: #4a5878;
+  --card-dark: #35415e;
+  --card-light: #8c9bbd;
+  --card-hole: #0b101c;
+}
+
+:root .card-tile.card-white {
+  --card-body: #c3cad3;
+  --card-dark: #dee3e8;
+  --card-light: #939ca7;
+  --card-hole: #545d67;
+}
+
+dialog::backdrop {
+  background-color: rgb(0 0 0 / 0.5);
+}
+
 @layer base {
   :root {
     accent-color: var(--color-accent);
