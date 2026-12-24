@@ -63,8 +63,9 @@ export function PasswordForm({ check, onGone, ask, submitLabel, firstError, onCh
     } catch (e) {
       if (!shown.current) return
       setChecking(false)
-      if (!isOver(e as Error, onGone)) return fail((e as Error).message)
+      if (!isGone(e) && !isLoginNeeded(e)) return fail((e as Error).message)
       onCancel()
+      if (isGone(e)) onGone()
     }
   }
 
@@ -111,14 +112,11 @@ export function PasswordForm({ check, onGone, ask, submitLabel, firstError, onCh
   )
 }
 
-/** 더 물어도 소용없는 실패인지. 로그인이 끝났으면 화면 위의 로그인 안내(#226)를 누를 수 있게 창을 닫는다 */
-function isOver(error: Error, onGone: () => void): boolean {
-  if (error instanceof ApiError && error.status === 404) {
-    onGone()
-    return true
-  }
-  return isLoginNeeded(error)
-}
+/*
+ * 그사이 지워졌거나 로그인이 끝났으면 더 물어도 소용없어 창을 닫는다. 로그인 안내(#226)는 화면 위에 있어 창을 닫아야 누를 수 있다.
+ * 창이 열려 있으면 브라우저가 창 밖으로 커서를 옮기지 못하게 하므로, 화면을 바꾸는 일은 창을 닫은 뒤에 한다
+ */
+const isGone = (error: unknown) => error instanceof ApiError && error.status === 404
 
 /** 비회원 글의 수정 버튼. 비밀번호가 맞아야 수정 화면으로 간다 */
 export function GuestEditButton({ kind, id, onGone, onChecked }: Target & { onChecked: (password: string) => void }) {
@@ -149,8 +147,9 @@ export function GuestEditButton({ kind, id, onGone, onChecked }: Target & { onCh
 type DeleteProps = {
   what: What
   onGone: () => void
-  /** 지운 뒤의 알림과 화면 이동도 여기서 한다 */
   remove: (password: string | null) => Promise<unknown>
+  /** 지우고 창을 닫은 뒤의 알림과 화면 이동 */
+  onRemoved: () => void
 }
 
 /** 삭제 버튼과 확인 창. ask가 null이면 비밀번호 없이 한 번만 묻는다 (관리자) */
@@ -175,7 +174,7 @@ export function DeleteButton({ kind, id, ask, label = '삭제', ...props }: Targ
 /** 비밀번호를 물을지(password), 정말 지울지 물을지(sure). 틀린 비밀번호로 삭제가 거절되면 다시 앞으로 간다 */
 type Step = { at: 'password'; ask: PasswordKind; error?: string } | { at: 'sure'; password: string | null }
 
-function DeleteDialog({ what, ask, check, onGone, remove, onClose }: DeleteProps & {
+function DeleteDialog({ what, ask, check, onGone, remove, onRemoved, onClose }: DeleteProps & {
   ask: PasswordKind | null
   check: (password: string) => Promise<void>
   onClose: () => void
@@ -191,13 +190,17 @@ function DeleteDialog({ what, ask, check, onGone, remove, onClose }: DeleteProps
     setRemoving(true)
     try {
       await remove(password)
-      close()
     } catch (e) {
       setRemoving(false)
-      if (isOver(e as Error, onGone)) close()
-      else if (isPasswordMismatch(e)) setStep({ at: 'password', ask: ask ?? 'account', error: (e as Error).message })
+      if (isGone(e) || isLoginNeeded(e)) {
+        close()
+        if (isGone(e)) onGone()
+      } else if (isPasswordMismatch(e)) setStep({ at: 'password', ask: ask ?? 'account', error: (e as Error).message })
       else setError((e as Error).message)
+      return
     }
+    close()
+    onRemoved()
   }
 
   const [title, message] =

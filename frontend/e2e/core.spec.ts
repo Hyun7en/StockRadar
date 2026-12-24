@@ -259,7 +259,7 @@ test('댓글에 답글을 쓰고, 댓글을 지워도 답글이 남는다 (#259)
   await expect(parent).not.toContainText('부모 댓글')
   await expect(open).toHaveCount(0)
   await expect(reply).toContainText('남을 답글')
-  await expect(page.getByRole('heading', { name: '댓글 1' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '댓글 1' })).toBeFocused() // 누른 버튼은 사라졌다
 
   // 남은 답글까지 지우면 자리도 없어진다
   await remove.click()

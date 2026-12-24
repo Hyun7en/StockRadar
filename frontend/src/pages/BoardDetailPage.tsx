@@ -216,7 +216,8 @@ function OwnerActions({ board }: { board: Board }) {
         {...target}
         what="글"
         ask={board.guest ? 'guest' : 'account'}
-        remove={(password) => remove.mutateAsync(password).then(() => leave('글을 지웠습니다.'))}
+        remove={remove.mutateAsync}
+        onRemoved={() => leave('글을 지웠습니다.')}
       />
     </>
   )
@@ -234,7 +235,8 @@ function AdminDeleteBoard({ boardId }: { boardId: number }) {
       what="글"
       label="관리자 삭제"
       ask={null}
-      remove={() => remove.mutateAsync().then(() => leave('글을 지웠습니다.'))}
+      remove={() => remove.mutateAsync()}
+      onRemoved={() => leave('글을 지웠습니다.')}
     />
   )
 }
@@ -401,6 +403,7 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
     kind: 'comments',
     id: commentId,
     what,
+    onRemoved: () => removed(`${what}을 지웠습니다.`),
     onGone: () => changed(-1).then(() => removed(`이미 지워진 ${what}입니다.`)),
   } as const
   return (
@@ -416,7 +419,7 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
             <DeleteButton
               {...target}
               ask={comment.guest ? 'guest' : 'account'}
-              remove={(password) => remove.mutateAsync({ commentId, password }).then(() => removed(`${what}을 지웠습니다.`))}
+              remove={(password) => remove.mutateAsync({ commentId, password })}
             />
           ) : (
             me?.role === 'ADMIN' && (
@@ -425,7 +428,7 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
                   {...target}
                   label="관리자 삭제"
                   ask={null}
-                  remove={() => adminRemove.mutateAsync(commentId).then(() => removed(`${what}을 지웠습니다.`))}
+                  remove={() => adminRemove.mutateAsync(commentId)}
                 />
                 {comment.guest && <GuestIp kind="comments" id={comment.commentId} />}
               </>
