@@ -19,10 +19,13 @@ export const CATEGORIES = Object.keys(CATEGORY_NAMES) as BoardCategory[]
 
 export type Comment = Schemas['CommentResponseDto']
 
+/** 새 댓글의 번호와 그 댓글이 있는 쪽 (#259) */
+export type CreatedComment = Schemas['CommentCreatedDto']
+
 export type BoardInput = Schemas['BoardRequestDto']
 
-/** 회원은 content만, 비회원은 닉네임·비밀번호도 보낸다 (#230) */
-export type CommentInput = Pick<Schemas['CommentRequestDto'], 'content' | 'guestNickname' | 'guestPassword'>
+/** 회원은 content만, 비회원은 닉네임·비밀번호도 보낸다 (#230). parentId가 있으면 그 댓글의 답글이다 (#259) */
+export type CommentInput = Pick<Schemas['CommentRequestDto'], 'content' | 'parentId' | 'guestNickname' | 'guestPassword'>
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
 
@@ -164,7 +167,7 @@ export function useToggleLike(boardId: number) {
 export function useAddComment(boardId: number) {
   const changed = useCommentChanged(boardId)
   return useMutation({
-    mutationFn: (input: CommentInput) => api<unknown>(`/api/v1/boards/${boardId}/comments`, json('POST', input)),
+    mutationFn: (input: CommentInput) => api<CreatedComment>(`/api/v1/boards/${boardId}/comments`, json('POST', input)),
     onSuccess: () => changed(1),
   })
 }

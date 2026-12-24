@@ -150,6 +150,18 @@ class MemberWithdrawalServiceTest {
     }
 
     @Test
+    void 답글도_작성자_없이_남는다() {
+        Long parent = commentService.insertComment(CommentRequestDto.builder().boardId(otherBoard).content("부모").build(), other.getMemberId());
+        commentService.insertComment(CommentRequestDto.builder().boardId(otherBoard).parentId(parent).content("내 답글").build(), me.getMemberId());
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        CommentResponseDto reply = commentService.getComments(otherBoard, PageRequest.of(0, 10), null).getContent().get(1).getReplies().get(0);
+        assertThat(reply.getContent()).isEqualTo("내 답글");
+        assertThat(reply.getNickname()).isEqualTo("탈퇴한 회원");
+    }
+
+    @Test
     void 같은_이메일로_다시_가입해도_예전_글은_이어지지_않는다() {
         String memberId = me.getMemberId();
         withdrawalService.withdraw(memberId, "my-pw");

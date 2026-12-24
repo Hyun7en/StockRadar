@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V12까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V13까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -21,6 +21,7 @@ erDiagram
     member |o--o{ board : "작성 (비회원, 탈퇴는 NULL)"
     board |o--o| board_content : "본문"
     board |o--o{ comments : "댓글"
+    comments |o--o{ comments : "답글"
     board ||--o{ board_like : "추천"
     member ||--o{ board_like : "추천한 글"
     member |o--o{ comments : "작성 (비회원, 탈퇴는 NULL)"
@@ -150,6 +151,7 @@ erDiagram
         bigint comment_id PK
         bigint board_id FK
         bigint member_id FK "member.member_code"
+        bigint parent_id FK "답글이면 부모 댓글. 한 단계만"
         varchar content
         varchar guest_nickname
         varchar guest_password "BCrypt"
@@ -183,6 +185,7 @@ erDiagram
     member |o--o{ board : ""
     board |o--o| board_content : ""
     board |o--o{ comments : ""
+    comments |o--o{ comments : ""
     board ||--o{ board_like : ""
     member ||--o{ board_like : ""
     member |o--o{ comments : ""

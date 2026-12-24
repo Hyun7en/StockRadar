@@ -360,10 +360,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 댓글 목록 */
+        /**
+         * 댓글 목록 (오래된 순)
+         * @description 댓글 10개씩, 답글은 replies에 모두. 지운 댓글은 답글이 남아 있을 때만 deleted=true로 자리를 남긴다
+         */
         get: operations["getComments"];
         put?: never;
-        /** 댓글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호) */
+        /** 댓글과 답글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호) */
         post: operations["insertComment"];
         delete?: never;
         options?: never;
@@ -728,8 +731,8 @@ export interface components {
             message: string;
             success: boolean;
         };
-        ApiResponseCommentRequestDto: {
-            data: components["schemas"]["CommentRequestDto"];
+        ApiResponseCommentCreatedDto: {
+            data: components["schemas"]["CommentCreatedDto"];
             errorCode: string;
             message: string;
             success: boolean;
@@ -925,6 +928,15 @@ export interface components {
             /** Format: int64 */
             viewCount: number;
         };
+        CommentCreatedDto: {
+            /** Format: int64 */
+            commentId: number;
+            /**
+             * Format: int32
+             * @description 새 댓글이 있는 목록의 쪽 (0부터). 답글이면 그 댓글이 있는 쪽
+             */
+            page: number;
+        };
         CommentDeleteRequestDto: {
             /** Format: int64 */
             commentId: number;
@@ -940,6 +952,11 @@ export interface components {
             guestNickname?: string | null;
             /** @description 비회원 댓글 비밀번호 */
             guestPassword?: string | null;
+            /**
+             * Format: int64
+             * @description 답글을 달 댓글의 번호. 글에 바로 쓰는 댓글이면 null
+             */
+            parentId?: number | null;
         };
         CommentResponseDto: {
             /** Format: int64 */
@@ -947,9 +964,11 @@ export interface components {
             content: string;
             /** Format: date-time */
             createdAt: string;
+            deleted: boolean;
             guest: boolean;
             mine: boolean;
             nickname: string;
+            replies: components["schemas"]["CommentResponseDto"][];
             /** Format: date-time */
             updatedAt: string | null;
         };
@@ -2238,7 +2257,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCommentRequestDto"];
+                    "*/*": components["schemas"]["ApiResponseCommentCreatedDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */

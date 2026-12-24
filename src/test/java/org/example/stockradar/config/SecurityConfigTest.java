@@ -129,7 +129,7 @@ class SecurityConfigTest {
     @Test
     void 로그인하지_않아도_닉네임과_비밀번호로_글과_댓글을_쓴다() throws Exception {
         given(boardService.saveGuestBoard(any(), any())).willReturn(Board.builder().boardId(9L).build());
-        given(commentService.insertGuestComment(any(), any())).willAnswer(inv -> inv.getArgument(0));
+        given(commentService.insertGuestComment(any(), any())).willReturn(9L);
 
         mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON).content(GUEST_POST)).andExpect(status().isCreated());
         mockMvc.perform(post("/api/v1/boards/1/comments").contentType(MediaType.APPLICATION_JSON).content(GUEST_COMMENT))

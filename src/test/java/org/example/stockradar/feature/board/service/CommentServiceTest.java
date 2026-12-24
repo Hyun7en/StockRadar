@@ -27,6 +27,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 class CommentServiceTest {
 
@@ -74,7 +76,7 @@ class CommentServiceTest {
         Member me = new Member("me@test.com", "hashed", "나", null, Role.MEMBER);
         Member other = new Member("other@test.com", "hashed", "남", null, Role.MEMBER);
         given(boardRepository.findByBoardIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(Board.builder().boardId(1L).build()));
-        given(commentRepository.findByBoardBoardIdAndDeletedAtIsNull(eq(1L), any())).willReturn(new PageImpl<>(List.of(
+        given(commentRepository.findVisible(eq(1L), any())).willReturn(new PageImpl<>(List.of(
                 Comments.builder().commentId(1L).content("내 댓글").member(me).build(),
                 Comments.builder().commentId(2L).content("남 댓글").member(other).build())));
 
@@ -93,8 +95,8 @@ class CommentServiceTest {
 
         assertThatThrownBy(() -> commentService.softDeleteComment(request, "other@test.com"))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
+        given(commentRepository.softDelete(eq(1L), any())).willReturn(1);
         assertThat(commentService.softDeleteComment(request, "me@test.com")).isTrue();
-        assertThat(comment.getDeletedAt()).isNotNull();
     }
 
     @Test
@@ -104,6 +106,6 @@ class CommentServiceTest {
         given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(comment));
 
         assertThat(commentService.softDeleteComment(deleteRequest(1L), "me@test.com")).isFalse();
-        assertThat(comment.getDeletedAt()).isNull();
+        verify(commentRepository, never()).softDelete(any(), any());
     }
 }

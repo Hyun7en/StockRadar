@@ -84,11 +84,8 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     @Query("UPDATE Board b SET b.commentCount = b.commentCount + 1 WHERE b.boardId = :boardId")
     int incrementCommentCount(@Param("boardId") Long boardId);
 
-    /**
-     * 댓글 수 −1 (#107). 0 아래로는 내리지 않는다.
-     * 앞서 바꾼 댓글(softDelete)을 먼저 flush한다. 안 하면 clear로 그 변경이 버려진다 (#116)
-     */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    /** 댓글 수 −1 (#107). 0 아래로는 내리지 않는다. 댓글을 지우기 전에 불러 글 행을 먼저 잠근다 (#259) */
+    @Modifying(clearAutomatically = true)
     @Query("UPDATE Board b SET b.commentCount = b.commentCount - 1 WHERE b.boardId = :boardId AND b.commentCount > 0")
     int decrementCommentCount(@Param("boardId") Long boardId);
 
@@ -135,6 +132,11 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     // 3개월마다 삭제할 게시물 찾기
     @Query("SELECT b FROM Board b WHERE b.deletedAt IS NOT NULL AND b.deletedAt <= :threeMonthsAgo")
     List<Board> findAllByDeletedAtBefore(LocalDateTime threeMonthsAgo);
+
+    /** 글을 완전히 지우기 전에 답글부터 지운다 (#259). 댓글을 먼저 지우면 그 댓글을 가리키는 답글의 외래 키에 걸린다 */
+    @Modifying
+    @Query("DELETE FROM Comments c WHERE c.parentId IS NOT NULL AND c.board IN :boards")
+    void deleteReplies(@Param("boards") List<Board> boards);
 
     /**
      * 작성 3개월이 지난 비회원 글의 IP를 지운다 (#215, ADR 0023). 지운 글도 포함한다.

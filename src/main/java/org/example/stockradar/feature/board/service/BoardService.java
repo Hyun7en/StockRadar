@@ -267,7 +267,10 @@ public class BoardService {
         // 3개월 이상 지난 Soft Deleted 게시글 조회
         List<Board> boardsToDelete = boardRepository.findAllByDeletedAtBefore(threeMonthsAgo);
 
-        boardRepository.deleteAll(boardsToDelete);
+        if (!boardsToDelete.isEmpty()) {
+            boardRepository.deleteReplies(boardsToDelete);
+            boardRepository.deleteAll(boardsToDelete);
+        }
 
         log.info("Deleted old soft deleted boards");
     }

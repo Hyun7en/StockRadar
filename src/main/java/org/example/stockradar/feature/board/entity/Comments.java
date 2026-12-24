@@ -54,6 +54,10 @@ public class Comments {
     @JoinColumn(name = "boardId")
     private Board board;
 
+    /** 답글이면 어느 댓글의 답글인지 (#259). 한 단계만 있다 */
+    @Column
+    private Long parentId;
+
     @PrePersist
     protected void onPrePersist() {
         if (this.createdAt == null) {
@@ -68,10 +72,6 @@ public class Comments {
 
     public boolean isGuest() {
         return this.guestNickname != null;
-    }
-
-    public void softDelete() {
-        this.deletedAt = LocalDateTime.now();
     }
 
 }

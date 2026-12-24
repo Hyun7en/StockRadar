@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * @author Hyun7en
@@ -31,5 +32,12 @@ public class CommentResponseDto {
 
     /** 비회원이 쓴 댓글인지 (#215). 지울 때 댓글 비밀번호를 받는다 */
     private boolean guest;
+
+    /** 지운 댓글인데 답글이 남아 자리만 보여 준다 (#259). 이때 내용과 닉네임은 빈 글자이고 mine과 guest는 false다 */
+    private boolean deleted;
+
+    /** 답글. 오래된 순. 답글에는 늘 비어 있다 */
+    @Builder.Default
+    private List<CommentResponseDto> replies = List.of();
 
 }
