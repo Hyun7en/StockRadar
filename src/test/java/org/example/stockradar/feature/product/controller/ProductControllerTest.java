@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.product.controller;
 
 import org.example.stockradar.feature.product.TrackedModel;
+import org.example.stockradar.feature.product.dto.ModelCardDto;
 import org.example.stockradar.feature.product.dto.ModelPriceTrendDto;
 import org.example.stockradar.feature.product.dto.ProductDetailDto;
 import org.example.stockradar.feature.product.dto.ProductHistoryDto;
@@ -123,6 +124,21 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.data[0].displayName").value("RTX 3050"))
                 .andExpect(jsonPath("$.data[1].inStockCount").value(2))
                 .andExpect(jsonPath("$.data[1].lowestPrice").value(450000));
+    }
+
+    @Test
+    void 카드_목록은_사양과_재고를_주고_품절이면_최저가가_null이다() throws Exception {
+        given(service.findCards()).willReturn(List.of(
+                ModelCardDto.of(TrackedModel.RTX_5060_TI, TrackedModel.RTX_5060_TI.getSpecs().get(1), 0, null)));
+
+        mockMvc.perform(get("/api/v1/product-models/cards"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].slug").value("rtx5060ti"))
+                .andExpect(jsonPath("$.data[0].name").value("RTX 5060 Ti 16GB"))
+                .andExpect(jsonPath("$.data[0].memoryGb").value(16))
+                .andExpect(jsonPath("$.data[0].powerWatts").value(180))
+                .andExpect(jsonPath("$.data[0].recommendedPsuWatts").value(600))
+                .andExpect(jsonPath("$.data[0].lowestPrice").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test

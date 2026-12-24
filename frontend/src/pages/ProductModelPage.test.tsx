@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { item, model, product, trend } from '../test/home'
+import { cards, item, model, product, trend } from '../test/home'
 import { useNavigate } from 'react-router'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
@@ -23,6 +23,7 @@ function routes(me: unknown, extra: Routes = {}): Routes {
     'GET /api/v1/auth/me': ok(me),
     'GET /api/v1/product-models': ok(models),
     'GET /api/v1/product-models/price-trends': ok([trend('rtx5060')]),
+    'GET /api/v1/product-models/cards': ok(cards),
     'GET /api/v1/products?model=rtx5060': ok(products),
     'GET /api/v1/members/me/interests/summary': ok([]),
     ...extra,
@@ -180,6 +181,45 @@ describe('모델별 상품 화면', () => {
       await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
       await userEvent.click(screen.getByRole('button', { name: '로그인' }))
       expect(await names()).toEqual(['상품11'])
+    })
+
+    describe('메모리 용량 (#253)', () => {
+      const twelve = Array.from({ length: 12 }, (_, i) => item(product(100 + i, `16기가 ${i + 1}`, { memoryGb: 16 })))
+      const both = {
+        'GET /api/v1/product-models': ok([model('rtx5060ti', 'RTX 5060 Ti')]),
+        'GET /api/v1/products?model=rtx5060ti': ok([...twelve, item(product(1, '8기가', { memoryGb: 8 })), item(product(2, '용량 모름'))]),
+      }
+
+      it('용량이 둘인 모델에서만 고를 수 있고, 고르면 1쪽부터 그 용량만 보여 준다. 요약은 그대로다', async () => {
+        renderApp('/products/rtx5060ti?page=2', routes(guest, both))
+        expect(await names()).toEqual(['16기가 11', '16기가 12', '8기가', '용량 모름'])
+
+        await userEvent.selectOptions(await screen.findByLabelText('메모리'), '16GB')
+        expect(await names()).toEqual(twelve.slice(0, 10).map((i) => i.product.productName))
+        expect(screen.getByText(/^상품 12개/)).toBeInTheDocument()
+        expect(summary()).toHaveTextContent('RTX 5060 Ti 재고 2개')
+        expect(screen.getByRole('link', { name: '모델 비교하기' })).toHaveAttribute('href', '/compare?card=rtx5060ti-16')
+
+        await userEvent.selectOptions(screen.getByLabelText('메모리'), '전체')
+        expect(screen.getByText(/^상품 14개/)).toBeInTheDocument()
+      })
+
+      it('주소로 바로 열면 고른 용량만 보여 준다', async () => {
+        renderApp('/products/rtx5060ti?memory=8', routes(guest, both))
+        expect(await names()).toEqual(['8기가'])
+      })
+
+      it('용량이 하나인 모델은 고르는 칸이 없고, 주소에 있어도 걸러지지 않는다', async () => {
+        renderApp('/products/rtx5060?memory=16', routes(guest))
+        expect(await names()).toEqual(['지포스 RTX 5060 A', '지포스 RTX 5060 B'])
+        expect(screen.queryByLabelText('메모리')).not.toBeInTheDocument()
+        expect(screen.getByRole('link', { name: '모델 비교하기' })).toHaveAttribute('href', '/compare?card=rtx5060')
+      })
+
+      it('그 용량의 상품이 없으면 품절이라고 하지 않는다', async () => {
+        renderApp('/products/rtx5060ti?memory=8', routes(guest, { ...both, 'GET /api/v1/products?model=rtx5060ti': ok(twelve) }))
+        expect(await screen.findByText('8GB 상품이 없습니다.')).toBeInTheDocument()
+      })
     })
 
     it('재고 있는 상품이 없으면 조건을 끄라고 안내한다', async () => {

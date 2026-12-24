@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.product.TrackedModel;
+import org.example.stockradar.feature.product.dto.ModelCardDto;
 import org.example.stockradar.feature.product.dto.ModelPriceTrendDto;
 import org.example.stockradar.feature.product.dto.ProductDetailDto;
 import org.example.stockradar.feature.product.dto.ProductHistoryDto;
@@ -37,6 +38,12 @@ public class ProductController {
     @GetMapping("/api/v1/product-models")
     public ResponseEntity<ApiResponse<List<ProductModelDto>>> productModels() {
         return ResponseEntity.ok(ApiResponse.ok(productQueryService.findModels()));
+    }
+
+    @Operation(summary = "카드(모델 + 메모리 용량)별 사양과 지금 재고 수·최저가", description = "용량이 둘인 모델은 용량마다 하나씩이고 이름에 용량이 붙는다")
+    @GetMapping("/api/v1/product-models/cards")
+    public ResponseEntity<ApiResponse<List<ModelCardDto>>> cards() {
+        return ResponseEntity.ok(ApiResponse.ok(productQueryService.findCards()));
     }
 
     @Operation(summary = "모델별 최근 30일 시세", description = "하루마다 그날 재고가 있던 상품의 최저가 30개(오늘이 마지막). 종일 품절이거나 기록 전이면 null")

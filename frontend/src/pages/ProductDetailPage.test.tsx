@@ -69,6 +69,7 @@ it('상품의 지금 상태와 같은 모델의 다른 상품을 보여 준다',
   expect(screen.getByRole('img', { name: '최근 14일 중 14일 재고 있음, 지금 재고 있음' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '판매처에서 보기' })).toHaveAttribute('href', 'https://shop/7')
   expect(screen.getByRole('link', { name: 'RTX 5070 모두 보기' })).toHaveAttribute('href', '/products/rtx5070')
+  expect(screen.getByRole('link', { name: '다른 모델과 비교하기' })).toHaveAttribute('href', '/compare?card=rtx5070')
   const others = within(screen.getByRole('heading', { name: '같은 모델의 다른 상품' }).closest('section')!)
   expect(others.getByRole('link', { name: '지포스 RTX 5070 듀얼팬' })).toHaveAttribute('href', '/product-stores/8')
   expect(others.getByRole('listitem')).toHaveTextContent('예시몰 A 재고 있음₩910,000')
@@ -91,7 +92,7 @@ it('추적하지 않는 모델이면 모델 링크와 다른 상품이 없다', 
   open(guest, { 'GET /api/v1/product-stores/7': ok(detail({ modelSlug: null, modelName: null, others: [] })) })
 
   await screen.findByRole('heading', { name: '지포스 RTX 5070 화이트' })
-  expect(screen.queryByRole('link', { name: /모두 보기/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /모두 보기|비교하기/ })).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: '같은 모델의 다른 상품' })).not.toBeInTheDocument()
 })
 

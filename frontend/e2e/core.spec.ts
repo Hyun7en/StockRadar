@@ -131,6 +131,45 @@ test('목록에서 상품 상세로 가서 목표가를 저장하고, 돌아오�
   await expect(listRow(page)).toBeVisible()
 })
 
+test('상품 목록에서 비교로 가서 카드를 바꾸고, 휴대폰 폭에서도 세 칸이 나란하다 (#253)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/products/rtx5070')
+  await page.getByRole('link', { name: '모델 비교하기' }).click()
+
+  const table = page.getByRole('table', { name: '고른 카드의 가격과 사양' })
+  await expect(page.getByLabel('1번째 카드')).toHaveValue('rtx5070-12')
+  await expect(table).toContainText('890,000')
+  await page.getByLabel('2번째 카드').selectOption({ label: 'RTX 5090' })
+  await expect(page).toHaveURL(/card=rtx5070-12&card=rtx5090-32&card=/)
+  await page.reload()
+  await expect(page.getByLabel('2번째 카드')).toHaveValue('rtx5090-32')
+  // 세 칸의 제목이 같은 줄에 있다
+  const tops = await table.getByRole('columnheader').evaluateAll((all) => all.slice(0, 3).map((th) => th.getBoundingClientRect().top))
+  expect(new Set(tops).size).toBe(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+
+  await table.getByRole('link', { name: 'RTX 5070 상품 보기' }).click()
+  await expect(listRow(page)).toBeVisible()
+})
+
+test('AI로 하고 싶은 것을 고르면 맞는 카드를 보여 주고, 상품 목록에 갔다가 돌아와도 그대로다 (#253)', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('navigation', { name: '메뉴' }).getByRole('link', { name: 'AI용 추천' }).click()
+  const cards = page.getByRole('list', { name: '맞는 카드' }).getByRole('listitem')
+  await expect(cards.filter({ hasText: 'RTX 5070' }).filter({ hasText: '돌아가지만 빠듯해요' })).toContainText('890,000')
+
+  await page.getByRole('button', { name: '그림 만들기' }).click()
+  await page.getByRole('button', { name: /선명하게/ }).click()
+  await expect(page.getByRole('heading', { name: '메모리 16GB 이상이면 됩니다' })).toBeVisible()
+  await cards.getByRole('link', { name: 'RTX 5060 Ti 16GB 상품 보기' }).click()
+  await expect(page).toHaveURL(/\/products\/rtx5060ti\?memory=16$/)
+  await expect(page.getByLabel('메모리')).toHaveValue('16')
+
+  await page.goBack()
+  await expect(page.getByRole('button', { name: '그림 만들기' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /선명하게/ })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) => {
   const title = `E2E 글 ${Date.now()}`
   await page.goto('/login')
@@ -213,7 +252,7 @@ test('비회원으로 글과 댓글을 쓰고, 고치고, 지운다 (#230)', asy
 
 test('휴대폰 폭에서 화면이 옆으로 넘치지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  for (const path of ['/', '/products', '/products/rtx5070', '/boards', '/login', '/signup']) {
+  for (const path of ['/', '/products', '/products/rtx5070', '/compare', '/ai', '/boards', '/login', '/signup']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390)

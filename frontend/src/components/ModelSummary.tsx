@@ -2,7 +2,7 @@ import { formatWon, trendPath, type PriceTrend, type ProductModel } from '../api
 
 /* 모델의 재고 수, 지금 최저가, 30일 시세. 홈과 상품 목록이 함께 써서 같은 값과 문구를 보여 준다 (#249) */
 
-export function ModelStock({ model }: { model: ProductModel }) {
+export function ModelStock({ model }: { model: { inStockCount: number } }) {
   return model.inStockCount === 0 ? <span className="text-dim">품절</span> : <span className="text-accent">재고 {model.inStockCount}개</span>
 }
 

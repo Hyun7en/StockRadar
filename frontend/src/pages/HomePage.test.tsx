@@ -51,6 +51,7 @@ it('상품이 하나도 없으면 칸마다 없다고 알린다', async () => {
   expect(screen.getByText(/지금 재고가 있는 상품이 없습니다\./)).toBeInTheDocument()
   expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '상품 보기' })).toHaveAttribute('href', '/products')
+  expect(screen.getByRole('link', { name: 'AI용 그래픽카드 고르기' })).toHaveAttribute('href', '/ai')
   expect(screen.queryByRole('button', { name: '알림 받기' })).not.toBeInTheDocument()
 })
 

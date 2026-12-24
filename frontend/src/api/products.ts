@@ -78,13 +78,15 @@ export type ListSort = 'stock' | 'price'
 
 /**
  * 목록의 조건과 순서. 서버가 재고 있는 것부터 싼 순서로 준다.
+ * 용량을 고르면 용량을 모르는 상품은 빠진다.
  * 체험 상품은 모델 요약에서 빠지므로, 요약보다 싼 값이 맨 위에 나오지 않게 늘 맨 뒤에 둔다.
  */
-export function arrange(items: ProductItem[], onlyInStock: boolean, sort: ListSort): ProductItem[] {
+export function arrange(items: ProductItem[], onlyInStock: boolean, sort: ListSort, memoryGb: number | null = null): ProductItem[] {
   const trial = (item: ProductItem) => Number(isTrialProduct(item.product.productUrl))
   const price = (item: ProductItem) => (sort === 'price' ? (item.product.price ?? Number.MAX_SAFE_INTEGER) : 0)
   return items
     .filter((item) => !onlyInStock || isInStock(item.product))
+    .filter((item) => memoryGb === null || item.product.memoryGb === memoryGb)
     .toSorted((a, b) => trial(a) - trial(b) || price(a) - price(b))
 }
 

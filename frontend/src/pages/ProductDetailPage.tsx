@@ -49,9 +49,17 @@ function Detail({ detail: { item, modelSlug, modelName, others } }: { detail: Sc
   return (
     <div className="space-y-7">
       {modelSlug && (
-        <Link to={`/products/${modelSlug}`} className="inline-flex text-[15px] text-dim underline-offset-4 hover:underline">
-          {modelName} 모두 보기
-        </Link>
+        <p className="flex flex-wrap gap-x-6 gap-y-1 text-[15px] text-dim">
+          <Link to={`/products/${modelSlug}`} className="underline-offset-4 hover:underline">
+            {modelName} 모두 보기
+          </Link>
+          <Link
+            to={`/compare?card=${modelSlug}${item.product.memoryGb ? `-${item.product.memoryGb}` : ''}`}
+            className="underline-offset-4 hover:underline"
+          >
+            다른 모델과 비교하기
+          </Link>
+        </p>
       )}
       <Overview item={item} />
       <section className="space-y-3.5 border-t pt-7">

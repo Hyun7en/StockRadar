@@ -27,7 +27,7 @@ const MODELS_PER_PAGE = 4
 const RESTOCKS = 6
 const POSTS = 5
 
-/** 홈 (#247): 배너, 모델별 시세, 최근 다시 들어온 상품, 지금 살 수 있는 상품, 커뮤니티 새 글. 칸마다 따로 불러와 하나가 실패해도 나머지는 보인다 */
+/** 홈 (#247): 배너, 모델별 시세, 최근 다시 들어온 상품, 지금 살 수 있는 상품, AI용 추천 입구, 커뮤니티 새 글. 칸마다 따로 불러와 하나가 실패해도 나머지는 보인다 */
 export default function HomePage() {
   const tracking = useTracking()
   return (
@@ -39,6 +39,7 @@ export default function HomePage() {
           <Restocks />
         </div>
         <Available tracking={tracking} />
+        <AiBand />
         <RecentPosts />
       </div>
     </>
@@ -305,6 +306,21 @@ function AvailableCard({ item: { product, lowestIn90Days }, tracking }: { item: 
       </div>
       <TrackButton product={product} tracking={tracking} className={`${outlineButtonClass} w-full`} />
     </li>
+  )
+}
+
+/** AI용 그래픽카드 고르기로 가는 입구 (#253) */
+function AiBand() {
+  return (
+    <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-xl bg-panel px-8 py-7">
+      <div className="space-y-1 break-keep">
+        <h2 className={heading}>내 PC에서 AI를 돌리고 싶다면</h2>
+        <p className="text-dim">글쓰기, 그림 만들기에 맞는 그래픽카드를 메모리로 골라 드려요.</p>
+      </div>
+      <Link to="/ai" className={outlineButtonClass}>
+        AI용 그래픽카드 고르기
+      </Link>
+    </section>
   )
 }
 

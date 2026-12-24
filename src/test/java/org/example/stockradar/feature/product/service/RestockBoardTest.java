@@ -1,5 +1,6 @@
 package org.example.stockradar.feature.product.service;
 
+import org.example.stockradar.feature.product.dto.ModelCardDto;
 import org.example.stockradar.feature.product.dto.ProductModelDto;
 import org.example.stockradar.feature.product.dto.RestockBoardDto;
 import org.example.stockradar.feature.product.dto.ProductItemDto;
@@ -171,5 +172,28 @@ class RestockBoardTest {
                 new ProductModelDto("rtx5060ti", "RTX 5060 Ti", 1, 640_000L),
                 new ProductModelDto("rtx5060", "RTX 5060", 2, 450_000L));
         assertThat(models).filteredOn(m -> m.inStockCount() == 0).hasSize(10).allMatch(m -> m.lowestPrice() == null);
+    }
+
+    @Test
+    void 카드마다_용량을_나눠_재고_수와_최저가를_준다() {
+        product("지포스 RTX 5060 Ti 듀얼 8GB", "https://x/1", 620_000, now, 1);
+        product("지포스 RTX 5060 Ti 트리플 16GB", "https://x/2", 720_000, now, 1);
+        product("지포스 RTX 5060 Ti 듀얼 16GB", "https://x/3", 700_000, now, 1);
+        product("지포스 RTX 5060 Ti 용량 모름", "https://x/4", 500_000, now, 1);
+        product("지포스 RTX 5060 Ti 16GB 오래 확인 안 됨", "https://x/5", 510_000, now.minusHours(3), 1);
+        product("지포스 RTX 5060 Ti 16GB 체험", "https://x/about?item=rtx5060ti-fast", 520_000, now, 1);
+        product("지포스 RTX 3050 6GB 품절", "https://x/6", 230_000, now, 0);
+        product("지포스 RTX 5070 이름에 용량 없음", "https://x/7", 900_000, now, 1);
+        em.flush();
+
+        List<ModelCardDto> cards = service.findCards();
+        assertThat(cards).extracting(ModelCardDto::name).containsExactly("RTX 5090", "RTX 5080", "RTX 5070 Ti", "RTX 5070",
+                "RTX 5060 Ti 8GB", "RTX 5060 Ti 16GB", "RTX 5060", "RTX 5050", "RTX 3050 6GB", "RTX 3050 8GB",
+                "RX 9070 XT", "RX 9070", "RX 9060 XT 8GB", "RX 9060 XT 16GB", "RX 7600");
+        assertThat(cards).filteredOn(c -> c.inStockCount() > 0).containsExactly(
+                new ModelCardDto("rtx5070", "RTX 5070", 12, 250, 650, 1, 900_000L),
+                new ModelCardDto("rtx5060ti", "RTX 5060 Ti 8GB", 8, 180, 600, 1, 620_000L),
+                new ModelCardDto("rtx5060ti", "RTX 5060 Ti 16GB", 16, 180, 600, 2, 700_000L));
+        assertThat(cards).contains(new ModelCardDto("rtx3050", "RTX 3050 6GB", 6, 70, 300, 0, null));
     }
 }

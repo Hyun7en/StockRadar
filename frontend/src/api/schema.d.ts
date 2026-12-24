@@ -557,6 +557,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/product-models/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 카드(모델 + 메모리 용량)별 사양과 지금 재고 수·최저가
+         * @description 용량이 둘인 모델은 용량마다 하나씩이고 이름에 용량이 붙는다
+         */
+        get: operations["cards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/product-models/price-trends": {
         parameters: {
             query?: never;
@@ -693,6 +713,12 @@ export interface components {
         };
         ApiResponseListCustomerInquiryProcessingResponseDto: {
             data: components["schemas"]["CustomerInquiryProcessingResponseDto"][];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
+        ApiResponseListModelCardDto: {
+            data: components["schemas"]["ModelCardDto"][];
             errorCode: string;
             message: string;
             success: boolean;
@@ -945,6 +971,20 @@ export interface components {
             memberPhone: string;
             memberPw: string;
             nickname: string;
+        };
+        ModelCardDto: {
+            /** Format: int32 */
+            inStockCount: number;
+            /** Format: int64 */
+            lowestPrice: number | null;
+            /** Format: int32 */
+            memoryGb: number;
+            name: string;
+            /** Format: int32 */
+            powerWatts: number;
+            /** Format: int32 */
+            recommendedPsuWatts: number;
+            slug: string;
         };
         ModelPriceTrendDto: {
             dailyLowestPrices: (number | null)[];
@@ -2787,6 +2827,44 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListProductModelDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListModelCardDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
