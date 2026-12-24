@@ -8,7 +8,7 @@ docker compose up -d
 ./gradlew bootTestRun                 # 다른 터미널에서. 환경변수는 .env.example
 cd frontend
 npx playwright install chromium       # 처음 한 번 (리눅스에서 라이브러리가 없으면 --with-deps)
-e2e/seed.sh                           # 테스트 회원 e2e@example.com과 상품 한 개를 만든다
+e2e/seed.sh                           # 테스트 회원과 관리자(fixtures.ts), 상품 한 개를 만든다
 npm run e2e
 ```
 

@@ -55,7 +55,7 @@ export default function AdminSplit({ title, left, detailLabel, selected, listTo,
             aria-label={detailLabel}
             className="space-y-5 rounded-xl bg-panel p-5 sm:p-7 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto"
           >
-            <Link to={listTo} state={{ keepScroll: true }} className={`-my-2.5 inline-flex min-h-11 items-center text-sm lg:hidden ${linkClass}`}>
+            <Link to={listTo} state={{ keepScroll: true }} className={`-mt-2.5 mb-1 inline-flex min-h-11 items-center text-sm lg:hidden ${linkClass}`}>
               목록으로
             </Link>
             {children}
