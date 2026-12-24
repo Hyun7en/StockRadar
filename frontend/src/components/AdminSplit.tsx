@@ -51,6 +51,7 @@ export default function AdminSplit({ title, left, detailLabel, selected, listTo,
           // 긴 목록의 아래쪽 줄을 눌러도 내용이 보이게 따라온다
           <section
             ref={detailRef}
+            data-shown={selected}
             tabIndex={-1}
             aria-label={detailLabel}
             className="space-y-5 rounded-xl bg-panel p-5 sm:p-7 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto"

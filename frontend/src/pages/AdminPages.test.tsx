@@ -185,6 +185,21 @@ describe('관리자 문의', () => {
     expect(calls(fetchMock, ANSWER)).toHaveLength(1)
   })
 
+  it('답변을 보내는 동안 다른 문의의 답변을 쓰고 있으면 커서를 빼앗지 않는다', async () => {
+    const fetchMock = open('/admin/inquiries/5')
+    const form = await write('답변', '내용')
+    const release = hold(fetchMock, '/answer')
+    await userEvent.click(form.getByRole('button', { name: '답변 보내기' }))
+    await userEvent.click(await row(6))
+    await screen.findByRole('heading', { name: '문의 6' })
+    await userEvent.type(await screen.findByLabelText('답변 내용'), '여섯')
+
+    await act(async () => release())
+    await waitFor(() => expect(screen.getByText('답변할 문의 2개')).toBeInTheDocument())
+    await userEvent.keyboard(' 번째')
+    expect(screen.getByLabelText('답변 내용')).toHaveValue('여섯 번째')
+  })
+
   it('메일이 실패해도 답변은 등록되고, 메일이 가지 않았다고 알린다 (#110)', async () => {
     open('/admin/inquiries/5', ok({ mailSent: false }))
     const form = await write('답변', '내용')
@@ -314,6 +329,20 @@ describe('관리자 신고 (#267)', () => {
     expect(rows[0]).toHaveTextContent('글 3문제없음')
     expect(screen.queryByRole('button', { name: '문제없음' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /^원래 글 보기 ?\(새 탭\)$/ })).toBeInTheDocument()
+  })
+
+  it('처리하는 동안 다른 신고를 보고 있으면 키보드 위치를 옮기지 않는다', async () => {
+    const fetchMock = open('/admin/reports/boards/3')
+    const release = hold(fetchMock, '/resolve')
+    await userEvent.click((await detail()).getByRole('button', { name: '문제없음' }))
+    await userEvent.click(row(/^글 2/))
+    await screen.findByRole('heading', { name: '글 2' })
+    const button = screen.getByRole('button', { name: '댓글 지우기' })
+    button.focus()
+
+    await act(async () => release())
+    expect(await screen.findByText('확인할 글과 댓글 2개')).toBeInTheDocument()
+    expect(button).toHaveFocus()
   })
 
   it('지우기는 한 번 묻고, 지운 글은 원래 글 링크가 없다', async () => {

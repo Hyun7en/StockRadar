@@ -104,7 +104,7 @@ export default function AdminReportsPage() {
           onHandled={(outcome) => {
             const next = { ...outcome, post: current.post, page: data!.number }
             setHandled((all) => [...all.filter((h) => keyOf(h.post) !== keyOf(next.post)), next])
-            focusDetail(detailRef)
+            focusDetail(detailRef, keyOf(current.post))
           }}
         />
       ) : (

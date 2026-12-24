@@ -80,7 +80,7 @@ export default function AdminInquiriesPage() {
           answered={answeredOf(selected)}
           onAnswered={(done) => {
             setAnswered((all) => [...all, done])
-            focusDetail(detailRef)
+            focusDetail(detailRef, inquiryId!)
           }}
         />
       )}
