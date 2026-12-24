@@ -143,33 +143,40 @@ public class CommentService {
     // 댓글 소프트 삭제: deletedAt만 채운다
     @Transactional(rollbackFor = Exception.class)
     public boolean softDeleteComment(CommentDeleteRequestDto request, String memberId) {
-        Long commentId = request.getCommentId();
-        String password = request.getPassword();
-
-        // commentId에 해당하는 댓글 조회
-        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
+        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(request.getCommentId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
-
-        if (comment.isGuest()) {
-            // 비회원 댓글은 로그인과 관계없이 댓글 비밀번호로만 지운다 (#215)
-            if (!guard.matchesGuest("COMMENT:" + commentId, password, comment.getGuestPassword())) {
-                return false;
-            }
-        } else {
-            // 작성자 본인만 삭제 가능 (로그인한 memberId와 작성자 일치 + 비밀번호 재확인. 비밀번호가 없는 소셜 회원은 건너뛴다, #168)
-            if (memberId == null) {
-                throw new BusinessException(ErrorCode.UNAUTHORIZED, "로그인 해주세요.");
-            }
-            if (comment.getMember() == null || !comment.getMember().getMemberId().equals(memberId)) {
-                throw new BusinessException(ErrorCode.NOT_AUTHOR, "작성자만 삭제할 수 있습니다.");
-            }
-            if (!guard.matchesMember(comment.getMember(), password)) {
-                return false;
-            }
+        if (!matchesPassword(comment, request.getPassword(), memberId)) {
+            return false;
         }
 
         softDelete(comment);
         return true;
+    }
+
+    /**
+     * 비밀번호가 맞는지만 본다 (#261). 화면이 지우기 전에 부른다.
+     * 틀린 횟수는 삭제와 함께 세고, 삭제는 비밀번호를 다시 확인한다
+     */
+    @Transactional(readOnly = true)
+    public boolean checkPassword(Long commentId, String password, String memberId) {
+        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+        return matchesPassword(comment, password, memberId);
+    }
+
+    private boolean matchesPassword(Comments comment, String password, String memberId) {
+        if (comment.isGuest()) {
+            // 비회원 댓글은 로그인과 관계없이 댓글 비밀번호로만 지운다 (#215)
+            return guard.matchesGuest("COMMENT:" + comment.getCommentId(), password, comment.getGuestPassword());
+        }
+        // 작성자 본인만 삭제 가능 (로그인한 memberId와 작성자 일치 + 비밀번호 재확인. 비밀번호가 없는 소셜 회원은 건너뛴다, #168)
+        if (memberId == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "로그인 해주세요.");
+        }
+        if (comment.getMember() == null || !comment.getMember().getMemberId().equals(memberId)) {
+            throw new BusinessException(ErrorCode.NOT_AUTHOR, "작성자만 삭제할 수 있습니다.");
+        }
+        return guard.matchesMember(comment.getMember(), password);
     }
 
     /** 관리자 삭제 (#205): 작성자와 비밀번호를 보지 않고 지운다 */

@@ -19,6 +19,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -31,6 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -253,5 +256,19 @@ class BoardApiControllerTest {
                         .content("{\"password\":\"wrong\"}").principal(me))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.PASSWORD_MISMATCH.getErrorCode()));
+    }
+
+    @Test
+    void 비밀번호_확인은_맞으면_200이고_틀리면_400이며_비밀번호를_돌려주지_않는다() throws Exception {
+        given(boardService.checkPassword(3L, "1234", null)).willReturn(true);
+
+        mockMvc.perform(post("/api/v1/boards/3/password-check").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"1234\"}"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("1234"))));
+        mockMvc.perform(post("/api/v1/boards/3/password-check").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"9876\"}").principal(me))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.PASSWORD_MISMATCH.getErrorCode()))
+                .andExpect(content().string(not(containsString("9876"))));
+        verify(boardService).checkPassword(3L, "9876", "me@test.com");
     }
 }
