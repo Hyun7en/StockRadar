@@ -234,6 +234,7 @@ test('로그인하고 돌아와 남의 글을 추천하고 취소한다 (#257)',
   await expect(like).toHaveText('추천 0') // 돌아왔다고 자동으로 추천하지 않는다
   const views = await page.getByText(/^조회 \d+$/).textContent()
 
+  await like.scrollIntoViewIfNeeded()
   const box = await like.boundingBox()
   await like.click()
   await expect(like).toHaveText('추천 1')
