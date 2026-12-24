@@ -67,7 +67,7 @@ export default function BoardListPage() {
         <Notice kind="error">{error.message}</Notice>
       ) : data?.totalElements === 0 ? (
         // 조건을 바꾼 직후에는 앞 조건의 결과가 잠시 남아 있으므로, 새 결과를 받은 뒤에 없다고 말한다
-        !isPlaceholderData && <p className="border-t py-10 break-keep text-dim">{emptyText(filter)}</p>
+        !isPlaceholderData && <p className="min-h-100 border-t py-10 break-keep text-dim">{emptyText(filter)}</p>
       ) : (
         <>
           <ul aria-label="글" className="divide-y border-y">

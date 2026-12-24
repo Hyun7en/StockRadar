@@ -138,16 +138,18 @@ function BoardForm({
         {guest === 'write' && <GuestFields what="글" value={guestInfo} onChange={setGuestInfo} />}
         <fieldset className="min-w-0">
           <legend className={`mb-2 ${labelClass}`}>말머리</legend>
-          <div className="flex flex-wrap gap-2">
+          {/* 휴대폰에서는 글꼴을 받기 전에도 한 줄에 들어가게 조금 좁힌다 */}
+          <div className="flex flex-wrap gap-2 max-sm:gap-1.5 max-sm:*:px-2.5">
             {CATEGORIES.map((category) => (
               <label
                 key={category}
-                className={`relative cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${category === input.category ? selectedChipClass : chipClass}`}
+                className={`relative has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${category === input.category ? selectedChipClass : chipClass}`}
               >
                 <input
                   type="radio"
                   name="category"
-                  className="sr-only"
+                  // 칩 전체를 덮는다. 1px로 숨기면 화면 읽기 프로그램의 터치로 짚기 어렵다
+                  className="absolute inset-0 cursor-pointer opacity-0"
                   checked={category === input.category}
                   onChange={() => setInput({ ...input, category })}
                 />

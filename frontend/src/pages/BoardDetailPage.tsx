@@ -393,7 +393,7 @@ function CommentForm({ boardId, onAdded }: { boardId: number; onAdded: () => voi
           },
         })
       }}
-      className="space-y-2"
+      className="space-y-3"
     >
       {asGuest && <GuestFields what="댓글" value={guestInfo} onChange={setGuestInfo} />}
       <textarea

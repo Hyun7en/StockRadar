@@ -27,7 +27,8 @@ export function WaitForMe() {
 }
 
 function MePending({ failed, retry }: { failed: boolean; retry: () => void }) {
-  if (!failed) return <p className="text-dim">불러오는 중…</p>
+  // 푸터가 화면 안에 보였다가 밀려나지 않게 한 화면 높이를 잡아 둔다
+  if (!failed) return <p className="min-h-screen text-dim">불러오는 중…</p>
   return (
     <section role="alert" className="space-y-4 py-16">
       <h1 className="text-xl font-semibold">서버에 연결하지 못했습니다</h1>
