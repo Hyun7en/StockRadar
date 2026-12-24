@@ -1,9 +1,11 @@
 import { Route, Routes } from 'react-router'
+import AdminLayout from './components/AdminLayout'
 import Layout from './components/Layout'
 import MyPageLayout from './components/MyPageLayout'
 import RequireLogin, { WaitForMe } from './components/RequireLogin'
 import AboutPage from './pages/AboutPage'
-import { AdminInquiryDetailPage, AdminInquiryListPage } from './pages/AdminInquiryPages'
+import AdminInquiriesPage from './pages/AdminInquiriesPage'
+import AdminReportsPage from './pages/AdminReportsPage'
 import AiPickerPage from './pages/AiPickerPage'
 import BoardDetailPage from './pages/BoardDetailPage'
 import { BoardEditPage, BoardWritePage } from './pages/BoardFormPage'
@@ -59,8 +61,10 @@ export default function App() {
           <Route path="inquiry" element={<InquiryPage />} />
         </Route>
         <Route element={<RequireLogin admin />}>
-          <Route path="admin/inquiries" element={<AdminInquiryListPage />} />
-          <Route path="admin/inquiries/:inquiryId" element={<AdminInquiryDetailPage />} />
+          <Route element={<AdminLayout />}>
+            <Route path="admin/inquiries/:inquiryId?" element={<AdminInquiriesPage />} />
+            <Route path="admin/reports/:kind?/:id?" element={<AdminReportsPage />} />
+          </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

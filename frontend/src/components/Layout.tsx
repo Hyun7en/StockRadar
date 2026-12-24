@@ -24,18 +24,19 @@ const menuLink = ({ isActive }: { isActive: boolean }) => `${menuItem} ${isActiv
 export default function Layout() {
   const { data: me } = useMe()
   const loggedIn = isLoggedIn(me)
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
+  const inAdmin = pathname.startsWith('/admin/')
   const inMyPage = /^\/(wishlist|profile)(\/|$)/.test(pathname)
   const navigationType = useNavigationType()
 
   // 긴 목록의 아래쪽에서 상품을 눌러도 새 화면은 위에서 시작한다. 뒤로 가기는 브라우저가 있던 자리로 되돌린다.
-  // 목록의 조건처럼 경로는 같고 물음표 뒤만 바뀌면 그대로 둔다
+  // 목록의 조건처럼 경로는 같고 물음표 뒤만 바뀌거나, 옆의 목록에서 고르는 링크(keepScroll)면 그대로 둔다
   const shownPath = useRef(pathname)
   useEffect(() => {
     if (shownPath.current === pathname) return
     shownPath.current = pathname
-    if (navigationType !== 'POP') window.scrollTo(0, 0)
-  }, [pathname, navigationType])
+    if (navigationType !== 'POP' && !state?.keepScroll) window.scrollTo(0, 0)
+  }, [pathname, navigationType, state])
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -71,15 +72,15 @@ export default function Layout() {
             {me &&
               (loggedIn ? (
                 <>
+                  {me.role === 'ADMIN' && (
+                    <Link to="/admin/inquiries" aria-current={inAdmin ? 'page' : undefined} className={menuLink({ isActive: inAdmin })}>
+                      관리자
+                    </Link>
+                  )}
                   {/* 네 탭(/wishlist, /profile...)과 탈퇴 화면이 모두 내 정보다 (#263) */}
                   <Link to="/wishlist" aria-current={inMyPage ? 'page' : undefined} className={menuLink({ isActive: inMyPage })}>
                     내 정보
                   </Link>
-                  {me.role === 'ADMIN' && (
-                    <NavLink to="/admin/inquiries" className={menuLink}>
-                      문의 관리
-                    </NavLink>
-                  )}
                 </>
               ) : (
                 <NavLink to="/login" className={menuLink}>
