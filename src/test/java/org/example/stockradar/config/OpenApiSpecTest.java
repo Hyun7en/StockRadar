@@ -14,6 +14,7 @@ import org.example.stockradar.feature.auth.service.PhoneVerificationService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
+import org.example.stockradar.feature.board.service.ReportService;
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationService;
@@ -89,6 +90,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         NotificationSettingService.class,
         PhoneVerificationService.class,
         ProductQueryService.class, ModelPriceTrendService.class,
+        ReportService.class,
         LoginSessionService.class,
         SocialLinkIntentStore.class,
 })

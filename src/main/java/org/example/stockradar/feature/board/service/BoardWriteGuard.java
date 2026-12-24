@@ -108,11 +108,15 @@ public class BoardWriteGuard {
         return true;
     }
 
-    // 순서: 입력 → IP별 → 사이트 전체. 이미 막힌 요청이 사이트 전체 횟수를 쓰지 않게 한다
-    private void checkGuest(String ip, String nickname, String password, String... texts) {
+    static void checkIp(String ip) {
         if (ip == null || ip.length() > IP_MAX_LENGTH || !IP.matcher(ip).matches()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "접속 IP를 확인하지 못했습니다.");
         }
+    }
+
+    // 순서: 입력 → IP별 → 사이트 전체. 이미 막힌 요청이 사이트 전체 횟수를 쓰지 않게 한다
+    private void checkGuest(String ip, String nickname, String password, String... texts) {
+        checkIp(ip);
         if (nickname == null || !NICKNAME.matcher(nickname).matches()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, NicknamePolicy.MESSAGE);
         }

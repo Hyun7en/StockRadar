@@ -61,7 +61,7 @@ import static org.mockito.Mockito.verify;
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, CommentService.class, BoardWriteGuard.class})
+@Import({BoardService.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class CommentReplyTest {
 
     @Container

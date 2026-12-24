@@ -10,6 +10,7 @@ import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.BoardWriteGuard;
+import org.example.stockradar.feature.board.service.ReportCloser;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
@@ -45,7 +46,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({MemberWithdrawalService.class, MemberService.class, BoardService.class, CommentService.class, BoardWriteGuard.class})
+@Import({MemberWithdrawalService.class, MemberService.class, BoardService.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class MemberWithdrawalServiceTest {
 
     @Container
@@ -189,6 +190,20 @@ class MemberWithdrawalServiceTest {
         assertThat(boardService.findBoard(thirdBoard).getLikeCount()).isZero();
         assertThat(boardService.findBoard(myBoard).getLikeCount()).isEqualTo(1L);
         assertThat(boardService.findBoard(otherBoard).getUpdatedAt()).isNull();
+    }
+
+    @Test
+    void 신고는_회원과_이메일만_비우고_남긴다() {
+        for (Member member : List.of(me, other)) {
+            jdbc.update("INSERT INTO report (board_id, member_code, reason, detail, email, created_at) VALUES (?, ?, 'SPAM', '남긴 내용', 'mail@test.com', NOW(6))",
+                    otherBoard, member.getMemberCode());
+        }
+        String mine = "SELECT COUNT(*) FROM report WHERE board_id = " + otherBoard + " AND member_code IS NULL AND email IS NULL AND detail = '남긴 내용'";
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(count(mine)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM report WHERE email = 'mail@test.com' AND member_code = " + other.getMemberCode())).isOne();
     }
 
     @Test

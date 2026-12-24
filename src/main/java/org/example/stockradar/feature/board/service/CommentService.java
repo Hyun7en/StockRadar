@@ -37,6 +37,7 @@ public class CommentService {
     private final BoardRepository boardRepository;
     private final MemberRepository memberRepository;
     private final BoardWriteGuard guard;
+    private final ReportCloser reportCloser;
 
     /** 회원 댓글. parentId가 있으면 답글이다 (#259). 새 댓글의 번호를 돌려준다 */
     @Transactional(rollbackFor = Exception.class)
@@ -212,6 +213,7 @@ public class CommentService {
         if (commentRepository.softDelete(comment.getCommentId(), LocalDateTime.now()) == 0) {
             throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
         }
+        reportCloser.commentDeleted(comment.getCommentId());
     }
 
 }

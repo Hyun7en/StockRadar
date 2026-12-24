@@ -23,10 +23,17 @@ import org.example.stockradar.feature.board.controller.BoardAdminController;
 import org.example.stockradar.feature.board.controller.BoardApiController;
 import org.example.stockradar.feature.board.controller.CommentController;
 import org.example.stockradar.feature.board.controller.MyPostController;
+import org.example.stockradar.feature.board.controller.ReportAdminController;
+import org.example.stockradar.feature.board.controller.ReportController;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.dto.ReportRequestDto;
 import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.entity.ReportReason;
+import org.example.stockradar.feature.board.entity.ReportResult;
+import org.example.stockradar.feature.board.entity.ReportTarget;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
+import org.example.stockradar.feature.board.service.ReportService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,22 +50,25 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, CommentController.class, BoardAdminController.class, MyPostController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
         "spring.security.oauth2.client.registration.naver.client-id=test",
         "spring.security.oauth2.client.registration.google.client-id=test",
@@ -90,6 +100,8 @@ class SecurityConfigTest {
     BoardService boardService;
     @MockitoBean
     CommentService commentService;
+    @MockitoBean
+    ReportService reportService;
 
     @BeforeEach
     void setUp() {
@@ -235,6 +247,64 @@ class SecurityConfigTest {
         mockMvc.perform(delete("/api/v1/admin/comments/2").cookie(admin)).andExpect(status().isOk());
         verify(boardService).deleteBoardByAdmin(1L);
         verify(commentService).deleteCommentByAdmin(2L);
+    }
+
+    @Test
+    void 신고는_누구나_하고_세션을_확인하지_못하면_503이다() throws Exception {
+        String report = "{\"reason\":\"SPAM\"}";
+        ReportRequestDto spam = new ReportRequestDto(ReportReason.SPAM, null, null);
+
+        mockMvc.perform(post("/api/v1/boards/1/reports").contentType(MediaType.APPLICATION_JSON).content(report)).andExpect(status().isCreated());
+        verify(reportService).reportAsGuest(ReportTarget.board(1L), spam, "127.0.0.1");
+        mockMvc.perform(post("/api/v1/comments/2/reports").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(report)).andExpect(status().isCreated());
+        verify(reportService).reportAsMember(ReportTarget.comment(2L), spam, "me@test.com");
+        mockMvc.perform(get("/api/v1/boards/1/reports").cookie(SESSION)).andExpect(status().isMethodNotAllowed());
+
+        given(sessions.getMemberId("s1")).willThrow(new RedisConnectionFailureException("연결 실패"));
+        for (String path : new String[]{"/api/v1/boards/1/reports", "/api/v1/comments/2/reports"}) {
+            mockMvc.perform(post(path).cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(report)).andExpect(status().isServiceUnavailable());
+        }
+        verifyNoMoreInteractions(reportService);
+    }
+
+    @Test
+    void 신고의_입력이_틀리면_400이고_오류에_이메일이_없다() throws Exception {
+        for (String body : new String[]{"{}", "{\"reason\":\"없는 이유\"}", "{\"reason\":\"SPAM\",\"email\":\"not-an-email\"}",
+                "{\"reason\":\"SPAM\",\"email\":\"가@test.com\"}", "{\"reason\":\"SPAM\",\"detail\":\"" + "가".repeat(501) + "\"}"}) {
+            mockMvc.perform(post("/api/v1/boards/1/reports").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().string(not(containsString("not-an-email"))));
+        }
+        verifyNoInteractions(reportService);
+
+        mockMvc.perform(post("/api/v1/boards/1/reports").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"OTHER\",\"detail\":\"" + "가".repeat(500) + "\",\"email\":\"\"}")).andExpect(status().isCreated());
+    }
+
+    @Test
+    void 신고_목록과_처리는_관리자만_한다() throws Exception {
+        given(sessions.getMemberId("admin")).willReturn("admin@test.com");
+        given(sessions.extendIfRemembered("admin")).willReturn(null);
+        given(members.findByMemberId("admin@test.com")).willReturn(new Member("admin@test.com", "pw", "운영", null, Role.ADMIN));
+        given(reportService.findOpenReports(any())).willReturn(Page.empty());
+        Cookie admin = new Cookie("SESSION_ID", "admin");
+        String delete = "{\"result\":\"DELETED\"}";
+
+        mockMvc.perform(get("/api/v1/admin/reports")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/admin/reports").cookie(SESSION)).andExpect(status().isForbidden());
+        for (String path : new String[]{"/api/v1/admin/boards/1/reports/resolve", "/api/v1/admin/comments/2/reports/resolve"}) {
+            mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(delete)).andExpect(status().isUnauthorized());
+            mockMvc.perform(post(path).cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(delete)).andExpect(status().isForbidden());
+            mockMvc.perform(post(path).cookie(admin).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(reportService);
+
+        mockMvc.perform(get("/api/v1/admin/reports?page=-1").cookie(admin)).andExpect(status().isOk());
+        verify(reportService).findOpenReports(PageRequest.of(0, 10));
+        mockMvc.perform(post("/api/v1/admin/boards/1/reports/resolve").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(delete)).andExpect(status().isOk());
+        verify(reportService).resolve(ReportTarget.board(1L), ReportResult.DELETED);
+        mockMvc.perform(post("/api/v1/admin/comments/2/reports/resolve").cookie(admin).contentType(MediaType.APPLICATION_JSON).content("{\"result\":\"KEPT\"}")).andExpect(status().isOk());
+        verify(reportService).resolve(ReportTarget.comment(2L), ReportResult.KEPT);
     }
 
     @Test

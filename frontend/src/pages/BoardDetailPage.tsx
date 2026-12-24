@@ -27,6 +27,7 @@ import { GuestFields, WriterName } from '../components/guest'
 import { ModelPrice, ModelStock } from '../components/ModelSummary'
 import { useNotify } from '../components/notify'
 import Pagination from '../components/Pagination'
+import ReportButton from '../components/ReportButton'
 import { DeleteButton, GuestEditButton } from '../components/WriteConfirm'
 import { holdGuestPassword } from '../guestPassword'
 import NotFoundPage from './NotFoundPage'
@@ -89,8 +90,9 @@ function BoardDetail({ boardId }: { boardId: number }) {
       {/* 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
       <div className="min-h-24 text-[17px] leading-[1.7] whitespace-pre-wrap wrap-anywhere">{board.content}</div>
       {board.model && <BoardModel slug={board.model} />}
-      <div className="flex justify-center">
+      <div className="flex justify-center gap-2.5">
         <LikeButton board={board} />
+        {!board.mine && me?.role !== 'ADMIN' && <ReportBoard boardId={boardId} />}
       </div>
       <Comments boardId={boardId} count={board.commentCount} />
     </article>
@@ -130,6 +132,19 @@ function LikeButton({ board }: { board: Board }) {
     >
       {label}
     </button>
+  )
+}
+
+/** 글 신고 (#265). 내 글에는 없고, 관리자는 신고하지 않고 바로 지운다 */
+function ReportBoard({ boardId }: { boardId: number }) {
+  const leave = useLeavePost()
+  return (
+    <ReportButton kind="boards" id={boardId} what="글" onGone={() => leave('이미 지워진 글입니다.')} className={`${outlineButtonClass} gap-2`}>
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+        <path d="M4 16.5V2M4 3H14L11.8 6.5 14 10H4" />
+      </svg>
+      신고
+    </ReportButton>
   )
 }
 
@@ -387,7 +402,7 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
   )
 }
 
-/** 작성자, 시간, 삭제, 내용. 댓글과 답글이 같다 */
+/** 작성자, 시간, 삭제, 신고, 내용. 댓글과 답글이 같다 */
 function CommentBody({ boardId, comment, what }: { boardId: number; comment: Comment; what: '댓글' | '답글' }) {
   const { data: me } = useMe({ keepFresh: true })
   const remove = useDeleteComment(boardId)
@@ -434,6 +449,18 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
                 {comment.guest && <GuestIp kind="comments" id={comment.commentId} />}
               </>
             )
+          )}
+          {!comment.mine && me?.role !== 'ADMIN' && (
+            <ReportButton
+              kind="comments"
+              id={commentId}
+              what={what}
+              onGone={target.onGone}
+              label={`${comment.nickname} ${what} 신고`}
+              className={textButtonClass}
+            >
+              신고
+            </ReportButton>
           )}
         </div>
       </div>
