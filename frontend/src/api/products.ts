@@ -4,13 +4,6 @@ import { api, type Schemas } from './client'
 
 export type ProductModel = Schemas['ProductModelDto']
 
-/** 크롤러가 보내는 분류 키(category_name) → 화면 이름 (#123). 모르는 키는 그대로 보여 준다 */
-const PRODUCT_CATEGORIES: Record<string, string> = {
-  GraphicsCard: '그래픽카드',
-}
-
-export const productCategoryLabel = (category: string) => PRODUCT_CATEGORIES[category] ?? category
-
 /** 판매처별 상품. 품절이면 price가 null일 수 있다 */
 export type Product = Schemas['ProductResponseDto']
 

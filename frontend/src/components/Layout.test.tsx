@@ -23,13 +23,16 @@ describe('레이아웃 메뉴', () => {
     renderAt('/', { memberId: null, role: 'GUEST' })
 
     expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: '관심상품' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '내 정보' })).not.toBeInTheDocument()
   })
 
-  it('회원이면 관심상품·내 정보가 보이고 관리자 메뉴는 없다', async () => {
+  it('회원이면 내 정보 하나가 보이고 관심상품·로그아웃·관리자 메뉴는 없다', async () => {
     renderAt('/', { memberId: 'user1', role: 'MEMBER' })
 
-    expect(await screen.findByRole('link', { name: '관심상품' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '내 정보' })).toHaveAttribute('href', '/wishlist')
+    expect(screen.getByRole('link', { name: '내 정보' })).not.toHaveAttribute('aria-current')
+    expect(screen.queryByRole('link', { name: '관심상품' })).not.toBeInTheDocument()
+    expect(screen.queryByText('로그아웃')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '로그인' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '문의 관리' })).not.toBeInTheDocument()
   })

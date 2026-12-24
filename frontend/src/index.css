@@ -83,6 +83,11 @@ dialog::backdrop {
     accent-color: var(--color-accent);
   }
 
+  /* 짧은 화면과 긴 화면을 오가도(내 정보의 탭) 스크롤 막대만큼 옆으로 밀리지 않게 자리를 늘 둔다 */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     background-color: var(--color-page);
     color: var(--color-ink);

@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { isLoggedIn, useMe } from './auth'
-import { api, type Page, type Schemas } from './client'
+import { api, ApiError, type Page, type Schemas } from './client'
 
 export type Interest = Schemas['InterestProductResponseDto']
 
@@ -18,6 +18,9 @@ export function useInterests(page: number) {
 type Tracked = Schemas['TrackedProductDto']
 
 const SUMMARY = ['interests', 'summary']
+
+/** 다른 곳에서 이미 해제됐으면(404) 목록도 다시 받아 줄을 없앤다. 다른 실패는 목록에 쓰던 값을 건드리지 않는다 */
+const staleKey = (error: Error) => ({ queryKey: error instanceof ApiError && error.status === 404 ? ['interests'] : SUMMARY })
 
 /** 알림 받기 버튼들이 함께 쓰는 상태 (#247) */
 export type Tracking = {
@@ -49,7 +52,7 @@ export function useTrackProduct() {
       api<null>('/api/v1/members/me/interests', { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (_, { productStoreId, targetPrice = null }) => {
       client.setQueryData<Tracked[]>(SUMMARY, (old) => [...(old ?? []), { productStoreId, targetPrice }])
-      return client.invalidateQueries({ queryKey: ['interests'] }) // 관심상품 화면이 새 목록을 받도록
+      return client.invalidateQueries({ queryKey: ['interests'] }) // 내 상품 화면이 새 목록을 받도록
     },
     // 다른 곳에서 이미 등록했거나 해제됐을 수 있다. 버튼이 실제 상태를 보이게 다시 받는다
     onError: () => client.invalidateQueries({ queryKey: SUMMARY }),
@@ -65,7 +68,7 @@ export function useDeleteInterest() {
       client.setQueryData<Tracked[]>(SUMMARY, (old) => old?.filter((t) => t.productStoreId !== productStoreId))
       return client.invalidateQueries({ queryKey: ['interests'] })
     },
-    onError: () => client.invalidateQueries({ queryKey: SUMMARY }),
+    onError: (error) => client.invalidateQueries(staleKey(error)),
   })
 }
 
@@ -79,7 +82,7 @@ export function useSetTargetPrice(productStoreId: number) {
         body: JSON.stringify({ targetPrice }),
       }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['interests'] }),
-    onError: () => client.invalidateQueries({ queryKey: SUMMARY }),
+    onError: (error) => client.invalidateQueries(staleKey(error)),
   })
 }
 

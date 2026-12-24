@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router'
 import Layout from './components/Layout'
+import MyPageLayout from './components/MyPageLayout'
 import RequireLogin, { WaitForMe } from './components/RequireLogin'
 import AboutPage from './pages/AboutPage'
 import { AdminInquiryDetailPage, AdminInquiryListPage } from './pages/AdminInquiryPages'
@@ -13,6 +14,7 @@ import HomePage from './pages/HomePage'
 import InquiryPage from './pages/InquiryPage'
 import LoginPage from './pages/LoginPage'
 import LogoutPage from './pages/LogoutPage'
+import { MyCommentsPage, MyPostsPage } from './pages/MyPostsPages'
 import NotFoundPage from './pages/NotFoundPage'
 import PasswordResetPage from './pages/PasswordResetPage'
 import PrivacyPage from './pages/PrivacyPage'
@@ -47,8 +49,12 @@ export default function App() {
           <Route path="boards/:boardId/edit" element={<BoardEditPage />} />
         </Route>
         <Route element={<RequireLogin />}>
-          <Route path="wishlist" element={<WishlistPage />} />
-          <Route path="profile" element={<ProfilePage />} />
+          <Route element={<MyPageLayout />}>
+            <Route path="wishlist" element={<WishlistPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="profile/posts" element={<MyPostsPage />} />
+            <Route path="profile/comments" element={<MyCommentsPage />} />
+          </Route>
           <Route path="profile/withdraw" element={<WithdrawPage />} />
           <Route path="inquiry" element={<InquiryPage />} />
         </Route>

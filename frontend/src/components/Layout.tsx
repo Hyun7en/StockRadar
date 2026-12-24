@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router'
-import { isLoggedIn, useLogout, useMe } from '../api/auth'
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router'
+import { isLoggedIn, useMe } from '../api/auth'
 import { isDemo } from '../demo'
 import ErrorBoundary from './ErrorBoundary'
 import { linkClass } from './form'
@@ -24,9 +24,8 @@ const menuLink = ({ isActive }: { isActive: boolean }) => `${menuItem} ${isActiv
 export default function Layout() {
   const { data: me } = useMe()
   const loggedIn = isLoggedIn(me)
-  const logout = useLogout()
-  const navigate = useNavigate()
   const { pathname } = useLocation()
+  const inMyPage = /^\/(wishlist|profile)(\/|$)/.test(pathname)
   const navigationType = useNavigationType()
 
   // 긴 목록의 아래쪽에서 상품을 눌러도 새 화면은 위에서 시작한다. 뒤로 가기는 브라우저가 있던 자리로 되돌린다.
@@ -72,24 +71,15 @@ export default function Layout() {
             {me &&
               (loggedIn ? (
                 <>
-                  <NavLink to="/wishlist" className={menuLink}>
-                    관심상품
-                  </NavLink>
-                  <NavLink to="/profile" className={menuLink}>
+                  {/* 네 탭(/wishlist, /profile...)과 탈퇴 화면이 모두 내 정보다 (#263) */}
+                  <Link to="/wishlist" aria-current={inMyPage ? 'page' : undefined} className={menuLink({ isActive: inMyPage })}>
                     내 정보
-                  </NavLink>
+                  </Link>
                   {me.role === 'ADMIN' && (
                     <NavLink to="/admin/inquiries" className={menuLink}>
                       문의 관리
                     </NavLink>
                   )}
-                  <button
-                    type="button"
-                    className={`${menuItem} text-dim hover:text-ink`}
-                    onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/') })}
-                  >
-                    로그아웃
-                  </button>
                 </>
               ) : (
                 <NavLink to="/login" className={menuLink}>
