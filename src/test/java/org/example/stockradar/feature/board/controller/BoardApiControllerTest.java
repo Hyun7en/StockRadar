@@ -2,6 +2,7 @@ package org.example.stockradar.feature.board.controller;
 
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
@@ -50,8 +51,8 @@ class BoardApiControllerTest {
     }
 
     @Test
-    void 키워드가_없으면_전체_목록() throws Exception {
-        given(boardService.findBoardListDto(PageRequest.of(1, 10)))
+    void 조건이_없으면_전체_목록() throws Exception {
+        given(boardService.findBoards(null, null, null, PageRequest.of(1, 10)))
                 .willReturn(new PageImpl<>(List.of(boardBy("a@test.com")), PageRequest.of(1, 10), 11));
 
         mockMvc.perform(get("/api/v1/boards").param("page", "1"))
@@ -66,17 +67,35 @@ class BoardApiControllerTest {
                 .andExpect(jsonPath("$.data.last").value(true))
                 .andExpect(jsonPath("$.data.pageable").doesNotExist())
                 .andExpect(jsonPath("$.data.sort").doesNotExist());
-        verify(boardService, never()).searchBoards(any(), any());
     }
 
     @Test
-    void 키워드가_있으면_제목_검색() throws Exception {
-        given(boardService.searchBoards(eq("그래픽"), any())).willReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+    void 말머리와_모델과_검색어를_함께_넘긴다() throws Exception {
+        given(boardService.findBoards(BoardCategory.QUESTION, "rtx5070", "그래픽", PageRequest.of(0, 10)))
+                .willReturn(new PageImpl<>(List.of(boardBy("a@test.com")), PageRequest.of(0, 10), 1));
 
-        mockMvc.perform(get("/api/v1/boards").param("keyword", " 그래픽 "))
+        mockMvc.perform(get("/api/v1/boards").param("category", "QUESTION").param("model", "rtx5070").param("keyword", " 그래픽 "))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.totalElements").value(0));
-        verify(boardService, never()).findBoardListDto(any());
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].category").value("FREE"));
+    }
+
+    @Test
+    void 없는_말머리로_조회하면_400() throws Exception {
+        mockMvc.perform(get("/api/v1/boards").param("category", "NOTICE"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
+    }
+
+    @Test
+    void 말머리가_없거나_모르는_값이면_쓰지_않고_400() throws Exception {
+        for (String body : new String[]{
+                "{\"boardTitle\":\"제목\",\"content\":\"내용\"}",
+                "{\"boardTitle\":\"제목\",\"content\":\"내용\",\"category\":\"NOTICE\"}"}) {
+            mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON).content(body).principal(me))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(boardService, never()).saveBoard(any(), any());
     }
 
     @Test
@@ -105,7 +124,7 @@ class BoardApiControllerTest {
         given(boardService.saveBoard(any(), eq("me@test.com"))).willReturn(Board.builder().boardId(9L).build());
 
         mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"boardTitle\":\"제목\",\"content\":\"내용\"}").principal(me))
+                        .content("{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\"}").principal(me))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.boardId").value(9));
         verify(boardService).saveBoard(argThat(r -> "제목".equals(r.getBoardTitle()) && "내용".equals(r.getContent())), eq("me@test.com"));
@@ -114,7 +133,7 @@ class BoardApiControllerTest {
     @Test
     void 제목이_비면_400() throws Exception {
         mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"boardTitle\":\" \",\"content\":\"내용\"}").principal(me))
+                        .content("{\"boardTitle\":\" \",\"category\":\"FREE\",\"content\":\"내용\"}").principal(me))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false));
         verify(boardService, never()).saveBoard(any(), any());
@@ -122,7 +141,7 @@ class BoardApiControllerTest {
 
     @Test
     void 본문이_10000자를_넘으면_저장하지_않고_400() throws Exception {
-        String body = "{\"boardTitle\":\"제목\",\"content\":\"%s\"}";
+        String body = "{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"%s\"}";
 
         mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
                         .content(body.formatted("가".repeat(10_001))).principal(me))
@@ -137,7 +156,7 @@ class BoardApiControllerTest {
     @Test
     void 비로그인_작성은_401() throws Exception {
         mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"boardTitle\":\"제목\",\"content\":\"내용\"}"))
+                        .content("{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.UNAUTHORIZED.getErrorCode()));
     }
@@ -147,7 +166,7 @@ class BoardApiControllerTest {
         given(boardService.saveGuestBoard(any(), eq("127.0.0.1"))).willReturn(Board.builder().boardId(9L).build());
 
         mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"boardTitle\":\"제목\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}"))
+                        .content("{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.boardId").value(9));
         verify(boardService).saveGuestBoard(argThat(r -> "손님".equals(r.getGuestNickname()) && "1234".equals(r.getGuestPassword())), eq("127.0.0.1"));
@@ -159,7 +178,7 @@ class BoardApiControllerTest {
         given(boardService.saveBoard(any(), eq("me@test.com"))).willReturn(Board.builder().boardId(9L).build());
 
         mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"boardTitle\":\"제목\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}")
+                        .content("{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}")
                         .principal(me))
                 .andExpect(status().isCreated());
         verify(boardService, never()).saveGuestBoard(any(), any());
@@ -172,7 +191,7 @@ class BoardApiControllerTest {
         given(boardService.deleteBoard(3L, "1234", null)).willReturn(true);
 
         mockMvc.perform(put("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"boardTitle\":\"새 제목\",\"content\":\"새 내용\",\"guestPassword\":\"1234\"}"))
+                        .content("{\"boardTitle\":\"새 제목\",\"category\":\"FREE\",\"content\":\"새 내용\",\"guestPassword\":\"1234\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mine").value(false));
         verify(boardService).updateBoard(eq(3L), argThat(r -> "1234".equals(r.getGuestPassword())), isNull());
@@ -185,7 +204,7 @@ class BoardApiControllerTest {
         given(boardService.findBoard(3L)).willReturn(boardBy("me@test.com"));
 
         mockMvc.perform(put("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"boardTitle\":\"새 제목\",\"content\":\"새 내용\"}").principal(me))
+                        .content("{\"boardTitle\":\"새 제목\",\"category\":\"FREE\",\"content\":\"새 내용\"}").principal(me))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.boardId").value(3))
                 .andExpect(jsonPath("$.data.mine").value(true));

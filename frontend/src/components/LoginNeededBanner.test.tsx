@@ -75,7 +75,7 @@ describe('폼을 쓰다 로그인이 끝났을 때 (#226)', () => {
 
     await userEvent.type(await screen.findByLabelText('제목'), '쓰던 제목')
     await userEvent.type(screen.getByLabelText('내용'), '쓰던 내용')
-    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    await userEvent.click(screen.getByRole('button', { name: '올리기' }))
     await screen.findByRole('status', { name: '로그인 필요' })
 
     // 쓰던 내용은 글쓰기 화면과 함께 사라졌으니 목록에서 "그대로 있다"고 하면 안 된다

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
 import {
-  formatDateTime,
+  CATEGORY_NAMES,
   useAddComment,
   useAdminDeleteBoard,
   useAdminDeleteComment,
@@ -14,8 +14,12 @@ import {
   type Board,
 } from '../api/boards'
 import { useProfile } from '../api/members'
-import { buttonClass, dangerButtonClass, inputClass, Notice, smallOutlineButtonClass } from '../components/form'
+import { useProductModels } from '../api/products'
+import { PostTime } from '../components/board'
+import { CardTile } from '../components/CardArt'
+import { buttonClass, dangerButtonClass, inputClass, Notice, smallOutlineButtonClass, textButtonClass } from '../components/form'
 import { GuestFields, WriterName, type GuestInfo } from '../components/guest'
+import { ModelPrice, ModelStock } from '../components/ModelSummary'
 import Pagination from '../components/Pagination'
 import NotFoundPage from './NotFoundPage'
 
@@ -29,55 +33,97 @@ function BoardDetail({ boardId }: { boardId: number }) {
   const { data: board, isPending, error } = useBoard(boardId)
   const { data: me } = useMe()
 
-  if (isPending) return <p className="text-dim">불러오는 중…</p>
+  // 푸터가 화면 안에 보였다가 밀려나지 않게 한 화면 높이를 잡아 둔다
+  if (isPending) return <p className="mx-auto min-h-screen max-w-190 text-dim">불러오는 중…</p>
   if (error) {
     return (
-      <div className="space-y-3">
-        <Notice kind="error">{error.message}</Notice>
+      <div className="mx-auto max-w-190 space-y-7">
         <BackToList />
+        <Notice kind="error">{error.message}</Notice>
       </div>
     )
   }
 
   return (
-    <article className="space-y-8">
-      <header className="space-y-2 border-b pb-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{board.boardTitle}</h1>
-        <p className="flex flex-wrap gap-x-4 text-sm text-dim">
+    <article className="mx-auto max-w-190 space-y-7">
+      <BackToList />
+      <header className="space-y-2.5 border-b pb-5">
+        <p className="text-[15px] text-dim">{CATEGORY_NAMES[board.category]}</p>
+        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em] break-keep wrap-anywhere">{board.boardTitle}</h1>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-dim">
           <span>
             <WriterName nickname={board.nickname} guest={board.guest} />
           </span>
-          <span className="tabular-nums">
-            {formatDateTime(board.createdAt)}
-            {board.updatedAt && ` (수정 ${formatDateTime(board.updatedAt)})`}
+          <span>
+            <PostTime value={board.createdAt} />
+            {board.updatedAt && (
+              <>
+                {' '}
+                (수정 <PostTime value={board.updatedAt} />)
+              </>
+            )}
           </span>
-          <span>조회 {board.viewCount}</span>
-        </p>
+          <span className="tabular-nums">조회 {board.viewCount}</span>
+          <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+            {board.mine ? (
+              <OwnerActions board={board} />
+            ) : me?.role === 'ADMIN' ? (
+              <>
+                <AdminDeleteBoard boardId={board.boardId} />
+                {board.guest && <GuestIp kind="boards" id={board.boardId} />}
+              </>
+            ) : (
+              board.guest && <OwnerActions board={board} />
+            )}
+          </div>
+        </div>
       </header>
       {/* 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
-      <div className="min-h-24 whitespace-pre-wrap break-words">{board.content}</div>
-      <div className="flex flex-wrap items-start gap-2">
-        <BackToList />
-        {board.mine ? (
-          <OwnerActions board={board} />
-        ) : me?.role === 'ADMIN' ? (
-          <>
-            <AdminDeleteBoard boardId={board.boardId} />
-            {board.guest && <GuestIp kind="boards" id={board.boardId} />}
-          </>
-        ) : (
-          board.guest && <OwnerActions board={board} />
-        )}
-      </div>
+      <div className="min-h-24 text-[17px] leading-[1.7] whitespace-pre-wrap wrap-anywhere">{board.content}</div>
+      {board.model && <BoardModel slug={board.model} />}
       <Comments boardId={boardId} count={board.commentCount} />
     </article>
   )
 }
 
-function BackToList() {
+/** 이 글의 모델 (#255). 지금 추적하지 않는 모델이거나 조회에 실패하면 그리지 않는다. 받는 동안에는 같은 높이를 둬서 댓글이 밀리지 않는다 */
+function BoardModel({ slug }: { slug: string }) {
+  const { data: models, isPending } = useProductModels()
+  const model = models?.find((m) => m.slug === slug)
+  const box = 'rounded-xl bg-panel h-28 sm:h-24'
+  if (isPending) return <div aria-hidden="true" className={box} />
+  if (!model) return null
   return (
-    <Link to="/boards" className={smallOutlineButtonClass}>
-      목록
+    <Link to={`/products/${slug}`} className={`${box} flex items-center gap-5 px-5 hover:outline hover:outline-mute`}>
+      <span className="w-23 shrink-0">
+        <CardTile kind="dual" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between">
+        <span>
+          <span className="block text-sm text-dim">이 글의 모델</span>{' '}
+          <span className="font-semibold">
+            {model.displayName}{' '}
+            <span className="ml-1">
+              <ModelStock model={model} />
+            </span>
+          </span>
+        </span>{' '}
+        {model.inStockCount > 0 && (
+          <span className="text-lg font-semibold tabular-nums">
+            <ModelPrice model={model} />
+          </span>
+        )}
+      </span>
+    </Link>
+  )
+}
+
+/** 보던 말머리, 검색어, 쪽으로 돌아간다. 주소로 바로 들어왔으면 전체 목록으로 (#255) */
+function BackToList() {
+  const list = (useLocation().state as { list?: string } | null)?.list
+  return (
+    <Link to={list ?? '/boards'} className="block w-fit text-[15px] text-dim underline-offset-4 hover:underline">
+      커뮤니티로 돌아가기
     </Link>
   )
 }
@@ -86,9 +132,10 @@ function BackToList() {
 function OwnerActions({ board }: { board: Board }) {
   const remove = useDeleteBoard(board.boardId)
   const navigate = useNavigate()
+  const { state } = useLocation()
   return (
     <>
-      <Link to={`/boards/${board.boardId}/edit`} className={smallOutlineButtonClass}>
+      <Link to={`/boards/${board.boardId}/edit`} state={state} className={textButtonClass}>
         수정
       </Link>
       <PasswordConfirm
@@ -152,7 +199,7 @@ function PasswordConfirm({
     return (
       <button
         type="button"
-        className={dangerButtonClass}
+        className={textButtonClass}
         onClick={() => {
           onOpen()
           setOpen(true)
@@ -240,7 +287,7 @@ function GuestIp({ kind, id }: { kind: 'boards' | 'comments'; id: number }) {
 
   if (!open) {
     return (
-      <button type="button" className={smallOutlineButtonClass} onClick={() => setOpen(true)}>
+      <button type="button" className={textButtonClass} onClick={() => setOpen(true)}>
         작성 IP 보기
       </button>
     )
@@ -264,8 +311,8 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
   const afterRemove = () => data?.content.length === 1 && page > 0 && setPage(page - 1)
 
   return (
-    <section className="space-y-4 border-t pt-6">
-      <h2 className="font-semibold">댓글 {count}개</h2>
+    <section className="space-y-4">
+      <h2 className="text-xl font-semibold">댓글 {count}개</h2>
       <CommentForm boardId={boardId} onAdded={() => setPage(0)} />
       {error && <Notice kind="error">{error.message}</Notice>}
       {data?.totalElements === 0 && <p className="text-sm text-dim">아직 댓글이 없습니다.</p>}
@@ -273,40 +320,42 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
         <>
           <ul className="divide-y border-y">
             {data.content.map((comment) => (
-              <li key={comment.commentId} className="space-y-1 py-3">
-                <p className="flex flex-wrap gap-x-4 text-sm text-dim">
-                  <span>
+              <li key={comment.commentId} className="space-y-1 py-4">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-dim">
+                  <span className="text-[15px] font-semibold text-ink">
                     <WriterName nickname={comment.nickname} guest={comment.guest} />
                   </span>
-                  <span className="tabular-nums">{formatDateTime(comment.createdAt)}</span>
-                </p>
-                <p className="whitespace-pre-wrap break-words">{comment.content}</p>
-                {comment.mine || (comment.guest && me?.role !== 'ADMIN') ? (
-                  // 내 댓글, 또는 누구에게나 보이는 비회원 댓글 삭제 (댓글 비밀번호, #230)
-                  <PasswordConfirm
-                    label="댓글 삭제"
-                    check={comment.guest ? 'guest' : 'account'}
-                    pending={remove.isPending}
-                    error={remove.variables?.commentId === comment.commentId ? remove.error?.message : undefined}
-                    onOpen={() => remove.reset()}
-                    onConfirm={(password) => remove.mutate({ commentId: comment.commentId, password }, { onSuccess: afterRemove })}
-                  />
-                ) : (
-                  me?.role === 'ADMIN' && (
-                    <div className="flex flex-wrap items-start gap-2">
+                  <PostTime value={comment.createdAt} />
+                  <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+                    {comment.mine || (comment.guest && me?.role !== 'ADMIN') ? (
+                      // 내 댓글, 또는 누구에게나 보이는 비회원 댓글 삭제 (댓글 비밀번호, #230)
                       <PasswordConfirm
-                        label="댓글 관리자 삭제"
-                        button="관리자 삭제"
-                        check="none"
-                        pending={adminRemove.isPending}
-                        error={adminRemove.variables === comment.commentId ? adminRemove.error?.message : undefined}
-                        onOpen={() => adminRemove.reset()}
-                        onConfirm={() => adminRemove.mutate(comment.commentId, { onSuccess: afterRemove })}
+                        label="댓글 삭제"
+                        check={comment.guest ? 'guest' : 'account'}
+                        pending={remove.isPending}
+                        error={remove.variables?.commentId === comment.commentId ? remove.error?.message : undefined}
+                        onOpen={() => remove.reset()}
+                        onConfirm={(password) => remove.mutate({ commentId: comment.commentId, password }, { onSuccess: afterRemove })}
                       />
-                      {comment.guest && <GuestIp kind="comments" id={comment.commentId} />}
-                    </div>
-                  )
-                )}
+                    ) : (
+                      me?.role === 'ADMIN' && (
+                        <>
+                          <PasswordConfirm
+                            label="댓글 관리자 삭제"
+                            button="관리자 삭제"
+                            check="none"
+                            pending={adminRemove.isPending}
+                            error={adminRemove.variables === comment.commentId ? adminRemove.error?.message : undefined}
+                            onOpen={() => adminRemove.reset()}
+                            onConfirm={() => adminRemove.mutate(comment.commentId, { onSuccess: afterRemove })}
+                          />
+                          {comment.guest && <GuestIp kind="comments" id={comment.commentId} />}
+                        </>
+                      )
+                    )}
+                  </div>
+                </div>
+                <p className="whitespace-pre-wrap wrap-anywhere">{comment.content}</p>
               </li>
             ))}
           </ul>
@@ -344,7 +393,7 @@ function CommentForm({ boardId, onAdded }: { boardId: number; onAdded: () => voi
           },
         })
       }}
-      className="space-y-2"
+      className="space-y-3"
     >
       {asGuest && <GuestFields what="댓글" value={guestInfo} onChange={setGuestInfo} />}
       <textarea

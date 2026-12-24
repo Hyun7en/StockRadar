@@ -29,6 +29,15 @@ public class Board {
     @Column(nullable = false, length = 100)
     private String boardTitle;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @Builder.Default
+    private BoardCategory category = BoardCategory.FREE;
+
+    /** 글의 모델. TrackedModel의 slug를 글자로 둬서, 추적 모델에서 빠져도 글을 읽을 수 있다 (#255) */
+    @Column(length = 20)
+    private String model;
+
     // 조회수
     @Column(nullable = false,columnDefinition = "bigint default 0")
     private Long viewCount;
@@ -87,8 +96,10 @@ public class Board {
 
     // 엔터티 업데이트를 위한 도메인 메서드. 수정 시각은 작성자가 고칠 때만 찍는다 (#125)
     // (@PreUpdate는 삭제에도 찍히고, 내용(BoardContent)만 바꾸면 Board 행이 안 바뀌어 안 찍혔다)
-    public void updateBoard(String boardTitle) {
+    public void updateBoard(String boardTitle, BoardCategory category, String model) {
         this.boardTitle = boardTitle;
+        this.category = category;
+        this.model = model;
         this.updatedAt = LocalDateTime.now();
     }
 

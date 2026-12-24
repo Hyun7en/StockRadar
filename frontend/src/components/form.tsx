@@ -72,13 +72,15 @@ export const smallButtonClass = `${smallButton} ${solidHover} border-accent bg-a
 export const outlineButtonClass = `${button} border-mute hover:border-ink`
 /** 목록, 수정, 새로고침 같은 보조 동작 */
 export const smallOutlineButtonClass = `${smallButton} border-mute hover:border-ink`
+/** 글과 댓글의 수정, 삭제처럼 내용보다 눈에 띄면 안 되는 동작. 누르는 높이는 44px이고 줄 높이는 늘리지 않는다 */
+export const textButtonClass = '-my-2.5 inline-flex min-h-11 items-center whitespace-nowrap text-sm text-dim hover:text-ink'
 /** 삭제 */
 export const dangerButtonClass = `${smallButton} border-danger text-danger hover:bg-danger hover:text-on-accent`
 /** 되돌릴 수 없는 마지막 확인 (탈퇴하기) */
 export const solidDangerButtonClass = `${button} ${solidHover} border-danger bg-danger text-on-accent`
 
 const chip = 'inline-flex min-h-10 items-center whitespace-nowrap rounded-full border px-3.5 text-[15px] font-semibold'
-/** 여럿 중 하나 고르기 (모델, 그래프 기간). 고른 것은 색만이 아니라 aria-pressed나 aria-current로도 알린다 */
+/** 여럿 중 하나 고르기 (모델, 말머리, 그래프 기간). 고른 것은 색만이 아니라 aria-pressed나 aria-current로도 알린다 */
 export const chipClass = `${chip} text-dim hover:border-mute hover:text-ink`
 export const selectedChipClass = `${chip} border-ink bg-ink text-page`
 

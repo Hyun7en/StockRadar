@@ -122,7 +122,7 @@ it('지금 살 수 있는 상품은 상세로 연결하고, 90일 중 가장 싼
 it('커뮤니티 새 글은 5개까지 보여 준다', async () => {
   open({
     'GET /api/v1/boards?page=0': ok(boardPage(Array.from({ length: 7 }, (_, i) => ({
-      boardId: i + 1, boardTitle: `글${i + 1}`, nickname: '조립초보', guest: i === 0, commentCount: i === 0 ? 3 : 0, createdAt: minutesAgo(30),
+      boardId: i + 1, boardTitle: `글${i + 1}`, category: 'QUESTION', nickname: '조립초보', guest: i === 0, commentCount: i === 0 ? 3 : 0, createdAt: minutesAgo(30),
     })))),
   })
 
@@ -131,6 +131,7 @@ it('커뮤니티 새 글은 5개까지 보여 준다', async () => {
   const rows = posts.getAllByRole('listitem')
   expect(rows).toHaveLength(5)
   expect(rows[0]).toHaveTextContent('비회원')
+  expect(rows[0]).toHaveTextContent('질문')
   expect(within(rows[0]).getByLabelText('댓글 3개')).toBeInTheDocument()
 })
 

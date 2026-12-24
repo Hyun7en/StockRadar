@@ -179,10 +179,14 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
   await page.getByRole('link', { name: '글쓰기' }).click()
   // 목록의 '제목 검색' 칸에 쓰지 않도록 글쓰기 화면이 열린 뒤에 쓴다
   await expect(page.getByRole('heading', { name: '글쓰기' })).toBeVisible()
+  await page.getByRole('radio', { name: '질문' }).check()
+  await page.getByLabel('모델 (선택)').selectOption('RTX 5070')
   await page.getByLabel('제목', { exact: true }).fill(title)
   await page.getByLabel('내용').fill('본문입니다')
-  await page.getByRole('button', { name: '저장' }).click()
+  await page.getByRole('button', { name: '올리기' }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
+
+  await expect(page.getByRole('link', { name: /이 글의 모델 RTX 5070/ })).toHaveAttribute('href', '/products/rtx5070')
 
   await page.getByLabel('댓글').fill('댓글입니다')
   await page.getByRole('button', { name: '댓글 등록' }).click()
@@ -192,14 +196,26 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
   await page.goto('/boards')
   await page.getByLabel('제목 검색').fill(title)
   await page.getByRole('button', { name: '검색' }).click()
-  await page.getByRole('link', { name: title }).click()
+  const link = page.getByRole('link', { name: title })
+  await expect(link).toBeVisible()
+  // 말머리를 골라 거르고, 글을 보고 돌아와도 그대로다 (#255)
+  const categories = page.getByRole('group', { name: '말머리' })
+  await categories.getByRole('button', { name: '후기' }).click()
+  await expect(page.getByText('찾는 글이 없습니다. 다른 말로 검색해 보세요.')).toBeVisible()
+  await categories.getByRole('button', { name: '질문' }).click()
+  await expect(page).toHaveURL(/category=QUESTION&keyword=/)
+  await link.click()
+  await page.getByRole('link', { name: '커뮤니티로 돌아가기' }).click()
+  await expect(categories.getByRole('button', { name: '질문' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('제목 검색')).toHaveValue(title)
+  await link.click()
 
   await page.getByRole('article').getByRole('button', { name: '삭제' }).first().click()
   const confirm = page.getByRole('form', { name: '게시글 삭제' })
   await confirm.getByLabel('비밀번호 확인').fill(member.password)
   await confirm.getByRole('button', { name: '삭제 확인' }).click()
   await expect(page).toHaveURL(/\/boards$/)
-  await expect(page.getByRole('link', { name: title })).toHaveCount(0)
+  await expect(link).toHaveCount(0)
 })
 
 test('비회원으로 글과 댓글을 쓰고, 고치고, 지운다 (#230)', async ({ page }) => {
@@ -217,7 +233,7 @@ test('비회원으로 글과 댓글을 쓰고, 고치고, 지운다 (#230)', asy
   await page.getByLabel('제목', { exact: true }).fill(title)
   await page.getByLabel('내용').fill('비회원 본문')
   expect(await scrollWidth()).toBeLessThanOrEqual(360)
-  await page.getByRole('button', { name: '저장' }).click()
+  await page.getByRole('button', { name: '올리기' }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   await expect(page.getByRole('article').locator('header')).toContainText('E2E손님비회원')
 
@@ -252,7 +268,7 @@ test('비회원으로 글과 댓글을 쓰고, 고치고, 지운다 (#230)', asy
 
 test('휴대폰 폭에서 화면이 옆으로 넘치지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  for (const path of ['/', '/products', '/products/rtx5070', '/compare', '/ai', '/boards', '/login', '/signup']) {
+  for (const path of ['/', '/products', '/products/rtx5070', '/compare', '/ai', '/boards', '/boards/new', '/login', '/signup']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390)
@@ -300,7 +316,7 @@ test.describe('글을 쓰다 로그인이 끝났을 때 (#226)', () => {
 
     // 다른 탭에서 로그아웃한 것과 같다 (쿠키는 탭끼리 같다)
     await page.request.post('/api/v1/auth/logout')
-    await page.getByRole('button', { name: '저장' }).click()
+    await page.getByRole('button', { name: '올리기' }).click()
 
     const banner = page.getByRole('status', { name: '로그인 필요' })
     await expect(banner).toBeVisible()
@@ -313,7 +329,7 @@ test.describe('글을 쓰다 로그인이 끝났을 때 (#226)', () => {
     await login(popup)
     await popup.close()
 
-    await page.getByRole('button', { name: '저장' }).click()
+    await page.getByRole('button', { name: '올리기' }).click()
     await expect(page.getByRole('heading', { name: title })).toBeVisible()
     await expect(banner).toHaveCount(0)
 

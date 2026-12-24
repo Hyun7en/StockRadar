@@ -12,6 +12,7 @@ import org.example.stockradar.feature.board.dto.BoardDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -39,15 +40,16 @@ public class BoardApiController {
 
     private final BoardService boardService;
 
-    /** 최신순 목록. keyword가 있으면 제목 검색 */
-    @Operation(summary = "게시글 목록 (최신순, keyword로 제목 검색)")
+    /** 최신순 목록. 말머리, 모델, 제목 검색은 함께 쓸 수 있다 (#255) */
+    @Operation(summary = "게시글 목록 (최신순)", description = "category(말머리), model(모델 slug), keyword(제목 검색)는 선택이고 함께 쓸 수 있다")
     @GetMapping
-    public ResponseEntity<ApiResponse<PageResponse<BoardResponseDto>>> getBoards(@RequestParam(required = false) String keyword,
+    public ResponseEntity<ApiResponse<PageResponse<BoardResponseDto>>> getBoards(@RequestParam(required = false) BoardCategory category,
+                                                                         @RequestParam(required = false) String model,
+                                                                         @RequestParam(required = false) String keyword,
                                                                          @RequestParam(defaultValue = "0") int page) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), PAGE_SIZE);
-        Page<BoardResponseDto> boards = StringUtils.hasText(keyword)
-                ? boardService.searchBoards(keyword.strip(), pageable)
-                : boardService.findBoardListDto(pageable);
+        Page<BoardResponseDto> boards = boardService.findBoards(category, StringUtils.hasText(model) ? model : null,
+                StringUtils.hasText(keyword) ? keyword.strip() : null, pageable);
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(boards)));
     }
 
