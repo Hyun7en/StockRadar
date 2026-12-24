@@ -7,6 +7,7 @@ import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -24,6 +25,8 @@ public interface InterestProductRepository extends JpaRepository<InterestProduct
 
     boolean existsByMemberAndProductStore(Member member, ProductStore productStore);
 
+    /** 목록에 쓰는 상품, 분류, 판매처를 함께 읽는다. 줄마다 따로 조회하지 않는다 (#263) */
+    @EntityGraph(attributePaths = {"productStore.product.category", "productStore.store"})
     Page<InterestProduct> findByMember_MemberId(String memberId, Pageable pageable);
 
     @Query("SELECT new org.example.stockradar.feature.notification.dto.TrackedProductDto(ip.productStore.productStoreId, ip.targetPrice) "

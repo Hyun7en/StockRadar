@@ -1847,6 +1847,111 @@
         "tags" : [ "회원" ]
       }
     },
+    "/api/v1/members/me/boards" : {
+      "get" : {
+        "operationId" : "getMyBoards",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseMyBoardDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내가 쓴 글 목록 (최신순)",
+        "tags" : [ "게시판" ]
+      }
+    },
+    "/api/v1/members/me/comments" : {
+      "get" : {
+        "description" : "원래 글이 지워졌으면 나오지 않는다",
+        "operationId" : "getMyComments",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseMyCommentDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내가 쓴 댓글과 답글 목록 (최신순)",
+        "tags" : [ "게시판" ]
+      }
+    },
     "/api/v1/members/me/interests" : {
       "get" : {
         "operationId" : "getInterestProducts",
@@ -3036,6 +3141,40 @@
           }
         }
       },
+      "ApiResponsePageResponseMyBoardDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseMyBoardDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponsePageResponseMyCommentDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseMyCommentDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseProductDetailDto" : {
         "type" : "object",
         "properties" : {
@@ -3543,6 +3682,13 @@
             "type" : [ "integer", "null" ],
             "format" : "int64"
           },
+          "dailyStock" : {
+            "type" : "array",
+            "items" : {
+              "type" : [ "integer", "null" ],
+              "format" : "int32"
+            }
+          },
           "productName" : {
             "type" : "string"
           },
@@ -3555,6 +3701,9 @@
           },
           "stale" : {
             "type" : "boolean"
+          },
+          "storeName" : {
+            "type" : "string"
           },
           "targetPrice" : {
             "type" : [ "integer", "null" ],
@@ -3659,6 +3808,57 @@
           }
         }
       },
+      "MyBoardDto" : {
+        "type" : "object",
+        "properties" : {
+          "boardId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "boardTitle" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "RESTOCK", "QUESTION", "REVIEW", "FREE" ]
+          },
+          "commentCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "likeCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "MyCommentDto" : {
+        "type" : "object",
+        "properties" : {
+          "boardId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "boardTitle" : {
+            "type" : "string"
+          },
+          "commentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "NotificationSettingsDto" : {
         "type" : "object",
         "properties" : {
@@ -3746,6 +3946,72 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/InterestProductResponseDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseMyBoardDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyBoardDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseMyCommentDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyCommentDto"
             }
           },
           "first" : {

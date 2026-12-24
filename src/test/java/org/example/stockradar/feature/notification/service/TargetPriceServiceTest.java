@@ -6,6 +6,7 @@ import org.example.stockradar.feature.notification.dto.InterestProductRequestDto
 import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.product.entity.*;
+import org.example.stockradar.feature.product.service.StockTimelineService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +34,7 @@ import static org.mockito.Mockito.*;
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({TargetPriceService.class, InterestProductService.class})
+@Import({TargetPriceService.class, InterestProductService.class, StockTimelineService.class})
 class TargetPriceServiceTest {
 
     private static final String MEMBER = "a@test.com";

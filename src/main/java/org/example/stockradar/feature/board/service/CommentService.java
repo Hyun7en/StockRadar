@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
+import org.example.stockradar.feature.board.dto.MyCommentDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.Comments;
 import org.example.stockradar.feature.board.repository.BoardRepository;
@@ -151,6 +152,12 @@ public class CommentService {
 
         softDelete(comment);
         return true;
+    }
+
+    /** 내가 쓴 댓글과 답글, 최신순 (#263) */
+    @Transactional(readOnly = true)
+    public Page<MyCommentDto> findMyComments(String memberId, Pageable pageable) {
+        return commentRepository.findMine(memberId, pageable);
     }
 
     /**

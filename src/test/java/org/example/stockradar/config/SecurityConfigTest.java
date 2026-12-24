@@ -22,6 +22,7 @@ import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
 import org.example.stockradar.feature.board.controller.BoardAdminController;
 import org.example.stockradar.feature.board.controller.BoardApiController;
 import org.example.stockradar.feature.board.controller.CommentController;
+import org.example.stockradar.feature.board.controller.MyPostController;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.service.BoardService;
@@ -32,6 +33,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -55,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, CommentController.class, BoardAdminController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, CommentController.class, BoardAdminController.class, MyPostController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
         "spring.security.oauth2.client.registration.naver.client-id=test",
         "spring.security.oauth2.client.registration.google.client-id=test",
@@ -120,6 +123,22 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/auth/me").cookie(SESSION)).andExpect(status().isServiceUnavailable());
         // 세션 쿠키가 없는 사람은 Redis를 보지 않으므로 그대로 비로그인이다
         mockMvc.perform(get("/api/v1/auth/me")).andExpect(jsonPath("$.data.role").value("GUEST"));
+    }
+
+    @Test
+    void 내가_쓴_글과_댓글은_로그인한_본인_것만_찾고_비로그인은_401이다() throws Exception {
+        given(boardService.findMyBoards(any(), any())).willReturn(Page.empty());
+        given(commentService.findMyComments(any(), any())).willReturn(Page.empty());
+
+        // 주소에 다른 회원을 적어도 세션의 회원으로만 찾는다
+        mockMvc.perform(get("/api/v1/members/me/boards?memberId=other@test.com&page=2").cookie(SESSION)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/members/me/comments?memberId=other@test.com&page=-1").cookie(SESSION)).andExpect(status().isOk());
+        verify(boardService).findMyBoards("me@test.com", PageRequest.of(2, 10));
+        verify(commentService).findMyComments("me@test.com", PageRequest.of(0, 10));
+
+        mockMvc.perform(get("/api/v1/members/me/boards")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/members/me/comments")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/members/me/interests")).andExpect(status().isUnauthorized());
     }
 
     private static final String GUEST_POST = "{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}";

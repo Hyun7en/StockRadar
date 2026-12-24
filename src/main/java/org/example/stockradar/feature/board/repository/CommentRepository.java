@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.board.repository;
 
 import jakarta.persistence.LockModeType;
+import org.example.stockradar.feature.board.dto.MyCommentDto;
 import org.example.stockradar.feature.board.entity.Comments;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -38,6 +39,13 @@ public interface CommentRepository extends JpaRepository<Comments, Long> {
     @Query("SELECT COUNT(c) FROM Comments c, Comments me WHERE me.commentId = :commentId AND c.board = me.board AND " + VISIBLE +
             "AND (c.createdAt < me.createdAt OR (c.createdAt = me.createdAt AND c.commentId < me.commentId))")
     long countBefore(@Param("commentId") Long commentId);
+
+    /** 내가 쓴 댓글과 답글 (#263). 지운 글에 단 것은 열어 볼 글이 없어 뺀다. 답글을 단 댓글이 지워진 것은 글에 그대로 보이므로 넣는다 */
+    @Query("SELECT new org.example.stockradar.feature.board.dto.MyCommentDto(" +
+            "c.commentId, c.content, b.boardId, b.boardTitle, c.createdAt) " +
+            "FROM Comments c JOIN c.board b WHERE c.member.memberId = :memberId AND c.deletedAt IS NULL AND b.deletedAt IS NULL " +
+            "ORDER BY c.createdAt DESC, c.commentId DESC")
+    Page<MyCommentDto> findMine(@Param("memberId") String memberId, Pageable pageable);
 
     /** 지운 댓글은 없는 것으로 본다 (#112) */
     Optional<Comments> findByCommentIdAndDeletedAtIsNull(Long commentId);
