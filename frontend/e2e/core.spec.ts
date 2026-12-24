@@ -32,15 +32,35 @@ test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다'
   await expect(page.locator('.recharts-line path').first()).toBeVisible()
 })
 
-test('비로그인으로 관심상품을 열면 로그인한 뒤 그 화면으로 돌아온다', async ({ page }) => {
+test('비로그인으로 내 상품을 열면 로그인한 뒤 그 화면으로 돌아오고, 로그아웃하면 홈으로 간다', async ({ page }) => {
   await page.goto('/wishlist')
   await expect(page).toHaveURL(/\/login$/)
   await login(page)
   await expect(page).toHaveURL(/\/wishlist$/)
-  await expect(page.getByRole('heading', { name: '관심상품', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '내 정보', exact: true })).toBeVisible()
+
+  // 탭을 옮겨도 머리는 제자리에 있다 (#263). 휴대폰 폭에서도 탭이 한 줄에 다 보인다
+  const tabs = page.getByRole('navigation', { name: '내 정보 메뉴' })
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/wishlist')
+    const before = await tabs.boundingBox()
+    for (const [name, url] of [['내가 쓴 글', '/profile/posts'], ['내가 쓴 댓글', '/profile/comments'], ['회원 정보', '/profile'], ['내 상품', '/wishlist']]) {
+      await tabs.getByRole('link', { name }).click()
+      await expect(page).toHaveURL(new RegExp(`${url}$`))
+      await expect(tabs.locator('[aria-current=page]')).toHaveText(name)
+      expect(await tabs.boundingBox()).toEqual(before)
+    }
+    expect(await tabs.evaluate((nav) => nav.scrollWidth - nav.clientWidth)).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+
+  await page.getByRole('link', { name: '로그아웃' }).click()
+  await expect(page.getByRole('link', { name: '로그인' })).toBeVisible()
+  await expect(page).toHaveURL(/:\d+\/$/)
 })
 
-test('관심상품을 등록하고 지운다', async ({ page }) => {
+test('알림 받기를 누르면 내 상품에 나오고, 목표가를 정하고 알림을 끈다', async ({ page }) => {
   await page.goto('/login')
   await login(page)
 
@@ -62,11 +82,35 @@ test('관심상품을 등록하고 지운다', async ({ page }) => {
     }
   }
 
-  await page.getByRole('link', { name: '관심상품' }).click()
-  const row = page.getByRole('row').filter({ hasText: product })
-  await expect(row).toContainText('그래픽카드')
-  await row.getByRole('button', { name: '삭제' }).click()
+  await page.getByRole('link', { name: '내 정보' }).click()
+  const row = page.getByRole('listitem').filter({ hasText: product })
+  await expect(row).toContainText('890,000')
+  await expect(row.getByRole('img', { name: /재고 있음, 지금 재고 있음$/ })).toBeVisible()
+  // 저장 버튼이 나오고 사라져도 줄이 움직이지 않는다 (#263)
+  const target = row.getByRole('textbox', { name: '목표가' })
+  const save = row.getByRole('button', { name: /목표가 저장$/ })
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    const price = width === 1280 ? '800,000' : '700,000'
+    const place = async () => [await row.boundingBox(), await target.boundingBox(), await row.getByRole('button', { name: /알림 끄기$/ }).boundingBox()]
+    await expect(save).toBeHidden()
+    await target.scrollIntoViewIfNeeded()
+    const before = await place()
+    await target.fill(price)
+    await expect(save).toBeVisible()
+    expect(await place()).toEqual(before)
+    if (width === 1280) await save.click()
+    else await target.press('Enter')
+    await expect(save).toBeHidden()
+    expect(await place()).toEqual(before)
+    await page.reload()
+    await expect(target).toHaveValue(price)
+  }
+
+  await row.getByRole('button', { name: /알림 끄기$/ }).click()
+  await page.getByRole('dialog', { name: '알림을 그만 받을까요?' }).getByRole('button', { name: '그만 받기' }).click()
   await expect(row).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /^알림 받는 상품 \d+개$/ })).toBeFocused()
 })
 
 test('홈에서 지금 살 수 있는 상품과 모델별 시세를 보고 알림을 받는다 (#247)', async ({ page }) => {
@@ -225,6 +269,41 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
   // 보던 말머리와 검색어로 돌아간다
   await expect(page).toHaveURL(/category=QUESTION&keyword=/)
   await expect(link).toHaveCount(0)
+})
+
+test('내가 쓴 글과 댓글을 모아 보고, 고치고, 지운다 (#263)', async ({ page }) => {
+  await page.goto('/login')
+  await login(page)
+  const title = `E2E 내 글 ${Date.now()}`
+  const { boardId } = (await (await page.request.post('/api/v1/boards', { data: { boardTitle: title, content: '본문', category: 'FREE' } })).json()).data
+  await page.request.post(`/api/v1/boards/${boardId}/comments`, { data: { content: `댓글 ${title}` } })
+
+  await page.goto('/profile/posts')
+  const post = page.getByRole('listitem').filter({ hasText: title })
+  await expect(post).toContainText('추천 0, 댓글 1')
+  await post.getByRole('link', { name: '수정' }).click()
+  await page.getByLabel('제목', { exact: true }).fill(`${title} 고침`)
+  await page.getByRole('button', { name: '저장' }).click()
+  await expect(page).toHaveURL(/\/profile\/posts$/)
+  await expect(post).toContainText(`${title} 고침`)
+
+  await page.getByRole('link', { name: '내가 쓴 댓글' }).click()
+  const comment = page.getByRole('listitem').filter({ hasText: `댓글 ${title}` })
+  await expect(comment).toContainText(`${title} 고침`)
+  await comment.getByRole('link').click()
+  await expect(page.getByRole('heading', { name: `${title} 고침` })).toBeVisible()
+  await page.getByRole('link', { name: '내 정보로 돌아가기' }).click()
+  await comment.getByRole('button', { name: '삭제' }).click()
+  await confirmDelete(page, '댓글', member.password)
+  await expect(comment).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /^내가 쓴 댓글 \d+개$/ })).toBeFocused()
+
+  await page.getByRole('link', { name: '내가 쓴 글' }).click()
+  await expect(post).toContainText('추천 0, 댓글 0')
+  await post.getByRole('button', { name: '삭제' }).click()
+  await confirmDelete(page, '글', member.password)
+  await expect(post).toHaveCount(0)
+  await expect(page).toHaveURL(/\/profile\/posts$/)
 })
 
 test('댓글에 답글을 쓰고, 댓글을 지워도 답글이 남는다 (#259)', async ({ page }) => {

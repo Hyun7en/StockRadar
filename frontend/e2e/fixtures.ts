@@ -30,5 +30,5 @@ export async function login(page: Page) {
   await page.getByLabel('이메일').fill(member.id)
   await page.getByLabel('비밀번호', { exact: true }).fill(member.password)
   await page.getByRole('button', { name: '로그인', exact: true }).click()
-  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('link', { name: '내 정보' })).toBeVisible()
 }
