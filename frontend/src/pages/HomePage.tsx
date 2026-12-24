@@ -16,9 +16,9 @@ import {
   type ProductModel,
   type ProductItem,
 } from '../api/products'
+import { PostRow, PostRowPlaceholders } from '../components/board'
 import { CardTile, HeroCard } from '../components/CardArt'
 import { buttonClass, Notice, outlineButtonClass } from '../components/form'
-import { WriterName } from '../components/guest'
 import { ModelPrice, ModelStock, TrendLine } from '../components/ModelSummary'
 import StockStrip from '../components/StockStrip'
 import TrackButton from '../components/TrackButton'
@@ -325,7 +325,7 @@ function AiBand() {
 }
 
 function RecentPosts() {
-  const { data, error } = useBoards('', 0)
+  const { data, error } = useBoards()
   return (
     <section>
       <SectionTitle title="커뮤니티 새 글" to="/boards" />
@@ -336,30 +336,9 @@ function RecentPosts() {
       ) : (
         <ul className="divide-y border-t">
           {data ? (
-            data.content.slice(0, POSTS).map((board) => (
-              <li key={board.boardId} className="flex flex-col gap-x-6 gap-y-1 py-3.5 sm:flex-row sm:items-baseline">
-                <span className="min-w-0 flex-1 wrap-anywhere">
-                  <Link to={`/boards/${board.boardId}`} className="underline-offset-4 hover:underline">
-                    {board.boardTitle}
-                  </Link>
-                  {board.commentCount > 0 && (
-                    <span className="ml-1 text-sm tabular-nums text-dim" aria-label={`댓글 ${board.commentCount}개`}>
-                      [{board.commentCount}]
-                    </span>
-                  )}
-                </span>
-                <span className="flex shrink-0 gap-3 text-[13px] text-dim">
-                  <span>
-                    <WriterName nickname={board.nickname} guest={board.guest} />
-                  </span>
-                  <time dateTime={board.createdAt} className="tabular-nums">
-                    {timeAgo(board.createdAt)}
-                  </time>
-                </span>
-              </li>
-            ))
+            data.content.slice(0, POSTS).map((board) => <PostRow key={board.boardId} board={board} />)
           ) : (
-            <Placeholders count={POSTS} className="h-13" />
+            <PostRowPlaceholders count={POSTS} />
           )}
         </ul>
       )}

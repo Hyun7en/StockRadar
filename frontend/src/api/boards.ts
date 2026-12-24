@@ -4,6 +4,18 @@ import { api, type Page, type Schemas } from './client'
 /** 게시글. mine: 내가 쓴 글인지 (서버가 계산, 작성자 이메일은 오지 않는다) */
 export type Board = Schemas['BoardResponseDto']
 
+export type BoardCategory = Board['category']
+
+/** 말머리 이름은 여기에만 둔다. 백엔드(BoardCategory)에 값이 늘면 타입 오류가 난다 (#255) */
+export const CATEGORY_NAMES: Record<BoardCategory, string> = {
+  RESTOCK: '재입고 제보',
+  QUESTION: '질문',
+  REVIEW: '후기',
+  FREE: '자유',
+}
+
+export const CATEGORIES = Object.keys(CATEGORY_NAMES) as BoardCategory[]
+
 export type Comment = Schemas['CommentResponseDto']
 
 export type BoardInput = Schemas['BoardRequestDto']
@@ -16,11 +28,16 @@ const json = (method: string, body: unknown): RequestInit => ({ method, body: JS
 /** 서버 LocalDateTime(2026-12-02T10:15:30) → 2026-12-02 10:15 */
 export const formatDateTime = (value: string) => value.slice(0, 16).replace('T', ' ')
 
-export function useBoards(keyword: string, page: number) {
+/** 목록 조건. 비어 있으면 보지 않는다 */
+export type BoardFilter = { category?: BoardCategory; model?: string; keyword?: string; page?: number }
+
+export function useBoards({ category, model, keyword, page = 0 }: BoardFilter = {}) {
   const query = new URLSearchParams({ page: String(page) })
+  if (category) query.set('category', category)
+  if (model) query.set('model', model)
   if (keyword) query.set('keyword', keyword)
   return useQuery({
-    queryKey: ['boards', keyword, page],
+    queryKey: ['boards', query.toString()],
     queryFn: () => api<Page<Board>>(`/api/v1/boards?${query}`),
     placeholderData: keepPreviousData,
   })

@@ -1,17 +1,20 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { CATEGORY_NAMES, useBoards } from '../api/boards'
 import { ApiError, isLoginNeeded, type Schemas } from '../api/client'
 import { useSetTargetPrice, useTracking, useTrackProduct, type Tracking } from '../api/interests'
 import { PERIODS, recordTime, stockRecords, useProductHistory } from '../api/priceHistory'
 import { cardKind, formatWon, stockLabel, timeAgo, useProduct, type Product, type ProductItem } from '../api/products'
+import { PostTitle } from '../components/board'
 import { CardTile } from '../components/CardArt'
-import { buttonClass, inputClass, linkClass, Notice, outlineButtonClass, PriceInput } from '../components/form'
+import { buttonClass, inputClass, linkClass, Notice, outlineButtonClass, PriceInput, textButtonClass } from '../components/form'
 import PriceHistoryPanel from '../components/PriceHistoryPanel'
 import StockStrip from '../components/StockStrip'
 import TrackButton from '../components/TrackButton'
 import { isTrialProduct } from '../demo'
 
 const RECORDS = 10
+const POSTS = 5
 
 /** 판매처 상품 하나의 상세 (#249) */
 export default function ProductDetailPage() {
@@ -68,8 +71,9 @@ function Detail({ detail: { item, modelSlug, modelName, others } }: { detail: Sc
       </section>
       <div className="grid gap-x-14 gap-y-9 border-t pt-7 md:grid-cols-2">
         <StockRecords productStoreId={item.product.productStoreId} />
-        {others.length > 0 && <Others products={others} />}
+        {modelSlug && <ModelPosts slug={modelSlug} name={modelName ?? modelSlug} />}
       </div>
+      {others.length > 0 && <Others products={others} />}
     </div>
   )
 }
@@ -224,11 +228,48 @@ function StockRecords({ productStoreId }: { productStoreId: number }) {
   )
 }
 
-function Others({ products }: { products: Product[] }) {
+/** 이 모델을 고르고 쓴 글 (#255) */
+function ModelPosts({ slug, name }: { slug: string; name: string }) {
+  const { data, error } = useBoards({ model: slug })
+  const posts = data?.content.slice(0, POSTS)
   return (
     <section className="space-y-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-xl font-semibold">{name} 이야기</h2>
+        {posts && posts.length > 0 && (
+          <Link to={`/boards?model=${slug}`} aria-label={`${name} 이야기 모두 보기`} className={textButtonClass}>
+            모두 보기
+          </Link>
+        )}
+      </div>
+      {error ? (
+        <Notice kind="error">글을 불러오지 못했습니다.</Notice>
+      ) : posts?.length === 0 ? (
+        <p className="border-t py-3 break-keep text-dim">
+          아직 이 모델의 글이 없습니다.{' '}
+          <Link to={`/boards/new?model=${slug}`} className={`text-ink ${linkClass}`}>
+            첫 글 쓰기
+          </Link>
+        </p>
+      ) : (
+        <ul className={stackedList}>
+          {posts?.map((board) => (
+            <li key={board.boardId} className="flex items-baseline gap-3 py-3">
+              <span className="w-20 shrink-0 text-sm text-dim">{CATEGORY_NAMES[board.category]}</span>
+              <PostTitle board={board} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Others({ products }: { products: Product[] }) {
+  return (
+    <section className="space-y-3 border-t pt-7">
       <h2 className="text-xl font-semibold">같은 모델의 다른 상품</h2>
-      <ul className={stackedList}>
+      <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((p) => {
           const stock = stockLabel(p)
           return (

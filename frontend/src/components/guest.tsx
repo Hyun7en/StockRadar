@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Field, hintClass, linkClass, NicknameField } from './form'
 
@@ -6,7 +7,7 @@ export function WriterName({ nickname, guest }: { nickname: string; guest: boole
   return (
     <>
       {nickname}
-      {guest && <span className="ml-1 inline-block whitespace-nowrap rounded-sm border px-1.5 text-xs text-dim">비회원</span>}
+      {guest && <span className="ml-1 inline-block whitespace-nowrap rounded-sm border px-1.5 text-xs font-normal text-dim">비회원</span>}
     </>
   )
 }
@@ -18,11 +19,23 @@ export type GuestInfo = { guestNickname: string; guestPassword: string }
  * 비밀번호는 이 글·댓글에만 쓰므로 브라우저가 계정 비밀번호를 채우거나 저장하지 않게 new-password로 둔다.
  */
 export function GuestFields({ what, value, onChange }: { what: '글' | '댓글'; value: GuestInfo; onChange: (value: GuestInfo) => void }) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const titleId = useId()
   return (
-    <fieldset className="min-w-0 space-y-3 border p-3">
-      <legend className="px-1 text-sm font-semibold">비회원으로 쓰기</legend>
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div role="group" aria-labelledby={titleId} className="min-w-0 space-y-3.5 rounded-xl bg-panel px-6 py-5">
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+        <p id={titleId} className="font-semibold">
+          비회원으로 쓰기
+        </p>
+        <p className="text-[15px] text-dim">
+          회원이면{' '}
+          <Link to="/login" state={{ from: pathname + search }} className={`text-ink ${linkClass}`}>
+            로그인
+          </Link>
+          하고 쓰세요
+        </p>
+      </div>
+      <div className="grid gap-3.5 sm:grid-cols-2">
         <NicknameField value={value.guestNickname} onChange={(guestNickname) => onChange({ ...value, guestNickname })} />
         <div className="space-y-1">
           <Field
@@ -38,9 +51,9 @@ export function GuestFields({ what, value, onChange }: { what: '글' | '댓글';
           <p className={hintClass}>4자 이상. {what === '글' ? '고치거나 지울' : '지울'} 때 씁니다.</p>
         </div>
       </div>
-      <ul className="list-inside list-disc text-xs text-dim">
+      <ul className="list-disc pl-4.5 text-sm break-keep text-dim">
         <li>비밀번호를 잊으면 {what === '글' ? '고치거나 지울' : '지울'} 수 없습니다.</li>
-        <li>링크(http://, https://, www.)는 넣을 수 없습니다.</li>
+        <li>링크는 넣을 수 없습니다.</li>
         <li>
           작성 IP를 3개월 동안 보관합니다 (
           <Link to="/privacy" target="_blank" className={`text-ink ${linkClass}`}>
@@ -49,13 +62,6 @@ export function GuestFields({ what, value, onChange }: { what: '글' | '댓글';
           ).
         </li>
       </ul>
-      <p className="text-xs text-dim">
-        회원이면{' '}
-        <Link to="/login" state={{ from: pathname }} className={`text-ink ${linkClass}`}>
-          로그인
-        </Link>
-        하고 쓰세요.
-      </p>
-    </fieldset>
+    </div>
   )
 }
