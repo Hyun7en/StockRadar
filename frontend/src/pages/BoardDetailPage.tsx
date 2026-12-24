@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
@@ -7,6 +8,7 @@ import {
   useAdminDeleteBoard,
   useAdminDeleteComment,
   useBoard,
+  useCommentChanged,
   useComments,
   useDeleteBoard,
   useDeleteComment,
@@ -17,15 +19,16 @@ import {
   type CreatedComment,
 } from '../api/boards'
 import { isLoginNeeded } from '../api/client'
-import { useProfile } from '../api/members'
 import { useProductModels } from '../api/products'
 import { PostTime } from '../components/board'
 import { CardTile } from '../components/CardArt'
-import { buttonClass, dangerButtonClass, inputClass, labelClass, Notice, outlineButtonClass, smallOutlineButtonClass, textButtonClass } from '../components/form'
+import { buttonClass, inputClass, labelClass, Notice, outlineButtonClass, textButtonClass } from '../components/form'
 import { GuestFields, WriterName } from '../components/guest'
 import { ModelPrice, ModelStock } from '../components/ModelSummary'
 import { useNotify } from '../components/notify'
 import Pagination from '../components/Pagination'
+import { DeleteButton, GuestEditButton } from '../components/WriteConfirm'
+import { holdGuestPassword } from '../guestPassword'
 import NotFoundPage from './NotFoundPage'
 
 export default function BoardDetailPage() {
@@ -162,33 +165,58 @@ function BoardModel({ slug }: { slug: string }) {
   )
 }
 
+const useListPath = () => (useLocation().state as { list?: string } | null)?.list ?? '/boards'
+
 /** 보던 말머리, 검색어, 쪽으로 돌아간다. 주소로 바로 들어왔으면 전체 목록으로 (#255) */
 function BackToList() {
-  const list = (useLocation().state as { list?: string } | null)?.list
   return (
-    <Link to={list ?? '/boards'} className="block w-fit text-[15px] text-dim underline-offset-4 hover:underline">
+    <Link to={useListPath()} className="block w-fit text-[15px] text-dim underline-offset-4 hover:underline">
       커뮤니티로 돌아가기
     </Link>
   )
 }
 
-/** 작성자의 수정·삭제. 비회원 글은 누구에게나 보이고 글 비밀번호로 확인한다 (#230) */
+/** 글을 지웠거나 그사이 지워졌으면 보던 목록(말머리, 검색어, 쪽)으로 간다 */
+function useLeavePost() {
+  const client = useQueryClient()
+  const navigate = useNavigate()
+  const notify = useNotify()
+  const list = useListPath()
+  return (message: string) => {
+    client.invalidateQueries({ queryKey: ['boards'] })
+    notify(message)
+    navigate(list, { replace: true })
+  }
+}
+
+/** 작성자의 수정·삭제. 비회원 글은 누구에게나 보이고 글 비밀번호로 확인한다 (#230, #261) */
 function OwnerActions({ board }: { board: Board }) {
   const remove = useDeleteBoard(board.boardId)
+  const leave = useLeavePost()
   const navigate = useNavigate()
   const { state } = useLocation()
+  const target = { kind: 'boards', id: board.boardId, onGone: () => leave('이미 지워진 글입니다.') } as const
+  const editPath = `/boards/${board.boardId}/edit`
   return (
     <>
-      <Link to={`/boards/${board.boardId}/edit`} state={state} className={textButtonClass}>
-        수정
-      </Link>
-      <PasswordConfirm
-        label="게시글 삭제"
-        check={board.guest ? 'guest' : 'account'}
-        pending={remove.isPending}
-        error={remove.error?.message}
-        onOpen={() => remove.reset()}
-        onConfirm={(password) => remove.mutate(password, { onSuccess: () => navigate('/boards', { replace: true }) })}
+      {board.guest ? (
+        <GuestEditButton
+          {...target}
+          onChecked={(password) => {
+            holdGuestPassword(board.boardId, password)
+            navigate(editPath, { state })
+          }}
+        />
+      ) : (
+        <Link to={editPath} state={state} className={textButtonClass}>
+          수정
+        </Link>
+      )}
+      <DeleteButton
+        {...target}
+        what="글"
+        ask={board.guest ? 'guest' : 'account'}
+        remove={(password) => remove.mutateAsync(password).then(() => leave('글을 지웠습니다.'))}
       />
     </>
   )
@@ -197,130 +225,17 @@ function OwnerActions({ board }: { board: Board }) {
 /** 관리자는 남의 글을 비밀번호 없이 한 번 더 묻고 지운다 (#205) */
 function AdminDeleteBoard({ boardId }: { boardId: number }) {
   const remove = useAdminDeleteBoard(boardId)
-  const navigate = useNavigate()
+  const leave = useLeavePost()
   return (
-    <PasswordConfirm
-      label="게시글 관리자 삭제"
-      button="관리자 삭제"
-      check="none"
-      pending={remove.isPending}
-      error={remove.error?.message}
-      onOpen={() => remove.reset()}
-      onConfirm={() => remove.mutate(undefined, { onSuccess: () => navigate('/boards', { replace: true }) })}
+    <DeleteButton
+      kind="boards"
+      id={boardId}
+      onGone={() => leave('이미 지워진 글입니다.')}
+      what="글"
+      label="관리자 삭제"
+      ask={null}
+      remove={() => remove.mutateAsync().then(() => leave('글을 지웠습니다.'))}
     />
-  )
-}
-
-/**
- * 무엇으로 확인하는지.
- * account: 작성자의 계정 비밀번호. 비밀번호가 없는 소셜 회원에게는 삭제할지만 다시 묻는다 (#168)
- * guest: 비회원 글·댓글의 비밀번호. 누가 지우든(소셜 회원도) 항상 묻는다 (#230)
- * none: 삭제할지만 다시 묻는다 (관리자 삭제)
- */
-type Check = 'account' | 'guest' | 'none'
-
-/** 삭제 버튼을 누르면 확인 칸이 열린다 (서버가 비밀번호로 한 번 더 확인) */
-function PasswordConfirm({
-  label,
-  button = '삭제',
-  check,
-  pending,
-  error,
-  onOpen,
-  onConfirm,
-}: {
-  label: string
-  button?: string
-  check: Check
-  pending: boolean
-  error?: string
-  onOpen: () => void
-  onConfirm: (password: string | null) => void
-}) {
-  const [open, setOpen] = useState(false)
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        className={textButtonClass}
-        onClick={() => {
-          onOpen()
-          setOpen(true)
-        }}
-      >
-        {button}
-      </button>
-    )
-  }
-  const form = { label, pending, error, onConfirm, onCancel: () => setOpen(false) }
-  if (check === 'account') return <AccountConfirmForm {...form} />
-  return <ConfirmForm {...form} ask={check === 'guest' ? 'guest' : null} />
-}
-
-type ConfirmFormProps = {
-  label: string
-  pending: boolean
-  error?: string
-  onConfirm: (password: string | null) => void
-  onCancel: () => void
-}
-
-/** 계정 비밀번호가 있는지는 회원 정보로 안다. 비회원 글·댓글에는 쓰지 않는다 (비로그인이면 401) */
-function AccountConfirmForm(props: ConfirmFormProps) {
-  const { data: profile, isPending } = useProfile()
-  if (isPending) return null
-  // 회원 정보를 못 받았으면 비밀번호를 묻고, 판단은 서버에 맡긴다
-  return <ConfirmForm {...props} ask={(profile?.hasPassword ?? true) ? 'account' : null} />
-}
-
-function ConfirmForm({
-  label,
-  ask,
-  pending,
-  error,
-  onConfirm,
-  onCancel,
-}: ConfirmFormProps & {
-  /** 묻는 비밀번호. null이면 삭제할지만 묻는다 */
-  ask: 'account' | 'guest' | null
-}) {
-  const [password, setPassword] = useState('')
-  return (
-    <form
-      aria-label={label}
-      onSubmit={(e) => {
-        e.preventDefault()
-        onConfirm(ask ? password : null)
-      }}
-      className="space-y-1"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        {ask ? (
-          <input
-            type="password"
-            aria-label="비밀번호 확인"
-            placeholder={ask === 'guest' ? '쓸 때 정한 비밀번호' : '비밀번호 확인'}
-            // 비회원 글·댓글 비밀번호에 브라우저가 계정 비밀번호를 채우지 않게
-            autoComplete={ask === 'guest' ? 'new-password' : undefined}
-            required
-            autoFocus
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={`${inputClass} w-40 min-w-0 py-1 text-sm`}
-          />
-        ) : (
-          <span className="text-sm">삭제할까요?</span>
-        )}
-        <button type="submit" disabled={pending} className={dangerButtonClass}>
-          삭제 확인
-        </button>
-        <button type="button" className={smallOutlineButtonClass} onClick={onCancel}>
-          취소
-        </button>
-      </div>
-      {error && <Notice kind="error">{error}</Notice>}
-    </form>
   )
 }
 
@@ -383,7 +298,9 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
   return (
     <section className="space-y-7">
       <div>
-        <h2 className="mb-3.5 text-xl font-semibold tabular-nums">댓글 {count}</h2>
+        <h2 id="comments" tabIndex={-1} className="mb-3.5 text-xl font-semibold tabular-nums outline-none">
+          댓글 {count}
+        </h2>
         {error ? (
           <Notice kind="error">{error.message}</Notice>
         ) : !data ? (
@@ -398,7 +315,7 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
                   <p className="text-dim">삭제된 댓글입니다</p>
                 ) : (
                   <>
-                    <CommentBody boardId={boardId} comment={comment} />
+                    <CommentBody boardId={boardId} comment={comment} what="댓글" />
                     <button
                       type="button"
                       id={`reply-to-${comment.commentId}`}
@@ -429,7 +346,7 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
                   <ul aria-label="답글" className="ml-5 space-y-2 pt-1 md:ml-12">
                     {comment.replies.map((reply) => (
                       <li key={reply.commentId} className="space-y-1 rounded-xl bg-panel px-5 py-3.5">
-                        <CommentBody boardId={boardId} comment={reply} />
+                        <CommentBody boardId={boardId} comment={reply} what="답글" />
                       </li>
                     ))}
                   </ul>
@@ -468,10 +385,24 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
 }
 
 /** 작성자, 시간, 삭제, 내용. 댓글과 답글이 같다 */
-function CommentBody({ boardId, comment }: { boardId: number; comment: Comment }) {
+function CommentBody({ boardId, comment, what }: { boardId: number; comment: Comment; what: '댓글' | '답글' }) {
   const { data: me } = useMe({ keepFresh: true })
   const remove = useDeleteComment(boardId)
   const adminRemove = useAdminDeleteComment(boardId)
+  const changed = useCommentChanged(boardId)
+  const notify = useNotify()
+  const { commentId } = comment
+  /** 누른 버튼이 댓글과 함께 사라지므로 키보드 위치를 댓글 제목으로 옮긴다 */
+  const removed = (message: string) => {
+    notify(message)
+    document.getElementById('comments')?.focus({ preventScroll: true })
+  }
+  const target = {
+    kind: 'comments',
+    id: commentId,
+    what,
+    onGone: () => changed(-1).then(() => removed(`이미 지워진 ${what}입니다.`)),
+  } as const
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-dim">
@@ -482,25 +413,19 @@ function CommentBody({ boardId, comment }: { boardId: number; comment: Comment }
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
           {comment.mine || (comment.guest && me?.role !== 'ADMIN') ? (
             // 내 댓글, 또는 누구에게나 보이는 비회원 댓글 삭제 (댓글 비밀번호, #230)
-            <PasswordConfirm
-              label="댓글 삭제"
-              check={comment.guest ? 'guest' : 'account'}
-              pending={remove.isPending}
-              error={remove.error?.message}
-              onOpen={() => remove.reset()}
-              onConfirm={(password) => remove.mutate({ commentId: comment.commentId, password })}
+            <DeleteButton
+              {...target}
+              ask={comment.guest ? 'guest' : 'account'}
+              remove={(password) => remove.mutateAsync({ commentId, password }).then(() => removed(`${what}을 지웠습니다.`))}
             />
           ) : (
             me?.role === 'ADMIN' && (
               <>
-                <PasswordConfirm
-                  label="댓글 관리자 삭제"
-                  button="관리자 삭제"
-                  check="none"
-                  pending={adminRemove.isPending}
-                  error={adminRemove.error?.message}
-                  onOpen={() => adminRemove.reset()}
-                  onConfirm={() => adminRemove.mutate(comment.commentId)}
+                <DeleteButton
+                  {...target}
+                  label="관리자 삭제"
+                  ask={null}
+                  remove={() => adminRemove.mutateAsync(commentId).then(() => removed(`${what}을 지웠습니다.`))}
                 />
                 {comment.guest && <GuestIp kind="comments" id={comment.commentId} />}
               </>

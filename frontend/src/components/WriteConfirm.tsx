@@ -1,0 +1,247 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import { usePasswordCheck, type WriteKind } from '../api/boards'
+import { ApiError, isLoginNeeded, isPasswordMismatch } from '../api/client'
+import { useProfile } from '../api/members'
+import { Dialog } from './ConfirmDialog'
+import { buttonClass, inputClass, labelClass, Notice, outlineButtonClass, solidDangerButtonClass, textButtonClass } from './form'
+
+/*
+ * 글·댓글·답글을 고치거나 지우기 전의 확인 (#261).
+ * 비밀번호를 먼저 묻고, 지울 때는 "정말 지울까요?"를 한 번 더 묻는다. 서버는 고치거나 지울 때 비밀번호를 다시 확인한다.
+ */
+
+type What = '글' | '댓글' | '답글'
+
+/** 글이나 댓글 하나. 그사이 지워져 없으면(404) onGone을 부른다 */
+type Target = { kind: WriteKind; id: number; onGone: () => void }
+
+/**
+ * 묻는 비밀번호.
+ * guest: 비회원이 쓸 때 정한 것. 누가 지우든(소셜 회원도) 항상 묻는다 (#230)
+ * account: 작성자의 계정 비밀번호
+ */
+type PasswordKind = 'guest' | 'account'
+
+/** 비밀번호를 넣고 맞는지 확인하는 칸. 틀리면 칸 아래에 이유를 보여 주고 커서를 둔다 */
+export function PasswordForm({ check, onGone, ask, submitLabel, firstError, onChecked, onCancel }: {
+  /** usePasswordCheck의 함수 */
+  check: (password: string) => Promise<void>
+  onGone: () => void
+  ask: PasswordKind
+  submitLabel: string
+  firstError?: string
+  onChecked: (password: string) => void
+  /** 취소를 누르거나, 지워졌거나 로그인이 끝나 더 물을 수 없을 때 */
+  onCancel: () => void
+}) {
+  const [password, setPassword] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [error, setError] = useState(firstError)
+  const input = useRef<HTMLInputElement>(null)
+  const shown = useRef(false)
+  const errorId = useId()
+
+  useEffect(() => {
+    shown.current = true
+    input.current!.focus()
+    return () => {
+      shown.current = false
+    }
+  }, [])
+
+  const fail = (message: string) => {
+    setError(message)
+    input.current!.focus()
+    input.current!.select()
+  }
+  const submit = async () => {
+    if (!password) return fail('비밀번호를 넣어 주세요.')
+    setChecking(true)
+    try {
+      await check(password)
+      if (shown.current) onChecked(password) // 답을 기다리는 동안 닫았으면 이어 가지 않는다
+    } catch (e) {
+      if (!shown.current) return
+      setChecking(false)
+      if (!isOver(e as Error, onGone)) return fail((e as Error).message)
+      onCancel()
+    }
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit()
+      }}
+      className="space-y-2 pt-2"
+    >
+      <label className="block space-y-1">
+        <span className={labelClass}>비밀번호</span>
+        <input
+          ref={input}
+          type="password"
+          // 비회원 글·댓글 비밀번호에 브라우저가 계정 비밀번호를 채우지 않게
+          autoComplete={ask === 'guest' ? 'new-password' : 'current-password'}
+          aria-invalid={!!error}
+          aria-describedby={error && errorId}
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value)
+            setError(undefined)
+          }}
+          className={`${inputClass} w-full`}
+        />
+      </label>
+      {error && (
+        <div id={errorId}>
+          <Notice kind="error">{error}</Notice>
+        </div>
+      )}
+      <div className="flex justify-end gap-2 pt-2">
+        <button type="button" className={outlineButtonClass} onClick={onCancel}>
+          취소
+        </button>
+        <button type="submit" disabled={checking} className={buttonClass}>
+          {submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** 더 물어도 소용없는 실패인지. 로그인이 끝났으면 화면 위의 로그인 안내(#226)를 누를 수 있게 창을 닫는다 */
+function isOver(error: Error, onGone: () => void): boolean {
+  if (error instanceof ApiError && error.status === 404) {
+    onGone()
+    return true
+  }
+  return isLoginNeeded(error)
+}
+
+/** 비회원 글의 수정 버튼. 비밀번호가 맞아야 수정 화면으로 간다 */
+export function GuestEditButton({ kind, id, onGone, onChecked }: Target & { onChecked: (password: string) => void }) {
+  const check = usePasswordCheck(kind, id)
+  const [open, setOpen] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" className={textButtonClass} onClick={() => setOpen(true)}>
+        수정
+      </button>
+      {open && (
+        <Dialog ref={dialog} title="글 수정" message="쓸 때 정한 비밀번호를 넣으면 고칠 수 있습니다." onClose={() => setOpen(false)}>
+          <PasswordForm
+            check={check}
+            onGone={onGone}
+            ask="guest"
+            submitLabel="수정하기"
+            onChecked={onChecked}
+            onCancel={() => dialog.current?.close()}
+          />
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+type DeleteProps = {
+  what: What
+  onGone: () => void
+  /** 지운 뒤의 알림과 화면 이동도 여기서 한다 */
+  remove: (password: string | null) => Promise<unknown>
+}
+
+/** 삭제 버튼과 확인 창. ask가 null이면 비밀번호 없이 한 번만 묻는다 (관리자) */
+export function DeleteButton({ kind, id, ask, label = '삭제', ...props }: Target & DeleteProps & { ask: PasswordKind | null; label?: string }) {
+  const check = usePasswordCheck(kind, id)
+  const [open, setOpen] = useState(false)
+  // 소셜 로그인으로만 가입해 비밀번호가 없는 회원에게는 묻지 않는다 (#168). 못 받았으면 묻고, 판단은 서버에 맡긴다
+  const { data: profile, isPending } = useProfile({ enabled: ask === 'account' })
+  const ready = ask !== 'account' || !isPending
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" className={textButtonClass} onClick={() => setOpen(true)}>
+        {label}
+      </button>
+      {open && ready && (
+        <DeleteDialog {...props} check={check} ask={ask === 'account' && profile?.hasPassword === false ? null : ask} onClose={() => setOpen(false)} />
+      )}
+    </>
+  )
+}
+
+/** 비밀번호를 물을지(password), 정말 지울지 물을지(sure). 틀린 비밀번호로 삭제가 거절되면 다시 앞으로 간다 */
+type Step = { at: 'password'; ask: PasswordKind; error?: string } | { at: 'sure'; password: string | null }
+
+function DeleteDialog({ what, ask, check, onGone, remove, onClose }: DeleteProps & {
+  ask: PasswordKind | null
+  check: (password: string) => Promise<void>
+  onClose: () => void
+}) {
+  const [step, setStep] = useState<Step>(ask ? { at: 'password', ask } : { at: 'sure', password: null })
+  const [removing, setRemoving] = useState(false)
+  const [error, setError] = useState<string>()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const close = () => dialog.current?.close() // 지운 댓글이 목록에서 먼저 사라졌으면 창도 이미 없다
+
+  const onRemove = async (password: string | null) => {
+    setError(undefined)
+    setRemoving(true)
+    try {
+      await remove(password)
+      close()
+    } catch (e) {
+      setRemoving(false)
+      if (isOver(e as Error, onGone)) close()
+      else if (isPasswordMismatch(e)) setStep({ at: 'password', ask: ask ?? 'account', error: (e as Error).message })
+      else setError((e as Error).message)
+    }
+  }
+
+  const [title, message] =
+    step.at === 'password'
+      ? [`${what} 삭제`, step.ask === 'guest' ? '쓸 때 정한 비밀번호를 넣어 주세요.' : '로그인할 때 쓰는 비밀번호를 넣어 주세요.']
+      : step.password === null
+        ? [`${what} 삭제`, `이 ${what}을 지울까요? 되돌릴 수 없습니다.`]
+        : ['정말 지울까요?', `지운 ${what}은 되돌릴 수 없습니다.`]
+  return (
+    <Dialog ref={dialog} title={title} message={message} locked={removing} onClose={onClose}>
+      {step.at === 'password' ? (
+        <PasswordForm
+          check={check}
+          onGone={onGone}
+          ask={step.ask}
+          submitLabel="다음"
+          firstError={step.error}
+          onChecked={(password) => setStep({ at: 'sure', password })}
+          onCancel={close}
+        />
+      ) : (
+        <div className="space-y-2">
+          {error && <Notice kind="error">{error}</Notice>}
+          <SureButtons removing={removing} onCancel={close} onRemove={() => onRemove(step.password)} />
+        </div>
+      )}
+    </Dialog>
+  )
+}
+
+/** 커서를 취소에 둔다. 비밀번호 칸에서 Enter를 이어서 눌러도 지워지지 않는다 */
+function SureButtons({ removing, onCancel, onRemove }: { removing: boolean; onCancel: () => void; onRemove: () => void }) {
+  const cancel = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!removing) cancel.current!.focus()
+  }, [removing])
+  return (
+    <div className="flex justify-end gap-2 pt-3">
+      <button ref={cancel} type="button" disabled={removing} className={outlineButtonClass} onClick={onCancel}>
+        취소
+      </button>
+      <button type="button" disabled={removing} className={solidDangerButtonClass} onClick={onRemove}>
+        지우기
+      </button>
+    </div>
+  )
+}

@@ -1,6 +1,8 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useLocation, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { heldGuestPassword, holdGuestPassword } from '../guestPassword'
 import { model } from '../test/home'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
@@ -60,6 +62,18 @@ const asAdmin: Routes = {
 
 const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key)
+const CHECK = 'POST /api/v1/boards/1/password-check'
+const CHECK_COMMENT = 'POST /api/v1/comments/1/password-check'
+/** 이 비밀번호만 맞다고 답한다 */
+const onlyRight = (init?: RequestInit) =>
+  JSON.parse(init!.body as string).password === 'right' ? ok(null) : fail(400, 'ERR-017', '비밀번호가 올바르지 않습니다.')
+/** 열린 확인 창(dialog)에서 단추를 누른다. 비밀번호를 주면 먼저 넣는다 */
+async function answer(title: string, button: string, password?: string) {
+  const dialog = await screen.findByRole('dialog', { name: title })
+  if (password) await userEvent.type(within(dialog).getByLabelText('비밀번호'), password)
+  await userEvent.click(within(dialog).getByRole('button', { name: button }))
+  return dialog
+}
 const bodyOf = (fetchMock: ReturnType<typeof renderApp>, key: string) => JSON.parse(calls(fetchMock, key)[0][1]!.body as string)
 
 describe('게시글 목록', () => {
@@ -433,26 +447,129 @@ describe('게시글 상세', () => {
       ...asMember,
       'GET /api/v1/boards/1': ok(board(1, { mine: true })),
       'GET /api/v1/boards/1/comments?page=0': ok(page([])),
-      'DELETE /api/v1/boards/1': (init) =>
-        JSON.parse(init!.body as string).password === 'right'
-          ? ok(null)
-          : fail(400, 'ERR-017', '비밀번호가 올바르지 않습니다.'),
+      [CHECK]: onlyRight,
+      'DELETE /api/v1/boards/1': ok(null),
       'GET /api/v1/boards?page=0': ok(page([])),
     })
 
     expect(await screen.findByRole('link', { name: '수정' })).toHaveAttribute('href', '/boards/1/edit')
     await userEvent.click(screen.getByRole('button', { name: '삭제' }))
-    const form = await screen.findByRole('form', { name: '게시글 삭제' })
-    await userEvent.type(within(form).getByLabelText('비밀번호 확인'), 'wrong')
-    await userEvent.click(within(form).getByRole('button', { name: '삭제 확인' }))
-    expect(await within(form).findByRole('alert')).toHaveTextContent('비밀번호가 올바르지 않습니다.')
+    const dialog = await answer('글 삭제', '다음')
+    const password = within(dialog).getByLabelText('비밀번호')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('비밀번호를 넣어 주세요.')
+    expect(calls(fetchMock, CHECK)).toHaveLength(0)
+    expect(dialog).toHaveTextContent('로그인할 때 쓰는 비밀번호')
+    expect(password).toHaveAttribute('autocomplete', 'current-password')
 
-    await userEvent.clear(within(form).getByLabelText('비밀번호 확인'))
-    await userEvent.type(within(form).getByLabelText('비밀번호 확인'), 'right')
-    await userEvent.click(within(form).getByRole('button', { name: '삭제 확인' }))
+    await answer('글 삭제', '다음', 'wrong')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('비밀번호가 올바르지 않습니다.')
+    expect(password).toHaveFocus()
+    expect(password).toHaveAccessibleDescription('비밀번호가 올바르지 않습니다.')
+
+    // 틀린 글자가 골라져 있어 바로 다시 쓴다. Enter를 이어서 눌러도 취소일 뿐 지워지지 않는다
+    await userEvent.keyboard('right{Enter}')
+    await screen.findByRole('dialog', { name: '정말 지울까요?' })
+    expect(within(dialog).getByRole('button', { name: '취소' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(calls(fetchMock, 'DELETE /api/v1/boards/1')).toHaveLength(0)
+
+    // 다시 열면 비밀번호부터 묻고, 넣었던 글자는 없다
+    await userEvent.click(screen.getByRole('button', { name: '삭제' }))
+    expect(await screen.findByLabelText('비밀번호')).toHaveValue('')
+    await answer('글 삭제', '다음', 'right')
+    await answer('정말 지울까요?', '지우기')
 
     expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
-    expect(calls(fetchMock, 'DELETE /api/v1/boards/1')).toHaveLength(2)
+    expect(screen.getByText('글을 지웠습니다.')).toBeInTheDocument()
+    expect(calls(fetchMock, 'DELETE /api/v1/boards/1')).toHaveLength(1)
+    expect(bodyOf(fetchMock, 'DELETE /api/v1/boards/1')).toEqual({ password: 'right' })
+  })
+
+  it('확인을 기다리는 동안 닫으면 다음으로 넘어가지 않고, 막혔으면 이유를 보여 준다', async () => {
+    const fetchMock = renderApp('/boards/1', {
+      ...asMember,
+      'GET /api/v1/boards/1': ok(board(1, { mine: true })),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      [CHECK]: fail(429, 'ERR-024', '비밀번호를 여러 번 틀렸습니다.'),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: '삭제' }))
+    await answer('글 삭제', '다음', 'pw')
+    expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호를 여러 번 틀렸습니다.')
+
+    const reply = fetchMock.getMockImplementation()!
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetchMock.mockImplementation(async (url, init) => {
+      if (!url.endsWith('/password-check')) return reply(url, init)
+      await held
+      return new Response(JSON.stringify(ok(null).body))
+    })
+    await answer('글 삭제', '다음', 'pw')
+    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: '취소' }))
+    release()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('지우는 동안에는 다시 누를 수 없고, 실패하면 창에 이유를 보여 준다', async () => {
+    const fetchMock = renderApp('/boards/1', {
+      ...asMember,
+      'GET /api/v1/boards/1': ok(board(1, { mine: true })),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      [CHECK]: ok(null),
+      'DELETE /api/v1/boards/1': fail(503, 'ERR-033', '잠시 후 다시 시도해 주세요.'),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: '삭제' }))
+    await answer('글 삭제', '다음', 'pw')
+    const reply = fetchMock.getMockImplementation()!
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetchMock.mockImplementation(async (url, init) => {
+      if (init?.method === 'DELETE') await held
+      return reply(url, init)
+    })
+
+    const dialog = await answer('정말 지울까요?', '지우기')
+    expect(within(dialog).getByRole('button', { name: '지우기' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: '취소' })).toBeDisabled()
+    release()
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('잠시 후 다시 시도해 주세요.')
+    expect(within(dialog).getByRole('button', { name: '취소' })).toHaveFocus()
+    expect(calls(fetchMock, 'DELETE /api/v1/boards/1')).toHaveLength(1)
+  })
+
+  it('보던 말머리와 검색어의 목록으로 돌아가고, 그사이 지워진 글이면 이유를 알린다', async () => {
+    const LIST = '/api/v1/boards?page=0&category=QUESTION&keyword=%EA%B8%80'
+    renderApp('/boards?category=QUESTION&keyword=글', {
+      ...asMember,
+      'GET /api/v1/boards/popular': ok([]),
+      [`GET ${LIST}`]: ok(page([board(1)])),
+      'GET /api/v1/boards/1': ok(board(1, { mine: true })),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      [CHECK]: fail(404, 'ERR-019', '게시글을 찾을 수 없습니다.'),
+    })
+    await userEvent.click(await screen.findByRole('link', { name: '글 1' }))
+    await userEvent.click(await screen.findByRole('button', { name: '삭제' }))
+    await answer('글 삭제', '다음', 'pw')
+
+    expect(await screen.findByText('이미 지워진 글입니다.')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '질문' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('확인하다 로그인이 끝났으면 창을 닫고 로그인 안내를 보여 준다', async () => {
+    renderApp('/boards/1', {
+      ...asMember,
+      'GET /api/v1/boards/1': ok(board(1, { mine: true })),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      [CHECK]: fail(401, 'ERR-002', '로그인 해주세요.'),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: '삭제' }))
+    await answer('글 삭제', '다음', 'pw')
+    expect(await screen.findByRole('status', { name: '로그인 필요' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('비밀번호가 없는 소셜 회원은 비밀번호 대신 한 번 더 확인하고 지운다 (#168)', async () => {
@@ -466,11 +583,12 @@ describe('게시글 상세', () => {
     })
 
     await userEvent.click(await screen.findByRole('button', { name: '삭제' }))
-    const form = await screen.findByRole('form', { name: '게시글 삭제' })
-    expect(within(form).getByText('삭제할까요?')).toBeInTheDocument()
-    expect(within(form).queryByLabelText('비밀번호 확인')).not.toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', { name: '글 삭제' })
+    expect(dialog).toHaveTextContent('이 글을 지울까요? 되돌릴 수 없습니다.')
+    expect(within(dialog).queryByLabelText('비밀번호')).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: '취소' })).toHaveFocus()
     expect(calls(fetchMock, 'DELETE /api/v1/boards/1')).toHaveLength(0)
-    await userEvent.click(within(form).getByRole('button', { name: '삭제 확인' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: '지우기' }))
 
     expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
     expect(bodyOf(fetchMock, 'DELETE /api/v1/boards/1')).toEqual({ password: null })
@@ -505,6 +623,7 @@ describe('게시글 상세', () => {
       ...asMember,
       'GET /api/v1/boards/1': ok(board(1, { commentCount: 2 })),
       'GET /api/v1/boards/1/comments?page=0': () => ok(page(comments)),
+      [CHECK_COMMENT]: ok(null),
       'DELETE /api/v1/comments/1': () => {
         comments = comments.slice(1)
         return ok(null)
@@ -515,10 +634,12 @@ describe('게시글 상세', () => {
     expect(screen.getAllByRole('button', { name: '삭제' })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: '관리자 삭제' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '삭제' }))
-    await userEvent.type(await screen.findByLabelText('비밀번호 확인'), 'pw')
-    await userEvent.click(screen.getByRole('button', { name: '삭제 확인' }))
+    await answer('댓글 삭제', '다음', 'pw')
+    await answer('정말 지울까요?', '지우기')
 
     expect(await screen.findByRole('heading', { name: '댓글 1' })).toBeInTheDocument()
+    expect(await screen.findByText('댓글을 지웠습니다.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '댓글 1' })).toHaveFocus() // 누른 버튼은 댓글과 함께 사라졌다
     await vi.waitFor(() => expect(screen.queryByText('댓글 내용 1')).not.toBeInTheDocument())
     expect(bodyOf(fetchMock, 'DELETE /api/v1/comments/1')).toEqual({ password: 'pw' })
   })
@@ -675,11 +796,30 @@ describe('댓글과 답글 (#259)', () => {
     expect(screen.getByText('댓글을 올렸습니다.')).toBeInTheDocument()
   })
 
+  it('답글을 지울 때 그사이 지워졌으면 이유를 알리고 목록과 댓글 수를 고친다', async () => {
+    let gone = false
+    open(() => [comment(1, { replies: gone ? [] : [comment(11, { content: '내 답글', mine: true })] })], {
+      'POST /api/v1/comments/11/password-check': () => {
+        gone = true
+        return fail(404, 'ERR-020', '댓글을 찾을 수 없습니다.')
+      },
+    })
+
+    await screen.findByText('내 답글')
+    await userEvent.click(screen.getByRole('button', { name: '삭제' }))
+    await answer('답글 삭제', '다음', 'pw')
+    expect(await screen.findByText('이미 지워진 답글입니다.')).toBeInTheDocument()
+    expect(screen.queryByText('내 답글')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '댓글 3' })).toHaveFocus()
+  })
+
   it('마지막 쪽의 하나 남은 댓글을 지우면 앞 쪽으로 간다', async () => {
     let gone = false
     open([], {
       'GET /api/v1/boards/1/comments?page=0': () => ok(page([comment(1)], 0, gone ? 1 : 2)),
       'GET /api/v1/boards/1/comments?page=1': () => ok(gone ? { ...page([], 1, 1), totalElements: 10 } : page([comment(20, { mine: true })], 1, 2)),
+      'POST /api/v1/comments/20/password-check': ok(null),
       'DELETE /api/v1/comments/20': () => {
         gone = true
         return ok(null)
@@ -690,8 +830,8 @@ describe('댓글과 답글 (#259)', () => {
     await userEvent.click(screen.getByRole('button', { name: '다음' }))
     await screen.findByText('댓글 내용 20')
     await userEvent.click(screen.getByRole('button', { name: '삭제' }))
-    await userEvent.type(await screen.findByLabelText('비밀번호 확인'), 'pw')
-    await userEvent.click(screen.getByRole('button', { name: '삭제 확인' }))
+    await answer('댓글 삭제', '다음', 'pw')
+    await answer('정말 지울까요?', '지우기')
 
     expect(await screen.findByText('댓글 내용 1')).toBeInTheDocument()
     expect(screen.queryByText('댓글 내용 20')).not.toBeInTheDocument()
@@ -710,11 +850,11 @@ describe('관리자 삭제 (#205)', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: '관리자 삭제' }))
     expect(screen.queryByRole('link', { name: '수정' })).not.toBeInTheDocument()
-    const form = await screen.findByRole('form', { name: '게시글 관리자 삭제' })
-    expect(within(form).getByText('삭제할까요?')).toBeInTheDocument()
-    expect(within(form).queryByLabelText('비밀번호 확인')).not.toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', { name: '글 삭제' })
+    expect(dialog).toHaveTextContent('이 글을 지울까요? 되돌릴 수 없습니다.')
+    expect(within(dialog).queryByLabelText('비밀번호')).not.toBeInTheDocument()
     expect(calls(fetchMock, 'DELETE /api/v1/admin/boards/1')).toHaveLength(0)
-    await userEvent.click(within(form).getByRole('button', { name: '삭제 확인' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: '지우기' }))
 
     expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
     expect(calls(fetchMock, 'DELETE /api/v1/admin/boards/1')).toHaveLength(1)
@@ -735,7 +875,7 @@ describe('관리자 삭제 (#205)', () => {
     await screen.findByText('댓글 내용 2')
     const [first] = screen.getAllByRole('button', { name: '관리자 삭제' }).slice(1) // 첫 번째는 글의 관리자 삭제
     await userEvent.click(first)
-    await userEvent.click(within(await screen.findByRole('form', { name: '댓글 관리자 삭제' })).getByRole('button', { name: '삭제 확인' }))
+    await answer('댓글 삭제', '지우기')
 
     expect(await screen.findByRole('heading', { name: '댓글 1' })).toBeInTheDocument()
     await vi.waitFor(() => expect(screen.queryByText('댓글 내용 1')).not.toBeInTheDocument())
@@ -1019,38 +1159,89 @@ describe('비회원 글·댓글 (#230)', () => {
     expect(screen.queryByLabelText('글 비밀번호')).not.toBeInTheDocument()
   })
 
-  it('비회원 글은 내 글이 아니어도 수정 화면이 열리고, 저장할 때 글 비밀번호를 보낸다', async () => {
+  it('비회원 글은 비밀번호가 맞아야 수정 화면으로 가고, 저장할 때 그 비밀번호를 보낸다. 주소와 기록과 저장소에는 남기지 않는다', async () => {
+    const stored = vi.spyOn(Storage.prototype, 'setItem')
+    const places: string[] = []
+    function Watch() {
+      places.push(JSON.stringify(useLocation()))
+      return null
+    }
     let saved = guestBoard(1)
-    const fetchMock = renderApp('/boards/1/edit', {
-      ...asGuest,
-      'GET /api/v1/boards/1': () => ok(saved),
-      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
-      'PUT /api/v1/boards/1': (init) => {
-        const body = JSON.parse(init!.body as string)
-        if (body.guestPassword !== 'right') return fail(400, 'ERR-017', '비밀번호가 올바르지 않습니다.')
-        saved = { ...saved, boardTitle: body.boardTitle, content: body.content }
-        return ok(saved)
+    const fetchMock = renderApp(
+      '/boards/1',
+      {
+        ...asGuest,
+        'GET /api/v1/boards/1': () => ok(saved),
+        'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+        [CHECK]: onlyRight,
+        'PUT /api/v1/boards/1': (init) => {
+          const { boardTitle, content } = JSON.parse(init!.body as string)
+          saved = { ...saved, boardTitle, content }
+          return ok(saved)
+        },
       },
-    })
+      <Watch />,
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: '수정' }))
+    const dialog = await answer('글 수정', '수정하기', 'wrong')
+    expect(within(dialog).getByLabelText('비밀번호')).toHaveAttribute('autocomplete', 'new-password')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('비밀번호가 올바르지 않습니다.')
+    await userEvent.clear(within(dialog).getByLabelText('비밀번호'))
+    await answer('글 수정', '수정하기', 'right')
 
     const title = await screen.findByLabelText('제목')
-    expect(screen.queryByRole('group', { name: '비회원으로 쓰기' })).not.toBeInTheDocument()
-    const password = screen.getByLabelText('글 비밀번호')
-    expect(password).toHaveAttribute('autocomplete', 'new-password')
+    expect(screen.queryByLabelText(/비밀번호/)).not.toBeInTheDocument()
+    expect(screen.getByText('비회원 글에는 링크를 넣을 수 없습니다.')).toBeInTheDocument()
     await userEvent.clear(title)
     await userEvent.type(title, '고친 제목')
-    await userEvent.type(password, 'wrong')
-    await userEvent.click(screen.getByRole('button', { name: '저장' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호가 올바르지 않습니다.')
-    expect(title).toHaveValue('고친 제목')
-
-    await userEvent.clear(password)
-    await userEvent.type(password, 'right')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
 
     expect(await screen.findByRole('heading', { name: '고친 제목' })).toBeInTheDocument()
-    expect(bodyOf(fetchMock, 'PUT /api/v1/boards/1')).toEqual({ category: 'FREE', model: null, boardTitle: '고친 제목', content: '본문 1\n둘째 줄', guestPassword: 'wrong' })
+    expect(bodyOf(fetchMock, 'PUT /api/v1/boards/1')).toEqual({ category: 'FREE', model: null, boardTitle: '고친 제목', content: '본문 1\n둘째 줄', guestPassword: 'right' })
     expect(calls(fetchMock, 'GET /api/v1/members/me')).toHaveLength(0)
+    expect(places.join()).toContain('/boards/1/edit')
+    expect(places.join() + JSON.stringify(stored.mock.calls)).not.toContain('right')
+    stored.mockRestore()
+  })
+
+  it('비회원 글의 수정 화면을 새로고침하거나 떠났다 돌아오면 수정 칸 대신 비밀번호부터 묻는다', async () => {
+    function Back() {
+      const navigate = useNavigate()
+      return (
+        <>
+          <button onClick={() => navigate('/about')}>떠나기</button>
+          <button onClick={() => navigate(-1)}>뒤로</button>
+        </>
+      )
+    }
+    renderApp(
+      '/boards/1/edit',
+      { ...asGuest, 'GET /api/v1/boards/1': ok(guestBoard(1)), 'GET /api/v1/boards/1/comments?page=0': ok(page([])), [CHECK]: onlyRight },
+      <Back />,
+    )
+
+    const password = await screen.findByLabelText('비밀번호')
+    expect(password).toHaveFocus()
+    expect(screen.queryByLabelText('제목')).not.toBeInTheDocument()
+    await userEvent.type(password, 'right{Enter}')
+    expect(await screen.findByLabelText('제목')).toHaveValue('글 1')
+
+    await userEvent.click(screen.getByRole('button', { name: '떠나기' }))
+    await waitFor(() => expect(screen.queryByLabelText('제목')).not.toBeInTheDocument())
+    await userEvent.click(screen.getByRole('button', { name: '뒤로' }))
+    expect(await screen.findByLabelText('비밀번호')).toHaveValue('')
+    expect(screen.queryByLabelText('제목')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '취소' }))
+    expect(await screen.findByRole('heading', { name: '글 1' })).toBeInTheDocument()
+  })
+
+  it('다른 글에서 확인한 비밀번호는 쓰지 않는다', async () => {
+    holdGuestPassword(2, 'right')
+    renderApp('/boards/1/edit', { ...asGuest, 'GET /api/v1/boards/1': ok(guestBoard(1)) })
+    expect(await screen.findByLabelText('비밀번호')).toBeInTheDocument()
+    expect(heldGuestPassword(2)).toBeNull()
   })
 
   it('비밀번호가 없는 소셜 회원도 비회원 글은 글 비밀번호를 넣어 지운다 (회원 정보로 판단하지 않는다)', async () => {
@@ -1059,18 +1250,15 @@ describe('비회원 글·댓글 (#230)', () => {
       'GET /api/v1/members/me': ok({ ...profile, linkedProviders: ['google'], hasPassword: false }),
       'GET /api/v1/boards/1': ok(guestBoard(1)),
       'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      [CHECK]: ok(null),
       'DELETE /api/v1/boards/1': ok(null),
       'GET /api/v1/boards?page=0': ok(page([])),
     })
 
-    expect(await screen.findByRole('link', { name: '수정' })).toHaveAttribute('href', '/boards/1/edit')
-    await userEvent.click(screen.getByRole('button', { name: '삭제' }))
-    const form = await screen.findByRole('form', { name: '게시글 삭제' })
-    const password = within(form).getByLabelText('비밀번호 확인')
-    expect(password).toHaveAttribute('autocomplete', 'new-password')
-    expect(within(form).queryByText('삭제할까요?')).not.toBeInTheDocument()
-    await userEvent.type(password, 'pw1234')
-    await userEvent.click(within(form).getByRole('button', { name: '삭제 확인' }))
+    await userEvent.click(await screen.findByRole('button', { name: '삭제' }))
+    expect(await screen.findByRole('dialog', { name: '글 삭제' })).toHaveTextContent('쓸 때 정한 비밀번호를 넣어 주세요.')
+    await answer('글 삭제', '다음', 'pw1234')
+    await answer('정말 지울까요?', '지우기')
 
     expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
     expect(bodyOf(fetchMock, 'DELETE /api/v1/boards/1')).toEqual({ password: 'pw1234' })
@@ -1087,6 +1275,7 @@ describe('비회원 글·댓글 (#230)', () => {
         comments = [...comments, comment(2, { content: '새 댓글', nickname: '나그네', guest: true })]
         return { status: 201, body: { success: true, data: { commentId: 2, page: 0 } } }
       },
+      [CHECK_COMMENT]: ok(null),
       'DELETE /api/v1/comments/1': () => {
         comments = comments.filter((c) => c.commentId !== 1)
         return ok(null)
@@ -1107,9 +1296,8 @@ describe('비회원 글·댓글 (#230)', () => {
     const item = screen.getByText('댓글 내용 1').closest('li')!
     expect(item).toHaveTextContent('손님비회원')
     await userEvent.click(within(item).getByRole('button', { name: '삭제' }))
-    const form = await within(item).findByRole('form', { name: '댓글 삭제' })
-    await userEvent.type(within(form).getByLabelText('비밀번호 확인'), 'pw0000')
-    await userEvent.click(within(form).getByRole('button', { name: '삭제 확인' }))
+    await answer('댓글 삭제', '다음', 'pw0000')
+    await answer('정말 지울까요?', '지우기')
 
     await vi.waitFor(() => expect(screen.queryByText('댓글 내용 1')).not.toBeInTheDocument())
     expect(bodyOf(fetchMock, 'DELETE /api/v1/comments/1')).toEqual({ password: 'pw0000' })
