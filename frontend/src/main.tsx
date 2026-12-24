@@ -19,7 +19,8 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+      {/* 기본값이면 주소 변경을 늦게 반영해, 값을 주소에서 읽는 체크박스가 눌렀을 때 풀렸다가 다시 켜진다 (#249) */}
+      <BrowserRouter useTransitions={false}>
         <App />
       </BrowserRouter>
     </QueryClientProvider>

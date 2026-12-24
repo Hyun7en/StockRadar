@@ -1,11 +1,20 @@
+import type { Page } from '@playwright/test'
 import { expect, login, member, product, test } from './fixtures.ts'
+
+/** 모델별 목록에서 테스트 상품이 있는 줄 */
+const listRow = (page: Page) => page.getByRole('list', { name: '상품' }).getByRole('listitem').filter({ hasText: product })
+const modelLink = (page: Page) => page.getByRole('navigation', { name: '모델' }).getByRole('link', { name: 'RTX 5070', exact: true })
 
 test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('navigation').getByRole('link', { name: '상품', exact: true }).click()
-  await page.getByRole('link', { name: /RTX 5070/ }).click()
+  // 첫 모델이 열리고, 모델을 골라 바꾼다 (#249)
+  await expect(page).toHaveURL(/\/products\/.+/)
+  await modelLink(page).click()
+  await expect(page).toHaveURL(/\/products\/rtx5070$/)
+  await expect(page.getByRole('region', { name: '모델 요약' })).toContainText('890,000')
 
-  const row = page.getByRole('row').filter({ hasText: product })
+  const row = listRow(page)
   await expect(row).toContainText('재고 있음')
   await expect(row).toContainText('890,000')
 
@@ -29,7 +38,7 @@ test('관심상품을 등록하고 지운다', async ({ page }) => {
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/products/rtx5070')
-    const row = page.getByRole('row').filter({ hasText: product })
+    const row = listRow(page)
     const button = row.getByRole('button', { name: /^알림 받/ })
     await expect(button).toHaveText(/^알림 받기/)
     await button.scrollIntoViewIfNeeded()
@@ -59,7 +68,7 @@ test('홈에서 지금 살 수 있는 상품과 모델별 시세를 보고 알�
   await expect(banner).toContainText(product)
   await expect(banner).toContainText('890,000')
   await expect(banner.getByRole('img', { name: /재고 있음, 지금 재고 있음$/ })).toBeVisible()
-  const card = page.getByRole('link', { name: /^RTX 5070/ })
+  const card = page.getByRole('link', { name: /^RTX 5070 재고/ })
   await expect(card).toContainText('890,000')
   await expect(card).toContainText('30일 최저')
 
@@ -72,7 +81,47 @@ test('홈에서 지금 살 수 있는 상품과 모델별 시세를 보고 알�
   await expect(on).toHaveCount(0)
 
   await card.click()
-  await expect(page.getByRole('heading', { name: 'NVIDIA RTX 5070' })).toBeVisible()
+  await expect(modelLink(page)).toHaveAttribute('aria-current', 'page')
+  await expect(listRow(page)).toBeVisible()
+})
+
+test('목록에서 상품 상세로 가서 목표가를 저장하고, 돌아오면 고른 조건이 그대로다 (#249)', async ({ page }) => {
+  await page.goto('/login')
+  await login(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/products/rtx5070')
+  await expect(listRow(page)).toBeVisible()
+  // 조금 내려서 조건을 바꿔도 보던 자리에 있다
+  await page.evaluate(() => window.scrollTo(0, 150))
+  await page.getByLabel('재고 있는 것만').check()
+  await page.getByLabel('순서').selectOption({ label: '가격 낮은 순' })
+  await expect(page).toHaveURL(/stock=1&sort=price$/)
+  expect(await page.evaluate(() => window.scrollY)).toBe(150)
+  await listRow(page).getByRole('link', { name: product }).click()
+
+  await expect(page.getByRole('heading', { name: product, level: 1 })).toBeVisible()
+  await expect(page.getByRole('main')).toContainText('890,000')
+  await expect(page.locator('.recharts-line path').first()).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+
+  // 알림을 받지 않던 상품이면 등록까지 함께 하고, 비우고 저장하면 목표가만 지운다
+  const form = page.getByRole('form', { name: '목표가' })
+  const target = form.getByRole('textbox', { name: /목표가/ })
+  await target.fill('800000')
+  await form.getByRole('button', { name: '목표가 저장' }).click()
+  await expect(form.getByRole('status')).toContainText('목표가를 저장하고 알림을 받습니다.')
+  await page.reload()
+  await expect(target).toHaveValue('800,000')
+  await target.fill('')
+  await form.getByRole('button', { name: '목표가 저장' }).click()
+  await expect(form.getByRole('status')).toContainText('목표가를 지웠습니다.')
+  await page.getByRole('button', { name: '알림 받는 중' }).click()
+  await expect(page.getByRole('button', { name: '알림 받기' })).toBeEnabled()
+
+  await page.goBack()
+  await expect(page.getByLabel('재고 있는 것만')).toBeChecked()
+  await expect(page.getByLabel('순서')).toHaveValue('price')
+  await expect(listRow(page)).toBeVisible()
 })
 
 test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) => {

@@ -2,9 +2,12 @@ package org.example.stockradar.feature.notification.service;
 
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
+import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
+import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.product.entity.*;
 import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -149,5 +152,37 @@ class TargetPriceServiceTest {
     void 다른_회원의_관심상품은_바꿀_수_없다() {
         assertThatThrownBy(() -> interestProductService.changeTargetPrice(id, "other@test.com", 1L))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void 등록하면서_목표가를_정하면_그_가격에_알린다() {
+        Member other = em.persist(new Member("other@test.com", "pw", "B", null, Role.MEMBER));
+
+        interestProductService.registerInterestProduct(new InterestProductRequestDto(id, 850_000L), other);
+        em.flush();
+
+        assertThat(interestProductService.getTrackedProducts("other@test.com")).containsExactly(new TrackedProductDto(id, 850_000L));
+        collected(840_000, 1);
+        verifySent(1);
+    }
+
+    @Test
+    void 등록할_때_목표가가_지금_가격_이상이면_등록도_되지_않는다() {
+        Member other = em.persist(new Member("other@test.com", "pw", "B", null, Role.MEMBER));
+
+        assertThatThrownBy(() -> interestProductService.registerInterestProduct(new InterestProductRequestDto(id, 900_000L), other))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+        em.flush();
+        assertThat(interestProductService.getTrackedProducts("other@test.com")).isEmpty();
+    }
+
+    @Test
+    void 이미_등록한_상품이면_목표가를_함께_보내도_바꾸지_않는다() {
+        Member member = em.getEntityManager().createQuery("SELECT m FROM Member m WHERE m.memberId = :id", Member.class)
+                .setParameter("id", MEMBER).getSingleResult();
+
+        assertThatThrownBy(() -> interestProductService.registerInterestProduct(new InterestProductRequestDto(id, 850_000L), member))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.DUPLICATE_INTEREST_PRODUCT));
+        assertThat(interestProductService.getTrackedProducts(MEMBER)).containsExactly(new TrackedProductDto(id, null));
     }
 }

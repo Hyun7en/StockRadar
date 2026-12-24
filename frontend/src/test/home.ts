@@ -1,4 +1,4 @@
-import type { PriceTrend, Product, ProductModel, RestockItem } from '../api/products'
+import type { PriceTrend, Product, ProductModel, ProductItem } from '../api/products'
 import { ok, type Routes } from './renderApp'
 
 export const product = (id: number, productName: string, over: Partial<Product> = {}): Product => ({
@@ -14,10 +14,11 @@ export const product = (id: number, productName: string, over: Partial<Product> 
   ...over,
 })
 
-export const item = (p: Product, restockedAt: string | null = null, dailyStock: (number | null)[] = Array(14).fill(100)): RestockItem => ({
+export const item = (p: Product, restockedAt: string | null = null, dailyStock: (number | null)[] = Array(14).fill(100), lowestIn90Days = false): ProductItem => ({
   product: p,
   restockedAt,
   dailyStock,
+  lowestIn90Days,
 })
 
 export const model = (slug: string, displayName: string, over: Partial<ProductModel> = {}): ProductModel => ({

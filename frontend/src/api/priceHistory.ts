@@ -83,3 +83,24 @@ export function priceTicks(low: number, high: number): number[] {
   }
   return ticks
 }
+
+export type StockRecord = { at: string; inStock: boolean; price: number | null }
+
+/** 재고가 바뀐 때와 그때의 가격, 최신부터. 맨 앞의 값은 기간의 시작이거나 처음 수집된 것이라 바뀐 것이 아니다 */
+export function stockRecords(history: ProductHistory): StockRecord[] {
+  return history.stocks
+    .filter((s, i) => i > 0 && s.inStock !== history.stocks[i - 1].inStock)
+    .map((s) => ({ ...s, price: history.prices.findLast((p) => p.at <= s.at)?.price ?? null }))
+    .toReversed()
+}
+
+/** 기록 시각: 오늘 22:58, 어제 14:05, 12-20 23:40 */
+export function recordTime(at: string, now = new Date()): string {
+  const [date, time] = at.split('T')
+  const day = (offset: number) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const label = date === day(0) ? '오늘' : date === day(1) ? '어제' : date.slice(5)
+  return `${label} ${time.slice(0, 5)}`
+}

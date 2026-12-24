@@ -41,14 +41,14 @@ export function useTracking(): Tracking {
   return { ready: !mePending && !(loggedIn && isPending), loggedIn, targets }
 }
 
-/** 관심상품 등록 (재고가 바뀌면 알림) */
+/** 관심상품 등록 (재고가 바뀌면 알림). 목표가를 함께 정할 수 있고, 거절되면 등록도 되지 않는다 */
 export function useTrackProduct() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (productStoreId: number) =>
-      api<null>('/api/v1/members/me/interests', { method: 'POST', body: JSON.stringify({ productStoreId }) }),
-    onSuccess: (_, productStoreId) => {
-      client.setQueryData<Tracked[]>(SUMMARY, (old) => [...(old ?? []), { productStoreId, targetPrice: null }])
+    mutationFn: (body: { productStoreId: number; targetPrice?: number }) =>
+      api<null>('/api/v1/members/me/interests', { method: 'POST', body: JSON.stringify(body) }),
+    onSuccess: (_, { productStoreId, targetPrice = null }) => {
+      client.setQueryData<Tracked[]>(SUMMARY, (old) => [...(old ?? []), { productStoreId, targetPrice }])
       return client.invalidateQueries({ queryKey: ['interests'] }) // 관심상품 화면이 새 목록을 받도록
     },
     // 다른 곳에서 이미 등록했거나 해제됐을 수 있다. 버튼이 실제 상태를 보이게 다시 받는다
@@ -79,6 +79,7 @@ export function useSetTargetPrice(productStoreId: number) {
         body: JSON.stringify({ targetPrice }),
       }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['interests'] }),
+    onError: () => client.invalidateQueries({ queryKey: SUMMARY }),
   })
 }
 

@@ -76,6 +76,19 @@ class NotificationControllerTest {
     }
 
     @Test
+    void 관심상품_등록에_목표가를_함께_보낼_수_있고_0원_이하면_400() throws Exception {
+        mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productStoreId\":7,\"targetPrice\":850000}").principal(me))
+                .andExpect(status().isCreated());
+        verify(interestProductService).registerInterestProduct(argThat(r -> r.getTargetPrice() == 850_000L), any());
+
+        mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productStoreId\":7,\"targetPrice\":0}").principal(me))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("1원 이상")));
+    }
+
+    @Test
     void 관심상품_등록에_판매처_상품_ID가_없으면_400() throws Exception {
         mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
                         .content("{}").principal(me))

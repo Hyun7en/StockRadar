@@ -25,6 +25,7 @@ it('배너에는 가장 최근에 다시 들어왔고 지금도 재고가 있는
   expect(await hero.findByText('RTX 5070 화이트')).toBeInTheDocument()
   expect(hero.getByText('12분 전에 다시 들어왔어요')).toBeInTheDocument()
   expect(hero.getByText('₩951,000')).toBeInTheDocument()
+  expect(hero.getByRole('link', { name: 'RTX 5070 화이트' })).toHaveAttribute('href', '/product-stores/2')
   expect(hero.getByRole('link', { name: '판매처에서 보기' })).toHaveAttribute('href', 'https://shop/2')
   expect(hero.getByRole('img', { name: '기록이 있는 12일 중 8일 재고 있음, 지금 재고 있음' })).toBeInTheDocument()
 })
@@ -101,9 +102,20 @@ it('최근 다시 들어온 상품은 6개까지이고, 다시 품절된 것도 
   const rows = list.getAllByRole('listitem')
   expect(rows).toHaveLength(6)
   expect(rows[0]).toHaveTextContent('5분 전')
+  expect(within(rows[0]).getByRole('link', { name: 'RTX 5060 듀얼팬' })).toHaveAttribute('href', '/product-stores/1')
   expect(within(rows[0]).getByText('다시 품절')).toBeInTheDocument()
   expect(within(rows[0]).getByRole('img', { name: '최근 14일 중 1일 재고 있음, 지금 다시 품절' })).toBeInTheDocument()
   expect(within(rows[1]).getByText('재고 있음')).toBeInTheDocument()
+})
+
+it('지금 살 수 있는 상품은 상세로 연결하고, 90일 중 가장 싼 것에만 표시한다', async () => {
+  open(restocks([], [item(product(3, 'RTX 3050 미니'), null, undefined, true), item(product(4, 'RTX 5060 듀얼팬'))]))
+
+  const list = await section('지금 살 수 있는 상품')
+  expect(await list.findByRole('link', { name: 'RTX 3050 미니' })).toHaveAttribute('href', '/product-stores/3')
+  const rows = list.getAllByRole('listitem')
+  expect(within(rows[0]).getByText('90일 최저가')).toBeInTheDocument()
+  expect(within(rows[1]).queryByText('90일 최저가')).not.toBeInTheDocument()
 })
 
 it('커뮤니티 새 글은 5개까지 보여 준다', async () => {

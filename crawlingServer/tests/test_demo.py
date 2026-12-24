@@ -1,4 +1,6 @@
 """예시 데이터(demo.py): 시각만으로 값이 정해지고, 실제 판매처가 섞이지 않는다 (#193)"""
+import asyncio
+import json
 import pathlib
 import sys
 from datetime import datetime, timedelta, timezone
@@ -57,3 +59,51 @@ def test_지난_이력은_바뀐_때만_시간_순서로_있고_지금_값으로
         assert all(before[0] != after[0] for before, after in zip(points, points[1:]))
         assert points[-1][0] == demo.state(listing, NOW)
         assert len({item.price for item, _ in points if item.price}) > 5
+
+
+class FakeSession:
+    """GET마다 정해 둔 응답을 주는 aiohttp 세션"""
+
+    def __init__(self, reply):
+        self.reply = reply
+
+    def get(self, url, params):
+        reply = self.reply
+
+        class Response:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_):
+                return False
+
+            def raise_for_status(self):
+                pass
+
+            async def json(self):
+                return reply(params["model"])
+
+        return Response()
+
+
+def test_저장된_상품의_주소를_모델마다_상품_목록_API에서_읽는다():
+    def reply(model):
+        return {"success": True, "data": [{"product": {"productUrl": f"https://demo/{model}"}, "dailyStock": []}]}
+
+    assert asyncio.run(demo.saved_urls(FakeSession(reply))) == {
+        "https://demo/rtx3050", "https://demo/rtx5060", "https://demo/rtx5060ti", "https://demo/rtx5070"}
+    assert asyncio.run(demo.saved_urls(FakeSession(lambda _: {"success": True, "data": []}))) == set()
+
+
+def test_상품_목록_API의_응답에_demo가_읽는_주소가_있다():
+    """앱의 응답 모양(openapi.json)이 바뀌면 예시 데이터 전송이 멈추므로 여기서 먼저 알게 한다 (#249)"""
+    openapi = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "openapi.json"
+    spec = json.loads(openapi.read_text(encoding="utf-8"))
+
+    def schema(ref):
+        return spec["components"]["schemas"][ref.rsplit("/", 1)[-1]]["properties"]
+
+    content = spec["paths"]["/api/v1/products"]["get"]["responses"]["200"]["content"]
+    data = schema(next(iter(content.values()))["schema"]["$ref"])["data"]
+    product = schema(schema(data["items"]["$ref"])["product"]["$ref"])
+    assert "productUrl" in product

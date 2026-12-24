@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { isTrialProduct } from '../demo'
 import { api, type Schemas } from './client'
 
 export type ProductModel = Schemas['ProductModelDto']
@@ -13,8 +14,8 @@ export const productCategoryLabel = (category: string) => PRODUCT_CATEGORIES[cat
 /** 판매처별 상품. 품절이면 price가 null일 수 있다 */
 export type Product = Schemas['ProductResponseDto']
 
-/** 홈에 보여 주는 상품: 최근 14일의 하루별 재고 비율과 다시 들어온 시각 (#235) */
-export type RestockItem = Schemas['RestockItemDto']
+/** 상품과 최근 14일의 하루별 재고 비율, 다시 들어온 시각, 90일 최저가 여부 (#235, #249) */
+export type ProductItem = Schemas['ProductItemDto']
 
 export type PriceTrend = Schemas['ModelPriceTrendDto']
 
@@ -45,7 +46,16 @@ export function useRestocks() {
 export function useProducts(slug: string) {
   return useQuery({
     queryKey: ['products', slug],
-    queryFn: () => api<Product[]>(`/api/v1/products?model=${encodeURIComponent(slug)}`),
+    queryFn: () => api<ProductItem[]>(`/api/v1/products?model=${encodeURIComponent(slug)}`),
+    enabled: slug !== '', // 모델을 정하기 전 (/products)
+  })
+}
+
+/** 상품 상세와 같은 모델의 다른 상품 (#249) */
+export function useProduct(productStoreId: string) {
+  return useQuery({
+    queryKey: ['product', productStoreId],
+    queryFn: () => api<Schemas['ProductDetailDto']>(`/api/v1/product-stores/${encodeURIComponent(productStoreId)}`),
   })
 }
 
@@ -60,11 +70,22 @@ export function stockLabel(p: { availability: number | null; stale: boolean }) {
 export const isInStock = (p: Product) => (p.availability ?? 0) > 0 && !p.stale
 
 /** 크롤러가 이 목록을 마지막으로 확인한 시각 */
-export function lastChecked(products: Product[]): string | null {
-  const times = products.flatMap((p) => (p.lastUpdated ? [Date.parse(p.lastUpdated)] : []))
-  return times.length === 0
-    ? null
-    : new Date(Math.max(...times)).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+export function lastChecked(items: ProductItem[]): string | null {
+  return items.reduce<string | null>((last, { product: { lastUpdated } }) => (lastUpdated && (!last || lastUpdated > last) ? lastUpdated : last), null)
+}
+
+export type ListSort = 'stock' | 'price'
+
+/**
+ * 목록의 조건과 순서. 서버가 재고 있는 것부터 싼 순서로 준다.
+ * 체험 상품은 모델 요약에서 빠지므로, 요약보다 싼 값이 맨 위에 나오지 않게 늘 맨 뒤에 둔다.
+ */
+export function arrange(items: ProductItem[], onlyInStock: boolean, sort: ListSort): ProductItem[] {
+  const trial = (item: ProductItem) => Number(isTrialProduct(item.product.productUrl))
+  const price = (item: ProductItem) => (sort === 'price' ? (item.product.price ?? Number.MAX_SAFE_INTEGER) : 0)
+  return items
+    .filter((item) => !onlyInStock || isInStock(item.product))
+    .toSorted((a, b) => trial(a) - trial(b) || price(a) - price(b))
 }
 
 /** 지난 시간: 방금, 12분 전, 3시간 전, 2일 전 */
@@ -111,10 +132,3 @@ export function cardKind(productName: string | null): CardKind {
 }
 
 export const formatWon = (price: number) => `₩${price.toLocaleString('ko-KR')}`
-
-/** 재고 있고 가격이 있는 상품 중 최저가 */
-export function lowestInStock(products: Product[]): Product | undefined {
-  return products
-    .filter((p) => isInStock(p) && (p.price ?? 0) > 0)
-    .reduce<Product | undefined>((low, p) => (low === undefined || p.price! < low.price! ? p : low), undefined)
-}

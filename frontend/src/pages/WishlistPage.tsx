@@ -16,6 +16,7 @@ import {
   hintClass,
   linkClass,
   Notice,
+  PriceInput,
   smallButtonClass,
   smallOutlineButtonClass,
 } from '../components/form'
@@ -158,9 +159,9 @@ function InterestRow({ item, deleting, onDelete }: { item: Interest; deleting: b
       <tr className="border-b last:border-0">
         <td className="hidden whitespace-nowrap p-2 sm:table-cell">{item.category ? productCategoryLabel(item.category) : '-'}</td>
         <td className="break-keep p-2">
-          <a href={item.productUrl} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">
+          <Link to={`/product-stores/${item.productStoreId}`} className="underline-offset-4 hover:underline">
             {item.productName}
-          </a>
+          </Link>
         </td>
         <td className={`whitespace-nowrap p-2 font-semibold ${stock.className}`}>{stock.text}</td>
         <td className="p-2">
@@ -197,8 +198,6 @@ function InterestRow({ item, deleting, onDelete }: { item: Interest; deleting: b
   )
 }
 
-const withCommas = (digits: string) => (digits ? Number(digits).toLocaleString('ko-KR') : '')
-
 function TargetPriceForm({ item, onClose }: { item: Interest; onClose: () => void }) {
   const save = useSetTargetPrice(item.productStoreId)
   const [digits, setDigits] = useState(item.targetPrice ? String(item.targetPrice) : '')
@@ -214,16 +213,14 @@ function TargetPriceForm({ item, onClose }: { item: Interest; onClose: () => voi
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2">
           목표가
-          <input
-            inputMode="numeric"
+          <PriceInput
             autoFocus
             required
-            placeholder={item.currentPrice ? withCommas(String(item.currentPrice)) : undefined}
-            value={withCommas(digits)}
-            // 숫자만 남기고 쉼표는 화면에서 붙인다. 서버 한도(1억원)가 9자리다
-            onChange={(e) => {
+            placeholder={item.currentPrice?.toLocaleString('ko-KR')}
+            digits={digits}
+            onChange={(next) => {
               save.reset()
-              setDigits(e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9))
+              setDigits(next)
             }}
             className="w-32 rounded-lg border px-3 py-1 text-right tabular-nums"
           />

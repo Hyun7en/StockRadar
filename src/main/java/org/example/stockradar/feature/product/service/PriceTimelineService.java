@@ -1,0 +1,63 @@
+package org.example.stockradar.feature.product.service;
+
+import lombok.RequiredArgsConstructor;
+import org.example.stockradar.feature.product.dto.PriceChange;
+import org.example.stockradar.feature.product.dto.ProductResponseDto;
+import org.example.stockradar.feature.product.repository.PriceHistoryRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/** 가격 기록을 기간만큼 읽고, 지금 가격이 최근 90일 중 가장 싼지 정한다 (#249) */
+@Service
+@RequiredArgsConstructor
+public class PriceTimelineService {
+
+    private static final int LOWEST_DAYS = 90;
+
+    private final PriceHistoryRepository priceHistoryRepository;
+
+    /** 상품마다 from부터의 기록과 그 직전 기록 하나를 오래된 순으로 준다. 이력이 없는 상품은 넣지 않는다 */
+    @Transactional(readOnly = true)
+    public Map<Long, List<PriceChange>> findChangesSince(Collection<Long> productStoreIds, LocalDateTime from) {
+        if (productStoreIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<PriceChange>> changes = new HashMap<>();
+        priceHistoryRepository.findLastBefore(productStoreIds, from)
+                .forEach(change -> changes.computeIfAbsent(change.productStoreId(), id -> new ArrayList<>()).add(change));
+        priceHistoryRepository.findSince(productStoreIds, from)
+                .forEach(change -> changes.computeIfAbsent(change.productStoreId(), id -> new ArrayList<>()).add(change));
+        return changes;
+    }
+
+    /** 이 중에서 지금 살 수 있고 가격이 최근 90일 중 가장 싼 상품의 번호 */
+    @Transactional(readOnly = true)
+    public Set<Long> findLowest(Collection<ProductResponseDto> products, LocalDateTime now) {
+        LocalDateTime from = now.minusDays(LOWEST_DAYS);
+        Map<Long, Long> prices = products.stream()
+                .filter(p -> ProductQueryService.isInStock(p) && p.getPrice() != null)
+                .collect(Collectors.toMap(ProductResponseDto::getProductStoreId, ProductResponseDto::getPrice, (a, b) -> a));
+        return findChangesSince(prices.keySet(), from).entrySet().stream()
+                .filter(e -> isLowest(prices.get(e.getKey()), e.getValue(), from))
+                .map(Map.Entry::getKey).collect(Collectors.toSet());
+    }
+
+    /**
+     * 가격 그래프에 더 싼 값이 보이는데 최저가라고 하지 않도록 품절이던 때의 가격도 함께 본다.
+     * 기록이 from보다 늦게 시작하면 알 수 없고, 내내 같은 가격이면 싸진 것이 아니므로 둘 다 false.
+     */
+    static boolean isLowest(long price, List<PriceChange> changes, LocalDateTime from) {
+        return !changes.isEmpty() && !changes.get(0).recordedAt().isAfter(from)
+                && changes.stream().allMatch(change -> price <= change.price())
+                && changes.stream().anyMatch(change -> price < change.price());
+    }
+}

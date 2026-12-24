@@ -14,7 +14,7 @@ import LogoutPage from './pages/LogoutPage'
 import NotFoundPage from './pages/NotFoundPage'
 import PasswordResetPage from './pages/PasswordResetPage'
 import PrivacyPage from './pages/PrivacyPage'
-import ProductCategoryPage from './pages/ProductCategoryPage'
+import ProductDetailPage from './pages/ProductDetailPage'
 import ProductModelPage from './pages/ProductModelPage'
 import ProfilePage from './pages/ProfilePage'
 import SignupPage from './pages/SignupPage'
@@ -26,8 +26,9 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
-        <Route path="products" element={<ProductCategoryPage />} />
+        <Route path="products" element={<ProductModelPage />} />
         <Route path="products/:slug" element={<ProductModelPage />} />
+        <Route path="product-stores/:productStoreId" element={<ProductDetailPage />} />
         <Route path="boards" element={<BoardListPage />} />
         <Route path="boards/:boardId" element={<BoardDetailPage />} />
         <Route path="login" element={<LoginPage />} />

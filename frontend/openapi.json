@@ -2151,6 +2151,54 @@
         "tags" : [ "상품" ]
       }
     },
+    "/api/v1/product-stores/{productStoreId}" : {
+      "get" : {
+        "operationId" : "product",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productStoreId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseProductDetailDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "판매처 상품 상세와 같은 모델의 다른 상품",
+        "tags" : [ "상품" ]
+      }
+    },
     "/api/v1/product-stores/{productStoreId}/history" : {
       "get" : {
         "description" : "최근 days일(1~365). 바뀐 시점만 오래된 순으로 준다",
@@ -2225,7 +2273,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseListProductResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponseListProductItemDto"
                 }
               }
             },
@@ -2252,7 +2300,7 @@
             "description" : "서버·외부 발송 오류"
           }
         },
-        "summary" : "모델별 판매처 재고·가격",
+        "summary" : "모델별 판매처 재고·가격과 최근 14일 재고",
         "tags" : [ "상품" ]
       }
     },
@@ -2441,13 +2489,13 @@
           }
         }
       },
-      "ApiResponseListProductModelDto" : {
+      "ApiResponseListProductItemDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/ProductModelDto"
+              "$ref" : "#/components/schemas/ProductItemDto"
             }
           },
           "errorCode" : {
@@ -2461,13 +2509,13 @@
           }
         }
       },
-      "ApiResponseListProductResponseDto" : {
+      "ApiResponseListProductModelDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/ProductResponseDto"
+              "$ref" : "#/components/schemas/ProductModelDto"
             }
           },
           "errorCode" : {
@@ -2598,6 +2646,23 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/PageResponseInterestProductResponseDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseProductDetailDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ProductDetailDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -3014,6 +3079,12 @@
           "productStoreId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "targetPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "maximum" : 100000000,
+            "minimum" : 1
           }
         },
         "required" : [ "productStoreId" ]
@@ -3284,6 +3355,26 @@
           }
         }
       },
+      "ProductDetailDto" : {
+        "type" : "object",
+        "properties" : {
+          "item" : {
+            "$ref" : "#/components/schemas/ProductItemDto"
+          },
+          "modelName" : {
+            "type" : [ "string", "null" ]
+          },
+          "modelSlug" : {
+            "type" : [ "string", "null" ]
+          },
+          "others" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductResponseDto"
+            }
+          }
+        }
+      },
       "ProductHistoryDto" : {
         "type" : "object",
         "properties" : {
@@ -3305,6 +3396,28 @@
           },
           "to" : {
             "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ProductItemDto" : {
+        "type" : "object",
+        "properties" : {
+          "dailyStock" : {
+            "type" : "array",
+            "items" : {
+              "type" : [ "integer", "null" ],
+              "format" : "int32"
+            }
+          },
+          "lowestIn90Days" : {
+            "type" : "boolean"
+          },
+          "product" : {
+            "$ref" : "#/components/schemas/ProductResponseDto"
+          },
+          "restockedAt" : {
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           }
         }
@@ -3409,33 +3522,14 @@
           "available" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/RestockItemDto"
+              "$ref" : "#/components/schemas/ProductItemDto"
             }
           },
           "restocks" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/RestockItemDto"
+              "$ref" : "#/components/schemas/ProductItemDto"
             }
-          }
-        }
-      },
-      "RestockItemDto" : {
-        "type" : "object",
-        "properties" : {
-          "dailyStock" : {
-            "type" : "array",
-            "items" : {
-              "type" : [ "integer", "null" ],
-              "format" : "int32"
-            }
-          },
-          "product" : {
-            "$ref" : "#/components/schemas/ProductResponseDto"
-          },
-          "restockedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
           }
         }
       },

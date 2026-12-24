@@ -32,6 +32,21 @@ export function NicknameField({ value, onChange }: { value: string; onChange: (v
   )
 }
 
+type PriceInputProps = { digits: string; onChange: (digits: string) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>
+
+/** 금액 입력 (원). digits는 숫자만 든 글자이고 쉼표는 화면에서 붙인다. 서버 한도(1억원)가 9자리다 */
+export function PriceInput({ digits, onChange, ...input }: PriceInputProps) {
+  return (
+    <input
+      {...input}
+      inputMode="numeric"
+      autoComplete="off"
+      value={digits && Number(digits).toLocaleString('ko-KR')}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9))}
+    />
+  )
+}
+
 export function Notice({ kind, children }: { kind: 'error' | 'success'; children: ReactNode }) {
   return (
     <p role={kind === 'error' ? 'alert' : 'status'} className={`text-sm ${kind === 'error' ? 'text-danger' : 'text-accent'}`}>
