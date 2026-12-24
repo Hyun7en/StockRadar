@@ -133,4 +133,19 @@ public class BoardApiController {
         }
         return ResponseEntity.ok(ApiResponse.ok(null, "게시글이 삭제되었습니다."));
     }
+
+    /** 고치거나 지우기 전에 비밀번호를 먼저 묻는 화면용 (#261). 본문과 규칙은 삭제와 같고, 틀린 횟수도 함께 센다 */
+    @Operation(summary = "게시글 비밀번호 확인 (회원 글은 작성자 계정 비밀번호, 비회원 글은 글 비밀번호)",
+            description = "맞는지만 본다. 수정과 삭제는 비밀번호를 다시 확인한다")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @PostMapping("/{boardId}/password-check")
+    public ResponseEntity<ApiResponse<Void>> checkPassword(@PathVariable Long boardId,
+                                                           @RequestBody BoardDeleteRequestDto request,
+                                                           Authentication authentication,
+                                                           HttpServletRequest httpRequest) {
+        if (!boardService.checkPassword(boardId, request.getPassword(), LoginState.memberIdOrNull(authentication, httpRequest))) {
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
+        }
+        return ResponseEntity.ok(ApiResponse.ok(null));
+    }
 }

@@ -201,16 +201,8 @@ public class BoardService {
     public boolean deleteBoard(Long boardId, String password, String memberId) {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
-        if (board.isGuest()) {
-            if (!guard.matchesGuest("BOARD:" + boardId, password, board.getGuestPassword())) {
-                return false;
-            }
-        } else {
-            checkOwner(board, memberId);
-            // 소셜 로그인으로만 가입해 비밀번호가 없는 회원은 건너뛴다 (#168)
-            if (!guard.matchesMember(board.getMember(), password)) {
-                return false;
-            }
+        if (!matchesPassword(board, password, memberId)) {
+            return false;
         }
 
         // 실제 삭제 대신 `deletedAt` 업데이트 (소프트 딜리트)
@@ -218,6 +210,26 @@ public class BoardService {
         boardRepository.save(board); // 변경 사항 저장
 
         return true;
+    }
+
+    /**
+     * 비밀번호가 맞는지만 본다 (#261). 화면이 고치거나 지우기 전에 부른다.
+     * 틀린 횟수는 수정·삭제와 함께 세고, 수정과 삭제는 비밀번호를 다시 확인한다
+     */
+    @Transactional(readOnly = true)
+    public boolean checkPassword(Long boardId, String password, String memberId) {
+        Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
+        return matchesPassword(board, password, memberId);
+    }
+
+    private boolean matchesPassword(Board board, String password, String memberId) {
+        if (board.isGuest()) {
+            return guard.matchesGuest("BOARD:" + board.getBoardId(), password, board.getGuestPassword());
+        }
+        checkOwner(board, memberId);
+        // 소셜 로그인으로만 가입해 비밀번호가 없는 회원은 건너뛴다 (#168)
+        return guard.matchesMember(board.getMember(), password);
     }
 
     /** 관리자 삭제 (#205): 작성자와 비밀번호를 보지 않고 지운다. 작성자가 지운 글과 같이 3개월 뒤 완전히 지워진다 */

@@ -37,6 +37,11 @@ export function isLoginNeeded(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401 && error.errorCode !== LOGIN_FAILED
 }
 
+/** 비밀번호가 틀렸다 (PASSWORD_MISMATCH) */
+export function isPasswordMismatch(error: unknown): boolean {
+  return error instanceof ApiError && error.errorCode === 'ERR-017'
+}
+
 /**
  * JSON API 호출. 성공하면 body.data를 돌려주고, 실패하면 ApiError를 던진다.
  * 로그인은 HttpOnly 세션 쿠키로 유지돼 JS가 다루지 않는다 (ADR 0019).

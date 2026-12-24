@@ -151,7 +151,21 @@ class SecurityConfigTest {
                 .andExpect(status().isServiceUnavailable());
         mockMvc.perform(delete("/api/v1/comments/2").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(PASSWORD))
                 .andExpect(status().isServiceUnavailable());
+        for (String path : new String[]{"/api/v1/boards/1/password-check", "/api/v1/comments/2/password-check"}) {
+            mockMvc.perform(post(path).cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(PASSWORD))
+                    .andExpect(status().isServiceUnavailable());
+        }
         verifyNoInteractions(boardService, commentService);
+    }
+
+    @Test
+    void 비밀번호_확인은_로그인하지_않아도_부르고_주소로는_부를_수_없다() throws Exception {
+        given(boardService.checkPassword(1L, "1234", null)).willReturn(true);
+        given(commentService.checkPassword(2L, "1234", null)).willReturn(true);
+
+        mockMvc.perform(post("/api/v1/boards/1/password-check").contentType(MediaType.APPLICATION_JSON).content(PASSWORD)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/comments/2/password-check").contentType(MediaType.APPLICATION_JSON).content(PASSWORD)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/boards/1/password-check?password=1234")).andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -88,4 +88,17 @@ public class CommentController {
         }
         return ResponseEntity.ok(ApiResponse.ok(null, "댓글 삭제에 성공했습니다."));
     }
+
+    /** 지우기 전에 비밀번호를 먼저 묻는 화면용 (#261). 본문과 규칙은 삭제와 같고, 틀린 횟수도 함께 센다 */
+    @Operation(summary = "댓글 비밀번호 확인 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호)",
+            description = "맞는지만 본다. 삭제는 비밀번호를 다시 확인한다")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @PostMapping("/comments/{commentId}/password-check")
+    public ResponseEntity<ApiResponse<Void>> checkPassword(@PathVariable Long commentId, @RequestBody CommentDeleteRequestDto request,
+                                                           Authentication authentication, HttpServletRequest httpRequest) {
+        if (!commentService.checkPassword(commentId, request.getPassword(), LoginState.memberIdOrNull(authentication, httpRequest))) {
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
+        }
+        return ResponseEntity.ok(ApiResponse.ok(null));
+    }
 }

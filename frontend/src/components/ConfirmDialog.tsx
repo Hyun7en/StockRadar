@@ -1,7 +1,49 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { buttonClass, outlineButtonClass } from './form'
 
-/** 되묻는 창. 열어 둘 때만 그린다. 초점 가두기와 Esc로 닫기는 브라우저의 dialog가 한다 */
+/** 창의 틀. 열어 둘 때만 그린다. 초점 가두기와 Esc로 닫기는 브라우저의 dialog가 한다 */
+export function Dialog({ ref, title, message, locked, onClose, children }: {
+  /** 창은 ref.current.close()로 닫는다. 그래야 초점이 눌렀던 버튼으로 돌아간다 */
+  ref: RefObject<HTMLDialogElement | null>
+  title: string
+  message: string
+  /** 요청을 보내는 동안 Esc로 닫지 않는다 */
+  locked?: boolean
+  /** 어떻게 닫아도 불린다 */
+  onClose: () => void
+  children: ReactNode
+}) {
+  const titleId = useId()
+  const messageId = useId()
+
+  useEffect(() => {
+    if (!ref.current!.open) ref.current!.showModal()
+  }, [ref])
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      aria-describedby={messageId}
+      onCancel={(e) => locked && e.preventDefault()}
+      onClose={onClose}
+      className="m-auto w-[calc(100%-2rem)] max-w-100 space-y-2 rounded-xl border bg-page p-6 text-left text-base font-normal whitespace-normal text-ink backdrop:bg-[rgb(8_12_20/0.6)]"
+    >
+      {/* 창 안에서 다음 물음으로 바뀌면 화면 읽기 프로그램이 읽는다 */}
+      <div aria-live="polite" className="space-y-2">
+        <h2 id={titleId} className="text-lg font-semibold tracking-tight">
+          {title}
+        </h2>
+        <p id={messageId} className="break-keep text-dim">
+          {message}
+        </p>
+      </div>
+      {children}
+    </dialog>
+  )
+}
+
+/** 되묻는 창 */
 export default function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose }: {
   title: string
   message: string
@@ -11,25 +53,9 @@ export default function ConfirmDialog({ title, message, confirmLabel, onConfirm,
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-
-  useEffect(() => {
-    if (!dialog.current!.open) dialog.current!.showModal()
-  }, [])
-
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={titleId}
-      onClose={onClose}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm space-y-2 rounded-xl border bg-page p-6 text-left text-base font-normal whitespace-normal text-ink"
-    >
-      <h2 id={titleId} className="text-lg font-semibold tracking-tight">
-        {title}
-      </h2>
-      <p className="break-keep text-dim">{message}</p>
+    <Dialog ref={dialog} title={title} message={message} onClose={onClose}>
       <div className="flex justify-end gap-2 pt-3">
-        {/* 창을 닫아야 초점이 눌렀던 버튼으로 돌아간다 */}
         <button type="button" className={outlineButtonClass} onClick={() => dialog.current!.close()}>
           취소
         </button>
@@ -44,6 +70,6 @@ export default function ConfirmDialog({ title, message, confirmLabel, onConfirm,
           {confirmLabel}
         </button>
       </div>
-    </dialog>
+    </Dialog>
   )
 }

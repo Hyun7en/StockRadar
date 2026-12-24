@@ -173,4 +173,16 @@ class CommentControllerTest {
                         .principal(new UsernamePasswordAuthenticationToken("me", null, List.of())))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void 비밀번호_확인은_맞으면_200이고_틀리면_400() throws Exception {
+        given(commentService.checkPassword(9L, "1234", null)).willReturn(true);
+
+        mockMvc.perform(post("/api/v1/comments/9/password-check").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"1234\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/comments/9/password-check").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"9876\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.PASSWORD_MISMATCH.getErrorCode()));
+        verify(commentService, never()).softDeleteComment(any(), any());
+    }
 }

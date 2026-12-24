@@ -3,6 +3,16 @@ import { expect, login, member, product, test } from './fixtures.ts'
 
 /** 모델별 목록에서 테스트 상품이 있는 줄 */
 const listRow = (page: Page) => page.getByRole('list', { name: '상품' }).getByRole('listitem').filter({ hasText: product })
+/** 삭제 버튼을 누른 뒤의 확인 창: 비밀번호 → "정말 지울까요?" → 지우기 (#261) */
+async function confirmDelete(page: Page, what: '글' | '댓글' | '답글', password: string) {
+  const ask = page.getByRole('dialog', { name: `${what} 삭제`, exact: true })
+  await ask.getByLabel('비밀번호').fill(password)
+  await ask.getByRole('button', { name: '다음' }).click()
+  const sure = page.getByRole('dialog', { name: '정말 지울까요?' })
+  await expect(sure.getByRole('button', { name: '취소' })).toBeFocused()
+  await sure.getByRole('button', { name: '지우기' }).click()
+  await expect(sure).toHaveCount(0)
+}
 const modelLink = (page: Page) => page.getByRole('navigation', { name: '모델' }).getByRole('link', { name: 'RTX 5070', exact: true })
 
 test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다', async ({ page }) => {
@@ -211,10 +221,9 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
   await link.click()
 
   await page.getByRole('article').getByRole('button', { name: '삭제' }).first().click()
-  const confirm = page.getByRole('form', { name: '게시글 삭제' })
-  await confirm.getByLabel('비밀번호 확인').fill(member.password)
-  await confirm.getByRole('button', { name: '삭제 확인' }).click()
-  await expect(page).toHaveURL(/\/boards$/)
+  await confirmDelete(page, '글', member.password)
+  // 보던 말머리와 검색어로 돌아간다
+  await expect(page).toHaveURL(/category=QUESTION&keyword=/)
   await expect(link).toHaveCount(0)
 })
 
@@ -243,21 +252,18 @@ test('댓글에 답글을 쓰고, 댓글을 지워도 답글이 남는다 (#259)
   await expect(open).toBeFocused()
   await expect(page.getByRole('heading', { name: '댓글 2' })).toBeVisible()
 
-  const remove = async (name: string) => {
-    await parent.getByRole('button', { name: '삭제', exact: true }).first().click()
-    const confirm = page.getByRole('form', { name })
-    await confirm.getByLabel('비밀번호 확인').fill(member.password)
-    await confirm.getByRole('button', { name: '삭제 확인' }).click()
-  }
-  await remove('댓글 삭제')
+  const remove = parent.getByRole('button', { name: '삭제', exact: true }).first() // 부모가 앞이고, 부모를 지우면 답글의 것
+  await remove.click()
+  await confirmDelete(page, '댓글', member.password)
   await expect(parent).toContainText('삭제된 댓글입니다')
   await expect(parent).not.toContainText('부모 댓글')
   await expect(open).toHaveCount(0)
   await expect(reply).toContainText('남을 답글')
-  await expect(page.getByRole('heading', { name: '댓글 1' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '댓글 1' })).toBeFocused() // 누른 버튼은 사라졌다
 
   // 남은 답글까지 지우면 자리도 없어진다
-  await remove('댓글 삭제')
+  await remove.click()
+  await confirmDelete(page, '답글', member.password)
   await expect(parent).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '댓글 0' })).toBeVisible()
 
@@ -334,22 +340,32 @@ test('비회원으로 글과 댓글을 쓰고, 고치고, 지운다 (#230)', asy
   await expect(comment).toContainText('E2E나그네비회원')
   expect(await scrollWidth()).toBeLessThanOrEqual(360)
 
-  await page.getByRole('link', { name: '수정' }).click()
+  // 비밀번호가 맞아야 수정 화면이 열린다. Esc로 닫으면 누른 버튼으로 돌아온다 (#261)
+  const edit = page.getByRole('button', { name: '수정' })
+  await edit.click()
+  await expect(page.getByLabel('비밀번호', { exact: true })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(edit).toBeFocused()
+  await edit.click()
+  const askEdit = page.getByRole('dialog', { name: '글 수정' })
+  await askEdit.getByLabel('비밀번호').fill('guest-pw1')
+  await askEdit.getByRole('button', { name: '수정하기' }).click()
+  await expect(page.getByLabel('제목', { exact: true })).toHaveValue(title)
+  // 새로고침하면 비밀번호부터 다시 묻는다
+  await page.reload()
+  await page.getByLabel('비밀번호').fill('guest-pw1')
+  await page.getByRole('button', { name: '수정하기' }).click()
   await page.getByLabel('제목', { exact: true }).fill(`${title} 고침`)
-  await page.getByLabel('글 비밀번호').fill('guest-pw1')
   await page.getByRole('button', { name: '저장' }).click()
   await expect(page.getByRole('heading', { name: `${title} 고침` })).toBeVisible()
 
   await comment.getByRole('button', { name: '삭제' }).click()
-  await comment.getByLabel('비밀번호 확인').fill('guest-pw2')
-  await comment.getByRole('button', { name: '삭제 확인' }).click()
+  await confirmDelete(page, '댓글', 'guest-pw2')
   await expect(page.getByRole('heading', { name: '댓글 0' })).toBeVisible()
   await expect(comment).toHaveCount(0)
 
   await page.getByRole('article').getByRole('button', { name: '삭제' }).click()
-  const confirm = page.getByRole('form', { name: '게시글 삭제' })
-  await confirm.getByLabel('비밀번호 확인').fill('guest-pw1')
-  await confirm.getByRole('button', { name: '삭제 확인' }).click()
+  await confirmDelete(page, '글', 'guest-pw1')
   await expect(page).toHaveURL(/\/boards$/)
   await expect(page.getByRole('link', { name: `${title} 고침` })).toHaveCount(0)
 })
@@ -423,9 +439,7 @@ test.describe('글을 쓰다 로그인이 끝났을 때 (#226)', () => {
 
     // 정리
     await page.getByRole('article').getByRole('button', { name: '삭제' }).first().click()
-    const confirm = page.getByRole('form', { name: '게시글 삭제' })
-    await confirm.getByLabel('비밀번호 확인').fill(member.password)
-    await confirm.getByRole('button', { name: '삭제 확인' }).click()
+    await confirmDelete(page, '글', member.password)
     await expect(page).toHaveURL(/\/boards$/)
   })
 })

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
-import { api, type Page, type Schemas } from './client'
+import { api, isLoginNeeded, type Page, type Schemas } from './client'
 
 /** 게시글. mine: 내가 쓴 글인지 (서버가 계산, 작성자 이메일은 오지 않는다) */
 export type Board = Schemas['BoardResponseDto']
@@ -80,9 +80,13 @@ export function useCreateBoard() {
   })
 }
 
+/** 비밀번호가 든 요청은 화면을 떠나면 바로 잊는다 (기본은 5분 동안 메모리에 둔다, #261) */
+const forgetPassword = { gcTime: 0 }
+
 export function useUpdateBoard(boardId: number) {
   const client = useQueryClient()
   return useMutation({
+    ...forgetPassword,
     mutationFn: (input: BoardInput) => api<Board>(`/api/v1/boards/${boardId}`, json('PUT', input)),
     onSuccess: (board) => {
       client.setQueryData(['board', boardId], board)
@@ -91,9 +95,33 @@ export function useUpdateBoard(boardId: number) {
   })
 }
 
+export type WriteKind = 'boards' | 'comments'
+
+/**
+ * 비밀번호가 맞는지만 본다. 고치거나 지울 때 서버가 다시 확인한다 (#261).
+ * 답을 받으면 바로 잊는다. 로그인이 끝난 것이면 화면 위의 안내(#226)가 이 요청을 보고 나오므로 남겨 둔다.
+ * 그래서 창보다 오래 남는 곳에서 쓴다
+ */
+export function usePasswordCheck(kind: WriteKind, id: number) {
+  const { mutateAsync, reset } = useMutation({
+    ...forgetPassword,
+    mutationFn: (password: string) => api<null>(`/api/v1/${kind}/${id}/password-check`, json('POST', { password })),
+  })
+  return async (password: string) => {
+    try {
+      await mutateAsync(password)
+    } catch (e) {
+      if (!isLoginNeeded(e)) reset()
+      throw e
+    }
+    reset()
+  }
+}
+
 export function useDeleteBoard(boardId: number) {
   const client = useQueryClient()
   return useMutation({
+    ...forgetPassword,
     mutationFn: (password: string | null) => api<null>(`/api/v1/boards/${boardId}`, json('DELETE', { password })),
     // 상세 캐시는 지우지 않는다: 아직 그려진 상세 화면이 지운 글을 다시 요청하게 된다
     onSuccess: () => client.invalidateQueries({ queryKey: ['boards'] }),
@@ -118,7 +146,7 @@ export function useComments(boardId: number, page: number) {
 }
 
 /** 댓글 수는 게시글을 다시 받지 않고 고친다 (다시 받으면 조회수가 오른다) */
-function useCommentChanged(boardId: number) {
+export function useCommentChanged(boardId: number) {
   const client = useQueryClient()
   return (delta: number) => {
     client.setQueryData<Board>(['board', boardId], (board) =>
@@ -173,7 +201,7 @@ export function useAddComment(boardId: number) {
 }
 
 /** 관리자용 비회원 작성 IP (#215). 버튼을 눌렀을 때만 요청한다. 3개월이 지나 지웠으면 ip가 null */
-export function useGuestIp(kind: 'boards' | 'comments', id: number, enabled: boolean) {
+export function useGuestIp(kind: WriteKind, id: number, enabled: boolean) {
   return useQuery({
     queryKey: ['guest-ip', kind, id],
     queryFn: () => api<Schemas['GuestIpResponse']>(`/api/v1/admin/${kind}/${id}/ip`),
@@ -192,6 +220,7 @@ export function useAdminDeleteComment(boardId: number) {
 export function useDeleteComment(boardId: number) {
   const changed = useCommentChanged(boardId)
   return useMutation({
+    ...forgetPassword,
     mutationFn: ({ commentId, password }: { commentId: number; password: string | null }) =>
       api<null>(`/api/v1/comments/${commentId}`, json('DELETE', { password })),
     onSuccess: () => changed(-1),
