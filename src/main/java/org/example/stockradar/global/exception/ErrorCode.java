@@ -26,6 +26,7 @@ public enum ErrorCode {
     NOT_AUTHOR(403, "ERR-018", "작성자 아님", "작성자만 수정/삭제할 수 있습니다."),
     SIGNUP_CLOSED(403, "ERR-035", "가입 불가", "공개 사이트에서는 회원가입을 받지 않습니다. 구글이나 디스코드로 로그인하세요."),
     OWN_BOARD_LIKE(403, "ERR-039", "자기 글 추천", "자기 글은 추천할 수 없습니다."),
+    OWN_REPORT(403, "ERR-041", "자기 글 신고", "자기 글과 댓글은 신고할 수 없습니다."),
 
     // 404 Not Found
     RESOURCE_NOT_FOUND(404, "ERR-004", "리소스 없음", "요청하신 리소스를 찾을 수 없습니다."),
@@ -47,6 +48,8 @@ public enum ErrorCode {
     DUPLICATE_NICKNAME(409, "ERR-034", "중복 닉네임", "이미 쓰고 있는 닉네임입니다. 다른 닉네임을 써 주세요."),
     DUPLICATE_INTEREST_PRODUCT(409, "ERR-023", "중복 관심 상품", "이미 관심 상품으로 등록되어 있습니다."),
     INQUIRY_ALREADY_ANSWERED(409, "ERR-029", "답변 완료 문의", "이미 답변한 문의입니다."),
+    ALREADY_REPORTED(409, "ERR-042", "중복 신고", "이미 신고했습니다."),
+    REPORT_ALREADY_RESOLVED(409, "ERR-043", "처리한 신고", "이미 처리한 신고입니다."),
     LAST_LOGIN_METHOD(409, "ERR-032", "마지막 로그인 방법", "로그인할 수 있는 방법이 이 소셜 계정뿐이라 해제할 수 없습니다. 비밀번호를 먼저 만들어 주세요."),
 
     // 429 Too Many Requests

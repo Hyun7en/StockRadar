@@ -24,7 +24,7 @@ class BoardServiceTest {
     private final BoardRepository boardRepository = mock(BoardRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final BoardService boardService = new BoardService(boardRepository, mock(MemberRepository.class),
-            new BoardWriteGuard(mock(MemberRepository.class), passwordEncoder, mock(RedisRateLimiter.class)));
+            new BoardWriteGuard(mock(MemberRepository.class), passwordEncoder, mock(RedisRateLimiter.class)), mock(ReportCloser.class));
 
     private Board boardWrittenBy(String memberId) {
         Member author = new Member(memberId, "hashed", "작성자", null, Role.MEMBER);

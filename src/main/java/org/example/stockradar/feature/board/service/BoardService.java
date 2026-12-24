@@ -37,6 +37,7 @@ public class BoardService {
     private final BoardRepository boardRepository;
     private final MemberRepository memberRepository;
     private final BoardWriteGuard guard;
+    private final ReportCloser reportCloser;
 
     /** 최신순 목록. 조건은 null이면 보지 않는다. keyword는 제목 검색 (#255) */
     public Page<BoardResponseDto> findBoards(BoardCategory category, String model, String keyword, Pageable pageable) {
@@ -215,6 +216,7 @@ public class BoardService {
         // 실제 삭제 대신 `deletedAt` 업데이트 (소프트 딜리트)
         board.softDelete();
         boardRepository.save(board); // 변경 사항 저장
+        reportCloser.boardDeleted(boardId);
 
         return true;
     }
@@ -245,6 +247,7 @@ public class BoardService {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
         board.softDelete();
+        reportCloser.boardDeleted(boardId);
         log.info("관리자가 게시글 삭제: boardId={}", boardId);
     }
 

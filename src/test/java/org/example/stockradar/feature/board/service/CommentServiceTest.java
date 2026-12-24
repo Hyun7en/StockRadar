@@ -35,7 +35,7 @@ class CommentServiceTest {
     private final CommentRepository commentRepository = mock(CommentRepository.class);
     private final BoardRepository boardRepository = mock(BoardRepository.class);
     private final CommentService commentService = new CommentService(commentRepository, boardRepository, mock(MemberRepository.class),
-            new BoardWriteGuard(mock(MemberRepository.class), mock(PasswordEncoder.class), mock(RedisRateLimiter.class)));
+            new BoardWriteGuard(mock(MemberRepository.class), mock(PasswordEncoder.class), mock(RedisRateLimiter.class)), mock(ReportCloser.class));
 
     private CommentDeleteRequestDto deleteRequest(long commentId) {
         return CommentDeleteRequestDto.builder().commentId(commentId).password("pw").build();

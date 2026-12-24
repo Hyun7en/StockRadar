@@ -80,9 +80,10 @@ public class SecurityConfig {
                                 "/api/v1/product-stores/*", "/api/v1/product-stores/*/history",
                                 "/api/v1/boards", "/api/v1/boards/*", "/api/v1/boards/*/comments"
                         ).permitAll()
-                        // 글·댓글 쓰기는 비회원도 한다. 회원인지 비회원인지, 누가 고칠 수 있는지는 서비스가 정한다 (#215, ADR 0023)
+                        // 글·댓글 쓰기와 신고는 비회원도 한다. 회원인지 비회원인지, 누가 고칠 수 있는지는 서비스가 정한다 (#215, ADR 0023)
                         .requestMatchers(HttpMethod.POST, "/api/v1/boards", "/api/v1/boards/*/comments",
-                                "/api/v1/boards/*/password-check", "/api/v1/comments/*/password-check").permitAll()
+                                "/api/v1/boards/*/password-check", "/api/v1/comments/*/password-check",
+                                "/api/v1/boards/*/reports", "/api/v1/comments/*/reports").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/boards/*").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/boards/*", "/api/v1/comments/*").permitAll()
                         // 관리자 전용

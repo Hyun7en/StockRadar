@@ -63,7 +63,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, CommentService.class, BoardWriteGuard.class, GuestIpCleanupScheduler.class, GuestPostTest.Encoder.class})
+@Import({BoardService.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class, GuestIpCleanupScheduler.class, GuestPostTest.Encoder.class})
 class GuestPostTest {
 
     @Container
