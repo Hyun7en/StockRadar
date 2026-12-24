@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V13까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V14까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -24,6 +24,9 @@ erDiagram
     comments |o--o{ comments : "답글"
     board ||--o{ board_like : "추천"
     member ||--o{ board_like : "추천한 글"
+    board |o--o{ report : "글 신고"
+    comments |o--o{ report : "댓글 신고"
+    member |o--o{ report : "신고 (비회원, 탈퇴는 NULL)"
     member |o--o{ comments : "작성 (비회원, 탈퇴는 NULL)"
 
     member |o--o{ customer_inquiry : "문의"
@@ -165,6 +168,18 @@ erDiagram
         bigint member_code PK, FK
         datetime created_at
     }
+    report {
+        bigint report_id PK
+        bigint board_id FK "글이나 댓글 중 하나만. member_code와 함께 유일"
+        bigint comment_id FK "member_code와 함께 유일"
+        bigint member_code FK "비회원, 탈퇴는 NULL"
+        enum reason "SPAM, ABUSE, PRIVACY, COPYRIGHT, ILLEGAL, OTHER"
+        varchar detail
+        varchar email "결과를 받을 주소. 처리하면 지움"
+        datetime created_at
+        datetime resolved_at "NULL이면 처리하지 않은 신고"
+        enum result "DELETED, KEPT"
+    }
     customer_inquiry {
         bigint inquiry_id PK
         bigint member_id FK "member.member_code"
@@ -188,11 +203,15 @@ erDiagram
     comments |o--o{ comments : ""
     board ||--o{ board_like : ""
     member ||--o{ board_like : ""
+    board |o--o{ report : ""
+    comments |o--o{ report : ""
+    member |o--o{ report : ""
     member |o--o{ comments : ""
     member |o--o{ customer_inquiry : ""
     customer_inquiry |o--o| inquiry_processing : ""
 ```
 
-- 글과 댓글은 지우면 `deleted_at`만 찍고, 지운 지 3개월이 지난 글은 본문, 댓글, 추천과 함께 완전히 지웁니다.
-- 회원이 탈퇴하면 글과 댓글은 작성자 없이 남기고, 문의, 관심상품, 추천, 알림 설정과 이력은 지웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
+- 글과 댓글은 지우면 `deleted_at`만 찍고, 지운 지 3개월이 지난 글은 본문, 댓글, 추천, 신고와 함께 완전히 지웁니다.
+- 회원이 탈퇴하면 글과 댓글은 작성자 없이 남기고, 문의, 관심상품, 추천, 알림 설정과 이력은 지웁니다. 신고는 남기고 회원과 이메일만 비웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
 - 비회원 글은 `guest_*` 컬럼을 씁니다. ([ADR 0023](adr/0023-guest-posts.md))
+- 신고는 글이나 댓글 하나를 가리킵니다. 처리하면 이메일을 지우고 결과만 남깁니다. ([ADR 0027](adr/0027-reports.md))

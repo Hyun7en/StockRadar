@@ -493,6 +493,19 @@ class ReportServiceTest {
     }
 
     @Test
+    void 남의_주소로_신고하고_글을_지우기를_되풀이해도_한_주소에는_하루_열_통까지만_보낸다() {
+        for (int i = 0; i < 12; i++) {
+            Long id = newBoard("글 " + i);
+            reportService.reportAsGuest(ReportTarget.board(id), spam("victim@test.com"), "10.9.0." + i);
+            boardService.deleteBoard(id, "pw", author);
+        }
+
+        verify(mailService, after(500).times(10)).sendMail(eq("victim@test.com"), anyString(), anyString());
+        assertThat(count("result = 'DELETED' AND email IS NULL")).isEqualTo(12);
+        assertThat(counts.keySet()).anyMatch(key -> key.startsWith("REPORT_MAIL:")).noneMatch(key -> key.contains("victim")); // 주소를 남기지 않는다
+    }
+
+    @Test
     void 처리가_되돌려지면_메일을_보내지_않는다() {
         reportService.reportAsGuest(board, spam("a@test.com"), "1.1.1.1");
         jdbc.execute("ALTER TABLE report ADD CONSTRAINT ck_test_fail CHECK (result IS NULL)");
