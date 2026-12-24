@@ -7,6 +7,7 @@ configure({ asyncUtilTimeout: 3000 })
 
 // jsdom에는 화면을 옮기는 기능이 없다
 window.scrollTo = () => {}
+Element.prototype.scrollIntoView = () => {}
 
 // jsdom에는 dialog를 열고 닫는 기능이 없다
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {

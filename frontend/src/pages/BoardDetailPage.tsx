@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
 import {
@@ -13,14 +13,16 @@ import {
   useGuestIp,
   useToggleLike,
   type Board,
+  type Comment,
+  type CreatedComment,
 } from '../api/boards'
 import { isLoginNeeded } from '../api/client'
 import { useProfile } from '../api/members'
 import { useProductModels } from '../api/products'
 import { PostTime } from '../components/board'
 import { CardTile } from '../components/CardArt'
-import { buttonClass, dangerButtonClass, inputClass, Notice, outlineButtonClass, smallOutlineButtonClass, textButtonClass } from '../components/form'
-import { GuestFields, WriterName, type GuestInfo } from '../components/guest'
+import { buttonClass, dangerButtonClass, inputClass, labelClass, Notice, outlineButtonClass, smallOutlineButtonClass, textButtonClass } from '../components/form'
+import { GuestFields, WriterName } from '../components/guest'
 import { ModelPrice, ModelStock } from '../components/ModelSummary'
 import { useNotify } from '../components/notify'
 import Pagination from '../components/Pagination'
@@ -343,119 +345,279 @@ function GuestIp({ kind, id }: { kind: 'boards' | 'comments'; id: number }) {
   )
 }
 
+/** 댓글과 답글 (#259). 오래된 순이라 쓰기 칸이 목록 아래에 있고, 댓글을 쓰면 새 댓글이 있는 마지막 쪽으로 간다 */
 function Comments({ boardId, count }: { boardId: number; count: number }) {
   const [page, setPage] = useState(0)
-  const { data, error } = useComments(boardId, page)
-  const remove = useDeleteComment(boardId)
-  const adminRemove = useAdminDeleteComment(boardId)
-  const { data: me } = useMe()
-  // 페이지의 마지막 댓글을 지우면 빈 페이지가 되므로 앞 페이지로
-  const afterRemove = () => data?.content.length === 1 && page > 0 && setPage(page - 1)
+  const { data, error, isPlaceholderData } = useComments(boardId, page)
+  /** 답글 쓰기 칸이 열린 댓글. 한 번에 하나만 연다 */
+  const [replyTo, setReplyTo] = useState<number | null>(null)
+  /** 댓글 번호 → 쓰던 답글. 다른 댓글의 칸을 열거나 쪽을 넘겨도 남겨 둔다 */
+  const [drafts, setDrafts] = useState<Record<number, string>>({})
+  /** 비회원 닉네임은 이 글을 보는 동안 모든 쓰기 칸이 함께 쓴다. 비밀번호는 칸마다 넣고 기억하지 않는다 */
+  const [nickname, setNickname] = useState('')
+  const notify = useNotify()
+
+  // 새 댓글이 화면에 그려지면 보이는 곳까지 옮긴다
+  const added = useRef<number>(undefined)
+  useEffect(() => {
+    const element = added.current && document.getElementById(`comment-${added.current}`)
+    if (!element) return
+    added.current = undefined
+    element.scrollIntoView({ block: 'nearest' })
+  }, [data])
+
+  // 쪽의 마지막 댓글을 지웠거나 그사이 줄었으면 마지막 쪽으로
+  if (data && !isPlaceholderData && data.content.length === 0 && page > 0) setPage(Math.max(data.totalPages - 1, 0))
+
+  const setDraft = (id: number, text: string) => setDrafts((old) => ({ ...old, [id]: text }))
+  /** 칸이 사라져도 키보드 위치를 잃지 않게 누른 버튼으로 돌아간다. 올리는 동안 다른 곳으로 옮겨 갔으면 그대로 둔다 */
+  const closeReply = (id: number) => {
+    setDraft(id, '')
+    setReplyTo((open) => (open === id ? null : open))
+    const active = document.activeElement
+    if (active === document.body || document.getElementById(`comment-${id}`)?.contains(active)) {
+      document.getElementById(`reply-to-${id}`)?.focus()
+    }
+  }
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-xl font-semibold">댓글 {count}개</h2>
-      <CommentForm boardId={boardId} onAdded={() => setPage(0)} />
-      {error && <Notice kind="error">{error.message}</Notice>}
-      {data?.totalElements === 0 && <p className="text-sm text-dim">아직 댓글이 없습니다.</p>}
-      {data && data.totalElements > 0 && (
-        <>
-          <ul className="divide-y border-y">
+    <section className="space-y-7">
+      <div>
+        <h2 className="mb-3.5 text-xl font-semibold tabular-nums">댓글 {count}</h2>
+        {error ? (
+          <Notice kind="error">{error.message}</Notice>
+        ) : !data ? (
+          <p className="min-h-100 text-dim">불러오는 중…</p>
+        ) : data.totalElements === 0 ? (
+          <p className="border-t pt-4 text-dim">아직 댓글이 없습니다.</p>
+        ) : (
+          <ul aria-label="댓글" className="divide-y border-t">
             {data.content.map((comment) => (
-              <li key={comment.commentId} className="space-y-1 py-4">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-dim">
-                  <span className="text-[15px] font-semibold text-ink">
-                    <WriterName nickname={comment.nickname} guest={comment.guest} />
-                  </span>
-                  <PostTime value={comment.createdAt} />
-                  <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
-                    {comment.mine || (comment.guest && me?.role !== 'ADMIN') ? (
-                      // 내 댓글, 또는 누구에게나 보이는 비회원 댓글 삭제 (댓글 비밀번호, #230)
-                      <PasswordConfirm
-                        label="댓글 삭제"
-                        check={comment.guest ? 'guest' : 'account'}
-                        pending={remove.isPending}
-                        error={remove.variables?.commentId === comment.commentId ? remove.error?.message : undefined}
-                        onOpen={() => remove.reset()}
-                        onConfirm={(password) => remove.mutate({ commentId: comment.commentId, password }, { onSuccess: afterRemove })}
+              <li key={comment.commentId} id={`comment-${comment.commentId}`} className="space-y-2 py-4">
+                {comment.deleted ? (
+                  <p className="text-dim">삭제된 댓글입니다</p>
+                ) : (
+                  <>
+                    <CommentBody boardId={boardId} comment={comment} />
+                    <button
+                      type="button"
+                      id={`reply-to-${comment.commentId}`}
+                      aria-expanded={replyTo === comment.commentId}
+                      onClick={() => setReplyTo(replyTo === comment.commentId ? null : comment.commentId)}
+                      className={`${textButtonClass} font-semibold`}
+                    >
+                      {drafts[comment.commentId]?.trim() && replyTo !== comment.commentId ? '쓰던 답글 이어 쓰기' : '답글 쓰기'}
+                    </button>
+                    {replyTo === comment.commentId && (
+                      <CommentForm
+                        boardId={boardId}
+                        parentId={comment.commentId}
+                        content={drafts[comment.commentId] ?? ''}
+                        onContent={(text) => setDraft(comment.commentId, text)}
+                        nickname={nickname}
+                        onNickname={setNickname}
+                        onAdded={() => {
+                          closeReply(comment.commentId)
+                          notify('답글을 올렸습니다.', { quiet: true })
+                        }}
+                        onCancel={() => closeReply(comment.commentId)}
                       />
-                    ) : (
-                      me?.role === 'ADMIN' && (
-                        <>
-                          <PasswordConfirm
-                            label="댓글 관리자 삭제"
-                            button="관리자 삭제"
-                            check="none"
-                            pending={adminRemove.isPending}
-                            error={adminRemove.variables === comment.commentId ? adminRemove.error?.message : undefined}
-                            onOpen={() => adminRemove.reset()}
-                            onConfirm={() => adminRemove.mutate(comment.commentId, { onSuccess: afterRemove })}
-                          />
-                          {comment.guest && <GuestIp kind="comments" id={comment.commentId} />}
-                        </>
-                      )
                     )}
-                  </div>
-                </div>
-                <p className="whitespace-pre-wrap wrap-anywhere">{comment.content}</p>
+                  </>
+                )}
+                {comment.replies.length > 0 && (
+                  <ul aria-label="답글" className="ml-5 space-y-2 pt-1 md:ml-12">
+                    {comment.replies.map((reply) => (
+                      <li key={reply.commentId} className="space-y-1 rounded-xl bg-panel px-5 py-3.5">
+                        <CommentBody boardId={boardId} comment={reply} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
-          <Pagination page={data} onChange={setPage} />
-        </>
+        )}
+        {data && (
+          <div className="mt-4">
+            <Pagination
+              page={data}
+              onChange={(next) => {
+                setReplyTo(null)
+                setPage(next)
+              }}
+            />
+          </div>
+        )}
+      </div>
+      {/* 목록이 늦게 와도 쓰기 칸이 밀려 내려가지 않게, 목록을 받은 뒤에 그린다 */}
+      {(data || error) && (
+        <NewComment
+          boardId={boardId}
+          nickname={nickname}
+          onNickname={setNickname}
+          onAdded={(created) => {
+            added.current = created.commentId
+            setPage(created.page)
+            notify('댓글을 올렸습니다.', { quiet: true })
+          }}
+        />
       )}
     </section>
   )
 }
 
+/** 작성자, 시간, 삭제, 내용. 댓글과 답글이 같다 */
+function CommentBody({ boardId, comment }: { boardId: number; comment: Comment }) {
+  const { data: me } = useMe({ keepFresh: true })
+  const remove = useDeleteComment(boardId)
+  const adminRemove = useAdminDeleteComment(boardId)
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-dim">
+        <span className="text-[15px] font-semibold text-ink">
+          <WriterName nickname={comment.nickname} guest={comment.guest} />
+        </span>
+        <PostTime value={comment.createdAt} />
+        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+          {comment.mine || (comment.guest && me?.role !== 'ADMIN') ? (
+            // 내 댓글, 또는 누구에게나 보이는 비회원 댓글 삭제 (댓글 비밀번호, #230)
+            <PasswordConfirm
+              label="댓글 삭제"
+              check={comment.guest ? 'guest' : 'account'}
+              pending={remove.isPending}
+              error={remove.error?.message}
+              onOpen={() => remove.reset()}
+              onConfirm={(password) => remove.mutate({ commentId: comment.commentId, password })}
+            />
+          ) : (
+            me?.role === 'ADMIN' && (
+              <>
+                <PasswordConfirm
+                  label="댓글 관리자 삭제"
+                  button="관리자 삭제"
+                  check="none"
+                  pending={adminRemove.isPending}
+                  error={adminRemove.error?.message}
+                  onOpen={() => adminRemove.reset()}
+                  onConfirm={() => adminRemove.mutate(comment.commentId)}
+                />
+                {comment.guest && <GuestIp kind="comments" id={comment.commentId} />}
+              </>
+            )
+          )}
+        </div>
+      </div>
+      <p className="whitespace-pre-wrap wrap-anywhere">{comment.content}</p>
+    </>
+  )
+}
+
+type WriteProps = { boardId: number; nickname: string; onNickname: (nickname: string) => void; onAdded: (created: CreatedComment) => void }
+
+/** 목록 아래의 댓글 쓰기 */
+function NewComment(props: WriteProps) {
+  const [content, setContent] = useState('')
+  return (
+    <div className="border-t pt-6">
+      <CommentForm
+        {...props}
+        content={content}
+        onContent={setContent}
+        onAdded={(created) => {
+          setContent('')
+          props.onAdded(created)
+        }}
+      />
+    </div>
+  )
+}
+
 /**
- * 댓글 쓰기. 로그인하지 않았으면 닉네임·비밀번호로 쓴다 (#230).
+ * 댓글과 답글(parentId) 쓰기. 로그인하지 않았으면 닉네임·비밀번호로 쓴다 (#230).
  * 회원인지는 me를 처음 받았을 때 정하고, 쓰는 동안 로그인이 풀려도 비회원 칸으로 바꾸지 않는다 (401이면 로그인 안내 #226)
  */
-function CommentForm({ boardId, onAdded }: { boardId: number; onAdded: () => void }) {
-  const { data: me } = useMe()
+function CommentForm({
+  boardId,
+  parentId,
+  content,
+  onContent,
+  nickname,
+  onNickname,
+  onAdded,
+  onCancel,
+}: WriteProps & { parentId?: number; content: string; onContent: (content: string) => void; onCancel?: () => void }) {
+  const { data: me } = useMe({ keepFresh: true })
   const add = useAddComment(boardId)
-  const [content, setContent] = useState('')
   const [asGuest, setAsGuest] = useState<boolean>()
-  const [guestInfo, setGuestInfo] = useState<GuestInfo>({ guestNickname: '', guestPassword: '' })
+  const [password, setPassword] = useState('')
+  const what = parentId ? '답글' : '댓글'
+
+  /** 답글 칸은 열리자마자 비어 있는 첫 칸에 커서를 둔다 */
+  const focusFirst = useCallback(
+    (form: HTMLFormElement | null) => {
+      if (!form || !parentId) return
+      const fields = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')]
+      ;(fields.find((field) => !field.value) ?? fields.at(-1))?.focus()
+    },
+    [parentId],
+  )
 
   if (me && asGuest === undefined) setAsGuest(!isLoggedIn(me))
   if (asGuest === undefined) return null
   return (
     <form
+      ref={focusFirst}
+      aria-label={`${what} 쓰기`}
       onSubmit={(e) => {
         e.preventDefault()
-        const input = asGuest
-          ? { content: content.trim(), guestNickname: guestInfo.guestNickname.trim(), guestPassword: guestInfo.guestPassword }
-          : { content: content.trim() }
-        add.mutate(input, {
-          onSuccess: () => {
-            setContent('')
-            onAdded()
+        const input = { content: content.trim(), parentId, ...(asGuest && { guestNickname: nickname.trim(), guestPassword: password }) }
+        // mutate의 onSuccess는 올리는 동안 이 칸을 닫으면 불리지 않아, 이미 올린 답글이 쓰던 내용으로 남는다. 실패는 add.error로 보여 준다
+        add.mutateAsync(input).then(
+          (created) => {
+            setPassword('')
+            onAdded(created)
           },
-        })
+          () => {},
+        )
       }}
       className="space-y-3"
     >
-      {asGuest && <GuestFields what="댓글" value={guestInfo} onChange={setGuestInfo} />}
-      <textarea
-        aria-label="댓글"
-        placeholder="댓글을 입력하세요"
-        required
-        maxLength={225}
-        rows={3}
-        value={content}
-        onChange={(e) => {
-          add.reset()
-          setContent(e.target.value)
-        }}
-        className={`${inputClass} w-full`}
-      />
-      <div className="flex items-center gap-3">
-        <button type="submit" disabled={add.isPending || !content.trim()} className={buttonClass}>
-          댓글 등록
+      {asGuest && (
+        <GuestFields
+          what={what}
+          value={{ guestNickname: nickname, guestPassword: password }}
+          onChange={({ guestNickname, guestPassword }) => {
+            onNickname(guestNickname)
+            setPassword(guestPassword)
+          }}
+        />
+      )}
+      <label className="block space-y-1">
+        <span className={labelClass}>{what}</span>
+        <textarea
+          required
+          maxLength={225}
+          rows={3}
+          value={content}
+          onChange={(e) => {
+            add.reset()
+            onContent(e.target.value)
+          }}
+          className={`${inputClass} block w-full`}
+        />
+      </label>
+      {add.error && <Notice kind="error">{add.error.message}</Notice>}
+      <div className="flex justify-end gap-2">
+        {onCancel && (
+          <button type="button" onClick={onCancel} className={`${outlineButtonClass} border-transparent text-dim`}>
+            취소
+          </button>
+        )}
+        {/* 파란 버튼은 아래의 댓글 쓰기 하나만 (ADR 0025) */}
+        <button type="submit" disabled={add.isPending || !content.trim()} className={parentId ? outlineButtonClass : buttonClass}>
+          {parentId ? '답글 올리기' : '댓글 쓰기'}
         </button>
-        {add.error && <Notice kind="error">{add.error.message}</Notice>}
       </div>
     </form>
   )
