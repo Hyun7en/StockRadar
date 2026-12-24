@@ -191,3 +191,31 @@ test.describe('글을 쓰다 로그인이 끝났을 때 (#226)', () => {
     await expect(page).toHaveURL(/\/boards$/)
   })
 })
+
+test('어두운 화면으로 바꾸면 새로고침해도 유지되고 주소창 색도 배경과 같다 (#245)', async ({ page }) => {
+  /** 실제 배경색과 theme-color를 같은 형식(rgb)으로 읽는다 */
+  const colors = () =>
+    page.evaluate(() => {
+      const probe = document.createElement('i')
+      probe.style.color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content
+      document.body.append(probe)
+      const bar = getComputedStyle(probe).color
+      probe.remove()
+      return { page: getComputedStyle(document.body).backgroundColor, bar }
+    })
+  const light = { page: 'rgb(255, 255, 255)', bar: 'rgb(255, 255, 255)' }
+  const dark = { page: 'rgb(14, 19, 32)', bar: 'rgb(14, 19, 32)' }
+
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: '어두운 화면으로' })).toBeVisible()
+  expect(await colors()).toEqual(light)
+
+  await page.getByRole('button', { name: '어두운 화면으로' }).click()
+  expect(await colors()).toEqual(dark)
+  await page.reload()
+  await expect(page.getByRole('button', { name: '밝은 화면으로' })).toBeVisible()
+  expect(await colors()).toEqual(dark)
+
+  await page.getByRole('button', { name: '밝은 화면으로' }).click()
+  expect(await colors()).toEqual(light)
+})

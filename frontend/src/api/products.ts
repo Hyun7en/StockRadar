@@ -40,10 +40,10 @@ export function useTrackProduct() {
 
 /** 화면에 보여 줄 재고. 오래 확인되지 않은 상품은 마지막 재고를 믿을 수 없다 (#142) */
 export function stockLabel(p: { availability: number | null; stale: boolean }) {
-  if (p.stale) return { text: '확인 안 됨', className: 'text-silk-dim' }
+  if (p.stale) return { text: '확인 안 됨', className: 'text-dim' }
   return (p.availability ?? 0) > 0
-    ? { text: '재고 있음', className: 'text-gold' }
-    : { text: '품절', className: 'text-silk-dim' }
+    ? { text: '재고 있음', className: 'text-accent' }
+    : { text: '품절', className: 'text-dim' }
 }
 
 export const isInStock = (p: Product) => (p.availability ?? 0) > 0 && !p.stale

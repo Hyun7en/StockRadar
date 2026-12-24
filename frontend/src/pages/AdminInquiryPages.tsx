@@ -12,14 +12,14 @@ export function AdminInquiryListPage() {
   return (
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">문의 관리</h1>
-      {isPending && <p className="text-silk-dim">불러오는 중…</p>}
+      {isPending && <p className="text-dim">불러오는 중…</p>}
       {error && <Notice kind="error">{error.message}</Notice>}
       {data &&
         (data.length === 0 ? (
-          <p className="text-silk-dim">답변할 문의가 없습니다.</p>
+          <p className="text-dim">답변할 문의가 없습니다.</p>
         ) : (
-          <table className="w-full border-collapse bg-board text-sm">
-            <thead className="border-b text-left text-xs text-silk-dim">
+          <table className="w-full border-collapse bg-panel text-sm">
+            <thead className="border-b text-left text-xs text-dim">
               <tr>
                 <th className="p-2 font-normal">번호</th>
                 <th className="p-2 font-normal">분류</th>
@@ -39,7 +39,7 @@ export function AdminInquiryListPage() {
                     </Link>
                   </td>
                   <td className="p-2">{inquiry.memberEmail}</td>
-                  <td className="p-2 tabular-nums text-silk-dim">{formatDateTime(inquiry.createdAt)}</td>
+                  <td className="p-2 tabular-nums text-dim">{formatDateTime(inquiry.createdAt)}</td>
                 </tr>
               ))}
             </tbody>
@@ -66,13 +66,13 @@ function AdminInquiryDetail({ inquiryId }: { inquiryId: number }) {
       <Link to="/admin/inquiries" className={`text-sm ${linkClass}`}>
         문의 목록으로
       </Link>
-      {isPending && <p className="text-silk-dim">불러오는 중…</p>}
+      {isPending && <p className="text-dim">불러오는 중…</p>}
       {error && <Notice kind="error">{error.message}</Notice>}
       {inquiry && (
         <>
           <header className="space-y-2 border-b pb-4">
             <h1 className="text-2xl font-semibold tracking-tight">{inquiry.inquiryTitle}</h1>
-            <p className="flex flex-wrap gap-x-4 text-sm text-silk-dim">
+            <p className="flex flex-wrap gap-x-4 text-sm text-dim">
               <span>{categoryLabel(inquiry.inquiryCategory)}</span>
               <span>{inquiry.memberEmail}</span>
               <span className="tabular-nums">{formatDateTime(inquiry.createdAt)}</span>
@@ -104,7 +104,7 @@ function AnswerForm({ answer }: { answer: ReturnType<typeof useAnswerInquiry> })
         e.preventDefault()
         answer.mutate({ processingTitle: title.trim(), processingContent: content })
       }}
-      className="space-y-4 bg-board p-4"
+      className="space-y-4 rounded-xl bg-panel p-4"
     >
       <h2 className="font-semibold">답변 (문의자 이메일로 보냅니다)</h2>
       <Field label="답변 제목" required maxLength={255} value={title} onChange={(e) => setTitle(e.target.value)} />

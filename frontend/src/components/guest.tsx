@@ -6,7 +6,7 @@ export function WriterName({ nickname, guest }: { nickname: string; guest: boole
   return (
     <>
       {nickname}
-      {guest && <span className="ml-1 inline-block whitespace-nowrap rounded-sm border border-pad px-1 text-xs text-silk-dim">비회원</span>}
+      {guest && <span className="ml-1 inline-block whitespace-nowrap rounded-sm border px-1.5 text-xs text-dim">비회원</span>}
     </>
   )
 }
@@ -38,20 +38,20 @@ export function GuestFields({ what, value, onChange }: { what: '글' | '댓글';
           <p className={hintClass}>4자 이상. {what === '글' ? '고치거나 지울' : '지울'} 때 씁니다.</p>
         </div>
       </div>
-      <ul className="list-inside list-disc text-xs text-silk-dim">
+      <ul className="list-inside list-disc text-xs text-dim">
         <li>비밀번호를 잊으면 {what === '글' ? '고치거나 지울' : '지울'} 수 없습니다.</li>
         <li>링크(http://, https://, www.)는 넣을 수 없습니다.</li>
         <li>
           작성 IP를 3개월 동안 보관합니다 (
-          <Link to="/privacy" target="_blank" className={`text-silk ${linkClass}`}>
+          <Link to="/privacy" target="_blank" className={`text-ink ${linkClass}`}>
             개인정보 처리방침
           </Link>
           ).
         </li>
       </ul>
-      <p className="text-xs text-silk-dim">
+      <p className="text-xs text-dim">
         회원이면{' '}
-        <Link to="/login" state={{ from: pathname }} className={`text-silk ${linkClass}`}>
+        <Link to="/login" state={{ from: pathname }} className={`text-ink ${linkClass}`}>
           로그인
         </Link>
         하고 쓰세요.

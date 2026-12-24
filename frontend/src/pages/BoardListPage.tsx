@@ -33,15 +33,15 @@ export default function BoardListPage() {
       {/* key: 주소의 검색어가 바뀌면(뒤로 가기 등) 입력칸도 맞춘다 */}
       <SearchForm key={keyword} initial={keyword} onSearch={(k) => go({ keyword: k, page: 0 })} />
 
-      {isPending && <p className="text-silk-dim">불러오는 중…</p>}
+      {isPending && <p className="text-dim">불러오는 중…</p>}
       {error && <Notice kind="error">{error.message}</Notice>}
       {data &&
         (data.totalElements === 0 ? (
-          <p className="text-silk-dim">{keyword ? `'${keyword}' 검색 결과가 없습니다.` : '아직 게시글이 없습니다.'}</p>
+          <p className="text-dim">{keyword ? `'${keyword}' 검색 결과가 없습니다.` : '아직 게시글이 없습니다.'}</p>
         ) : (
           <>
-            <table className="w-full border-collapse bg-board text-sm">
-              <thead className="border-b text-left text-xs text-silk-dim">
+            <table className="w-full border-collapse bg-panel text-sm">
+              <thead className="border-b text-left text-xs text-dim">
                 <tr>
                   <th className="p-2 font-normal">제목</th>
                   <th className="p-2 font-normal">작성자</th>
@@ -57,7 +57,7 @@ export default function BoardListPage() {
                         {board.boardTitle}
                       </Link>
                       {board.commentCount > 0 && (
-                        <span className="ml-1 tabular-nums text-silk" aria-label={`댓글 ${board.commentCount}개`}>
+                        <span className="ml-1 tabular-nums text-ink" aria-label={`댓글 ${board.commentCount}개`}>
                           [{board.commentCount}]
                         </span>
                       )}
@@ -65,8 +65,8 @@ export default function BoardListPage() {
                     <td className="p-2">
                       <WriterName nickname={board.nickname} guest={board.guest} />
                     </td>
-                    <td className="p-2 tabular-nums text-silk-dim">{formatDateTime(board.createdAt)}</td>
-                    <td className="p-2 text-right tabular-nums text-silk-dim">{board.viewCount}</td>
+                    <td className="p-2 tabular-nums text-dim">{formatDateTime(board.createdAt)}</td>
+                    <td className="p-2 text-right tabular-nums text-dim">{board.viewCount}</td>
                   </tr>
                 ))}
               </tbody>
@@ -97,7 +97,7 @@ function SearchForm({ initial, onSearch }: { initial: string; onSearch: (keyword
         onChange={(e) => setText(e.target.value)}
         className={`${inputClass} min-w-0 flex-1`}
       />
-      {/* 금색 버튼은 화면의 주요 동작(글쓰기) 하나에만 (ADR 0024) */}
+      {/* 파란 버튼은 화면의 주요 동작(글쓰기) 하나에만 (ADR 0025) */}
       <button type="submit" className={outlineButtonClass}>
         검색
       </button>

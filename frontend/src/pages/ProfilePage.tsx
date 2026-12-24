@@ -30,7 +30,7 @@ export default function ProfilePage() {
   return (
     <section className="max-w-sm space-y-6 break-keep">
       <h1 className="text-2xl font-semibold tracking-tight">내 정보</h1>
-      {isPending && <p className="text-silk-dim">불러오는 중…</p>}
+      {isPending && <p className="text-dim">불러오는 중…</p>}
       {error && <Notice kind="error">{error.message}</Notice>}
       {profile && (
         // 저장하면 서버 값으로 폼을 새로 그린다 (인증 상태도 초기화)
@@ -39,7 +39,7 @@ export default function ProfilePage() {
       {profile && <PasswordSection profile={profile} />}
       {profile && <SocialLinks linked={profile.linkedProviders} hasPassword={profile.hasPassword} />}
       <p className="border-t pt-6 text-right text-sm">
-        <Link to="/profile/withdraw" className={`text-silk-dim ${linkClass}`}>
+        <Link to="/profile/withdraw" className={`text-dim ${linkClass}`}>
           회원 탈퇴
         </Link>
       </p>
@@ -129,13 +129,13 @@ function PasswordSection({ profile }: { profile: Profile }) {
         )}
       </div>
       {!profile.hasPassword && (
-        <p className="text-sm text-silk-dim">
+        <p className="text-sm text-dim">
           소셜 로그인으로 가입해 비밀번호가 없습니다.
           {/* 이메일을 받지 못한 소셜 계정은 아이디가 이메일이 아니라 메일을 받을 수 없다 (ADR 0011) */}
           {profile.memberId.includes('@') && (
             <>
               {' '}
-              <Link to="/password-reset" className={`text-silk ${linkClass}`}>
+              <Link to="/password-reset" className={`text-ink ${linkClass}`}>
                 재설정 메일
               </Link>
               을 받으면 만들 수 있습니다.
@@ -219,11 +219,11 @@ function SocialLinks({ linked, hasPassword }: { linked: string[]; hasPassword: b
       {unlink.isSuccess && <Notice kind="success">{labelOf(unlink.variables)} 계정 연결을 해제했습니다.</Notice>}
       <ul className="space-y-2">
         {providers.filter(({ id }) => !isProviderHidden(id)).map(({ id, label }) => (
-          <li key={id} className="flex items-center justify-between bg-board px-3 py-2">
+          <li key={id} className="flex items-center justify-between rounded-lg bg-panel px-3 py-2">
             <span>{label}</span>
             {linked.includes(id) ? (
               <span className="flex items-center gap-3">
-                <span className="text-sm text-silk">연결됨</span>
+                <span className="text-sm text-ink">연결됨</span>
                 {canUnlink && (
                   <button
                     type="button"

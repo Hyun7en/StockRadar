@@ -13,7 +13,7 @@ import {
   useTrackProduct,
   type Product,
 } from '../api/products'
-import { linkClass, smallOutlineButtonClass } from '../components/form'
+import { chipClass, linkClass, selectedChipClass, smallOutlineButtonClass } from '../components/form'
 import PriceHistoryPanel from '../components/PriceHistoryPanel'
 import { isTrialProduct } from '../demo'
 
@@ -44,38 +44,36 @@ export default function ProductModelPage() {
           <NavLink
             key={m.slug}
             to={`/products/${m.slug}`}
-            className={({ isActive }) =>
-              `rounded-sm border px-3 py-1 text-sm ${isActive ? 'border-silk bg-silk font-semibold text-mask' : 'border-pad text-silk-dim hover:border-silk hover:text-silk'}`
-            }
+            className={({ isActive }) => (isActive ? selectedChipClass : chipClass)}
           >
             {m.displayName}
           </NavLink>
         ))}
       </nav>
 
-      {/* 제품 사진 대신 모델 이름을 크게 쓴다 (ADR 0024) */}
+      {/* 제품 사진 대신 모델 이름을 크게 쓴다 (ADR 0025) */}
       <header className="space-y-2">
         <h1 className="text-4xl font-semibold tracking-tight">NVIDIA {model?.displayName ?? slug}</h1>
-        <p className="text-silk-dim">재입고 알림을 받으려면 상품의 알림 받기를 눌러 관심상품으로 등록하세요.</p>
-        <p className="text-sm text-silk-dim">현재 {products?.length ?? 0}개 상품 추적 중</p>
+        <p className="text-dim">재입고 알림을 받으려면 상품의 알림 받기를 눌러 관심상품으로 등록하세요.</p>
+        <p className="text-sm text-dim">현재 {products?.length ?? 0}개 상품 추적 중</p>
       </header>
 
-      <div className="flex flex-col gap-3 bg-board p-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl bg-panel p-4 sm:flex-row sm:items-end sm:justify-between">
         {lowest ? (
           <div className="space-y-1">
-            <p className="text-sm text-silk-dim">재고 있는 상품 중 최저가</p>
-            <p className="text-2xl font-semibold tabular-nums text-gold">{formatWon(lowest.price!)}</p>
+            <p className="text-sm text-dim">재고 있는 상품 중 최저가</p>
+            <p className="text-2xl font-semibold tabular-nums text-accent">{formatWon(lowest.price!)}</p>
             <p className="text-sm">
               <a href={lowest.productUrl} target="_blank" rel="noopener" className={linkClass}>
                 {lowest.productName}
               </a>
-              {lowest.storeName && <span className="ml-2 text-silk-dim">{lowest.storeName}</span>}
+              {lowest.storeName && <span className="ml-2 text-dim">{lowest.storeName}</span>}
             </p>
           </div>
         ) : (
-          <p className="text-silk-dim">{products ? '재고 있는 상품이 없습니다.' : ''}</p>
+          <p className="text-dim">{products ? '재고 있는 상품이 없습니다.' : ''}</p>
         )}
-        <div className="flex items-center gap-3 text-sm text-silk-dim">
+        <div className="flex items-center gap-3 text-sm text-dim">
           {checkedAt && <span>{checkedAt} 재고 확인</span>}
           <button type="button" onClick={() => refetch()} disabled={isFetching} className={smallOutlineButtonClass}>
             {isFetching ? '불러오는 중…' : '새로고침'}
@@ -92,8 +90,8 @@ function ProductTable({ products, isPending, error }: { products?: Product[]; is
   const message = isPending ? '불러오는 중…' : error ? error.message : products?.length === 0 ? '판매 중인 상품이 없습니다.' : null
 
   return (
-    <table className="w-full border-collapse bg-board text-sm">
-      <thead className="border-b text-left text-xs text-silk-dim">
+    <table className="w-full border-collapse bg-panel text-sm">
+      <thead className="border-b text-left text-xs text-dim">
         <tr>
           <th className="hidden whitespace-nowrap p-2 font-normal sm:table-cell">판매처</th>
           <th className="p-2 font-normal">제품명</th>
@@ -105,7 +103,7 @@ function ProductTable({ products, isPending, error }: { products?: Product[]; is
       <tbody>
         {message ? (
           <tr>
-            <td colSpan={5} className={`p-6 ${error ? 'text-alert' : 'text-silk-dim'}`}>
+            <td colSpan={5} className={`p-6 ${error ? 'text-danger' : 'text-dim'}`}>
               {message}
             </td>
           </tr>
@@ -127,7 +125,7 @@ function ProductRow({ product }: { product: Product }) {
         <td className="hidden whitespace-nowrap p-2 sm:table-cell">{product.storeName ?? '-'}</td>
         <td className="p-2">
           {/* 휴대폰에서는 판매처 열을 숨기고 제품명 위에 보여 준다 */}
-          <span className="block text-xs text-silk-dim sm:hidden">{product.storeName ?? '-'}</span>
+          <span className="block text-xs text-dim sm:hidden">{product.storeName ?? '-'}</span>
           <a href={product.productUrl} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">
             {product.productName ?? '제품명 없음'}
           </a>
@@ -142,13 +140,13 @@ function ProductRow({ product }: { product: Product }) {
                 aria-expanded={open}
                 aria-controls={panelId}
                 onClick={() => setOpen(!open)}
-                className={`whitespace-nowrap py-1 text-xs text-silk-dim ${linkClass}`}
+                className={`whitespace-nowrap py-1 text-xs text-dim ${linkClass}`}
               >
                 가격 추이 <span aria-hidden>{open ? '▴' : '▾'}</span>
               </button>
             </>
           ) : (
-            <span className="text-silk-dim">가격 정보 없음</span>
+            <span className="text-dim">가격 정보 없음</span>
           )}
         </td>
         <td className="p-2">
@@ -156,7 +154,7 @@ function ProductRow({ product }: { product: Product }) {
         </td>
       </tr>
       {open && (
-        <tr id={panelId} className="border-b bg-mask last:border-0">
+        <tr id={panelId} className="border-b bg-page last:border-0">
           <td colSpan={5} className="p-4">
             <PriceHistoryPanel productStoreId={product.productStoreId} />
           </td>
@@ -200,12 +198,12 @@ function TrackButton({ product }: { product: Product }) {
         알림 받기
       </button>
       {notice && (
-        <span role="status" className="text-xs text-silk-dim">
+        <span role="status" className="text-xs text-dim">
           {notice}
           {track.isSuccess && (
             <>
               {' '}
-              <Link to="/wishlist" className={`whitespace-nowrap text-silk ${linkClass}`}>
+              <Link to="/wishlist" className={`whitespace-nowrap text-ink ${linkClass}`}>
                 목표가 설정
               </Link>
             </>

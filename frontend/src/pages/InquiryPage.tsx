@@ -16,7 +16,7 @@ export default function InquiryPage() {
   return (
     <section className="max-w-xl space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">고객문의</h1>
-      <p className="text-sm text-silk-dim">답변은 가입한 이메일로 보내 드립니다.</p>
+      <p className="text-sm text-dim">답변은 가입한 이메일로 보내 드립니다.</p>
       <form
         onSubmit={(e) => {
           e.preventDefault()

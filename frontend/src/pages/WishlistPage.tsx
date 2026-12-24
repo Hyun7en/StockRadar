@@ -27,7 +27,7 @@ export default function WishlistPage() {
     <section className="space-y-10">
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">관심상품</h1>
-        {isDemo() && <p className="text-sm text-silk-dim">"5분마다 재고 변경" 상품은 재고가 들어왔다고 한 번 알린 뒤 자동으로 해제됩니다.</p>}
+        {isDemo() && <p className="text-sm text-dim">"5분마다 재고 변경" 상품은 재고가 들어왔다고 한 번 알린 뒤 자동으로 해제됩니다.</p>}
       </div>
       <SettingsForm />
       <InterestTable />
@@ -50,7 +50,7 @@ function SettingsForm() {
   const draft = edited ?? saved
 
   return (
-    <div className="space-y-3 bg-board p-4">
+    <div className="space-y-3 rounded-xl bg-panel p-4">
       <h2 className="font-semibold">알림 받을 채널</h2>
       {error && <Notice kind="error">{error.message}</Notice>}
       {draft && (
@@ -79,7 +79,7 @@ function SettingsForm() {
           </div>
           <p className={hintClass}>
             Discord DM은{' '}
-            <Link to="/profile" className={`text-silk ${linkClass}`}>
+            <Link to="/profile" className={`text-ink ${linkClass}`}>
               내 정보
             </Link>
             에서 디스코드 계정을 연결하고, StockRadar 봇과 같은 디스코드 서버에 있어야 받을 수 있습니다.
@@ -110,13 +110,13 @@ function InterestTable() {
       },
     })
 
-  if (isPending) return <p className="text-silk-dim">불러오는 중…</p>
+  if (isPending) return <p className="text-dim">불러오는 중…</p>
   if (error) return <Notice kind="error">{error.message}</Notice>
   if (data.totalElements === 0) {
     return (
-      <p className="text-silk-dim">
+      <p className="text-dim">
         관심상품이 없습니다.{' '}
-        <Link to="/products" className={`text-silk ${linkClass}`}>
+        <Link to="/products" className={`text-ink ${linkClass}`}>
           상품 화면
         </Link>
         에서 알림 받기를 눌러 등록하세요.
@@ -128,8 +128,8 @@ function InterestTable() {
     <div className="space-y-4">
       <h2 className="font-semibold">내 관심상품 {data.totalElements}개</h2>
       {remove.error && <Notice kind="error">{remove.error.message}</Notice>}
-      <table className="w-full border-collapse bg-board text-sm">
-        <thead className="border-b text-left text-xs text-silk-dim">
+      <table className="w-full border-collapse bg-panel text-sm">
+        <thead className="border-b text-left text-xs text-dim">
           <tr>
             <th className="hidden whitespace-nowrap p-2 font-normal sm:table-cell">분류</th>
             <th className="p-2 font-normal">제품명</th>
@@ -170,7 +170,7 @@ function InterestRow({ item, deleting, onDelete }: { item: Interest; deleting: b
             aria-expanded={editing}
             aria-controls={formId}
             onClick={() => setEditing(!editing)}
-            className={`whitespace-nowrap py-1 text-xs text-silk-dim ${linkClass}`}
+            className={`whitespace-nowrap py-1 text-xs text-dim ${linkClass}`}
           >
             {item.targetPrice ? `목표가 ${formatWon(item.targetPrice)}` : '목표가 설정'}
           </button>
@@ -187,7 +187,7 @@ function InterestRow({ item, deleting, onDelete }: { item: Interest; deleting: b
         </td>
       </tr>
       {editing && (
-        <tr id={formId} className="border-b bg-mask last:border-0">
+        <tr id={formId} className="border-b bg-page last:border-0">
           <td colSpan={5} className="p-4">
             <TargetPriceForm item={item} onClose={() => setEditing(false)} />
           </td>
@@ -225,7 +225,7 @@ function TargetPriceForm({ item, onClose }: { item: Interest; onClose: () => voi
               save.reset()
               setDigits(e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9))
             }}
-            className="w-32 rounded-sm border px-3 py-1 text-right tabular-nums"
+            className="w-32 rounded-lg border px-3 py-1 text-right tabular-nums"
           />
           원
         </label>

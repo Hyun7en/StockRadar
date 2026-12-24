@@ -58,7 +58,7 @@ describe('모델별 상품 화면', () => {
   it('크롤러가 재고를 확인한 시각을 보여 준다 (#142)', async () => {
     renderApp('/products/rtx5060', routes(guest))
 
-    // 시각은 글로, 새로고침은 따로 된 버튼으로 보인다 (가운뎃점으로 잇지 않음, ADR 0024)
+    // 시각은 글로, 새로고침은 따로 된 버튼으로 보인다 (가운뎃점으로 잇지 않음, ADR 0025)
     expect(await screen.findByText(/12월 19일.*12:15 재고 확인/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '새로고침' })).toBeInTheDocument()
   })

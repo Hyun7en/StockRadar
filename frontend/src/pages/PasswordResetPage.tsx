@@ -28,7 +28,7 @@ function RequestMailForm() {
       }}
       className="space-y-4"
     >
-      <p className="text-sm text-silk-dim">가입한 이메일로 재설정 링크를 보내 드립니다.</p>
+      <p className="text-sm text-dim">가입한 이메일로 재설정 링크를 보내 드립니다.</p>
       <Field
         label="이메일"
         type="email"
