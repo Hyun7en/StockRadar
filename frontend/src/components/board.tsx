@@ -31,9 +31,9 @@ export function PostTitle({ board, list }: { board: Board; list?: string }) {
   )
 }
 
-const row = 'grid gap-x-4 gap-y-1 py-3.5 md:grid-cols-[80px_minmax(0,1fr)_224px_74px] md:items-baseline'
+const row = 'grid gap-x-4 gap-y-1 py-3.5 md:grid-cols-[80px_minmax(0,1fr)_224px_74px_64px] md:items-baseline'
 
-/** 말머리, 제목, 작성자, 지난 시간. 넓은 화면은 열을 맞추고 좁은 화면은 세 줄로 쌓는다 */
+/** 말머리, 제목, 작성자, 지난 시간, 추천 수(0이면 비움). 넓은 화면은 열을 맞추고 좁은 화면은 세 줄로 쌓는다 */
 export function PostRow({ board, list }: { board: Board; list?: string }) {
   return (
     <li className={row}>
@@ -46,6 +46,7 @@ export function PostRow({ board, list }: { board: Board; list?: string }) {
         <span className="md:text-right">
           <PostTime value={board.createdAt} />
         </span>
+        {board.likeCount > 0 && <span className="whitespace-nowrap tabular-nums md:text-right">추천 {board.likeCount}</span>}
       </span>
     </li>
   )

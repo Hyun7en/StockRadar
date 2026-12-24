@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
 import { api, type Page, type Schemas } from './client'
 
 /** 게시글. mine: 내가 쓴 글인지 (서버가 계산, 작성자 이메일은 오지 않는다) */
@@ -31,7 +32,7 @@ export const formatDateTime = (value: string) => value.slice(0, 16).replace('T',
 /** 목록 조건. 비어 있으면 보지 않는다 */
 export type BoardFilter = { category?: BoardCategory; model?: string; keyword?: string; page?: number }
 
-export function useBoards({ category, model, keyword, page = 0 }: BoardFilter = {}) {
+export function useBoards({ category, model, keyword, page = 0 }: BoardFilter = {}, { enabled = true } = {}) {
   const query = new URLSearchParams({ page: String(page) })
   if (category) query.set('category', category)
   if (model) query.set('model', model)
@@ -40,6 +41,19 @@ export function useBoards({ category, model, keyword, page = 0 }: BoardFilter = 
     queryKey: ['boards', query.toString()],
     queryFn: () => api<Page<Board>>(`/api/v1/boards?${query}`),
     placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+/**
+ * 인기글: 최근 30일에 쓴 글 중 추천이 많은 순으로 5개까지 (#257).
+ * 화면은 이 결과를 보고 나서 그리므로, 실패하면 다시 시도하지 않고 인기글 없이 그린다
+ */
+export function usePopularBoards() {
+  return useQuery({
+    queryKey: ['boards', 'popular'],
+    queryFn: () => api<Board[]>('/api/v1/boards/popular'),
+    retry: false,
   })
 }
 
@@ -109,6 +123,41 @@ function useCommentChanged(boardId: number) {
     )
     client.invalidateQueries({ queryKey: ['boards'] })
     return client.invalidateQueries({ queryKey: ['comments', boardId] })
+  }
+}
+
+type Like = Schemas['BoardLikeDto']
+
+/**
+ * 추천과 취소 (#257). 누르면 받아 둔 글을 먼저 고치고 서버에 보낸다 (다시 받으면 조회수가 오른다).
+ * 요청은 한 번에 하나만 보낸다. 보내는 동안 또 누르면 화면만 바꾸고, 답이 온 뒤 화면과 다를 때만 다시 보내서 마지막에 누른 상태로 끝난다.
+ * 실패하면 서버가 마지막으로 알려 준 값으로 되돌리고 오류를 던진다
+ */
+export function useToggleLike(boardId: number) {
+  const client = useQueryClient()
+  const sending = useRef(false)
+  const key = ['board', boardId]
+  const shown = () => client.getQueryData<Board>(key)
+  const show = ({ liked, likeCount }: Like) => client.setQueryData<Board>(key, (board) => board && { ...board, liked, likeCount })
+
+  return async () => {
+    await client.cancelQueries({ queryKey: key }) // 받는 중이던 글이 늦게 와서 누른 결과를 덮지 않게
+    const before = shown()
+    if (!before) return
+    show({ liked: !before.liked, likeCount: before.likeCount + (before.liked ? -1 : 1) })
+    if (sending.current) return
+
+    sending.current = true
+    let saved: Like = before
+    try {
+      while ((shown()?.liked ?? saved.liked) !== saved.liked) {
+        saved = await api<Like>(`/api/v1/boards/${boardId}/like`, { method: saved.liked ? 'DELETE' : 'PUT' })
+      }
+    } finally {
+      sending.current = false
+      show(saved)
+      client.invalidateQueries({ queryKey: ['boards'] })
+    }
   }
 }
 

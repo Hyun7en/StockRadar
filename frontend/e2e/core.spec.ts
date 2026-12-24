@@ -218,6 +218,46 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
   await expect(link).toHaveCount(0)
 })
 
+test('로그인하고 돌아와 남의 글을 추천하고 취소한다 (#257)', async ({ page }) => {
+  const title = `E2E 추천 ${Date.now()}`
+  const created = await page.request.post('/api/v1/boards', {
+    data: { boardTitle: title, content: '본문', category: 'FREE', guestNickname: 'E2E손님', guestPassword: 'guest-pw1' },
+  })
+  const boardId = (await created.json()).data.boardId
+  await page.goto(`/boards/${boardId}`)
+
+  const like = page.getByRole('button', { name: /^추천 \d+$/ })
+  await like.click()
+  await expect(page).toHaveURL(/\/login$/)
+  await login(page)
+  await expect(page).toHaveURL(new RegExp(`/boards/${boardId}$`))
+  await expect(like).toHaveText('추천 0') // 돌아왔다고 자동으로 추천하지 않는다
+  const views = await page.getByText(/^조회 \d+$/).textContent()
+
+  const box = await like.boundingBox()
+  await like.click()
+  await expect(like).toHaveText('추천 1')
+  await expect(like).toHaveAttribute('aria-pressed', 'true')
+  expect(await like.boundingBox()).toEqual(box)
+  expect(await page.getByText(/^조회 \d+$/).textContent()).toBe(views)
+
+  // 목록과 인기글에도 나온다
+  await page.getByRole('link', { name: '커뮤니티로 돌아가기' }).click()
+  await expect(page.getByRole('list', { name: '글' }).getByRole('listitem').filter({ hasText: title })).toContainText('추천 1')
+  await expect(page.getByRole('heading', { name: '인기글' })).toBeVisible()
+
+  // 새로 받아도 추천한 상태고, 빠르게 세 번 눌러도 마지막 상태(취소)가 서버에 남는다
+  await page.goto(`/boards/${boardId}`)
+  await expect(like).toHaveAttribute('aria-pressed', 'true')
+  for (let i = 0; i < 3; i++) await like.click()
+  await page.waitForLoadState('networkidle')
+  await page.reload()
+  await expect(like).toHaveText('추천 0')
+  await expect(like).toHaveAttribute('aria-pressed', 'false')
+
+  await page.request.delete(`/api/v1/boards/${boardId}`, { data: { password: 'guest-pw1' } })
+})
+
 test('비회원으로 글과 댓글을 쓰고, 고치고, 지운다 (#230)', async ({ page }) => {
   const title = `E2E 비회원 글 ${Date.now()}`
   const scrollWidth = () => page.evaluate(() => document.documentElement.scrollWidth)
