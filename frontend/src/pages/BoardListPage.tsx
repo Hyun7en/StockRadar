@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { CATEGORIES, CATEGORY_NAMES, useBoards, type BoardFilter } from '../api/boards'
+import { CATEGORIES, CATEGORY_NAMES, useBoards, usePopularBoards, type Board, type BoardFilter } from '../api/boards'
 import { useProductModels } from '../api/products'
 import { PostRow, PostRowPlaceholders } from '../components/board'
 import { buttonClass, chipClass, inputClass, linkClass, Notice, outlineButtonClass, selectedChipClass } from '../components/form'
@@ -21,6 +21,9 @@ export default function BoardListPage() {
     page: Math.max(Number(params.get('page')) || 0, 0),
   }
   const { data, isPending, isPlaceholderData, error } = useBoards(filter)
+  // 인기글은 조건 없는 첫 쪽에만 보인다 (#257). 조건이 있을 때도 받아 둬서 "전체"를 누르면 바로 그린다
+  const front = !filter.category && !filter.model && !filter.keyword && filter.page === 0
+  const popular = usePopularBoards()
 
   /** 조건을 바꾸면 첫 쪽으로 간다 */
   const go = (next: Partial<typeof filter>) => {
@@ -33,16 +36,20 @@ export default function BoardListPage() {
     setParams(query)
   }
 
+  // 인기글이 있는지 안 뒤에 아래를 그린다. 먼저 그리면 말머리와 목록이 인기글에 밀려 내려간다
+  if (front && popular.isPending) {
+    return (
+      <section className="min-h-screen">
+        <Title />
+        <p className="sr-only">불러오는 중…</p>
+      </section>
+    )
+  }
   return (
     <section className="space-y-7">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">커뮤니티</h1>
-        {/* 로그인하지 않았으면 비회원으로 쓴다 (#230) */}
-        <Link to="/boards/new" className={buttonClass}>
-          글쓰기
-        </Link>
-      </div>
+      <Title />
 
+      {front && popular.data && popular.data.length > 0 && <PopularPosts boards={popular.data.slice(0, 3)} />}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3.5">
         <div role="group" aria-label="말머리" className="flex flex-wrap gap-2">
           {[undefined, ...CATEGORIES].map((category) => (
@@ -88,6 +95,40 @@ export default function BoardListPage() {
           )}
         </>
       )}
+    </section>
+  )
+}
+
+function Title() {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">커뮤니티</h1>
+      {/* 로그인하지 않았으면 비회원으로 쓴다 (#230) */}
+      <Link to="/boards/new" className={buttonClass}>
+        글쓰기
+      </Link>
+    </div>
+  )
+}
+
+function PopularPosts({ boards }: { boards: Board[] }) {
+  return (
+    <section>
+      <h2 className="mb-3 text-xl font-semibold">인기글</h2>
+      <ul className="grid gap-4 md:grid-cols-3">
+        {boards.map((board) => (
+          <li key={board.boardId} className="flex min-w-0 flex-col gap-2 rounded-xl bg-panel p-5">
+            <span className="text-[13px] text-dim">{CATEGORY_NAMES[board.category]}</span>
+            <Link to={`/boards/${board.boardId}`} className="text-[17px] font-semibold break-keep wrap-anywhere underline-offset-4 hover:underline">
+              {board.boardTitle}
+            </Link>
+            <span className="mt-auto flex gap-3 text-sm tabular-nums text-dim">
+              <span className="font-semibold text-accent">추천 {board.likeCount}</span>
+              <span>댓글 {board.commentCount}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

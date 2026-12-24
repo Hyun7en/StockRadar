@@ -11,15 +11,18 @@ import {
   useDeleteBoard,
   useDeleteComment,
   useGuestIp,
+  useToggleLike,
   type Board,
 } from '../api/boards'
+import { isLoginNeeded } from '../api/client'
 import { useProfile } from '../api/members'
 import { useProductModels } from '../api/products'
 import { PostTime } from '../components/board'
 import { CardTile } from '../components/CardArt'
-import { buttonClass, dangerButtonClass, inputClass, Notice, smallOutlineButtonClass, textButtonClass } from '../components/form'
+import { buttonClass, dangerButtonClass, inputClass, Notice, outlineButtonClass, smallOutlineButtonClass, textButtonClass } from '../components/form'
 import { GuestFields, WriterName, type GuestInfo } from '../components/guest'
 import { ModelPrice, ModelStock } from '../components/ModelSummary'
+import { useNotify } from '../components/notify'
 import Pagination from '../components/Pagination'
 import NotFoundPage from './NotFoundPage'
 
@@ -81,8 +84,47 @@ function BoardDetail({ boardId }: { boardId: number }) {
       {/* 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
       <div className="min-h-24 text-[17px] leading-[1.7] whitespace-pre-wrap wrap-anywhere">{board.content}</div>
       {board.model && <BoardModel slug={board.model} />}
+      <div className="flex justify-center">
+        <LikeButton board={board} />
+      </div>
       <Comments boardId={boardId} count={board.commentCount} />
     </article>
+  )
+}
+
+/** 추천 (#257). 내 글은 추천할 수 없어 수만 보인다. 폭은 수가 네 자리가 되어도 그대로다 */
+function LikeButton({ board }: { board: Board }) {
+  const { data: me } = useMe({ keepFresh: true })
+  const toggle = useToggleLike(board.boardId)
+  const notify = useNotify()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+
+  const label = (
+    <>
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+        <path d="M5.5 8L9 1.8C10.6 1.8 11.2 3 10.9 4.4L10.4 6.8H14.6C15.7 6.8 16.4 7.7 16.1 8.8L14.8 14C14.6 14.9 13.9 15.5 13 15.5H5.5M5.5 8H2V15.5H5.5M5.5 8V15.5" />
+      </svg>
+      추천 {board.likeCount}
+    </>
+  )
+  if (board.mine) return <p className="flex min-h-11 items-center gap-2 text-[15px] tabular-nums text-dim">{label}</p>
+
+  // 로그인하고 이 글로 돌아온다. 추천은 돌아와서 직접 누른다
+  const goLogin = () => navigate('/login', { state: { from: pathname } })
+  const onClick = () => {
+    if (me && !isLoggedIn(me)) return goLogin()
+    toggle().catch((e: Error) => (isLoginNeeded(e) ? goLogin() : notify(e.message)))
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={board.liked}
+      onClick={onClick}
+      className={`${board.liked ? buttonClass : outlineButtonClass} min-w-32 gap-2 tabular-nums`}
+    >
+      {label}
+    </button>
   )
 }
 

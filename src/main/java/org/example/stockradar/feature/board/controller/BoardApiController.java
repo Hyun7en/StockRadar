@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.board.dto.BoardDeleteRequestDto;
+import org.example.stockradar.feature.board.dto.BoardLikeDto;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
@@ -27,6 +28,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 /** 게시글 JSON API (ADR 0008). 조회는 공개, 작성·수정·삭제는 회원 또는 비회원 닉네임·비밀번호 (#215) */
@@ -53,12 +55,35 @@ public class BoardApiController {
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(boards)));
     }
 
+    @Operation(summary = "인기글", description = "최근 30일에 쓴 글 중 추천이 1개 이상인 것을 추천이 많은 순으로 5개까지. 추천 수가 같으면 최신순")
+    @GetMapping("/popular")
+    public ResponseEntity<ApiResponse<List<BoardResponseDto>>> getPopularBoards() {
+        return ResponseEntity.ok(ApiResponse.ok(boardService.findPopular()));
+    }
+
     /** 상세 조회. 조회수가 1 오른다 */
     @Operation(summary = "게시글 상세 (조회수 1 증가)")
     @GetMapping("/{boardId}")
     public ResponseEntity<ApiResponse<BoardResponseDto>> getBoard(@PathVariable Long boardId, Authentication authentication) {
         String viewerId = authentication == null ? null : authentication.getName();
-        return ResponseEntity.ok(ApiResponse.ok(boardService.findBoardResponseDtoByBoardId(boardId).markMine(viewerId)));
+        BoardResponseDto board = boardService.findBoardResponseDtoByBoardId(boardId).markMine(viewerId);
+        board.setLiked(boardService.isLiked(boardId, viewerId));
+        return ResponseEntity.ok(ApiResponse.ok(board));
+    }
+
+    /** 추천 (#257). 여러 번 불러도 한 번 추천한 것과 같다 */
+    @Operation(summary = "게시글 추천 (회원만, 자기 글은 추천할 수 없다)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @PutMapping("/{boardId}/like")
+    public ResponseEntity<ApiResponse<BoardLikeDto>> likeBoard(@PathVariable Long boardId, Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok(boardService.like(boardId, authentication.getName())));
+    }
+
+    @Operation(summary = "게시글 추천 취소 (회원만)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @DeleteMapping("/{boardId}/like")
+    public ResponseEntity<ApiResponse<BoardLikeDto>> unlikeBoard(@PathVariable Long boardId, Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok(boardService.unlike(boardId, authentication.getName())));
     }
 
     /** 로그인했으면 회원 글, 아니면 guestNickname·guestPassword로 비회원 글 (#215) */

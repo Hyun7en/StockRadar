@@ -25,6 +25,7 @@ public class BoardResponseDto {
     private String model;
     private Long viewCount;
     private Long commentCount;
+    private Long likeCount;
     private LocalDateTime createdAt;
     @Schema(nullable = true)
     private LocalDateTime updatedAt;
@@ -37,6 +38,9 @@ public class BoardResponseDto {
     /** 요청한 회원이 작성자인지 (수정·삭제 버튼 표시용) */
     private boolean mine;
 
+    /** 요청한 회원이 추천한 글인지 (#257). 상세에서만 채우고 목록에서는 늘 false */
+    private boolean liked;
+
     /** 비회원이 쓴 글인지 (#215). 고치거나 지울 때 글 비밀번호를 받는다 */
     private boolean guest;
 
@@ -44,7 +48,7 @@ public class BoardResponseDto {
     public BoardResponseDto(Long boardId, String boardTitle, String content, Long viewCount, Long commentCount,
                             LocalDateTime createdAt, LocalDateTime updatedAt,
                             Long memberCode, String memberId, String nickname) {
-        this(boardId, boardTitle, content, BoardCategory.FREE, null, viewCount, commentCount, createdAt, updatedAt, memberCode, memberId, nickname, null);
+        this(boardId, boardTitle, content, BoardCategory.FREE, null, viewCount, commentCount, 0L, createdAt, updatedAt, memberCode, memberId, nickname, null);
     }
 
     /**
@@ -52,7 +56,7 @@ public class BoardResponseDto {
      * 비회원 글은 회원 정보 대신 guestNickname이 있다 (#215)
      */
     public BoardResponseDto(Long boardId, String boardTitle, String content, BoardCategory category, String model,
-                            Long viewCount, Long commentCount, LocalDateTime createdAt, LocalDateTime updatedAt,
+                            Long viewCount, Long commentCount, Long likeCount, LocalDateTime createdAt, LocalDateTime updatedAt,
                             Long memberCode, String memberId, String nickname, String guestNickname) {
         this.boardId = boardId;
         this.boardTitle = boardTitle;
@@ -61,6 +65,7 @@ public class BoardResponseDto {
         this.model = model;
         this.viewCount = viewCount;
         this.commentCount = commentCount;
+        this.likeCount = likeCount;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.memberCode = memberCode;

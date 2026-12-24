@@ -996,6 +996,46 @@
         "tags" : [ "게시판" ]
       }
     },
+    "/api/v1/boards/popular" : {
+      "get" : {
+        "description" : "최근 30일에 쓴 글 중 추천이 1개 이상인 것을 추천이 많은 순으로 5개까지. 추천 수가 같으면 최신순",
+        "operationId" : "getPopularBoards",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListBoardResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "인기글",
+        "tags" : [ "게시판" ]
+      }
+    },
     "/api/v1/boards/{boardId}" : {
       "delete" : {
         "operationId" : "deleteBoard",
@@ -1276,6 +1316,106 @@
         } ],
         "summary" : "댓글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)",
         "tags" : [ "댓글" ]
+      }
+    },
+    "/api/v1/boards/{boardId}/like" : {
+      "delete" : {
+        "operationId" : "unlikeBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBoardLikeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "게시글 추천 취소 (회원만)",
+        "tags" : [ "게시판" ]
+      },
+      "put" : {
+        "operationId" : "likeBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBoardLikeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "게시글 추천 (회원만, 자기 글은 추천할 수 없다)",
+        "tags" : [ "게시판" ]
       }
     },
     "/api/v1/comments/{commentId}" : {
@@ -2403,6 +2543,23 @@
   },
   "components" : {
     "schemas" : {
+      "ApiResponseBoardLikeDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BoardLikeDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseBoardResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -2493,6 +2650,26 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/InquiryAnswerResultDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseListBoardResponseDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BoardResponseDto"
+            }
           },
           "errorCode" : {
             "type" : "string"
@@ -2863,6 +3040,18 @@
           }
         }
       },
+      "BoardLikeDto" : {
+        "type" : "object",
+        "properties" : {
+          "likeCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "liked" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "BoardRequestDto" : {
         "type" : "object",
         "properties" : {
@@ -2922,6 +3111,13 @@
             "format" : "date-time"
           },
           "guest" : {
+            "type" : "boolean"
+          },
+          "likeCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "liked" : {
             "type" : "boolean"
           },
           "mine" : {

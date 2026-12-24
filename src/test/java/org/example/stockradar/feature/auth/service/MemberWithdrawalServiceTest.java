@@ -161,6 +161,25 @@ class MemberWithdrawalServiceTest {
     }
 
     @Test
+    void 추천한_글의_추천_수가_줄고_남의_추천은_그대로다() {
+        Member third = member("hashed");
+        Long thirdBoard = boardService.saveBoard(new BoardRequestDto("셋째 글", "내용"), third.getMemberId()).getBoardId();
+        boardService.like(otherBoard, me.getMemberId());
+        boardService.like(otherBoard, third.getMemberId());
+        boardService.like(thirdBoard, me.getMemberId());
+        boardService.like(myBoard, other.getMemberId()); // 내 글이 받은 추천은 글과 함께 남는다
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(List.of(otherBoard, thirdBoard, myBoard)).allSatisfy(id -> assertThat(boardService.findBoard(id).getLikeCount())
+                .isEqualTo(count("SELECT COUNT(*) FROM board_like WHERE board_id = " + id)));
+        assertThat(boardService.findBoard(otherBoard).getLikeCount()).isEqualTo(1L);
+        assertThat(boardService.findBoard(thirdBoard).getLikeCount()).isZero();
+        assertThat(boardService.findBoard(myBoard).getLikeCount()).isEqualTo(1L);
+        assertThat(boardService.findBoard(otherBoard).getUpdatedAt()).isNull();
+    }
+
+    @Test
     void 비밀번호가_틀리면_아무것도_지우지_않는다() {
         assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), "wrong"))
                 .isInstanceOf(BusinessException.class)

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { model } from '../test/home'
@@ -17,6 +17,8 @@ const board = (id: number, extra: object = {}) => ({
   model: null,
   viewCount: 3,
   commentCount: 0,
+  likeCount: 0,
+  liked: false,
   createdAt: '2026-12-02T10:15:30',
   updatedAt: null,
   nickname: '작성자',
@@ -84,7 +86,7 @@ describe('게시글 목록', () => {
     })
 
     expect(await screen.findByRole('link', { name: '글쓰기' })).toHaveAttribute('href', '/boards/new')
-    await userEvent.type(screen.getByLabelText('제목 검색'), ' rtx ')
+    await userEvent.type(await screen.findByLabelText('제목 검색'), ' rtx ')
     await userEvent.click(screen.getByRole('button', { name: '검색' }))
 
     expect(await screen.findByText('찾는 글이 없습니다. 다른 말로 검색해 보세요.')).toBeInTheDocument()
@@ -130,8 +132,9 @@ describe('게시글 목록', () => {
     const fetchMock = renderApp('/boards', { ...asGuest, 'GET /api/v1/boards?page=0': ok(page([board(1)])) })
 
     await screen.findByRole('link', { name: '글 1' })
+    const before = fetchMock.mock.calls.length
     await userEvent.type(screen.getByLabelText('제목 검색'), 'rtx')
-    expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/v1/boards'))).toHaveLength(1)
+    expect(fetchMock.mock.calls).toHaveLength(before)
   })
 
   it('말머리에 글이 없으면 그렇게 알리고, 주소의 없는 말머리는 무시한다', async () => {
@@ -218,6 +221,174 @@ describe('이 글의 모델 (#255)', () => {
     await vi.waitFor(() => expect(calls(fetchMock, 'GET /api/v1/product-models')).toHaveLength(1))
     expect(screen.getByRole('heading', { name: '글 1' })).toBeInTheDocument()
     expect(screen.queryByText('이 글의 모델')).not.toBeInTheDocument()
+  })
+})
+
+describe('인기글 (#257)', () => {
+  const popular = [1, 2, 3, 4].map((id) => board(id, { boardTitle: `인기 ${id}`, likeCount: 10 - id, commentCount: 2, category: 'REVIEW' }))
+  const routes: Routes = {
+    ...asGuest,
+    'GET /api/v1/boards/popular': ok(popular),
+    'GET /api/v1/boards?page=0': ok(page([board(11, { likeCount: 12 }), board(12)], 0, 2)),
+    'GET /api/v1/boards?page=1': ok(page([board(21)], 1, 2)),
+    'GET /api/v1/boards?page=0&category=QUESTION': ok(page([board(31)])),
+  }
+
+  it('조건 없는 첫 쪽에만 3개까지 보이고, 목록 줄에는 추천 수가 있다 (0이면 비움)', async () => {
+    renderApp('/boards', routes)
+
+    const box = (await screen.findByRole('heading', { name: '인기글' })).closest('section')!
+    const cards = within(box).getAllByRole('listitem')
+    expect(cards).toHaveLength(3)
+    expect(cards[0]).toHaveTextContent('후기인기 1추천 9댓글 2')
+    expect(within(cards[0]).getByRole('link', { name: '인기 1' })).toHaveAttribute('href', '/boards/1')
+    const rows = within(await screen.findByRole('list', { name: '글' })).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('추천 12')
+    expect(rows[1]).not.toHaveTextContent('추천')
+
+    await userEvent.click(screen.getByRole('button', { name: '다음' }))
+    expect(await screen.findByRole('link', { name: '글 21' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '인기글' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '질문' }))
+    expect(await screen.findByRole('link', { name: '글 31' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '인기글' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '전체' }))
+    expect(screen.getByRole('heading', { name: '인기글' })).toBeInTheDocument()
+  })
+
+  it('인기글이 없거나 받지 못하면 칸을 숨기고 목록은 그대로 보인다', async () => {
+    for (const reply of [ok([]), fail(500, 'ERR-005', '서버 오류')]) {
+      renderApp('/boards', { ...routes, 'GET /api/v1/boards/popular': reply })
+      expect(await screen.findByRole('link', { name: '글 11' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: '인기글' })).not.toBeInTheDocument()
+      cleanup()
+    }
+  })
+
+  it('인기글이 있는지 알기 전에는 말머리와 목록을 그리지 않는다', async () => {
+    const fetchMock = renderApp('/about', routes)
+    const reply = fetchMock.getMockImplementation()!
+    let answer = () => {}
+    const waiting = new Promise<void>((resolve) => (answer = resolve))
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url.endsWith('/popular')) await waiting
+      return reply(url, init)
+    })
+    await userEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '커뮤니티' }))
+    // 목록이 먼저 와도 기다린다
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(await screen.findByRole('heading', { name: '커뮤니티' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '말머리' })).not.toBeInTheDocument()
+    answer()
+    expect(await screen.findByRole('heading', { name: '인기글' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '말머리' })).toBeInTheDocument()
+  })
+})
+
+describe('글 추천 (#257)', () => {
+  const PUT = 'PUT /api/v1/boards/1/like'
+  const DELETE = 'DELETE /api/v1/boards/1/like'
+  const post = (extra: object = {}): Routes => ({
+    'GET /api/v1/boards/1': ok(board(1, { likeCount: 7, ...extra })),
+    'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+  })
+  const button = () => screen.findByRole('button', { name: /^추천 \d+$/ })
+
+  /** 추천 요청의 답을 풀어 줄 때까지 붙잡는다 */
+  function hold(fetchMock: ReturnType<typeof renderApp>) {
+    const reply = fetchMock.getMockImplementation()!
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url.endsWith('/like')) await held
+      return reply(url, init)
+    })
+    return () => release()
+  }
+
+  it('누르면 바로 바뀌고 다시 누르면 취소된다. 글을 다시 받지 않고, 수는 서버가 준 값으로 맞춘다', async () => {
+    const fetchMock = renderApp('/boards/1', {
+      ...asMember,
+      ...post(),
+      [PUT]: ok({ likeCount: 9, liked: true }), // 그사이 다른 사람도 추천했다
+      [DELETE]: ok({ likeCount: 8, liked: false }),
+    })
+
+    const like = await button()
+    expect(like).toHaveAttribute('aria-pressed', 'false')
+    const release = hold(fetchMock)
+    await userEvent.click(like)
+    expect(like).toHaveTextContent('추천 8')
+    expect(like).toHaveAttribute('aria-pressed', 'true')
+    release()
+    await waitFor(() => expect(like).toHaveTextContent('추천 9'))
+
+    await userEvent.click(like)
+    await waitFor(() => expect(like).toHaveTextContent('추천 8'))
+    expect(like).toHaveAttribute('aria-pressed', 'false')
+    expect(calls(fetchMock, 'GET /api/v1/boards/1')).toHaveLength(1)
+  })
+
+  it('실패하면 원래대로 되돌리고 이유를 보여 준다', async () => {
+    const fetchMock = renderApp('/boards/1', { ...asMember, ...post({ liked: true }), [DELETE]: fail(404, 'ERR-019', '게시글을 찾을 수 없습니다.') })
+
+    const like = await button()
+    const release = hold(fetchMock)
+    await userEvent.click(like)
+    expect(like).toHaveTextContent('추천 6')
+    release()
+    expect(await screen.findByText('게시글을 찾을 수 없습니다.')).toBeInTheDocument()
+    expect(like).toHaveTextContent('추천 7')
+    expect(like).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it.each([
+    [2, [PUT, DELETE], 'false'],
+    [3, [PUT], 'true'],
+  ])('답이 오기 전에 %i번 눌러도 요청은 하나씩 가고 마지막에 누른 상태로 끝난다', async (clicks, sent, pressed) => {
+    let liked = false
+    const set = (value: boolean) => () => {
+      liked = value
+      return ok({ likeCount: value ? 8 : 7, liked: value })
+    }
+    const fetchMock = renderApp('/boards/1', { ...asMember, ...post(), [PUT]: set(true), [DELETE]: set(false) })
+
+    const like = await button()
+    const release = hold(fetchMock)
+    for (let i = 0; i < clicks; i++) await userEvent.click(like)
+    expect([...calls(fetchMock, PUT), ...calls(fetchMock, DELETE)]).toHaveLength(1)
+    release()
+    await waitFor(() => expect([...calls(fetchMock, PUT), ...calls(fetchMock, DELETE)]).toHaveLength(sent.length))
+    await waitFor(() => expect(like).toHaveTextContent(liked ? '추천 8' : '추천 7'))
+    expect(like).toHaveAttribute('aria-pressed', pressed)
+    expect(String(liked)).toBe(pressed)
+  })
+
+  it('비로그인으로 누르면 요청하지 않고 로그인한 뒤 이 글로 돌아온다. 자동으로 추천하지 않는다', async () => {
+    const fetchMock = renderApp('/boards/1', { ...asGuest, ...post(), 'POST /api/v1/auth/login': ok(member), 'GET /api/v1/members/me': ok(profile) })
+
+    await userEvent.click(await button())
+    await userEvent.type(await screen.findByLabelText('이메일'), 'user1@test.com')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+
+    expect(await button()).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('heading', { name: '글 1' })).toBeInTheDocument()
+    expect(calls(fetchMock, PUT)).toHaveLength(0)
+  })
+
+  it('쓰는 동안 로그인이 풀렸으면 되돌리고 로그인 화면으로 보낸다', async () => {
+    renderApp('/boards/1', { ...asMember, ...post(), [PUT]: fail(401, 'ERR-002', '로그인이 필요합니다.') })
+
+    await userEvent.click(await button())
+    expect(await screen.findByLabelText('이메일')).toBeInTheDocument()
+  })
+
+  it('내 글이면 수만 보이고 누를 수 없다', async () => {
+    renderApp('/boards/1', { ...asMember, ...post({ mine: true }) })
+
+    expect(await screen.findByText('추천 7')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^추천/ })).not.toBeInTheDocument()
   })
 })
 

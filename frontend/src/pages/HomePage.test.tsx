@@ -135,6 +135,33 @@ it('커뮤니티 새 글은 5개까지 보여 준다', async () => {
   expect(within(rows[0]).getByLabelText('댓글 3개')).toBeInTheDocument()
 })
 
+const popular = (count: number) =>
+  ok(Array.from({ length: count }, (_, i) => ({
+    boardId: i + 1, boardTitle: `인기${i + 1}`, category: 'REVIEW', nickname: '조립초보', guest: false, commentCount: 4, likeCount: 9 - i, createdAt: minutesAgo(30),
+  })))
+
+it('인기글이 3개부터는 새 글 대신 인기글을 보여 주고, 새 글은 받지 않는다 (#257)', async () => {
+  const fetchMock = open({ 'GET /api/v1/boards/popular': popular(3) })
+
+  const posts = await section('커뮤니티 인기글')
+  const rows = posts.getAllByRole('listitem')
+  expect(rows).toHaveLength(3)
+  expect(rows[0]).toHaveTextContent('후기')
+  expect(rows[0]).toHaveTextContent('추천 9')
+  expect(within(rows[0]).getByRole('link', { name: '인기1' })).toHaveAttribute('href', '/boards/1')
+  expect(within(rows[0]).getByLabelText('댓글 4개')).toBeInTheDocument()
+  expect(screen.queryByText('커뮤니티 새 글')).not.toBeInTheDocument()
+  expect(fetchMock.mock.calls.filter(([url]) => url === '/api/v1/boards?page=0')).toHaveLength(0)
+})
+
+it.each([['2개', popular(2)], ['받지 못함', fail(500, 'ERR-005', '서버 오류')]])('인기글이 적거나 없으면 새 글을 보여 준다: %s', async (_, reply) => {
+  open({ 'GET /api/v1/boards/popular': reply })
+
+  const posts = await section('커뮤니티 새 글')
+  expect(await posts.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
+  expect(screen.queryByText('커뮤니티 인기글')).not.toBeInTheDocument()
+})
+
 it('한 칸을 불러오지 못해도 나머지 칸은 보인다', async () => {
   open({
     'GET /api/v1/restocks': fail(500, 'ERR-500', '재입고를 불러오지 못했습니다.'),

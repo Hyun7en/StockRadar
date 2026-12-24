@@ -314,6 +314,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/boards/popular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 인기글
+         * @description 최근 30일에 쓴 글 중 추천이 1개 이상인 것을 추천이 많은 순으로 5개까지. 추천 수가 같으면 최신순
+         */
+        get: operations["getPopularBoards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/boards/{boardId}": {
         parameters: {
             query?: never;
@@ -346,6 +366,24 @@ export interface paths {
         /** 댓글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호) */
         post: operations["insertComment"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/boards/{boardId}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 게시글 추천 (회원만, 자기 글은 추천할 수 없다) */
+        put: operations["likeBoard"];
+        post?: never;
+        /** 게시글 추천 취소 (회원만) */
+        delete: operations["unlikeBoard"];
         options?: never;
         head?: never;
         patch?: never;
@@ -678,6 +716,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ApiResponseBoardLikeDto: {
+            data: components["schemas"]["BoardLikeDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponseBoardResponseDto: {
             data: components["schemas"]["BoardResponseDto"];
             errorCode: string;
@@ -710,6 +754,12 @@ export interface components {
         };
         ApiResponseInquiryAnswerResultDto: {
             data: components["schemas"]["InquiryAnswerResultDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
+        ApiResponseListBoardResponseDto: {
+            data: components["schemas"]["BoardResponseDto"][];
             errorCode: string;
             message: string;
             success: boolean;
@@ -835,6 +885,11 @@ export interface components {
             boardId: number;
             password: string;
         };
+        BoardLikeDto: {
+            /** Format: int64 */
+            likeCount: number;
+            liked: boolean;
+        };
         BoardRequestDto: {
             boardTitle: string;
             /** @enum {string} */
@@ -859,6 +914,9 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             guest: boolean;
+            /** Format: int64 */
+            likeCount: number;
+            liked: boolean;
             mine: boolean;
             model: string | null;
             nickname: string;
@@ -1951,6 +2009,44 @@ export interface operations {
             };
         };
     };
+    getPopularBoards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListBoardResponseDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getBoard: {
         parameters: {
             query?: never;
@@ -2143,6 +2239,86 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCommentRequestDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    likeBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                boardId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBoardLikeDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unlikeBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                boardId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBoardLikeDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
