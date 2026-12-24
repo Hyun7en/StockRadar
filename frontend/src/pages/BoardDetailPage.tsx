@@ -581,7 +581,7 @@ function CommentForm({
           () => {},
         )
       }}
-      className="space-y-3"
+      className={`space-y-3 ${parentId ? 'pt-2' : ''}`}
     >
       {asGuest && (
         <GuestFields
