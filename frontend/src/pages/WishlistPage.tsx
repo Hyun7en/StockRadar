@@ -155,6 +155,8 @@ function TargetPrice({ item, removed }: { item: Interest; removed: () => void })
   const [confirming, setConfirming] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
+  /** 두 번 눌러도 요청은 한 번만 보낸다. isPending은 다시 그린 뒤에야 바뀐다 */
+  const busy = useRef(false)
   const errorId = `target-error-${productStoreId}`
 
   const edit = (next: string | undefined) => {
@@ -164,11 +166,14 @@ function TargetPrice({ item, removed }: { item: Interest; removed: () => void })
   }
 
   const onSave = async () => {
-    if (!changed || save.isPending) return
+    if (!changed || busy.current) return
+    busy.current = true
     try {
       await save.mutateAsync(digits ? Number(digits) : null)
     } catch {
       return // save.error로 보여 준다
+    } finally {
+      busy.current = false
     }
     notify(digits ? '목표가를 저장했습니다.' : '목표가를 지웠습니다. 재고 알림은 계속 받습니다.')
     if (targetDrafts.get(productStoreId) !== digits) return // 저장하는 동안 또 고쳤다
@@ -178,12 +183,15 @@ function TargetPrice({ item, removed }: { item: Interest; removed: () => void })
   }
 
   const onRemove = async () => {
-    if (remove.isPending) return
+    if (busy.current) return
+    busy.current = true
     try {
       await remove.mutateAsync(productStoreId)
     } catch (e) {
       if (!isLoginNeeded(e)) notify((e as Error).message) // 로그인이 끝났으면 화면 위에 안내가 나온다 (#226)
       return
+    } finally {
+      busy.current = false
     }
     targetDrafts.delete(productStoreId)
     notify('알림을 껐습니다.')
@@ -229,7 +237,6 @@ function TargetPrice({ item, removed }: { item: Interest; removed: () => void })
         <button
           type="button"
           aria-label={`${productName} 알림 끄기`}
-          aria-disabled={remove.isPending}
           onClick={() => (targetPrice || digits ? setConfirming(true) : onRemove())}
           className={outlineButtonClass}
         >

@@ -8,6 +8,8 @@ import { useNotify } from '../components/notify'
 import { usePageParam } from '../components/pageParam'
 import { DeleteButton } from '../components/WriteConfirm'
 
+/** 첫 줄이 탭 줄 바로 아래에서 시작한다 */
+const list = '-mt-7'
 const row = 'flex flex-col gap-x-6 gap-y-3 py-4 sm:flex-row sm:items-center sm:justify-between'
 const titleLink = 'text-[17px] font-semibold wrap-anywhere underline-offset-4 hover:underline'
 const info = 'flex flex-wrap gap-x-3.5 text-sm text-dim'
@@ -21,13 +23,15 @@ const useHere = () => {
 /** 내가 쓴 글 (#263) */
 export function MyPostsPage() {
   return (
-    <MyList
-      title="내가 쓴 글"
-      query={useMyBoards(usePageParam())}
-      empty={{ text: '아직 쓴 글이 없습니다.', to: '/boards/new', action: '글쓰기' }}
-      itemKey={(board) => board.boardId}
-      Row={PostItem}
-    />
+    <div className={list}>
+      <MyList
+        title="내가 쓴 글"
+        query={useMyBoards(usePageParam())}
+        empty={{ text: '아직 쓴 글이 없습니다.', to: '/boards/new', action: '글쓰기' }}
+        itemKey={(board) => board.boardId}
+        Row={PostItem}
+      />
+    </div>
   )
 }
 
@@ -76,13 +80,15 @@ function PostItem({ item: board, removed }: { item: MyBoard; removed: () => void
 /** 내가 쓴 댓글과 답글 (#263). 누르면 원래 글로 간다 */
 export function MyCommentsPage() {
   return (
-    <MyList
-      title="내가 쓴 댓글"
-      query={useMyComments(usePageParam())}
-      empty={{ text: '아직 쓴 댓글이 없습니다.', to: '/boards', action: '커뮤니티 보기' }}
-      itemKey={(comment) => comment.commentId}
-      Row={CommentItem}
-    />
+    <div className={list}>
+      <MyList
+        title="내가 쓴 댓글"
+        query={useMyComments(usePageParam())}
+        empty={{ text: '아직 쓴 댓글이 없습니다.', to: '/boards', action: '커뮤니티 보기' }}
+        itemKey={(comment) => comment.commentId}
+        Row={CommentItem}
+      />
+    </div>
   )
 }
 

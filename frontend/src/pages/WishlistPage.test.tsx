@@ -196,7 +196,7 @@ describe('목표가 (#162, #263)', () => {
     await userEvent.type(await input(), '450000')
     expect(await input()).toHaveValue('450,000')
     expect(await saveButton()).not.toHaveClass('invisible')
-    await userEvent.click(await saveButton())
+    await userEvent.dblClick(await saveButton()) // 두 번 눌러도 한 번만 보낸다
     expect(await screen.findByText('목표가를 저장했습니다.')).toBeInTheDocument()
     expect(await saveButton()).toHaveClass('invisible')
     expect(await input()).toHaveValue('450,000')
