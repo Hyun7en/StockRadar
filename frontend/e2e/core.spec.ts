@@ -72,6 +72,13 @@ test('홈에서 지금 살 수 있는 상품과 모델별 시세를 보고 알�
   await expect(card).toContainText('890,000')
   await expect(card).toContainText('30일 최저')
 
+  // 모델 12개를 4개씩 넘긴다 (#251)
+  await page.getByRole('button', { name: '다음 모델' }).click()
+  await expect(page.getByText('2 / 3')).toBeVisible()
+  await expect(page.getByRole('link', { name: /^RTX 5060 Ti (재고|품절)/ })).toBeVisible()
+  await expect(card).toHaveCount(0)
+  await page.getByRole('button', { name: '이전 모델' }).click()
+
   // 배너와 상품 칸의 버튼이 함께 바뀐다
   const on = page.getByRole('button', { name: '알림 받는 중' })
   await banner.getByRole('button', { name: '알림 받기' }).click()

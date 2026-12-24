@@ -2,6 +2,7 @@
 import asyncio
 import json
 import pathlib
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -16,11 +17,43 @@ REGULAR = [listing for listing in demo.LISTINGS if not listing.fast]
 FAST = [listing for listing in demo.LISTINGS if listing.fast]
 
 
-def test_모델마다_예시몰_두_곳의_상품과_재고가_자주_바뀌는_상품이_있다():
+MODELS = json.loads((pathlib.Path(__file__).parent / "fixtures" / "model_names.json").read_text(encoding="utf-8"))["models"]
+
+
+def listings_of(model):
+    return [listing for listing in demo.LISTINGS if model_pattern(model).search(listing.name)]
+
+
+def test_모델마다_예시몰_두_곳의_상품이_있고_모든_상품이_한_모델에_들어간다():
     for model in TRACKED_MODELS:
-        matched = [listing for listing in demo.LISTINGS if model_pattern(model).search(listing.name)]
-        assert {listing.store for listing in matched} == {"예시몰 A", "예시몰 B"}
-        assert sum(listing.fast for listing in matched) == 1
+        assert {listing.store for listing in listings_of(model)} == {"예시몰 A", "예시몰 B"}
+    assert sum(len(listings_of(model)) for model in TRACKED_MODELS) == len(demo.LISTINGS)
+
+
+def test_재고가_자주_바뀌는_상품은_네_모델에만_하나씩_있다():
+    """5분마다 기록이 쌓여, 모델이 늘어도 늘리지 않는다 (#251)"""
+    assert [listing.code for listing in FAST] == ["rtx5070-fast", "rtx5060ti-fast", "rtx5060-fast", "rtx3050-fast"]
+
+
+def test_RX는_라데온이고_RTX는_지포스다():
+    for listing in demo.LISTINGS:
+        assert listing.name.startswith("[예시] 라데온 RX " if listing.code.startswith("rx") else "[예시] 지포스 RTX ")
+
+
+def test_용량이_둘인_모델만_이름에_용량이_있고_두_용량이_예시몰마다_나온다():
+    for model in MODELS:
+        assert set(demo.BASE_PRICES[model["name"]]) == set(model["memoryGb"])
+        for store in demo.STORES.values():
+            found = {int(gb) for listing in listings_of(model["name"]) if listing.store == store
+                     for gb in re.findall(r"(\d+)GB", listing.name)}
+            assert found == (set(model["memoryGb"]) if len(model["memoryGb"]) > 1 else set())
+
+
+def test_그림_네_가지가_모두_나오고_작은_카드에는_트리플팬이_없다():
+    """화면은 이름의 이 낱말로 그림을 고른다 (frontend의 cardKind)"""
+    assert {listing.name.rsplit(" ", 1)[-1] for listing in REGULAR} == {"듀얼팬", "트리플팬", "화이트", "미니"}
+    for model in ("RTX 5050", "RTX 3050", "RX 9060 XT"):
+        assert not any("트리플팬" in listing.name for listing in listings_of(model))
 
 
 def test_이름과_링크에_실제_판매처가_없고_링크는_겹치지_않는다():
@@ -91,7 +124,7 @@ def test_저장된_상품의_주소를_모델마다_상품_목록_API에서_읽�
         return {"success": True, "data": [{"product": {"productUrl": f"https://demo/{model}"}, "dailyStock": []}]}
 
     assert asyncio.run(demo.saved_urls(FakeSession(reply))) == {
-        "https://demo/rtx3050", "https://demo/rtx5060", "https://demo/rtx5060ti", "https://demo/rtx5070"}
+        "https://demo/" + model.replace(" ", "").lower() for model in TRACKED_MODELS}
     assert asyncio.run(demo.saved_urls(FakeSession(lambda _: {"success": True, "data": []}))) == set()
 
 

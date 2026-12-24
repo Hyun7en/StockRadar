@@ -73,8 +73,8 @@ export default function ProductModelPage() {
       {modelsError ? (
         <Notice kind="error">{modelsError.message}</Notice>
       ) : (
-        // 불러오기 전에도 줄 수만큼 자리를 둔다 (모델 4개가 휴대폰에서 두 줄)
-        <nav aria-label="모델" className="flex min-h-22 flex-wrap gap-2 sm:min-h-10">
+        // 불러오기 전에도 줄 수만큼 자리를 둔다. 좁은 화면은 칸을 맞춰 폭이 달라도 줄 수가 같다 (모델 12개: 3칸씩 4줄, 4칸씩 3줄, 넓으면 2줄)
+        <nav aria-label="모델" className="grid min-h-46 grid-cols-3 gap-2 max-md:*:justify-center max-md:*:px-1 max-sm:*:text-sm sm:min-h-34 sm:grid-cols-4 md:flex md:min-h-22 md:flex-wrap">
           {models?.map((m) => (
             // 모델을 바꿔도 조건과 순서는 둔다
             <Link
@@ -222,7 +222,9 @@ function ProductRow({ item: { product, dailyStock, lowestIn90Days }, tracking }:
           <Link to={`/product-stores/${product.productStoreId}`} className="text-[17px] font-semibold break-keep underline-offset-4 hover:underline">
             {product.productName ?? '제품명 없음'}
           </Link>
-          <p className="text-sm text-dim">{product.storeName}</p>
+          <p className="space-x-2 text-sm text-dim">
+            <span>{product.storeName}</span> {product.memoryGb && <span>{product.memoryGb}GB</span>}
+          </p>
         </div>
         <div className="space-y-1.5">
           <StockStrip days={dailyStock} now={stock.text} />

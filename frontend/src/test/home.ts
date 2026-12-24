@@ -11,6 +11,7 @@ export const product = (id: number, productName: string, over: Partial<Product> 
   stale: false,
   productUrl: `https://shop/${id}`,
   storeName: '예시몰 A',
+  memoryGb: null,
   ...over,
 })
 

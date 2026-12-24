@@ -67,6 +67,17 @@ describe('모델별 상품 화면', () => {
     expect(screen.getByRole('link', { name: 'RTX 5060' })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('메모리 용량을 알면 판매처 옆에 보여 주고, 모르면 아무것도 쓰지 않는다 (#251)', async () => {
+    renderApp('/products/rtx5060', routes(guest, {
+      'GET /api/v1/products?model=rtx5060': ok([item({ ...inStock, memoryGb: 16 }), item(soldOut)]),
+    }))
+
+    const [known, unknown] = await rows()
+    expect(within(known).getByText('16GB').closest('p')).toHaveTextContent('예시몰 A 16GB')
+    expect(unknown).not.toHaveTextContent('GB')
+    expect(unknown).not.toHaveTextContent('null')
+  })
+
   it('모델 요약은 홈과 같은 값(모델 목록과 시세)을 쓴다', async () => {
     // 체험 상품처럼 목록에는 더 싼 상품이 있어도 요약은 서버가 준 최저가를 보여 준다
     renderApp('/products/rtx5060', routes(guest, {

@@ -94,7 +94,8 @@ public class ProductQueryService {
         Map<Long, LocalDateTime> restockedAt = new HashMap<>();
         changes.forEach((id, own) -> StockTimelineService.lastRestock(own).ifPresent(at -> restockedAt.put(id, at)));
         Comparator<ProductResponseDto> latestRestock = Comparator.comparing(
-                p -> restockedAt.get(p.getProductStoreId()), Comparator.nullsLast(Comparator.reverseOrder()));
+                (ProductResponseDto p) -> restockedAt.get(p.getProductStoreId()), Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(DISPLAY_ORDER);
 
         List<ProductResponseDto> restocks = products.stream()
                 .filter(p -> restockedAt.containsKey(p.getProductStoreId()))
@@ -141,8 +142,7 @@ public class ProductQueryService {
         ProductResponseDto product = productStoreRepository.findDtoById(productStoreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
         ProductItemDto item = toItems(List.of(product)).get(0);
-        return Arrays.stream(TrackedModel.values())
-                .filter(model -> model.matches(product.getProductName())).findFirst()
+        return TrackedModel.fromProductName(product.getProductName())
                 .map(model -> new ProductDetailDto(item, model.getSlug(), model.getDisplayName(), findRealProducts().stream()
                         .filter(p -> model.matches(p.getProductName()) && !p.getProductStoreId().equals(productStoreId))
                         .sorted(DISPLAY_ORDER)
