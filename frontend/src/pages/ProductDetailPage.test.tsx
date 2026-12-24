@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { item, product } from '../test/home'
+import { boardPage, item, product } from '../test/home'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
 afterEach(() => {
@@ -31,6 +31,7 @@ function open(me: unknown, extra: Routes = {}, interests: Interest[] = []) {
     'GET /api/v1/auth/me': ok(me),
     'GET /api/v1/product-stores/7': ok(detail()),
     'GET /api/v1/product-stores/7/history?days=30': ok(history()),
+    'GET /api/v1/boards?page=0&model=rtx5070': ok(boardPage([])),
     'GET /api/v1/members/me/interests/summary': () => ok(saved.interests),
     'POST /api/v1/members/me/interests': (init) => {
       saved.interests = [{ targetPrice: null, ...body(init) }]
@@ -107,6 +108,34 @@ it.each([
 
   expect(await screen.findByText(/^없는 상품입니다\./)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '상품 목록으로' })).toHaveAttribute('href', '/products')
+})
+
+describe('모델 이야기 (#255)', () => {
+  const post = (id: number, commentCount = 0) => ({ boardId: id, boardTitle: `글${id}`, category: id === 1 ? 'RESTOCK' : 'QUESTION', commentCount })
+
+  it('이 모델의 최근 글 5개와 모두 보기를 보여 준다', async () => {
+    open(guest, { 'GET /api/v1/boards?page=0&model=rtx5070': ok(boardPage([1, 2, 3, 4, 5, 6].map((id) => post(id, id === 1 ? 7 : 0)))) })
+
+    const posts = within((await screen.findByRole('heading', { name: 'RTX 5070 이야기' })).closest('section')!)
+    expect(await posts.findByRole('link', { name: 'RTX 5070 이야기 모두 보기' })).toHaveAttribute('href', '/boards?model=rtx5070')
+    const rows = posts.getAllByRole('listitem')
+    expect(rows).toHaveLength(5)
+    expect(rows[0]).toHaveTextContent('재입고 제보글1[7]')
+    expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', '/boards/1')
+  })
+
+  it('글이 없으면 이 모델을 고른 글쓰기로 안내한다', async () => {
+    open(guest)
+    expect(await screen.findByText(/아직 이 모델의 글이 없습니다/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '첫 글 쓰기' })).toHaveAttribute('href', '/boards/new?model=rtx5070')
+  })
+
+  it('추적하는 모델이 아니면 칸이 없다', async () => {
+    const { fetchMock } = open(guest, { 'GET /api/v1/product-stores/7': ok(detail({ modelSlug: null, modelName: null, others: [] })) })
+    expect(await screen.findByRole('heading', { name: '재고 기록' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /이야기/ })).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/v1/boards'))).toBe(false)
+  })
 })
 
 describe('재고 기록', () => {
