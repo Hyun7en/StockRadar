@@ -127,6 +127,8 @@ erDiagram
         bigint board_id PK
         bigint member_code FK "비회원, 탈퇴는 NULL"
         varchar board_title
+        enum category "RESTOCK, QUESTION, REVIEW, FREE"
+        varchar model "모델 slug (rtx5070). 고르지 않으면 NULL"
         bigint view_count
         bigint comment_count
         varchar guest_nickname "있으면 비회원 글"
