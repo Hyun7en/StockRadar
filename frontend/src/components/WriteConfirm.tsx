@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { usePasswordCheck, type WriteKind } from '../api/boards'
 import { ApiError, isLoginNeeded, isPasswordMismatch } from '../api/client'
 import { useProfile } from '../api/members'
@@ -10,7 +10,7 @@ import { buttonClass, inputClass, labelClass, Notice, outlineButtonClass, solidD
  * 비밀번호를 먼저 묻고, 지울 때는 "정말 지울까요?"를 한 번 더 묻는다. 서버는 고치거나 지울 때 비밀번호를 다시 확인한다.
  */
 
-type What = '글' | '댓글' | '답글'
+type What = '글' | '댓글' | '답글' | '뉴스'
 
 /** 글이나 댓글 하나. 그사이 지워져 없으면(404) onGone을 부른다 */
 type Target = { kind: WriteKind; id: number; onGone: () => void }
@@ -22,10 +22,12 @@ type Target = { kind: WriteKind; id: number; onGone: () => void }
  */
 type PasswordKind = 'guest' | 'account'
 
+/** usePasswordCheck의 함수 */
+type PasswordCheck = (password: string) => Promise<void>
+
 /** 비밀번호를 넣고 맞는지 확인하는 칸. 틀리면 칸 아래에 이유를 보여 주고 커서를 둔다 */
 export function PasswordForm({ check, onGone, ask, submitLabel, firstError, onChecked, onCancel }: {
-  /** usePasswordCheck의 함수 */
-  check: (password: string) => Promise<void>
+  check: PasswordCheck
   onGone: () => void
   ask: PasswordKind
   submitLabel: string
@@ -152,23 +154,40 @@ type DeleteProps = {
   onRemoved: () => void
 }
 
+type ButtonProps = { label?: ReactNode; className?: string; disabled?: boolean }
+
 /** 삭제 버튼과 확인 창. ask가 null이면 비밀번호 없이 한 번만 묻는다 (관리자) */
-export function DeleteButton({ kind, id, ask, label = '삭제', className = textButtonClass, disabled = false, ...props }: Target &
-  DeleteProps & { ask: PasswordKind | null; label?: string; className?: string; disabled?: boolean }) {
+export function DeleteButton({ kind, id, ask, ...props }: Target & DeleteProps & ButtonProps & { ask: PasswordKind | null }) {
   const check = usePasswordCheck(kind, id)
-  const [open, setOpen] = useState(false)
   // 소셜 로그인으로만 가입해 비밀번호가 없는 회원에게는 묻지 않는다 (#168). 못 받았으면 묻고, 판단은 서버에 맡긴다
   const { data: profile, isPending } = useProfile({ enabled: ask === 'account' })
-  const ready = ask !== 'account' || !isPending
+  return (
+    <ConfirmedDeleteButton
+      {...props}
+      check={check}
+      ask={ask === 'account' && profile?.hasPassword === false ? null : ask}
+      ready={ask !== 'account' || !isPending}
+    />
+  )
+}
+
+const notAsked: PasswordCheck = async () => {}
+
+/** 비밀번호가 없는 것(뉴스)의 삭제 버튼과 확인 창 (#271) */
+export function PlainDeleteButton(props: DeleteProps & ButtonProps) {
+  return <ConfirmedDeleteButton {...props} ask={null} check={notAsked} ready />
+}
+
+function ConfirmedDeleteButton({ label = '삭제', className = textButtonClass, disabled = false, ready, ...props }: DeleteProps &
+  ButtonProps & { ask: PasswordKind | null; check: PasswordCheck; ready: boolean }) {
+  const [open, setOpen] = useState(false)
   return (
     <>
       {/* 창이 열려 있는 동안 잠그면 창을 닫을 때 초점이 이 버튼으로 돌아오지 못한다 */}
       <button type="button" aria-haspopup="dialog" disabled={disabled && !open} className={className} onClick={() => setOpen(true)}>
         {label}
       </button>
-      {open && ready && (
-        <DeleteDialog {...props} check={check} ask={ask === 'account' && profile?.hasPassword === false ? null : ask} onClose={() => setOpen(false)} />
-      )}
+      {open && ready && <DeleteDialog {...props} onClose={() => setOpen(false)} />}
     </>
   )
 }
@@ -178,7 +197,7 @@ type Step = { at: 'password'; ask: PasswordKind; error?: string } | { at: 'sure'
 
 function DeleteDialog({ what, ask, check, onGone, remove, onRemoved, onClose }: DeleteProps & {
   ask: PasswordKind | null
-  check: (password: string) => Promise<void>
+  check: PasswordCheck
   onClose: () => void
 }) {
   const [step, setStep] = useState<Step>(ask ? { at: 'password', ask } : { at: 'sure', password: null })
@@ -209,7 +228,7 @@ function DeleteDialog({ what, ask, check, onGone, remove, onRemoved, onClose }: 
     step.at === 'password'
       ? [`${what} 삭제`, step.ask === 'guest' ? '쓸 때 정한 비밀번호를 넣어 주세요.' : '로그인할 때 쓰는 비밀번호를 넣어 주세요.']
       : step.password === null
-        ? [`${what} 삭제`, `이 ${what}을 지울까요? 되돌릴 수 없습니다.`]
+        ? [`${what} 삭제`, `이 ${what}${what === '뉴스' ? '를' : '을'} 지울까요? 되돌릴 수 없습니다.`]
         : ['정말 지울까요?', `지운 ${what}은 되돌릴 수 없습니다.`]
   return (
     <Dialog ref={dialog} title={title} message={message} locked={removing} onClose={onClose}>

@@ -5,6 +5,7 @@ import MyPageLayout from './components/MyPageLayout'
 import RequireLogin, { WaitForMe } from './components/RequireLogin'
 import AboutPage from './pages/AboutPage'
 import AdminInquiriesPage from './pages/AdminInquiriesPage'
+import AdminNewsPage from './pages/AdminNewsPage'
 import AdminReportsPage from './pages/AdminReportsPage'
 import AiPickerPage from './pages/AiPickerPage'
 import BoardDetailPage from './pages/BoardDetailPage'
@@ -17,6 +18,7 @@ import InquiryPage from './pages/InquiryPage'
 import LoginPage from './pages/LoginPage'
 import LogoutPage from './pages/LogoutPage'
 import { MyCommentsPage, MyPostsPage } from './pages/MyPostsPages'
+import NewsPage from './pages/NewsPage'
 import NotFoundPage from './pages/NotFoundPage'
 import PasswordResetPage from './pages/PasswordResetPage'
 import PrivacyPage from './pages/PrivacyPage'
@@ -37,6 +39,7 @@ export default function App() {
         <Route path="product-stores/:productStoreId" element={<ProductDetailPage />} />
         <Route path="compare" element={<ComparePage />} />
         <Route path="ai" element={<AiPickerPage />} />
+        <Route path="news" element={<NewsPage />} />
         <Route path="boards" element={<BoardListPage />} />
         <Route path="boards/:boardId" element={<BoardDetailPage />} />
         <Route path="login" element={<LoginPage />} />
@@ -64,6 +67,7 @@ export default function App() {
           <Route element={<AdminLayout />}>
             <Route path="admin/inquiries/:inquiryId?" element={<AdminInquiriesPage />} />
             <Route path="admin/reports/:kind?/:id?" element={<AdminReportsPage />} />
+            <Route path="admin/news" element={<AdminNewsPage />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

@@ -16,9 +16,11 @@ import {
   type ProductModel,
   type ProductItem,
 } from '../api/products'
-import { PostRow, PostRowPlaceholders } from '../components/board'
+import { NEWS_CATEGORY_NAMES, useLatestNews, type News } from '../api/news'
+import { CompactPostRow, PostRow, PostRowPlaceholders, PostTime } from '../components/board'
 import { CardTile, HeroCard } from '../components/CardArt'
 import { buttonClass, Notice, outlineButtonClass } from '../components/form'
+import { NewsLink } from '../components/news'
 import { ModelPrice, ModelStock, TrendLine } from '../components/ModelSummary'
 import StockStrip from '../components/StockStrip'
 import TrackButton from '../components/TrackButton'
@@ -29,7 +31,7 @@ const POSTS = 5
 /** 인기글이 이보다 적으면 칸이 비어 보여 새 글을 보여 준다 (#257) */
 const MIN_POPULAR = 3
 
-/** 홈 (#247): 배너, 모델별 시세, 최근 다시 들어온 상품, 지금 살 수 있는 상품, AI용 추천 입구, 커뮤니티 인기글이나 새 글. 칸마다 따로 불러와 하나가 실패해도 나머지는 보인다 */
+/** 홈 (#247): 배너, 모델별 시세, 최근 다시 들어온 상품, 지금 살 수 있는 상품, AI용 추천 입구, 테크 뉴스, 커뮤니티 인기글이나 새 글. 칸마다 따로 불러와 하나가 실패해도 나머지는 보인다 */
 export default function HomePage() {
   const tracking = useTracking()
   return (
@@ -42,7 +44,7 @@ export default function HomePage() {
         </div>
         <Available tracking={tracking} />
         <AiBand />
-        <Posts />
+        <NewsAndPosts />
       </div>
     </>
   )
@@ -326,27 +328,72 @@ function AiBand() {
   )
 }
 
-/** 인기글이 충분하면 인기글, 아니면 새 글 (#257). 무엇을 보여 줄지 정해질 때까지 제목을 비워 둬서 바뀌는 것이 보이지 않는다 */
-function Posts() {
+/** 뉴스와 커뮤니티를 나란히 둔다 (#271). 올린 뉴스가 없으면 커뮤니티가 전체 폭을 쓴다. 뉴스가 있는지 안 뒤에 커뮤니티의 모양을 정한다 */
+function NewsAndPosts() {
+  const { data: news, error, isPending } = useLatestNews()
+  const beside = news ? news.length > 0 : !!error
+  return (
+    <div className={beside ? 'grid gap-x-12 gap-y-15 lg:grid-cols-2' : undefined}>
+      {beside && (
+        <section>
+          <SectionTitle title="테크 뉴스" to="/news" />
+          {news ? (
+            <ul className="divide-y border-t">
+              {news.map((item) => (
+                <NewsItem key={item.newsId} news={item} />
+              ))}
+            </ul>
+          ) : (
+            <Notice kind="error">{error?.message}</Notice>
+          )}
+        </section>
+      )}
+      <Posts waiting={isPending} compact={beside} />
+    </div>
+  )
+}
+
+function NewsItem({ news }: { news: News }) {
+  return (
+    <li className="space-y-0.5 py-4 break-keep wrap-anywhere">
+      <NewsLink news={news} className="text-[17px] font-semibold underline-offset-4 hover:underline">
+        {news.title}
+      </NewsLink>
+      <p className="text-[15px] text-dim">{news.summary}</p>
+      <p className="flex gap-3 text-[13px] text-dim">
+        <span>{NEWS_CATEGORY_NAMES[news.category]}</span>
+        <PostTime value={news.createdAt} />
+      </p>
+    </li>
+  )
+}
+
+/**
+ * 인기글이 충분하면 인기글, 아니면 새 글 (#257). 무엇을 보여 줄지 정해질 때까지 제목을 비워 둬서 바뀌는 것이 보이지 않는다.
+ * waiting: 옆에 뉴스를 둘지 아직 모른다. compact: 뉴스 옆 좁은 칸
+ */
+function Posts({ waiting, compact }: { waiting: boolean; compact: boolean }) {
   const popular = usePopularBoards()
   const showPopular = (popular.data?.length ?? 0) >= MIN_POPULAR
   const { data: recent, error } = useBoards({}, { enabled: !popular.isPending && !showPopular })
-  const boards = showPopular ? popular.data : recent?.content
+  const boards = waiting ? undefined : showPopular ? popular.data : recent?.content
   return (
     <section>
-      {popular.isPending ? (
+      {waiting || popular.isPending ? (
         <div className="mb-3 h-11" />
       ) : (
         <SectionTitle title={showPopular ? '커뮤니티 인기글' : '커뮤니티 새 글'} to="/boards" />
       )}
-      {error && !showPopular ? (
+      {error && !waiting && !showPopular ? (
         <Notice kind="error">{error.message}</Notice>
       ) : boards?.length === 0 ? (
         <Empty>아직 게시글이 없습니다.</Empty>
       ) : (
         <ul className="divide-y border-t">
           {boards ? (
-            boards.slice(0, POSTS).map((board) => <PostRow key={board.boardId} board={board} />)
+            boards
+              .slice(0, POSTS)
+              .map((board) => (compact ? <CompactPostRow key={board.boardId} board={board} popular={showPopular} /> : <PostRow key={board.boardId} board={board} />))
           ) : (
             <PostRowPlaceholders count={POSTS} />
           )}
