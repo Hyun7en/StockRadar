@@ -89,7 +89,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
         </div>
       </header>
       {/* 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
-      <div className="min-h-24 text-[17px] leading-[1.7] whitespace-pre-wrap wrap-anywhere">{board.content}</div>
+      <div className="min-h-24 text-[17px] leading-[1.7] break-keep whitespace-pre-wrap wrap-anywhere">{board.content}</div>
       {!!board.images?.length && <PostPhotos images={board.images} />}
       {board.model && <BoardModel slug={board.model} />}
       <div className="flex justify-center gap-2.5">
@@ -466,7 +466,7 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
           )}
         </div>
       </div>
-      <p className="whitespace-pre-wrap wrap-anywhere">{comment.content}</p>
+      <p className="break-keep whitespace-pre-wrap wrap-anywhere">{comment.content}</p>
     </>
   )
 }
