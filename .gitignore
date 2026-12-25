@@ -52,3 +52,6 @@ crawlingServer/.env
 
 ### 운영 DB 백업 (회원 정보 포함) ###
 backups/
+
+### 글에 붙인 사진 (로컬 실행) ###
+/uploads/

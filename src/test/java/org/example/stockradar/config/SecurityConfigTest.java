@@ -21,6 +21,7 @@ import org.example.stockradar.feature.auth.service.RoutingOAuth2UserService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
 import org.example.stockradar.feature.board.controller.BoardAdminController;
 import org.example.stockradar.feature.board.controller.BoardApiController;
+import org.example.stockradar.feature.board.controller.BoardImageController;
 import org.example.stockradar.feature.board.controller.CommentController;
 import org.example.stockradar.feature.board.controller.MyPostController;
 import org.example.stockradar.feature.board.controller.ReportAdminController;
@@ -31,6 +32,7 @@ import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.ReportReason;
 import org.example.stockradar.feature.board.entity.ReportResult;
 import org.example.stockradar.feature.board.entity.ReportTarget;
+import org.example.stockradar.feature.board.image.BoardImageService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.ReportService;
@@ -39,8 +41,11 @@ import org.example.stockradar.feature.news.controller.NewsController;
 import org.example.stockradar.feature.news.dto.NewsRequestDto;
 import org.example.stockradar.feature.news.entity.NewsCategory;
 import org.example.stockradar.feature.news.service.NewsService;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -51,8 +56,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -64,6 +72,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -73,7 +82,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
         "spring.security.oauth2.client.registration.naver.client-id=test",
         "spring.security.oauth2.client.registration.google.client-id=test",
@@ -103,6 +112,8 @@ class SecurityConfigTest {
     MemberRepository members;
     @MockitoBean
     BoardService boardService;
+    @MockitoBean
+    BoardImageService imageService;
     @MockitoBean
     CommentService commentService;
     @MockitoBean
@@ -383,5 +394,42 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/boards/1").cookie(SESSION))
                 .andExpect(cookie().value("SESSION_ID", "s1"))
                 .andExpect(header().string("Cache-Control", containsString("no-store")));
+    }
+
+    @Test
+    void 사진_올리기는_회원만이고_비로그인은_횟수도_세지_않고_401이다() throws Exception {
+        mockMvc.perform(multipart("/api/v1/images").file("file", new byte[]{1})).andExpect(status().isUnauthorized());
+        verifyNoInteractions(imageService);
+
+        mockMvc.perform(multipart("/api/v1/images").file("file", new byte[]{1}).cookie(SESSION)).andExpect(status().isCreated());
+        verify(imageService).countUpload("me@test.com");
+    }
+
+    @Test
+    void 사진_보기는_공개이고_형식을_고정하고_저장하지_못하게_한다(@TempDir Path directory) throws Exception {
+        UUID imageId = UUID.randomUUID();
+        // 파일 내용이 HTML이어도 image/jpeg로만 나간다
+        given(imageService.findFile(imageId)).willReturn(Files.writeString(directory.resolve("a.html"), "<script>1</script>"));
+
+        mockMvc.perform(get("/api/v1/images/" + imageId).accept(MediaType.TEXT_HTML, MediaType.ALL))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_JPEG))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Cache-Control", containsString("no-store")));
+
+        mockMvc.perform(get("/api/v1/images/..%2Fa")).andExpect(status().is4xxClientError());
+        mockMvc.perform(get("/api/v1/images/a.html")).andExpect(status().isBadRequest());
+        mockMvc.perform(delete("/api/v1/images/" + imageId)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 이미지만_받겠다는_요청에도_없는_사진은_500이_아니라_404로_답한다() throws Exception {
+        UUID imageId = UUID.randomUUID();
+        given(imageService.findFile(imageId)).willThrow(new BusinessException(ErrorCode.IMAGE_NOT_FOUND));
+
+        mockMvc.perform(get("/api/v1/images/" + imageId).accept("image/*"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.IMAGE_NOT_FOUND.getErrorCode()));
+        mockMvc.perform(get("/api/v1/images/a").accept("image/*")).andExpect(status().isBadRequest());
     }
 }

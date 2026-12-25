@@ -18,6 +18,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -29,6 +32,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -270,5 +274,19 @@ class BoardApiControllerTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.PASSWORD_MISMATCH.getErrorCode()))
                 .andExpect(content().string(not(containsString("9876"))));
         verify(boardService).checkPassword(3L, "9876", "me@test.com");
+    }
+
+    @Test
+    void 사진이_5장이거나_겹치거나_번호가_아니면_쓰지_않고_400() throws Exception {
+        String a = "\"" + UUID.randomUUID() + "\"";
+        String five = IntStream.range(0, 5).mapToObj(i -> "\"" + UUID.randomUUID() + "\"").collect(Collectors.joining(","));
+        for (String images : new String[]{five, a + "," + a, "null", "\"../../a\""}) {
+            String body = "{\"boardTitle\":\"제목\",\"content\":\"내용\",\"category\":\"FREE\",\"imageIds\":[" + images + "]}";
+            mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON).content(body).principal(me))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(put("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON).content(body).principal(me))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(boardService);
     }
 }

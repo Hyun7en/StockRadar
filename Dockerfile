@@ -11,7 +11,8 @@ RUN ./gradlew --no-daemon bootJar \
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app
-RUN useradd --system app
+# 글에 붙인 사진을 두는 곳. 처음 만드는 볼륨은 이 폴더의 주인(app)을 이어받는다 (#275)
+RUN useradd --system app && install -d -o app -g app uploads
 COPY --from=build /src/app.jar app.jar
 USER app
 ENV SPRING_PROFILES_ACTIVE=prod

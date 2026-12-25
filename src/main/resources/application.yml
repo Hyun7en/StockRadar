@@ -1,5 +1,8 @@
 server:
   port: 8099  # 배포 5000 개발 8099
+  tomcat:
+    # 파일이 한도를 넘어 다 읽기 전에 거절해도, 남은 본문을 이만큼은 읽어 준다. 바로 끊으면 화면이 413 대신 연결 오류를 받는다 (#275)
+    max-swallow-size: 20MB
   servlet:
     encoding:
       charset: UTF-8
@@ -9,6 +12,13 @@ server:
 spring:
   application:
     name: stockradar
+
+  # 글에 붙이는 사진 (#275, ADR 0029). 횟수를 먼저 세고 파일을 읽도록 늦게 읽는다
+  servlet:
+    multipart:
+      max-file-size: 3MB
+      max-request-size: 4MB
+      resolve-lazily: true
 
   # 알림 메일 본문 템플릿용 (화면은 React)
   thymeleaf:
@@ -82,6 +92,8 @@ coolsms:
 app:
   # React 화면 주소 (ADR 0010). 옛 화면 주소를 React로 넘길 때 쓴다
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  # 글에 붙인 사진을 두는 폴더 (ADR 0029). 운영은 /app/uploads이고 볼륨이다 (docker-compose.prod.yml)
+  upload-dir: uploads
   # Redis 장애 알림 메일을 받을 주소. 비우면 메일 없이 로그만 남김
   admin-email: ${ADMIN_EMAIL:}
   demo:

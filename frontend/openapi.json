@@ -13,6 +13,9 @@
     "description" : "문의 목록·상세·답변 (ADMIN 권한 필요)",
     "name" : "관리자 문의"
   }, {
+    "description" : "올리기는 회원만, 보기는 공개. 글에 붙이는 것은 글 작성·수정의 imageIds로 한다",
+    "name" : "게시판 사진"
+  }, {
     "description" : "조회는 공개, 작성·삭제는 회원 또는 비회원 닉네임·비밀번호",
     "name" : "댓글"
   }, {
@@ -2071,6 +2074,108 @@
         "tags" : [ "신고" ]
       }
     },
+    "/api/v1/images" : {
+      "post" : {
+        "description" : "JPEG만, 3MB와 2000×2000까지, 1시간에 20번. 24시간 안에 글에 붙이지 않으면 지운다",
+        "operationId" : "upload",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UploadForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBoardImageDto"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "사진 올리기 (회원만, 한 장씩)",
+        "tags" : [ "게시판 사진" ]
+      }
+    },
+    "/api/v1/images/{imageId}" : {
+      "get" : {
+        "operationId" : "getImage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "imageId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "사진 보기 (지우지 않은 글에 붙은 사진만)",
+        "tags" : [ "게시판 사진" ]
+      }
+    },
     "/api/v1/inquiries" : {
       "post" : {
         "operationId" : "submitCustomerInquiry",
@@ -3298,6 +3403,23 @@
   },
   "components" : {
     "schemas" : {
+      "ApiResponseBoardImageDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BoardImageDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseBoardLikeDto" : {
         "type" : "object",
         "properties" : {
@@ -3880,6 +4002,23 @@
           }
         }
       },
+      "BoardImageDto" : {
+        "type" : "object",
+        "properties" : {
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imageId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "BoardLikeDto" : {
         "type" : "object",
         "properties" : {
@@ -3918,6 +4057,16 @@
             "description" : "비회원 글 비밀번호. 쓸 때 정하고 고칠 때 확인한다",
             "writeOnly" : true
           },
+          "imageIds" : {
+            "type" : [ "array", "null" ],
+            "description" : "글에 붙일 사진 번호를 보여 줄 순서대로. 고칠 때 빠진 사진은 뗀다. null이면 사진을 그대로 둔다. 비회원 글에는 넣을 수 없다",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 4,
+            "minItems" : 0
+          },
           "model" : {
             "type" : [ "string", "null" ],
             "description" : "글의 모델 slug (예: rtx5070). null이면 모델을 연결하지 않는다"
@@ -3952,6 +4101,13 @@
           },
           "guest" : {
             "type" : "boolean"
+          },
+          "images" : {
+            "type" : [ "array", "null" ],
+            "description" : "글에 붙은 사진을 순서대로. 글 목록과 인기글에는 없다",
+            "items" : {
+              "$ref" : "#/components/schemas/BoardImageDto"
+            }
           },
           "likeCount" : {
             "type" : "integer",
@@ -5176,6 +5332,15 @@
           "targetPrice" : {
             "type" : [ "integer", "null" ],
             "format" : "int64"
+          }
+        }
+      },
+      "UploadForm" : {
+        "type" : "object",
+        "properties" : {
+          "file" : {
+            "type" : "string",
+            "format" : "binary"
           }
         }
       },

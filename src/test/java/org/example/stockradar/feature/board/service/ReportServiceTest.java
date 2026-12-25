@@ -13,6 +13,7 @@ import org.example.stockradar.feature.board.dto.ReportedPostDto;
 import org.example.stockradar.feature.board.entity.ReportReason;
 import org.example.stockradar.feature.board.entity.ReportResult;
 import org.example.stockradar.feature.board.entity.ReportTarget;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
@@ -76,7 +77,7 @@ import static org.mockito.Mockito.verify;
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({ReportService.class, ReportCloser.class, ReportResultMailer.class, BoardService.class, CommentService.class, BoardWriteGuard.class})
+@Import({ReportService.class, ReportCloser.class, ReportResultMailer.class, BoardService.class, BoardImageLinker.class, CommentService.class, BoardWriteGuard.class})
 class ReportServiceTest {
 
     @Container

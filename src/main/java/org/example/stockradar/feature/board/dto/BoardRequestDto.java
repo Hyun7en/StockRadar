@@ -7,7 +7,11 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.*;
 import org.example.stockradar.feature.board.entity.BoardCategory;
+import org.hibernate.validator.constraints.UniqueElements;
 import org.springframework.util.StringUtils;
+
+import java.util.List;
+import java.util.UUID;
 
 /**
  * @author Hyun7en
@@ -33,6 +37,12 @@ public class BoardRequestDto {
 
     @Schema(nullable = true, description = "글의 모델 slug (예: rtx5070). null이면 모델을 연결하지 않는다")
     private String model;
+
+    /** 회원 글에 붙일 사진 (#275). null이면 사진을 다루지 않는 화면이 보낸 것이라 그대로 둔다 */
+    @Size(max = 4, message = "사진은 4장까지 붙일 수 있습니다.")
+    @UniqueElements(message = "같은 사진을 두 번 붙일 수 없습니다.")
+    @Schema(nullable = true, description = "글에 붙일 사진 번호를 보여 줄 순서대로. 고칠 때 빠진 사진은 뗀다. null이면 사진을 그대로 둔다. 비회원 글에는 넣을 수 없다")
+    private List<@NotNull UUID> imageIds;
 
     /** 비회원 작성 (#215). 로그인했으면 무시한다. 규칙은 BoardWriteGuard에서 본다 */
     @Schema(nullable = true, description = "비회원 닉네임. 로그인했으면 무시한다")

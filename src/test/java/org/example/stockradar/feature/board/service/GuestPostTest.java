@@ -11,6 +11,7 @@ import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.entity.Comments;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
 import org.example.stockradar.feature.board.scheduler.GuestIpCleanupScheduler;
@@ -63,7 +64,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class, GuestIpCleanupScheduler.class, GuestPostTest.Encoder.class})
+@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class, GuestIpCleanupScheduler.class, GuestPostTest.Encoder.class})
 class GuestPostTest {
 
     @Container

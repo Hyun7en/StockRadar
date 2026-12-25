@@ -11,6 +11,8 @@ import org.example.stockradar.feature.board.dto.MyBoardDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.entity.BoardContent;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
+import org.example.stockradar.feature.board.repository.BoardImageRepository;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.product.TrackedModel;
 import org.example.stockradar.global.exception.BusinessException;
@@ -20,6 +22,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,6 +41,8 @@ public class BoardService {
     private final MemberRepository memberRepository;
     private final BoardWriteGuard guard;
     private final ReportCloser reportCloser;
+    private final BoardImageLinker imageLinker;
+    private final BoardImageRepository imageRepository;
 
     /** 최신순 목록. 조건은 null이면 보지 않는다. keyword는 제목 검색 (#255) */
     public Page<BoardResponseDto> findBoards(BoardCategory category, String model, String keyword, Pageable pageable) {
@@ -74,7 +79,9 @@ public class BoardService {
         board.addBoardContent(boardContent);  // 양쪽 연관관계를 설정하는 편의 메서드
 
         // Cascade 설정 덕분에 board와 연관된 boardContent가 함께 저장됨
-        return boardRepository.save(board);
+        board = boardRepository.save(board);
+        imageLinker.link(board, boardRequestDto.getImageIds());
+        return board;
     }
 
     /**
@@ -84,6 +91,7 @@ public class BoardService {
     @Transactional(rollbackFor = Exception.class)
     public Board saveGuestBoard(BoardRequestDto request, String ip) {
         String model = toSlug(request.getModel()); // 거절할 글로 횟수 제한을 쓰지 않게 먼저 본다
+        imageLinker.rejectForGuest(request.getImageIds());
         String passwordHash = guard.admitGuestPost(request.getGuestNickname(), request.getGuestPassword(), ip,
                 request.getBoardTitle(), request.getContent());
         Board board = Board.builder()
@@ -117,6 +125,7 @@ public class BoardService {
         if (dto == null) {
             throw new BusinessException(ErrorCode.BOARD_NOT_FOUND);
         }
+        dto.setImages(imageRepository.findByBoardId(boardId));
         return dto;
     }
 
@@ -176,9 +185,10 @@ public class BoardService {
 
     /**
      * 게시글 수정 처리. memberId: 로그인한 회원, 비로그인은 null.
-     * 비회원 글은 로그인과 관계없이 글 비밀번호(guestPassword)로만 고친다 (#215)
+     * 비회원 글은 로그인과 관계없이 글 비밀번호(guestPassword)로만 고친다 (#215).
+     * READ COMMITTED인 이유는 BoardImageLinker.link에 있다 (#275)
      */
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public Board updateBoard(Long boardId, BoardRequestDto boardRequestDto, String memberId) {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
@@ -187,6 +197,7 @@ public class BoardService {
                 throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
             }
             guard.rejectLinks(boardRequestDto.getBoardTitle(), boardRequestDto.getContent());
+            imageLinker.rejectForGuest(boardRequestDto.getImageIds());
         } else {
             checkOwner(board, memberId);
         }
@@ -198,6 +209,9 @@ public class BoardService {
             board.getBoardContent().updateContent(boardRequestDto.getContent());
         }
         board = boardRepository.save(board);
+        if (!board.isGuest()) {
+            imageLinker.link(board, boardRequestDto.getImageIds());
+        }
         return board;
     }
 
