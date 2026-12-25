@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { sendEmailCode, sendSmsCode, verifyEmailCode, verifySmsCode } from '../api/auth'
-import { buttonClass, Field, Notice } from './form'
+import { Field, Notice, outlineButtonClass } from './form'
 
 const KINDS = {
   phone: {
@@ -35,6 +35,7 @@ type Props = {
 
 /**
  * 휴대폰 번호·이메일 + 인증번호 확인(입력 → 인증번호 발송 → 확인).
+ * 중간 단계라 버튼은 테두리로 두고, 파란 버튼은 화면의 마지막 동작(가입하기 등)에 남긴다 (ADR 0025).
  * 서버는 인증한 값과 저장할 값을 대조하므로, 인증 뒤에는 값을 바꿀 수 없게 막는다.
  * needed=false면(번호를 그대로 두는 경우 등) 인증 버튼 없이 입력 칸만 보여 준다.
  */
@@ -61,7 +62,7 @@ export default function CodeVerification({
   const showCode = needed && send.isSuccess && !verified
 
   return (
-    <div className="space-y-2 rounded border bg-white p-3">
+    <div role="group" aria-label={`${k.label} 인증`} className="space-y-2 border p-3">
       <div className="flex items-end gap-2">
         <div className="flex-1">
           <Field
@@ -78,7 +79,7 @@ export default function CodeVerification({
           />
         </div>
         {needed && (
-          <button type="button" disabled={verified || !value || send.isPending} onClick={() => send.mutate()} className={buttonClass}>
+          <button type="button" disabled={verified || !value || send.isPending} onClick={() => send.mutate()} className={outlineButtonClass}>
             인증번호 받기
           </button>
         )}
@@ -88,7 +89,7 @@ export default function CodeVerification({
           <div className="flex-1">
             <Field label="인증번호" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
           </div>
-          <button type="button" disabled={!code || verify.isPending} onClick={() => verify.mutate()} className={buttonClass}>
+          <button type="button" disabled={!code || verify.isPending} onClick={() => verify.mutate()} className={outlineButtonClass}>
             확인
           </button>
         </div>

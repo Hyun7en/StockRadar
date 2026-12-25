@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useProfile, useWithdraw } from '../api/members'
-import { Field, Notice } from '../components/form'
+import { Field, Notice, outlineButtonClass, solidDangerButtonClass } from '../components/form'
 
 /** 회원 탈퇴 (#167): 지워지는 것과 남는 것을 먼저 보여 주고, 비밀번호와 동의를 확인한다 (ADR 0017) */
 export default function WithdrawPage() {
@@ -11,27 +11,27 @@ export default function WithdrawPage() {
   const [agreed, setAgreed] = useState(false)
 
   return (
-    <section className="mx-auto max-w-sm space-y-6 break-keep">
-      <h1 className="text-2xl font-bold">회원 탈퇴</h1>
+    <section className="max-w-sm space-y-6 break-keep">
+      <h1 className="text-2xl font-semibold tracking-tight">회원 탈퇴</h1>
       <p>탈퇴하면 바로 처리되고 되돌릴 수 없습니다.</p>
 
-      <div className="space-y-2 rounded border bg-white p-4 text-sm">
+      <div className="space-y-2 border-t pt-4 text-sm">
         <h2 className="font-semibold">지워집니다</h2>
-        <ul className="list-disc space-y-1 pl-5 text-gray-700">
+        <ul className="list-disc space-y-1 pl-5 text-dim">
           <li>이메일, 비밀번호, 이름, 휴대폰 번호, 소셜 계정 연결</li>
-          <li>관심상품과 목표가, 알림 설정과 발송 기록</li>
+          <li>알림 받는 상품과 목표가, 알림 설정과 발송 기록</li>
           <li>고객문의와 답변 (기다리던 답변도 받을 수 없습니다)</li>
         </ul>
       </div>
-      <div className="space-y-2 rounded border bg-white p-4 text-sm">
+      <div className="space-y-2 border-t pt-4 text-sm">
         <h2 className="font-semibold">남습니다</h2>
-        <ul className="list-disc space-y-1 pl-5 text-gray-700">
-          <li>커뮤니티에 쓴 글과 댓글. 작성자 이름은 탈퇴한 회원으로 바뀝니다.</li>
-          <li>탈퇴한 뒤에는 지울 수 없으니, 지울 글이 있으면 먼저 지워 주세요.</li>
+        <ul className="list-disc space-y-1 pl-5 text-dim">
+          <li>커뮤니티에 쓴 글과 댓글, 글에 붙인 사진. 작성자 이름은 탈퇴한 회원으로 바뀝니다.</li>
+          <li>탈퇴한 뒤에는 글과 사진을 직접 지울 수 없으니, 지울 글이 있으면 먼저 지워 주세요.</li>
         </ul>
       </div>
 
-      {isPending && <p className="text-gray-500">불러오는 중…</p>}
+      {isPending && <p className="text-dim">불러오는 중…</p>}
       {error && <Notice kind="error">{error.message}</Notice>}
       {profile && (
         <form
@@ -63,11 +63,11 @@ export default function WithdrawPage() {
             <button
               type="submit"
               disabled={!agreed || withdraw.isPending || withdraw.isSuccess}
-              className="flex-1 rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:opacity-50"
+              className={`${solidDangerButtonClass} flex-1`}
             >
               탈퇴하기
             </button>
-            <Link to="/profile" className="rounded border bg-white px-4 py-2 hover:bg-gray-50">
+            <Link to="/profile" className={outlineButtonClass}>
               취소
             </Link>
           </div>

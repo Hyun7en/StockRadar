@@ -27,6 +27,9 @@ services:
       FRONTEND_URL: https://${DOMAIN}
       # 예시 데이터로 운영하는 동안만 켠다. 아래 crawler의 demo.py와 짝이다 (ADR 0020)
       APP_DEMO_ENABLED: "true"
+    # 글에 붙인 사진. DB 백업에는 들어가지 않아 따로 복사한다 (#275, docs/deploy.md)
+    volumes:
+      - uploads:/app/uploads
     mem_limit: 1g
     depends_on:
       mysql:
@@ -55,7 +58,8 @@ services:
     image: mysql:8.4
     restart: unless-stopped
     logging: *logging
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    # 변경 기록(binlog)을 끈다. 기본값은 30일 보관이라 지운 회원 정보가 거기 남는다. 복제와 시점 복구는 쓰지 않는다 (#279)
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --disable-log-bin
     environment:
       MYSQL_DATABASE: stockradar
       MYSQL_USER: ${DB_USERNAME}
@@ -70,7 +74,7 @@ services:
       timeout: 3s
       retries: 30
 
-  # 매일 DB 백업 → ./backups (#152). 복구는 deploy/restore.sh
+  # 매일 DB 백업 → ./backups (#152)과 Redis 파일 정리 (#279). 복구는 deploy/restore.sh
   backup:
     image: mysql:8.4
     restart: unless-stopped
@@ -87,6 +91,8 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      redis:
+        condition: service_started
     # 26시간 안에 받은 백업이 없으면 unhealthy
     healthcheck:
       test: ["CMD-SHELL", "find /backups -name 'stockradar-*.sql.gz' -mmin -1560 | grep -q ."]
@@ -99,7 +105,8 @@ services:
     image: redis:7
     restart: unless-stopped
     logging: *logging
-    command: redis-server --appendonly yes
+    # 그 파일에는 지운 값도 남아 backup이 매일 정리한다. 같은 내용을 한 벌 더 두는 기본 저장(dump.rdb)은 끈다 (#279)
+    command: redis-server --appendonly yes --save ""
     volumes:
       - redis-data:/data
     mem_limit: 128m
@@ -140,6 +147,7 @@ services:
       - app
 
 volumes:
+  uploads:
   mysql-data:
   redis-data:
   caddy-data:

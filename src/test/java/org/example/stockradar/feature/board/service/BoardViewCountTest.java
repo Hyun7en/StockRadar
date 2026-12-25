@@ -5,6 +5,7 @@ import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, BoardWriteGuard.class})
+@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, BoardWriteGuard.class})
 class BoardViewCountTest {
 
     @Container

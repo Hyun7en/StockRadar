@@ -27,7 +27,8 @@ CATEGORY_NAME = "GraphicsCard"
 GPU_CATEGORY_NO = 100031  # 컴퓨터 부품 > 그래픽카드
 PAGE_SIZE = 60  # 서버가 정한 한 페이지 상품 수
 SORT_POPULAR = "100"  # 판매인기순 (페이지 기본값)
-IN_STOCK_STATE = "판매중"  # 그 밖에 "품절", "출시예정"
+IN_STOCK_STATE = "판매중"
+OUT_OF_STOCK_STATES = ("품절", "출시예정")
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,7 @@ class ListingItem:
     product_no: str
     name: str
     price: Optional[int]
-    in_stock: bool
+    in_stock: Optional[bool]  # None이면 모름: 판매중인데 가격이 없거나, 처음 보는 판매상태 (#269)
 
     @property
     def url(self) -> str:
@@ -88,11 +89,16 @@ def parse_fetch(data: dict) -> List[ListingItem]:
         # 가격: 첫 번째 옵션의 상품금액. 출시예정 등 가격이 없으면 "0"
         group = (row.get("리스트그룹") or [{}])[0]
         price = _to_int(group.get("상품금액"))
+        state = row.get("판매상태")
+        if state in OUT_OF_STOCK_STATES:
+            in_stock = False
+        else:
+            in_stock = True if state == IN_STOCK_STATE and price is not None else None
         items.append(ListingItem(
             product_no=product_no,
             name=" ".join(name.split()),
             price=price,
-            in_stock=row.get("판매상태") == IN_STOCK_STATE and price is not None,
+            in_stock=in_stock,
         ))
     return items
 
@@ -128,13 +134,19 @@ async def collect_model(session, model: str, max_pages: int = 5) -> Collected:
 
     collected = []
     reached_end = False
+    read = 0
     for page in range(1, max_pages + 1):
         await asyncio.sleep(REQUEST_INTERVAL_SECONDS)
         data = await fetch_page(session, model, spno, page)
         page_items = parse_fetch(data)
         collected.extend(filter_model(page_items, model))
-        total = int(data.get("total") or 0)
-        if len(page_items) < PAGE_SIZE or page * PAGE_SIZE >= total:
+        # 전체 수를 모르거나 빈 쪽이 오면 끝까지 읽었는지 알 수 없다. 같은 상품이 두 번 올 수 있어 상품이 아니라 줄 수를 센다
+        rows = data.get("list") or []
+        total = _to_int(data.get("total"))
+        read += len(rows)
+        if not rows or total is None:
+            break
+        if read >= total:
             reached_end = True
             break
     if not collected:

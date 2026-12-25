@@ -1,13 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { answerDrafts } from '../answerDrafts'
+import { targetDrafts } from '../targetDrafts'
 import { api, type Schemas } from './client'
 
 export type Me = Schemas['ViewResponseDto']
 
 export const GUEST: Me = { memberId: null, role: 'GUEST' }
 
-/** 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST (AuthApiController#me) */
-export function useMe() {
-  return useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/api/v1/auth/me') })
+/**
+ * 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST (AuthApiController#me).
+ * Layout이 늘 받아 두므로, 그 안의 화면이 값만 볼 때는 keepFresh로 다시 요청하지 않는다 (#106)
+ */
+export function useMe({ keepFresh = false } = {}) {
+  return useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/api/v1/auth/me'), staleTime: keepFresh ? Infinity : 0 })
 }
 
 export function isLoggedIn(me: Me | undefined): boolean {
@@ -26,6 +31,8 @@ export function useLogin() {
   return useMutation({
     mutationFn: (form: Schemas['LoginRequest']) => post<Me>('/api/v1/auth/login', form),
     onSuccess: (me) => {
+      targetDrafts.clear()
+      answerDrafts.clear()
       client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
       client.setQueryData(['me'], me)
     },
@@ -36,8 +43,10 @@ export function useLogout() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: () => post<null>('/api/v1/auth/logout'),
-    // 회원 전용 데이터(관심상품 등)는 캐시에서 지운다. me는 지우면 화면의 구독이 끊기므로 GUEST로 바꾼다
+    // 회원 전용 데이터(내 상품 등)는 캐시에서 지운다. me는 지우면 화면의 구독이 끊기므로 GUEST로 바꾼다
     onSettled: () => {
+      targetDrafts.clear()
+      answerDrafts.clear()
       client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
       client.setQueryData(['me'], GUEST)
     },

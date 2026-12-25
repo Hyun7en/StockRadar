@@ -9,9 +9,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.board.dto.BoardDeleteRequestDto;
+import org.example.stockradar.feature.board.dto.BoardLikeDto;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -26,6 +28,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 /** 게시글 JSON API (ADR 0008). 조회는 공개, 작성·수정·삭제는 회원 또는 비회원 닉네임·비밀번호 (#215) */
@@ -39,16 +42,23 @@ public class BoardApiController {
 
     private final BoardService boardService;
 
-    /** 최신순 목록. keyword가 있으면 제목 검색 */
-    @Operation(summary = "게시글 목록 (최신순, keyword로 제목 검색)")
+    /** 최신순 목록. 말머리, 모델, 제목 검색은 함께 쓸 수 있다 (#255) */
+    @Operation(summary = "게시글 목록 (최신순)", description = "category(말머리), model(모델 slug), keyword(제목 검색)는 선택이고 함께 쓸 수 있다")
     @GetMapping
-    public ResponseEntity<ApiResponse<PageResponse<BoardResponseDto>>> getBoards(@RequestParam(required = false) String keyword,
+    public ResponseEntity<ApiResponse<PageResponse<BoardResponseDto>>> getBoards(@RequestParam(required = false) BoardCategory category,
+                                                                         @RequestParam(required = false) String model,
+                                                                         @RequestParam(required = false) String keyword,
                                                                          @RequestParam(defaultValue = "0") int page) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), PAGE_SIZE);
-        Page<BoardResponseDto> boards = StringUtils.hasText(keyword)
-                ? boardService.searchBoards(keyword.strip(), pageable)
-                : boardService.findBoardListDto(pageable);
+        Page<BoardResponseDto> boards = boardService.findBoards(category, StringUtils.hasText(model) ? model : null,
+                StringUtils.hasText(keyword) ? keyword.strip() : null, pageable);
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(boards)));
+    }
+
+    @Operation(summary = "인기글", description = "최근 30일에 쓴 글 중 추천이 1개 이상인 것을 추천이 많은 순으로 5개까지. 추천 수가 같으면 최신순")
+    @GetMapping("/popular")
+    public ResponseEntity<ApiResponse<List<BoardResponseDto>>> getPopularBoards() {
+        return ResponseEntity.ok(ApiResponse.ok(boardService.findPopular()));
     }
 
     /** 상세 조회. 조회수가 1 오른다 */
@@ -56,7 +66,24 @@ public class BoardApiController {
     @GetMapping("/{boardId}")
     public ResponseEntity<ApiResponse<BoardResponseDto>> getBoard(@PathVariable Long boardId, Authentication authentication) {
         String viewerId = authentication == null ? null : authentication.getName();
-        return ResponseEntity.ok(ApiResponse.ok(boardService.findBoardResponseDtoByBoardId(boardId).markMine(viewerId)));
+        BoardResponseDto board = boardService.findBoardResponseDtoByBoardId(boardId).markMine(viewerId);
+        board.setLiked(boardService.isLiked(boardId, viewerId));
+        return ResponseEntity.ok(ApiResponse.ok(board));
+    }
+
+    /** 추천 (#257). 여러 번 불러도 한 번 추천한 것과 같다 */
+    @Operation(summary = "게시글 추천 (회원만, 자기 글은 추천할 수 없다)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @PutMapping("/{boardId}/like")
+    public ResponseEntity<ApiResponse<BoardLikeDto>> likeBoard(@PathVariable Long boardId, Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok(boardService.like(boardId, authentication.getName())));
+    }
+
+    @Operation(summary = "게시글 추천 취소 (회원만)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @DeleteMapping("/{boardId}/like")
+    public ResponseEntity<ApiResponse<BoardLikeDto>> unlikeBoard(@PathVariable Long boardId, Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok(boardService.unlike(boardId, authentication.getName())));
     }
 
     /** 로그인했으면 회원 글, 아니면 guestNickname·guestPassword로 비회원 글 (#215) */
@@ -105,5 +132,20 @@ public class BoardApiController {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
         }
         return ResponseEntity.ok(ApiResponse.ok(null, "게시글이 삭제되었습니다."));
+    }
+
+    /** 고치거나 지우기 전에 비밀번호를 먼저 묻는 화면용 (#261). 본문과 규칙은 삭제와 같고, 틀린 횟수도 함께 센다 */
+    @Operation(summary = "게시글 비밀번호 확인 (회원 글은 작성자 계정 비밀번호, 비회원 글은 글 비밀번호)",
+            description = "맞는지만 본다. 수정과 삭제는 비밀번호를 다시 확인한다")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @PostMapping("/{boardId}/password-check")
+    public ResponseEntity<ApiResponse<Void>> checkPassword(@PathVariable Long boardId,
+                                                           @RequestBody BoardDeleteRequestDto request,
+                                                           Authentication authentication,
+                                                           HttpServletRequest httpRequest) {
+        if (!boardService.checkPassword(boardId, request.getPassword(), LoginState.memberIdOrNull(authentication, httpRequest))) {
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
+        }
+        return ResponseEntity.ok(ApiResponse.ok(null));
     }
 }

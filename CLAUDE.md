@@ -59,6 +59,7 @@ org.example.stockradar
     ├── notification/  관심상품, 알림 설정, 채널별 Kafka 토픽으로 발송·이력 기록
     ├── board/         게시판·댓글
     ├── inquiry/       고객문의 접수와 관리자 답변
+    ├── news/          테크 뉴스: 기사 링크와 직접 쓴 소개만 (ADR 0028)
     └── demo/          공개 서버(예시 데이터)에서만 켜지는 자동 정리 (app.demo.enabled, ADR 0020)
 
 frontend/src                React (ADR 0010)
@@ -69,7 +70,7 @@ frontend/src                React (ADR 0010)
 
 ## 검증
 
-- 변경 후 `./gradlew clean build`가 통과해야 한다. 버그 수정은 재현 테스트를 먼저 쓴다.
+- 변경 후 `./gradlew clean build`가 통과해야 한다. 버그 수정은 재현 테스트를 먼저 쓴다. 테스트로 재현하기 어려우면(화면 모양, 설정, 외부 서비스) 고치기 전과 후를 어떻게 확인했는지 PR에 적는다.
 - 화면을 바꿨으면 프론트 검증(lint·test·build)에 더해 `bootTestRun` + `npm run dev`로 띄워 실제 페이지를 확인한다 (JS 오류, 실패한 요청, 링크).
 - 완료 보고와 PR에는 실행한 명령과 결과를 적는다. 로컬에서 못 돌린 것은 CI 결과로 확인하고, 확인 전에는 완료라고 하지 않는다.
 - 테스트를 통과시키려고 테스트를 삭제·스킵·완화하지 않는다. 테스트가 틀렸다고 판단되면 고치기 전에 이유를 먼저 말한다.

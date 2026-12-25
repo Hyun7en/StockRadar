@@ -9,7 +9,9 @@ import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.entity.Comments;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
 import org.example.stockradar.feature.board.scheduler.GuestIpCleanupScheduler;
@@ -26,7 +28,6 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -39,6 +40,9 @@ import org.testcontainers.mysql.MySQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,6 +51,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
  * 비회원 글·댓글 (#215). 실제 MySQL에서 V9 스키마와 서비스 트랜잭션을 확인한다.
@@ -56,7 +64,7 @@ import static org.mockito.BDDMockito.given;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, CommentService.class, BoardWriteGuard.class, GuestIpCleanupScheduler.class, GuestPostTest.Encoder.class})
+@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class, GuestIpCleanupScheduler.class, GuestPostTest.Encoder.class})
 class GuestPostTest {
 
     @Container
@@ -110,14 +118,8 @@ class GuestPostTest {
     }
 
     private Long newGuestComment(Long boardId) {
-        commentService.insertGuestComment(CommentRequestDto.builder().boardId(boardId).content("댓글")
+        return commentService.insertGuestComment(CommentRequestDto.builder().boardId(boardId).content("댓글")
                 .guestNickname("손님").guestPassword("1234").build(), "5.6.7.8");
-        return newestCommentId(boardId);
-    }
-
-    private Long newestCommentId(Long boardId) {
-        return commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, PageRequest.of(0, 1, Sort.by("commentId").descending()))
-                .getContent().get(0).getCommentId();
     }
 
     private Board board(Long boardId) {
@@ -142,7 +144,7 @@ class GuestPostTest {
         assertThat(detail.isGuest()).isTrue();
         assertThat(detail.getNickname()).isEqualTo("손님");
         assertThat(detail.isMine()).isFalse();
-        assertThat(boardService.findBoardListDto(PageRequest.of(0, 50)).getContent())
+        assertThat(boardService.findBoards(null, null, null, PageRequest.of(0, 50)).getContent())
                 .filteredOn(b -> b.getBoardId().equals(boardId)).singleElement()
                 .satisfies(b -> assertThat(b.isGuest()).isTrue());
 
@@ -201,6 +203,46 @@ class GuestPostTest {
         assertThatThrownBy(() -> boardService.updateBoard(boardId, guestPost("제목", "https://a.com", "1234"), null))
                 .extracting(GuestPostTest::code).isEqualTo(ErrorCode.GUEST_LINK_NOT_ALLOWED);
         assertThat(board(boardId).getUpdatedAt()).isNull();
+    }
+
+    @Test
+    void 비회원도_말머리와_모델을_고르고_고칠_때_모델_연결을_풀_수_있다() {
+        BoardRequestDto post = guestPost("제목", "내용", "1234");
+        post.setCategory(BoardCategory.RESTOCK);
+        post.setModel("RTX5070"); // 저장은 정해진 slug로 한다
+        Long boardId = boardService.saveGuestBoard(post, "1.2.3.4").getBoardId();
+
+        assertThat(boardService.findBoard(boardId).getCategory()).isEqualTo(BoardCategory.RESTOCK);
+        assertThat(boardService.findBoard(boardId).getModel()).isEqualTo("rtx5070");
+
+        post.setCategory(BoardCategory.QUESTION);
+        post.setModel(null);
+        boardService.updateBoard(boardId, post, null);
+
+        assertThat(boardService.findBoard(boardId).getCategory()).isEqualTo(BoardCategory.QUESTION);
+        assertThat(boardService.findBoard(boardId).getModel()).isNull();
+    }
+
+    @Test
+    void 추적하지_않는_모델은_쓸_때와_고칠_때_거절하고_횟수_제한을_쓰지_않는다() {
+        String memberId = newMember("pw");
+        Long boardId = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
+        BoardRequestDto post = guestPost("제목", "내용", "1234");
+        post.setModel("rtx4070");
+
+        assertThatThrownBy(() -> boardService.saveGuestBoard(post, "1.2.3.4"))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.INVALID_INPUT);
+        verify(rateLimiter, never()).tryAcquire(anyString(), anyInt(), any());
+        assertThatThrownBy(() -> boardService.saveBoard(post, memberId))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.INVALID_INPUT);
+        assertThatThrownBy(() -> boardService.updateBoard(boardId, post, memberId))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.INVALID_INPUT);
+    }
+
+    @Test
+    void 추적하지_않는_모델로_목록을_찾으면_상품_목록과_같은_404() {
+        assertThatThrownBy(() -> boardService.findBoards(null, "rtx4070", null, PageRequest.of(0, 10)))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
     }
 
     @Test
@@ -271,12 +313,117 @@ class GuestPostTest {
     void 비로그인으로는_회원_댓글을_지울_수_없다() {
         String memberId = newMember("pw");
         Long boardId = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
-        commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content("회원 댓글").build(), memberId);
-        Long commentId = newestCommentId(boardId);
+        Long commentId = commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content("회원 댓글").build(), memberId);
 
         assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), null))
                 .extracting(GuestPostTest::code).isEqualTo(ErrorCode.UNAUTHORIZED);
         assertThat(comment(commentId).getDeletedAt()).isNull();
+    }
+
+    /** 실제 제한과 같이 센다: 10번 틀리면 막히고, 맞으면 처음부터 */
+    private void countFailures() {
+        Map<String, Integer> failures = new HashMap<>();
+        given(rateLimiter.tryAcquire(anyString(), anyInt(), any()))
+                .willAnswer(call -> failures.merge(call.getArgument(0), 1, Integer::sum) <= call.<Integer>getArgument(1));
+        given(rateLimiter.isBlocked(anyString(), anyInt()))
+                .willAnswer(call -> failures.getOrDefault(call.<String>getArgument(0), 0) >= call.<Integer>getArgument(1));
+        willAnswer(call -> failures.remove(call.<String>getArgument(0))).given(rateLimiter).reset(anyString());
+    }
+
+    @Test
+    void 비밀번호_확인은_지우거나_고치지_않고_맞는지만_본다() {
+        Long boardId = newGuestBoard();
+        Long commentId = newGuestComment(boardId);
+        String social = newMember(null); // 비밀번호 없이 자기 글을 지우는 길(#168)로 비회원 글을 확인할 수 없다
+
+        assertThat(boardService.checkPassword(boardId, "9999", null)).isFalse();
+        assertThat(boardService.checkPassword(boardId, null, social)).isFalse();
+        assertThat(boardService.checkPassword(boardId, "1234", null)).isTrue();
+        assertThat(commentService.checkPassword(commentId, "9999", null)).isFalse();
+        assertThat(commentService.checkPassword(commentId, "", social)).isFalse();
+        assertThat(commentService.checkPassword(commentId, "1234", null)).isTrue();
+
+        assertThat(board(boardId).getDeletedAt()).isNull();
+        assertThat(comment(commentId).getDeletedAt()).isNull();
+        assertThat(board(boardId).getCommentCount()).isEqualTo(1L);
+    }
+
+    @Test
+    void 비회원_글은_확인과_수정과_삭제를_섞어_10번_틀리면_모두_막힌다() {
+        Long boardId = newGuestBoard();
+        countFailures();
+
+        for (int i = 0; i < 4; i++) {
+            assertThat(boardService.checkPassword(boardId, "9999", null)).isFalse();
+            assertThat(boardService.deleteBoard(boardId, "9999", null)).isFalse();
+        }
+        for (int i = 0; i < 2; i++) {
+            assertThatThrownBy(() -> boardService.updateBoard(boardId, guestPost("제목", "내용", "9999"), null))
+                    .extracting(GuestPostTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+        }
+
+        // 이제 맞는 비밀번호도 받지 않는다
+        assertThatThrownBy(() -> boardService.checkPassword(boardId, "1234", null))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        assertThatThrownBy(() -> boardService.updateBoard(boardId, guestPost("제목", "내용", "1234"), null))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        assertThatThrownBy(() -> boardService.deleteBoard(boardId, "1234", null))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void 비회원_댓글은_확인과_삭제를_섞어_10번_틀리면_둘_다_막힌다() {
+        Long commentId = newGuestComment(newGuestBoard());
+        countFailures();
+
+        for (int i = 0; i < 5; i++) {
+            assertThat(commentService.checkPassword(commentId, "9999", null)).isFalse();
+            assertThat(commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "9999"), null)).isFalse();
+        }
+
+        assertThatThrownBy(() -> commentService.checkPassword(commentId, "1234", null))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "1234"), null))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void 회원_글과_댓글의_확인은_계정_비밀번호로_하고_글과_댓글의_틀린_횟수를_함께_센다() {
+        String memberId = newMember("pw");
+        Long boardId = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
+        Long commentId = commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content("댓글").build(), memberId);
+        countFailures();
+
+        assertThat(boardService.checkPassword(boardId, "pw", memberId)).isTrue();
+        assertThat(commentService.checkPassword(commentId, "pw", memberId)).isTrue();
+        for (int i = 0; i < 5; i++) {
+            assertThat(i % 2 == 0 ? boardService.checkPassword(boardId, "wrong", memberId)
+                    : commentService.checkPassword(commentId, "wrong", memberId)).isFalse();
+        }
+        assertThatThrownBy(() -> commentService.checkPassword(commentId, "pw", memberId))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        assertThatThrownBy(() -> boardService.deleteBoard(boardId, "pw", memberId))
+                .extracting(GuestPostTest::code).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void 남의_회원_글과_댓글은_확인할_수_없고_지웠거나_없으면_404() {
+        String owner = newMember("pw");
+        String other = newMember("pw");
+        Long boardId = boardService.saveBoard(new BoardRequestDto("제목", "내용"), owner).getBoardId();
+        Long commentId = commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content("댓글").build(), owner);
+
+        // 주인의 비밀번호를 알아도 맞는지 알려 주지 않고, 주인의 틀린 횟수도 쓰지 않는다
+        assertThatThrownBy(() -> boardService.checkPassword(boardId, "pw", other)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.NOT_AUTHOR);
+        assertThatThrownBy(() -> commentService.checkPassword(commentId, "pw", other)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.NOT_AUTHOR);
+        assertThatThrownBy(() -> boardService.checkPassword(boardId, "pw", null)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.UNAUTHORIZED);
+        assertThatThrownBy(() -> commentService.checkPassword(commentId, "pw", null)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.UNAUTHORIZED);
+        verifyNoInteractions(rateLimiter);
+
+        commentService.deleteCommentByAdmin(commentId);
+        boardService.deleteBoardByAdmin(boardId);
+        assertThatThrownBy(() -> commentService.checkPassword(commentId, "pw", owner)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
+        assertThatThrownBy(() -> boardService.checkPassword(boardId, "pw", owner)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
     }
 
     @Test
@@ -352,5 +499,28 @@ class GuestPostTest {
         assertThat(comment(oldDeletedComment).getUpdatedAt()).isEqualTo(deletedCommentUpdatedAt);
         assertThat(board(oldBoard).getGuestNickname()).isEqualTo("손님");
         assertThat(board(oldBoard).getGuestPassword()).isNotNull();
+    }
+
+    @Test
+    void 지운_지_석_달이_지난_글만_본문과_댓글까지_완전히_지운다() {
+        String memberId = newMember("pw");
+        Long oldBoard = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
+        Long recentBoard = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
+        newGuestComment(oldBoard);
+        newGuestComment(recentBoard);
+        boardService.deleteBoardByAdmin(oldBoard);
+        boardService.deleteBoardByAdmin(recentBoard);
+        jdbc.update("UPDATE board SET deleted_at = ? WHERE board_id = ?", LocalDateTime.now().minusMonths(3).minusDays(1), oldBoard);
+
+        boardService.deleteOldSoftDeletedBoards();
+
+        for (String table : List.of("board", "board_content", "comments")) {
+            assertThat(rows(table, oldBoard)).as(table).isZero();
+            assertThat(rows(table, recentBoard)).as(table).isEqualTo(1);
+        }
+    }
+
+    private Integer rows(String table, Long boardId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE board_id = ?", Integer.class, boardId);
     }
 }

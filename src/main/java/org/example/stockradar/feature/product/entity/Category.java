@@ -2,7 +2,6 @@ package org.example.stockradar.feature.product.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
-import java.util.List;
 
 @Getter
 @Setter
@@ -20,7 +19,4 @@ public class Category {
 
     @Column(name = "category_name", nullable = false, unique = true)
     private String categoryName;
-
-    @OneToMany(mappedBy = "category")
-    private List<Product> products;
 }

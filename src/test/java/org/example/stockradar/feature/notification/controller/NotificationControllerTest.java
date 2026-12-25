@@ -2,6 +2,7 @@ package org.example.stockradar.feature.notification.controller;
 
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.notification.dto.NotificationSettingsDto;
+import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationService;
 import org.example.stockradar.feature.notification.service.NotificationSettingService;
@@ -75,6 +76,19 @@ class NotificationControllerTest {
     }
 
     @Test
+    void 관심상품_등록에_목표가를_함께_보낼_수_있고_0원_이하면_400() throws Exception {
+        mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productStoreId\":7,\"targetPrice\":850000}").principal(me))
+                .andExpect(status().isCreated());
+        verify(interestProductService).registerInterestProduct(argThat(r -> r.getTargetPrice() == 850_000L), any());
+
+        mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productStoreId\":7,\"targetPrice\":0}").principal(me))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("1원 이상")));
+    }
+
+    @Test
     void 관심상품_등록에_판매처_상품_ID가_없으면_400() throws Exception {
         mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
                         .content("{}").principal(me))
@@ -90,6 +104,18 @@ class NotificationControllerTest {
         mockMvc.perform(get("/api/v1/members/me/interests").param("page", "-1").principal(me))
                 .andExpect(status().isOk());
         verify(interestProductService).getInterestProductsByMemberId(eq("me"), argThat(p -> p.getPageNumber() == 0));
+    }
+
+    @Test
+    void 알림_받는_상품은_번호와_목표가만_준다() throws Exception {
+        given(interestProductService.getTrackedProducts("me")).willReturn(List.of(new TrackedProductDto(7L, 850_000L), new TrackedProductDto(8L, null)));
+
+        mockMvc.perform(get("/api/v1/members/me/interests/summary").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].productStoreId").value(7))
+                .andExpect(jsonPath("$.data[0].targetPrice").value(850000))
+                .andExpect(jsonPath("$.data[1].targetPrice").value(org.hamcrest.Matchers.nullValue()));
+        mockMvc.perform(get("/api/v1/members/me/interests/summary")).andExpect(status().isUnauthorized());
     }
 
     @Test

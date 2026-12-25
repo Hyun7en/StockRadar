@@ -2,6 +2,7 @@
 """
 수집 결과 메시지 (토픽: crawl-results, 키: productUrl)
 Spring Boot의 CrawlResultConsumer가 같은 형식을 읽는다. 필드를 바꾸면 양쪽을 같이 바꾼다.
+재고를 모르는 상품(in_stock이 None)은 보내지 않는다 (#269).
 
 {
   "store": "컴퓨존",
@@ -15,6 +16,7 @@ Spring Boot의 CrawlResultConsumer가 같은 형식을 읽는다. 필드를 바�
 
 목록 메시지 (토픽: crawl-snapshots, 키: store). 모델 하나의 목록을 끝까지 읽었을 때만 보낸다.
 Spring Boot의 CrawlSnapshotConsumer가 이 목록에 없는 상품을 "사라진 상품"으로 센다 (ADR 0014).
+재고를 모르는 상품도 목록에는 있으므로 넣는다.
 
 {
   "store": "컴퓨존",

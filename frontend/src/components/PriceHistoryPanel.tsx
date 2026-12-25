@@ -1,11 +1,12 @@
 import { lazy, Suspense, useState } from 'react'
 import { PERIODS, toTimeline, useProductHistory, type ProductHistory } from '../api/priceHistory'
 import { formatWon } from '../api/products'
+import { chipClass, linkClass, selectedChipClass } from './form'
 
 // 차트 라이브러리는 그래프를 처음 펼칠 때만 받는다. 배포로 파일이 바뀌어 못 받아도 화면 전체가 죽지 않게 안내로 바꾼다
 const PriceChart = lazy(() =>
   import('./PriceChart').catch(() => ({
-    default: () => <p className="py-16 text-center text-gray-500">그래프를 불러오지 못했습니다. 새로고침해 주세요.</p>,
+    default: () => <p className="py-16 text-dim">그래프를 불러오지 못했습니다. 새로고침해 주세요.</p>,
   })),
 )
 
@@ -18,14 +19,14 @@ export default function PriceHistoryPanel({ productStoreId }: { productStoreId: 
 
   return (
     <div className="space-y-4">
-      <div role="group" aria-label="기간" className="inline-flex rounded border bg-white p-0.5 text-xs">
+      <div role="group" aria-label="기간" className="flex flex-wrap gap-2">
         {PERIODS.map((p) => (
           <button
             key={p.days}
             type="button"
             aria-pressed={p.days === days}
             onClick={() => setDays(p.days)}
-            className={`rounded px-3 py-1.5 ${p.days === days ? 'bg-blue-600 font-semibold text-white' : 'text-gray-600 hover:text-blue-600'}`}
+            className={p.days === days ? selectedChipClass : chipClass}
           >
             {p.label}
           </button>
@@ -33,14 +34,14 @@ export default function PriceHistoryPanel({ productStoreId }: { productStoreId: 
       </div>
 
       {error ? (
-        <div role="alert" className="py-16 text-center text-gray-600">
+        <div role="alert" className="py-16 text-dim">
           <p>가격 기록을 불러오지 못했습니다.</p>
-          <button type="button" onClick={() => refetch()} className="mt-2 text-blue-600 hover:underline">
+          <button type="button" onClick={() => refetch()} className={`mt-2 text-ink ${linkClass}`}>
             다시 시도
           </button>
         </div>
       ) : !data ? (
-        <div role="status" className="flex h-72 items-center justify-center text-gray-500">
+        <div role="status" className="flex h-72 items-center text-dim">
           불러오는 중…
         </div>
       ) : (
@@ -55,7 +56,7 @@ export default function PriceHistoryPanel({ productStoreId }: { productStoreId: 
 function History({ history }: { history: ProductHistory }) {
   const timeline = toTimeline(history)
   if (timeline.length === 0) {
-    return <p className="py-16 text-center text-gray-500">아직 확인된 가격이 없습니다.</p>
+    return <p className="py-16 text-dim">아직 확인된 가격이 없습니다.</p>
   }
 
   const prices = history.prices.map((p) => p.price)
@@ -71,7 +72,7 @@ function History({ history }: { history: ProductHistory }) {
         <Stat label="최저가" value={low} />
         <Stat label="최고가" value={high} />
       </dl>
-      <p className="text-gray-600">
+      <p className="text-dim">
         {low === high
           ? '이 기간에 가격 변동이 없습니다.'
           : current.price === low
@@ -83,10 +84,10 @@ function History({ history }: { history: ProductHistory }) {
         <PriceChart timeline={timeline} />
       </Suspense>
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-dim">
         {timeline.some((p) => !p.inStock) && (
           <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-3 w-3 rounded-sm bg-gray-200" />
+            <span aria-hidden className="h-3 w-3 bg-mute/25" />
             품절 기간
           </span>
         )}
@@ -94,13 +95,13 @@ function History({ history }: { history: ProductHistory }) {
       </div>
 
       {history.prices.length > 1 && (
-        <details className="text-xs text-gray-600">
-          <summary className="cursor-pointer hover:text-blue-600">가격 변동 내역</summary>
+        <details className="text-xs text-dim">
+          <summary className="cursor-pointer hover:text-ink">가격 변동 내역</summary>
           <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
             {history.prices.toReversed().map((p) => (
               <li key={p.at} className="flex gap-4 tabular-nums">
                 <span className="w-24">{new Date(p.at).toLocaleDateString('ko-KR')}</span>
-                <span className="text-gray-900">{formatWon(p.price)}</span>
+                <span className="text-ink">{formatWon(p.price)}</span>
               </li>
             ))}
           </ul>
@@ -113,8 +114,8 @@ function History({ history }: { history: ProductHistory }) {
 function Stat({ label, value, strong = false }: { label: string; value: number; strong?: boolean }) {
   return (
     <div>
-      <dt className="text-xs text-gray-500">{label}</dt>
-      <dd className={strong ? 'text-lg font-bold' : 'text-lg'}>{formatWon(value)}</dd>
+      <dt className="text-xs text-dim">{label}</dt>
+      <dd className={`text-lg tabular-nums ${strong ? 'font-semibold' : ''}`}>{formatWon(value)}</dd>
     </div>
   )
 }

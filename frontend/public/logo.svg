@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- 탭 아이콘. 화면 안의 로고는 색이 화면을 따라 바뀌어 components/Logo.tsx에 따로 있다 (ADR 0025) -->
+  <path fill="#76808c" d="M0 1H16V10H14V14H6V10H4V14H2V10H0Z"/>
+  <circle cx="11.5" cy="5.5" r="3.5" fill="#fff" shape-rendering="auto"/>
+  <path fill="#0b5fff" d="M2 10H4V14H2ZM6 10H8V14H6ZM9 10H11V14H9ZM12 10H14V14H12Z"/>
+</svg>

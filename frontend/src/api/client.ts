@@ -37,6 +37,16 @@ export function isLoginNeeded(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401 && error.errorCode !== LOGIN_FAILED
 }
 
+/** 다른 창이나 다른 사람이 먼저 처리했거나 지웠다 */
+export function isAlreadyDone(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 409)
+}
+
+/** 비밀번호가 틀렸다 (PASSWORD_MISMATCH) */
+export function isPasswordMismatch(error: unknown): boolean {
+  return error instanceof ApiError && error.errorCode === 'ERR-017'
+}
+
 /**
  * JSON API 호출. 성공하면 body.data를 돌려주고, 실패하면 ApiError를 던진다.
  * 로그인은 HttpOnly 세션 쿠키로 유지돼 JS가 다루지 않는다 (ADR 0019).
@@ -47,7 +57,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers)
-  if (init.body !== undefined && !headers.has('Content-Type')) {
+  // 사진(FormData)의 Content-Type은 브라우저가 정한다 (#277)
+  if (typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
   return fetch(path, { ...init, headers, credentials: 'same-origin' })

@@ -9,8 +9,8 @@ import java.util.Locale;
  */
 public final class EmailAddress {
 
-    static final String ASCII = "^[\\x21-\\x7E]*$";
-    static final String ASCII_MESSAGE = "이메일은 영문·숫자·기호로 입력하세요.";
+    public static final String ASCII = "^[\\x21-\\x7E]*$";
+    public static final String ASCII_MESSAGE = "이메일은 영문·숫자·기호로 입력하세요.";
     public static final int MAX_LENGTH = 50; // member.member_id (#222)
     static final String MAX_LENGTH_MESSAGE = "이메일은 50자까지 쓸 수 있습니다.";
 

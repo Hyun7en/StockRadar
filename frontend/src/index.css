@@ -1,18 +1,127 @@
 @import 'tailwindcss';
 
-/* Tailwind 4는 border 기본색이 글자색이라 테두리가 검게 보인다. 색을 따로 안 정한 테두리는 옅은 회색으로 */
+/* 어두운 화면에서만 다르게 할 것: dark:... (화면 종류는 theme.ts가 html의 data-theme에 적는다) */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * 색은 역할로 이름 짓고 밝은 화면·어두운 화면 두 벌을 둔다 (ADR 0025). Tailwind 기본색은 끄고 아래 이름만 쓴다.
+ * 기본색 클래스(회색·파랑 등)는 써도 오류 없이 무시되므로, 새 색이 필요하면 두 벌에 함께 더한다.
+ * page를 바꾸면 index.html과 theme.ts의 theme-color도 같이 바꾼다.
+ */
+@theme {
+  --color-*: initial;
+  --color-page: #ffffff; /* 배경, 고른 것 위의 글자 */
+  --color-panel: #f2f4f7; /* 배경에서 구분되는 면 */
+  --color-line: #dce1e7; /* 구분선 */
+  --color-mute: #76808c; /* 입력칸·버튼 테두리 (글자에는 쓰지 않는다) */
+  --color-ink: #14181d; /* 글자, 지금 고른 것 */
+  --color-dim: #56606b; /* 보조 글자 */
+  --color-accent: #0b5fff; /* 재고 있음, 주요 버튼 */
+  --color-on-accent: #ffffff; /* accent·danger 바탕 위의 글자 */
+  --color-danger: #b3261e; /* 오류, 삭제 */
+
+  --font-sans: 'IBM Plex Sans KR', system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-page: #0e1320;
+  --color-panel: #161d2e;
+  --color-line: #27314a;
+  --color-mute: #6c7a99;
+  --color-ink: #eef2fa;
+  --color-dim: #a2aec8;
+  --color-accent: #5b9dff;
+  --color-on-accent: #08101f;
+  --color-danger: #ff9a8f;
+}
+
+/*
+ * 그래픽카드 그림(components/CardArt.tsx)에만 쓰는 색. 화면의 글자나 면에는 쓰지 않는다.
+ * 어두운 화면의 작은 그림(card-tile)은 패널에 묻히지 않게 더 밝고, 흰 카드(card-white)는 두 화면에서 같다.
+ */
+:root {
+  --card-body: #2f353c;
+  --card-dark: #1e2328;
+  --card-light: #5c656f;
+  --card-metal: #aeb5bd;
+  --card-hole: #0f1215;
+}
+
+:root[data-theme='dark'] {
+  --card-body: #2a3754;
+  --card-dark: #1d2740;
+  --card-light: #5a6d98;
+  --card-metal: #8e9bb8;
+  --card-hole: #0a0f1a;
+}
+
+:root[data-theme='dark'] .card-tile {
+  --card-body: #4a5878;
+  --card-dark: #35415e;
+  --card-light: #8c9bbd;
+  --card-hole: #0b101c;
+}
+
+:root .card-tile.card-white {
+  --card-body: #c3cad3;
+  --card-dark: #dee3e8;
+  --card-light: #939ca7;
+  --card-hole: #545d67;
+}
+
+dialog::backdrop {
+  background-color: rgb(0 0 0 / 0.5);
+}
+
 @layer base {
+  :root {
+    accent-color: var(--color-accent);
+  }
+
+  /* 짧은 화면과 긴 화면을 오가도(내 정보의 탭) 스크롤 막대만큼 옆으로 밀리지 않게 자리를 늘 둔다.
+     좁은 창에서는 그만큼 폭이 모자라 페이지 번호가 두 줄이 되므로 두지 않는다 */
+  @media (width >= 40rem) {
+    html {
+      scrollbar-gutter: stable;
+    }
+  }
+
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+  }
+
+  /* Tailwind 4는 border 기본색이 글자색이라, 색을 따로 안 정한 테두리는 구분선 색으로 */
   *,
   ::before,
   ::after {
-    border-color: var(--color-gray-200);
+    border-color: var(--color-line);
   }
 
-  /* 입력칸은 배경과 구분되게 */
   input,
   select,
   textarea {
-    border-color: var(--color-gray-400);
-    background-color: var(--color-white);
+    border-color: var(--color-mute);
+    background-color: var(--color-page);
+  }
+
+  ::placeholder {
+    color: var(--color-dim);
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  /* 키보드로 옮겨 다닐 때 지금 위치가 보이게 */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 }

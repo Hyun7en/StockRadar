@@ -10,11 +10,11 @@
     "url" : "http://localhost"
   } ],
   "tags" : [ {
-    "description" : "글·댓글 삭제, 비회원 작성 IP (ADMIN 권한 필요)",
-    "name" : "관리자 게시판"
-  }, {
     "description" : "문의 목록·상세·답변 (ADMIN 권한 필요)",
     "name" : "관리자 문의"
+  }, {
+    "description" : "올리기는 회원만, 보기는 공개. 글에 붙이는 것은 글 작성·수정의 imageIds로 한다",
+    "name" : "게시판 사진"
   }, {
     "description" : "조회는 공개, 작성·삭제는 회원 또는 비회원 닉네임·비밀번호",
     "name" : "댓글"
@@ -22,17 +22,32 @@
     "description" : "회원가입, 내 정보, 소셜 계정 연결",
     "name" : "회원"
   }, {
+    "description" : "비회원과 회원 모두. 같은 글이나 댓글은 한 번만",
+    "name" : "신고"
+  }, {
     "description" : "조회는 공개, 작성·수정·삭제는 회원 또는 비회원 닉네임·비밀번호",
     "name" : "게시판"
+  }, {
+    "description" : "기사 링크와 한 줄 소개 (공개)",
+    "name" : "뉴스"
+  }, {
+    "description" : "문의 접수 (로그인 필요)",
+    "name" : "고객문의"
+  }, {
+    "description" : "글·댓글 삭제, 비회원 작성 IP (ADMIN 권한 필요)",
+    "name" : "관리자 게시판"
+  }, {
+    "description" : "뉴스 올리기와 지우기 (ADMIN 권한 필요)",
+    "name" : "관리자 뉴스"
+  }, {
+    "description" : "신고 목록과 처리 (ADMIN 권한 필요)",
+    "name" : "관리자 신고"
   }, {
     "description" : "로그인·로그아웃과 가입용 SMS·메일 인증번호 (공개)",
     "name" : "인증"
   }, {
     "description" : "추적 모델과 판매처별 재고·가격 (공개)",
     "name" : "상품"
-  }, {
-    "description" : "문의 접수 (로그인 필요)",
-    "name" : "고객문의"
   }, {
     "description" : "관심상품 등록·조회·삭제와 채널별 알림 설정 (로그인 필요)",
     "name" : "관심상품·알림"
@@ -140,6 +155,68 @@
         "tags" : [ "관리자 게시판" ]
       }
     },
+    "/api/v1/admin/boards/{boardId}/reports/resolve" : {
+      "post" : {
+        "description" : "DELETED는 글을 지우고 KEPT는 그대로 둔다. 이미 처리했으면 409, 글이 지워졌으면 404",
+        "operationId" : "resolveBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportResolveRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "글 신고 처리",
+        "tags" : [ "관리자 신고" ]
+      }
+    },
     "/api/v1/admin/comments/{commentId}" : {
       "delete" : {
         "operationId" : "deleteComment",
@@ -240,6 +317,68 @@
         } ],
         "summary" : "비회원 댓글 작성 IP (관리자, 지운 댓글 포함, 3개월 보관)",
         "tags" : [ "관리자 게시판" ]
+      }
+    },
+    "/api/v1/admin/comments/{commentId}/reports/resolve" : {
+      "post" : {
+        "description" : "DELETED는 댓글을 지우고 KEPT는 그대로 둔다. 이미 처리했으면 409, 댓글이 지워졌으면 404",
+        "operationId" : "resolveComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportResolveRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "댓글 신고 처리",
+        "tags" : [ "관리자 신고" ]
       }
     },
     "/api/v1/admin/inquiries" : {
@@ -394,6 +533,215 @@
         } ],
         "summary" : "문의 답변 (답변 메일 발송)",
         "tags" : [ "관리자 문의" ]
+      }
+    },
+    "/api/v1/admin/news" : {
+      "get" : {
+        "description" : "크게 보이는 뉴스도 들어 있다",
+        "operationId" : "getNews",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseNewsDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "올린 뉴스 목록 (최신순)",
+        "tags" : [ "관리자 뉴스" ]
+      },
+      "post" : {
+        "description" : "주소는 http, https만 받는다. 이미 올린 주소면 409. featured면 앞의 크게 보이는 뉴스는 보통 뉴스가 된다",
+        "operationId" : "addNews",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewsRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "뉴스 올리기",
+        "tags" : [ "관리자 뉴스" ]
+      }
+    },
+    "/api/v1/admin/news/{newsId}" : {
+      "delete" : {
+        "description" : "이미 지웠으면 404",
+        "operationId" : "deleteNews",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "newsId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "뉴스 지우기",
+        "tags" : [ "관리자 뉴스" ]
+      }
+    },
+    "/api/v1/admin/reports" : {
+      "get" : {
+        "description" : "같은 글이나 댓글의 신고를 묶는다",
+        "operationId" : "getReports",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseReportedPostDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "처리하지 않은 신고 목록 (최근 신고순)",
+        "tags" : [ "관리자 신고" ]
       }
     },
     "/api/v1/auth/email-codes" : {
@@ -876,8 +1224,24 @@
     },
     "/api/v1/boards" : {
       "get" : {
+        "description" : "category(말머리), model(모델 slug), keyword(제목 검색)는 선택이고 함께 쓸 수 있다",
         "operationId" : "getBoards",
         "parameters" : [ {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "RESTOCK", "QUESTION", "REVIEW", "FREE" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "model",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "in" : "query",
           "name" : "keyword",
           "required" : false,
@@ -926,7 +1290,7 @@
             "description" : "서버·외부 발송 오류"
           }
         },
-        "summary" : "게시글 목록 (최신순, keyword로 제목 검색)",
+        "summary" : "게시글 목록 (최신순)",
         "tags" : [ "게시판" ]
       },
       "post" : {
@@ -977,6 +1341,46 @@
           "cookieAuth" : [ ]
         } ],
         "summary" : "게시글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)",
+        "tags" : [ "게시판" ]
+      }
+    },
+    "/api/v1/boards/popular" : {
+      "get" : {
+        "description" : "최근 30일에 쓴 글 중 추천이 1개 이상인 것을 추천이 많은 순으로 5개까지. 추천 수가 같으면 최신순",
+        "operationId" : "getPopularBoards",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListBoardResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "인기글",
         "tags" : [ "게시판" ]
       }
     },
@@ -1148,6 +1552,7 @@
     },
     "/api/v1/boards/{boardId}/comments" : {
       "get" : {
+        "description" : "댓글 10개씩, 답글은 replies에 모두. 지운 댓글은 답글이 남아 있을 때만 deleted=true로 자리를 남긴다",
         "operationId" : "getComments",
         "parameters" : [ {
           "in" : "path",
@@ -1199,7 +1604,7 @@
             "description" : "서버·외부 발송 오류"
           }
         },
-        "summary" : "댓글 목록",
+        "summary" : "댓글 목록 (오래된 순)",
         "tags" : [ "댓글" ]
       },
       "post" : {
@@ -1228,7 +1633,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseCommentRequestDto"
+                  "$ref" : "#/components/schemas/ApiResponseCommentCreatedDto"
                 }
               }
             },
@@ -1258,8 +1663,231 @@
         "security" : [ {
           "cookieAuth" : [ ]
         } ],
-        "summary" : "댓글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)",
+        "summary" : "댓글과 답글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)",
         "tags" : [ "댓글" ]
+      }
+    },
+    "/api/v1/boards/{boardId}/like" : {
+      "delete" : {
+        "operationId" : "unlikeBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBoardLikeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "게시글 추천 취소 (회원만)",
+        "tags" : [ "게시판" ]
+      },
+      "put" : {
+        "operationId" : "likeBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBoardLikeDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "게시글 추천 (회원만, 자기 글은 추천할 수 없다)",
+        "tags" : [ "게시판" ]
+      }
+    },
+    "/api/v1/boards/{boardId}/password-check" : {
+      "post" : {
+        "description" : "맞는지만 본다. 수정과 삭제는 비밀번호를 다시 확인한다",
+        "operationId" : "checkPassword_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BoardDeleteRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "게시글 비밀번호 확인 (회원 글은 작성자 계정 비밀번호, 비회원 글은 글 비밀번호)",
+        "tags" : [ "게시판" ]
+      }
+    },
+    "/api/v1/boards/{boardId}/reports" : {
+      "post" : {
+        "operationId" : "reportBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "글 신고 (자기 글은 신고할 수 없다)",
+        "tags" : [ "신고" ]
       }
     },
     "/api/v1/comments/{commentId}" : {
@@ -1321,6 +1949,231 @@
         } ],
         "summary" : "댓글 삭제 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호)",
         "tags" : [ "댓글" ]
+      }
+    },
+    "/api/v1/comments/{commentId}/password-check" : {
+      "post" : {
+        "description" : "맞는지만 본다. 삭제는 비밀번호를 다시 확인한다",
+        "operationId" : "checkPassword",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CommentDeleteRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "댓글 비밀번호 확인 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호)",
+        "tags" : [ "댓글" ]
+      }
+    },
+    "/api/v1/comments/{commentId}/reports" : {
+      "post" : {
+        "operationId" : "reportComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "댓글이나 답글 신고 (자기 댓글은 신고할 수 없다)",
+        "tags" : [ "신고" ]
+      }
+    },
+    "/api/v1/images" : {
+      "post" : {
+        "description" : "JPEG만, 3MB와 2000×2000까지, 1시간에 20번. 24시간 안에 글에 붙이지 않으면 지운다",
+        "operationId" : "upload",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UploadForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBoardImageDto"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "사진 올리기 (회원만, 한 장씩)",
+        "tags" : [ "게시판 사진" ]
+      }
+    },
+    "/api/v1/images/{imageId}" : {
+      "get" : {
+        "operationId" : "getImage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "imageId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "사진 보기 (지우지 않은 글에 붙은 사진만)",
+        "tags" : [ "게시판 사진" ]
       }
     },
     "/api/v1/inquiries" : {
@@ -1566,6 +2419,111 @@
         "tags" : [ "회원" ]
       }
     },
+    "/api/v1/members/me/boards" : {
+      "get" : {
+        "operationId" : "getMyBoards",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseMyBoardDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내가 쓴 글 목록 (최신순)",
+        "tags" : [ "게시판" ]
+      }
+    },
+    "/api/v1/members/me/comments" : {
+      "get" : {
+        "description" : "원래 글이 지워졌으면 나오지 않는다",
+        "operationId" : "getMyComments",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseMyCommentDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내가 쓴 댓글과 답글 목록 (최신순)",
+        "tags" : [ "게시판" ]
+      }
+    },
     "/api/v1/members/me/interests" : {
       "get" : {
         "operationId" : "getInterestProducts",
@@ -1665,6 +2623,48 @@
           "cookieAuth" : [ ]
         } ],
         "summary" : "관심상품 등록 (등록 알림 메일 발송)",
+        "tags" : [ "관심상품·알림" ]
+      }
+    },
+    "/api/v1/members/me/interests/summary" : {
+      "get" : {
+        "operationId" : "getTrackedProducts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListTrackedProductDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내가 알림 받는 상품의 번호와 목표가 (전부)",
         "tags" : [ "관심상품·알림" ]
       }
     },
@@ -2030,6 +3030,64 @@
         "tags" : [ "회원" ]
       }
     },
+    "/api/v1/news" : {
+      "get" : {
+        "description" : "category(분류)는 선택이다. 크게 보이는 뉴스는 분류나 쪽과 관계없이 featured에 따로 주고 목록에서는 뺀다",
+        "operationId" : "getNews_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NEWS", "GUIDE", "COMPARE", "AI" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseNewsListDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "뉴스 목록 (최신순)",
+        "tags" : [ "뉴스" ]
+      }
+    },
     "/api/v1/product-models" : {
       "get" : {
         "operationId" : "productModels",
@@ -2065,7 +3123,135 @@
             "description" : "서버·외부 발송 오류"
           }
         },
-        "summary" : "추적 중인 모델 목록",
+        "summary" : "추적 중인 모델 목록과 지금 재고 수·최저가",
+        "tags" : [ "상품" ]
+      }
+    },
+    "/api/v1/product-models/cards" : {
+      "get" : {
+        "description" : "용량이 둘인 모델은 용량마다 하나씩이고 이름에 용량이 붙는다",
+        "operationId" : "cards",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListModelCardDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "카드(모델 + 메모리 용량)별 사양과 지금 재고 수·최저가",
+        "tags" : [ "상품" ]
+      }
+    },
+    "/api/v1/product-models/price-trends" : {
+      "get" : {
+        "description" : "하루마다 그날 재고가 있던 상품의 최저가 30개(오늘이 마지막). 종일 품절이거나 기록 전이면 null",
+        "operationId" : "priceTrends",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListModelPriceTrendDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "모델별 최근 30일 시세",
+        "tags" : [ "상품" ]
+      }
+    },
+    "/api/v1/product-stores/{productStoreId}" : {
+      "get" : {
+        "operationId" : "product",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productStoreId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseProductDetailDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "판매처 상품 상세와 같은 모델의 다른 상품",
         "tags" : [ "상품" ]
       }
     },
@@ -2143,7 +3329,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseListProductResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponseListProductItemDto"
                 }
               }
             },
@@ -2170,13 +3356,87 @@
             "description" : "서버·외부 발송 오류"
           }
         },
-        "summary" : "모델별 판매처 재고·가격",
+        "summary" : "모델별 판매처 재고·가격과 최근 14일 재고",
+        "tags" : [ "상품" ]
+      }
+    },
+    "/api/v1/restocks" : {
+      "get" : {
+        "description" : "restocks는 최대 10개, available은 모델마다 가장 싼 것 하나씩 최대 4개",
+        "operationId" : "restocks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRestockBoardDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "최근 14일에 다시 들어온 상품과 지금 살 수 있는 상품",
         "tags" : [ "상품" ]
       }
     }
   },
   "components" : {
     "schemas" : {
+      "ApiResponseBoardImageDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BoardImageDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseBoardLikeDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/BoardLikeDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseBoardResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -2194,11 +3454,11 @@
           }
         }
       },
-      "ApiResponseCommentRequestDto" : {
+      "ApiResponseCommentCreatedDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
-            "$ref" : "#/components/schemas/CommentRequestDto"
+            "$ref" : "#/components/schemas/CommentCreatedDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -2279,6 +3539,26 @@
           }
         }
       },
+      "ApiResponseListBoardResponseDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BoardResponseDto"
+            }
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseListCustomerInquiryProcessingResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -2286,6 +3566,66 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/CustomerInquiryProcessingResponseDto"
+            }
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseListModelCardDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ModelCardDto"
+            }
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseListModelPriceTrendDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ModelPriceTrendDto"
+            }
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseListProductItemDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductItemDto"
             }
           },
           "errorCode" : {
@@ -2319,13 +3659,13 @@
           }
         }
       },
-      "ApiResponseListProductResponseDto" : {
+      "ApiResponseListString" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/ProductResponseDto"
+              "type" : "string"
             }
           },
           "errorCode" : {
@@ -2339,13 +3679,13 @@
           }
         }
       },
-      "ApiResponseListString" : {
+      "ApiResponseListTrackedProductDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "type" : "array",
             "items" : {
-              "type" : "string"
+              "$ref" : "#/components/schemas/TrackedProductDto"
             }
           },
           "errorCode" : {
@@ -2368,6 +3708,23 @@
               "type" : "integer",
               "format" : "int64"
             }
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseNewsListDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/NewsListDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -2448,6 +3805,91 @@
           }
         }
       },
+      "ApiResponsePageResponseMyBoardDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseMyBoardDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponsePageResponseMyCommentDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseMyCommentDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponsePageResponseNewsDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseNewsDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponsePageResponseReportedPostDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseReportedPostDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseProductDetailDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ProductDetailDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseProductHistoryDto" : {
         "type" : "object",
         "properties" : {
@@ -2470,6 +3912,23 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/ProfileResponse"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseRestockBoardDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/RestockBoardDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -2543,6 +4002,35 @@
           }
         }
       },
+      "BoardImageDto" : {
+        "type" : "object",
+        "properties" : {
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imageId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "BoardLikeDto" : {
+        "type" : "object",
+        "properties" : {
+          "likeCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "liked" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "BoardRequestDto" : {
         "type" : "object",
         "properties" : {
@@ -2550,6 +4038,10 @@
             "type" : "string",
             "maxLength" : 100,
             "minLength" : 0
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "RESTOCK", "QUESTION", "REVIEW", "FREE" ]
           },
           "content" : {
             "type" : "string",
@@ -2564,9 +4056,23 @@
             "type" : [ "string", "null" ],
             "description" : "비회원 글 비밀번호. 쓸 때 정하고 고칠 때 확인한다",
             "writeOnly" : true
+          },
+          "imageIds" : {
+            "type" : [ "array", "null" ],
+            "description" : "글에 붙일 사진 번호를 보여 줄 순서대로. 고칠 때 빠진 사진은 뗀다. null이면 사진을 그대로 둔다. 비회원 글에는 넣을 수 없다",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 4,
+            "minItems" : 0
+          },
+          "model" : {
+            "type" : [ "string", "null" ],
+            "description" : "글의 모델 slug (예: rtx5070). null이면 모델을 연결하지 않는다"
           }
         },
-        "required" : [ "boardTitle", "content" ]
+        "required" : [ "boardTitle", "category", "content" ]
       },
       "BoardResponseDto" : {
         "type" : "object",
@@ -2577,6 +4083,10 @@
           },
           "boardTitle" : {
             "type" : "string"
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "RESTOCK", "QUESTION", "REVIEW", "FREE" ]
           },
           "commentCount" : {
             "type" : "integer",
@@ -2592,8 +4102,25 @@
           "guest" : {
             "type" : "boolean"
           },
+          "images" : {
+            "type" : [ "array", "null" ],
+            "description" : "글에 붙은 사진을 순서대로. 글 목록과 인기글에는 없다",
+            "items" : {
+              "$ref" : "#/components/schemas/BoardImageDto"
+            }
+          },
+          "likeCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "liked" : {
+            "type" : "boolean"
+          },
           "mine" : {
             "type" : "boolean"
+          },
+          "model" : {
+            "type" : [ "string", "null" ]
           },
           "nickname" : {
             "type" : "string"
@@ -2605,6 +4132,20 @@
           "viewCount" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "CommentCreatedDto" : {
+        "type" : "object",
+        "properties" : {
+          "commentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "새 댓글이 있는 목록의 쪽 (0부터). 답글이면 그 댓글이 있는 쪽"
           }
         }
       },
@@ -2644,6 +4185,11 @@
             "type" : [ "string", "null" ],
             "description" : "비회원 댓글 비밀번호",
             "writeOnly" : true
+          },
+          "parentId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "답글을 달 댓글의 번호. 글에 바로 쓰는 댓글이면 null"
           }
         },
         "required" : [ "content" ]
@@ -2662,6 +4208,9 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "deleted" : {
+            "type" : "boolean"
+          },
           "guest" : {
             "type" : "boolean"
           },
@@ -2670,6 +4219,12 @@
           },
           "nickname" : {
             "type" : "string"
+          },
+          "replies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CommentResponseDto"
+            }
           },
           "updatedAt" : {
             "type" : [ "string", "null" ],
@@ -2754,6 +4309,22 @@
         },
         "required" : [ "category", "content", "title" ]
       },
+      "Detail" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "SPAM", "ABUSE", "PRIVACY", "COPYRIGHT", "ILLEGAL", "OTHER" ]
+          },
+          "text" : {
+            "type" : "string"
+          }
+        }
+      },
       "EmailCodeRequest" : {
         "type" : "object",
         "properties" : {
@@ -2835,6 +4406,12 @@
           "productStoreId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "targetPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "maximum" : 100000000,
+            "minimum" : 1
           }
         },
         "required" : [ "productStoreId" ]
@@ -2853,6 +4430,13 @@
             "type" : [ "integer", "null" ],
             "format" : "int64"
           },
+          "dailyStock" : {
+            "type" : "array",
+            "items" : {
+              "type" : [ "integer", "null" ],
+              "format" : "int32"
+            }
+          },
           "productName" : {
             "type" : "string"
           },
@@ -2865,6 +4449,9 @@
           },
           "stale" : {
             "type" : "boolean"
+          },
+          "storeName" : {
+            "type" : "string"
           },
           "targetPrice" : {
             "type" : [ "integer", "null" ],
@@ -2914,6 +4501,189 @@
           }
         },
         "required" : [ "memberId", "memberPhone", "memberPw", "nickname" ]
+      },
+      "ModelCardDto" : {
+        "type" : "object",
+        "properties" : {
+          "inStockCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lowestPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "memoryGb" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "powerWatts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "recommendedPsuWatts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ModelPriceTrendDto" : {
+        "type" : "object",
+        "properties" : {
+          "dailyLowestPrices" : {
+            "type" : "array",
+            "items" : {
+              "type" : [ "integer", "null" ],
+              "format" : "int64"
+            }
+          },
+          "highestPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "lowestPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MyBoardDto" : {
+        "type" : "object",
+        "properties" : {
+          "boardId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "boardTitle" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "RESTOCK", "QUESTION", "REVIEW", "FREE" ]
+          },
+          "commentCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "likeCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "MyCommentDto" : {
+        "type" : "object",
+        "properties" : {
+          "boardId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "boardTitle" : {
+            "type" : "string"
+          },
+          "commentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "NewsDto" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string",
+            "enum" : [ "NEWS", "GUIDE", "COMPARE", "AI" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "featured" : {
+            "type" : "boolean"
+          },
+          "newsId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        }
+      },
+      "NewsListDto" : {
+        "type" : "object",
+        "properties" : {
+          "featured" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/NewsDto"
+          },
+          "news" : {
+            "$ref" : "#/components/schemas/PageResponseNewsDto"
+          }
+        }
+      },
+      "NewsRequestDto" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string",
+            "enum" : [ "NEWS", "GUIDE", "COMPARE", "AI" ]
+          },
+          "featured" : {
+            "type" : "boolean"
+          },
+          "source" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "summary" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "url" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "(?i)https?://[^\\s/?#]\\S*"
+          }
+        },
+        "required" : [ "category", "source", "summary", "title", "url" ]
       },
       "NotificationSettingsDto" : {
         "type" : "object",
@@ -3028,6 +4798,138 @@
           }
         }
       },
+      "PageResponseMyBoardDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyBoardDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseMyCommentDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyCommentDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseNewsDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NewsDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseReportedPostDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportedPostDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "PasswordChangeRequest" : {
         "type" : "object",
         "properties" : {
@@ -3082,6 +4984,26 @@
           }
         }
       },
+      "ProductDetailDto" : {
+        "type" : "object",
+        "properties" : {
+          "item" : {
+            "$ref" : "#/components/schemas/ProductItemDto"
+          },
+          "modelName" : {
+            "type" : [ "string", "null" ]
+          },
+          "modelSlug" : {
+            "type" : [ "string", "null" ]
+          },
+          "others" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductResponseDto"
+            }
+          }
+        }
+      },
       "ProductHistoryDto" : {
         "type" : "object",
         "properties" : {
@@ -3107,11 +5029,41 @@
           }
         }
       },
+      "ProductItemDto" : {
+        "type" : "object",
+        "properties" : {
+          "dailyStock" : {
+            "type" : "array",
+            "items" : {
+              "type" : [ "integer", "null" ],
+              "format" : "int32"
+            }
+          },
+          "lowestIn90Days" : {
+            "type" : "boolean"
+          },
+          "product" : {
+            "$ref" : "#/components/schemas/ProductResponseDto"
+          },
+          "restockedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }
+      },
       "ProductModelDto" : {
         "type" : "object",
         "properties" : {
           "displayName" : {
             "type" : "string"
+          },
+          "inStockCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lowestPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
           },
           "slug" : {
             "type" : "string"
@@ -3128,6 +5080,10 @@
           "lastUpdated" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
+          },
+          "memoryGb" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           },
           "price" : {
             "type" : [ "integer", "null" ],
@@ -3193,6 +5149,128 @@
         },
         "required" : [ "nickname" ]
       },
+      "ReasonCount" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "SPAM", "ABUSE", "PRIVACY", "COPYRIGHT", "ILLEGAL", "OTHER" ]
+          }
+        }
+      },
+      "ReportRequestDto" : {
+        "type" : "object",
+        "properties" : {
+          "detail" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "email" : {
+            "type" : [ "string", "null" ],
+            "format" : "email",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[\\x21-\\x7E]*$"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "SPAM", "ABUSE", "PRIVACY", "COPYRIGHT", "ILLEGAL", "OTHER" ]
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "ReportResolveRequestDto" : {
+        "type" : "object",
+        "properties" : {
+          "result" : {
+            "type" : "string",
+            "enum" : [ "DELETED", "KEPT" ]
+          }
+        },
+        "required" : [ "result" ]
+      },
+      "ReportedPostDto" : {
+        "type" : "object",
+        "properties" : {
+          "boardId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "boardTitle" : {
+            "type" : "string"
+          },
+          "commentId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "details" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Detail"
+            }
+          },
+          "editedAfterReport" : {
+            "type" : "boolean"
+          },
+          "guest" : {
+            "type" : "boolean"
+          },
+          "imageCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastReportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReasonCount"
+            }
+          },
+          "recipientCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reportCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "BOARD", "COMMENT" ]
+          }
+        }
+      },
+      "RestockBoardDto" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductItemDto"
+            }
+          },
+          "restocks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductItemDto"
+            }
+          }
+        }
+      },
       "SmsCodeRequest" : {
         "type" : "object",
         "properties" : {
@@ -3245,6 +5323,28 @@
             "format" : "int64",
             "maximum" : 100000000,
             "minimum" : 1
+          }
+        }
+      },
+      "TrackedProductDto" : {
+        "type" : "object",
+        "properties" : {
+          "productStoreId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "targetPrice" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          }
+        }
+      },
+      "UploadForm" : {
+        "type" : "object",
+        "properties" : {
+          "file" : {
+            "type" : "string",
+            "format" : "binary"
           }
         }
       },

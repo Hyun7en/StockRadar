@@ -7,9 +7,11 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.BoardWriteGuard;
+import org.example.stockradar.feature.board.service.ReportCloser;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
@@ -45,7 +47,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({MemberWithdrawalService.class, MemberService.class, BoardService.class, CommentService.class, BoardWriteGuard.class})
+@Import({MemberWithdrawalService.class, MemberService.class, BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class MemberWithdrawalServiceTest {
 
     @Container
@@ -132,6 +134,17 @@ class MemberWithdrawalServiceTest {
     }
 
     @Test
+    void 관리자가_탈퇴해도_접속기록은_남는다() {
+        Long code = me.getMemberCode();
+        jdbc.update("INSERT INTO admin_access_log (member_code, accessed_at, ip, method, path) VALUES (?, NOW(6), '1.2.3.4', 'GET', '/api/v1/admin/reports')", code);
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(rows("member", me)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM admin_access_log WHERE member_code = " + code)).isOne();
+    }
+
+    @Test
     void 글과_댓글은_작성자_없이_남고_다른_회원이_건드릴_수_없다() {
         withdrawalService.withdraw(me.getMemberId(), "my-pw");
 
@@ -150,6 +163,32 @@ class MemberWithdrawalServiceTest {
     }
 
     @Test
+    void 글에_붙은_사진은_올린_사람만_비우고_남긴다() {
+        for (Member member : List.of(me, other)) {
+            jdbc.update("INSERT INTO board_image (image_id, member_code, board_id, display_order, width, height, size_bytes, unattached_at) VALUES (?, ?, ?, 0, 1, 1, 1, NOW(6))",
+                    UUID.randomUUID().toString(), member.getMemberCode(), member == me ? myBoard : otherBoard);
+        }
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(boardService.findBoard(myBoard).getImages()).hasSize(1);
+        assertThat(count("SELECT COUNT(*) FROM board_image WHERE member_code IS NULL AND board_id = " + myBoard)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM board_image WHERE member_code = " + other.getMemberCode())).isOne();
+    }
+
+    @Test
+    void 답글도_작성자_없이_남는다() {
+        Long parent = commentService.insertComment(CommentRequestDto.builder().boardId(otherBoard).content("부모").build(), other.getMemberId());
+        commentService.insertComment(CommentRequestDto.builder().boardId(otherBoard).parentId(parent).content("내 답글").build(), me.getMemberId());
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        CommentResponseDto reply = commentService.getComments(otherBoard, PageRequest.of(0, 10), null).getContent().get(1).getReplies().get(0);
+        assertThat(reply.getContent()).isEqualTo("내 답글");
+        assertThat(reply.getNickname()).isEqualTo("탈퇴한 회원");
+    }
+
+    @Test
     void 같은_이메일로_다시_가입해도_예전_글은_이어지지_않는다() {
         String memberId = me.getMemberId();
         withdrawalService.withdraw(memberId, "my-pw");
@@ -158,6 +197,39 @@ class MemberWithdrawalServiceTest {
 
         assertThat(boardService.findBoard(myBoard).markMine(memberId).isMine()).isFalse();
         assertThat(boardService.findBoard(myBoard).getNickname()).isEqualTo("탈퇴한 회원");
+    }
+
+    @Test
+    void 추천한_글의_추천_수가_줄고_남의_추천은_그대로다() {
+        Member third = member("hashed");
+        Long thirdBoard = boardService.saveBoard(new BoardRequestDto("셋째 글", "내용"), third.getMemberId()).getBoardId();
+        boardService.like(otherBoard, me.getMemberId());
+        boardService.like(otherBoard, third.getMemberId());
+        boardService.like(thirdBoard, me.getMemberId());
+        boardService.like(myBoard, other.getMemberId()); // 내 글이 받은 추천은 글과 함께 남는다
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(List.of(otherBoard, thirdBoard, myBoard)).allSatisfy(id -> assertThat(boardService.findBoard(id).getLikeCount())
+                .isEqualTo(count("SELECT COUNT(*) FROM board_like WHERE board_id = " + id)));
+        assertThat(boardService.findBoard(otherBoard).getLikeCount()).isEqualTo(1L);
+        assertThat(boardService.findBoard(thirdBoard).getLikeCount()).isZero();
+        assertThat(boardService.findBoard(myBoard).getLikeCount()).isEqualTo(1L);
+        assertThat(boardService.findBoard(otherBoard).getUpdatedAt()).isNull();
+    }
+
+    @Test
+    void 신고는_회원과_이메일만_비우고_남긴다() {
+        for (Member member : List.of(me, other)) {
+            jdbc.update("INSERT INTO report (board_id, member_code, reason, detail, email, created_at) VALUES (?, ?, 'SPAM', '남긴 내용', 'mail@test.com', NOW(6))",
+                    otherBoard, member.getMemberCode());
+        }
+        String mine = "SELECT COUNT(*) FROM report WHERE board_id = " + otherBoard + " AND member_code IS NULL AND email IS NULL AND detail = '남긴 내용'";
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(count(mine)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM report WHERE email = 'mail@test.com' AND member_code = " + other.getMemberCode())).isOne();
     }
 
     @Test

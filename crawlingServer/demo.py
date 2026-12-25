@@ -26,8 +26,26 @@ API_URL = os.getenv("DEMO_API_URL", "http://localhost:8099")
 
 CATEGORY_NAME = "GraphicsCard"
 STORES = {"a": "예시몰 A", "b": "예시몰 B"}
-BASE_PRICES = {"RTX 3050": 250_000, "RTX 5060": 450_000, "RTX 5060 Ti": 650_000, "RTX 5070": 900_000}
+# 모델마다 메모리 용량(GB)별 기준가
+BASE_PRICES = {
+    "RTX 5090": {32: 3_490_000},
+    "RTX 5080": {16: 1_690_000},
+    "RTX 5070 Ti": {16: 1_240_000},
+    "RTX 5070": {12: 900_000},
+    "RTX 5060 Ti": {8: 625_000, 16: 700_000},
+    "RTX 5060": {8: 450_000},
+    "RTX 5050": {8: 330_000},
+    "RTX 3050": {6: 230_000, 8: 250_000},
+    "RX 9070 XT": {16: 990_000},
+    "RX 9070": {16: 870_000},
+    "RX 9060 XT": {8: 430_000, 16: 550_000},
+    "RX 7600": {8: 350_000},
+}
 VARIANTS = ["듀얼팬", "트리플팬", "화이트"]
+SMALL_VARIANTS = ["듀얼팬", "미니", "화이트"]
+SMALL_MODELS = {"RTX 5050", "RTX 3050", "RX 9060 XT"}
+# 체험 상품은 5분마다 기록이 쌓여(한 해에 상품 하나당 약 10만 줄) 모든 모델에 두지 않는다 (ADR 0026)
+FAST_MODELS = {"RTX 5070", "RTX 5060 Ti", "RTX 5060", "RTX 3050"}
 
 SEND_INTERVAL_SECONDS = 60
 FAST_STOCK_MINUTES = 5
@@ -64,12 +82,21 @@ def _listings():
     result = []
     for model in TRACKED_MODELS:
         slug = model.replace(" ", "").lower()
-        base = BASE_PRICES[model]
-        result.append(Listing(f"{slug}-fast", STORES["a"], f"[예시] 지포스 {model} 알림 체험용 ({FAST_STOCK_MINUTES}분마다 재고 변경)",
-                              base, len(result) * 137, fast=True))
-        for number, variant in enumerate(VARIANTS):
+        prices = list(BASE_PRICES[model].items())
+
+        def name(memory):
+            """용량이 둘인 모델만 이름에 용량을 넣는다. 앱이 이름에서 용량을 읽는다 (TrackedModel.memoryOf)"""
+            brand = "라데온" if model.startswith("RX") else "지포스"
+            return f"[예시] {brand} {model}" + (f" {memory}GB" if len(prices) > 1 else "")
+
+        if model in FAST_MODELS:
+            memory, base = prices[0]
+            result.append(Listing(f"{slug}-fast", STORES["a"], f"{name(memory)} 알림 체험용 ({FAST_STOCK_MINUTES}분마다 재고 변경)",
+                                  base, len(result) * 137, fast=True))
+        for number, variant in enumerate(SMALL_VARIANTS if model in SMALL_MODELS else VARIANTS):
+            memory, base = prices[number % len(prices)]
             for key, store in STORES.items():
-                result.append(Listing(f"{slug}-{number}-{key}", store, f"[예시] 지포스 {model} {variant}",
+                result.append(Listing(f"{slug}-{number}-{key}", store, f"{name(memory)} {variant}",
                                       base + number * 30_000, len(result) * 137))
     return result
 
@@ -112,7 +139,7 @@ async def saved_urls(session) -> set:
             params = {"model": model.replace(" ", "").lower()}
             async with session.get(f"{API_URL}/api/v1/products", params=params) as response:
                 response.raise_for_status()
-                urls |= {product["productUrl"] for product in (await response.json())["data"]}
+                urls |= {item["product"]["productUrl"] for item in (await response.json())["data"]}
     except (aiohttp.ClientError, asyncio.TimeoutError) as e:
         logger.info("앱을 기다리는 중: %s", type(e).__name__)
         return set()

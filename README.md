@@ -1,5 +1,8 @@
 # StockRadar
 
+![Code Size](https://img.shields.io/github/languages/code-size/Hyun7en/StockRadar)
+![Repo Size](https://img.shields.io/github/repo-size/Hyun7en/StockRadar)
+
 PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여 주고, 관심상품의 재고가 바뀌면 이메일·SMS·Discord로 알려 주는 서비스입니다.
 
 ## 프로젝트 이력
@@ -28,7 +31,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
      │           /api, /oauth2 요청은 같은 주소로 보내고 프록시가 백엔드로 넘김 (ADR 0010)
      └──────── Spring Boot 4.2 (REST API, 인증)
                  ├── MySQL 8.4    상품·판매처·회원·게시판 (스키마는 Flyway)
-                 ├── Redis        상품 캐시, 세션, 인증번호, rate limit
+                 ├── Redis        세션, 인증번호, rate limit
                  ├── Kafka        크롤링 결과 (crawl-results), 알림 (notification-email / -sms / -discord)
                  └── 외부 서비스  Gmail SMTP, CoolSMS, Discord 봇, OAuth2(네이버·구글·디스코드)
 
@@ -42,7 +45,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 | 백엔드 | Java 17, Spring Boot 4.2, Spring Security 7, JPA(Hibernate 7), Flyway, Jackson 3 |
 | 인프라 | MySQL 8.4, Redis 7, Kafka 3.8 |
 | 화면 | React, TypeScript, Vite, React Router, TanStack Query, Tailwind |
-| 크롤러 | Python 3, aiohttp, aiomysql |
+| 크롤러 | Python 3, aiohttp, aiokafka, beautifulsoup4 |
 | 테스트 | JUnit 5, Mockito, MockMvc, Testcontainers, Vitest, Testing Library |
 
 | 폴더·파일 | 내용 |
@@ -51,7 +54,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 | `frontend/` | 화면 (React). 배포는 Vercel |
 | `crawlingServer/` | 크롤러 (Python). 공개 서버에서는 크롤링 대신 예시 데이터(`demo.py`)를 보냅니다 |
 | `deploy/` | 운영 서버용 파일: 백엔드 HTTPS(`Caddyfile`), DB 백업·복원 스크립트 |
-| `docs/` | 설계 결정(`adr/`), 배포 안내(`deploy.md`), README 그림(`images/`) |
+| `docs/` | 설계 결정(`adr/`), 배포 안내(`deploy.md`) |
 | `docker-compose.yml` | 로컬 개발용 MySQL·Redis·Kafka |
 | `docker-compose.prod.yml` | 운영 서버 전체: 앱, MySQL·Redis·Kafka, 예시 데이터, DB 백업, Caddy |
 
@@ -150,11 +153,12 @@ python demo.py                # 판매처에 접속하지 않고 예시 상품�
 pip install -r requirements-dev.txt && python -m pytest tests   # 테스트
 ```
 
-- 수집 대상은 컴퓨존·아이코다 그래픽카드이고, 추적 모델은 `targets.py`에 있습니다 (RTX 3050, 5060, 5060 Ti, 5070). 대상 선정 이유는 [ADR 0006](docs/adr/0006-crawl-targets.md)에 있습니다.
+- 수집 대상은 컴퓨존·아이코다 그래픽카드이고, 추적 모델은 `targets.py`에 있습니다 (RTX 5050~5090과 3050, RX 7600·9060 XT·9070·9070 XT, 모두 12개). 대상 선정 이유는 [ADR 0006](docs/adr/0006-crawl-targets.md)과 [ADR 0026](docs/adr/0026-twelve-tracked-models.md)에 있습니다.
 - 목록을 받는 방법과 파싱은 `compuzone.py`, Kafka 메시지 형식은 `messages.py`에 있습니다. 요청 사이에는 3초 간격을 둡니다.
 - 크롤러는 DB에 직접 쓰지 않습니다. Spring Boot의 `CrawlResultConsumer` → `CrawlIngestService`가 저장하고, 저장 직후 `StockChangeService`가 재고 변화를 감지해 알립니다. 발행에 실패한 알림은 `StockChangeScheduler`가 1분마다 다시 시도합니다.
 - 공개 서버는 실제 크롤러를 돌리지 않고 `demo.py`의 예시 데이터로 운영합니다. 이유는 [ADR 0020](docs/adr/0020-public-demo-data.md)에 있습니다.
 - 품절 상품은 가격이 표시되지 않아, 재고만 0으로 바꾸고 직전 가격을 유지합니다.
+- 품절 표시도 가격도 없으면 품절로 보지 않고 결과를 보내지 않습니다. 화면 구조가 바뀌었을 때 모든 상품이 품절로 저장되지 않게 하려는 것이고, 로그에 경고가 남습니다.
 
 ## 브랜치 규칙
 
@@ -163,5 +167,8 @@ pip install -r requirements-dev.txt && python -m pytest tests   # 테스트
 ## 문서
 
 - [CLAUDE.md](CLAUDE.md): 이 저장소에서 작업할 때 지키는 규칙 (Claude Code용이지만 사람에게도 유효)
+- [docs/features.md](docs/features.md): 화면별 기능과 권한
+- [docs/erd.md](docs/erd.md): 테이블 관계
+- [docs/troubleshooting.md](docs/troubleshooting.md): 해결한 문제와 선택의 이유
 - [docs/adr](docs/adr): 주요 설계 결정 기록
 - [docs/deploy.md](docs/deploy.md): 운영 배포 (Vercel + VM 한 대의 docker compose)

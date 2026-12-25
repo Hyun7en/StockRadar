@@ -23,8 +23,8 @@ describe('로그인', () => {
     await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
     await userEvent.click(screen.getByRole('button', { name: '로그인' }))
 
-    expect(await screen.findByRole('link', { name: '관심상품' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: 'PC 부품 재고·가격을 한곳에서' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '내 정보' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /기다리던 그래픽카드/ })).toBeInTheDocument()
     expect(calls(fetchMock, 'POST /api/v1/auth/login')).toEqual([{ memberId: 'user1@test.com', memberPw: 'pw', rememberMe: false }])
   })
 
@@ -40,7 +40,7 @@ describe('로그인', () => {
     await userEvent.type(screen.getByLabelText('이메일'), 'user1@test.com')
     await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
     await userEvent.click(screen.getByRole('button', { name: '로그인' }))
-    await screen.findByRole('link', { name: '관심상품' })
+    await screen.findByRole('link', { name: '내 정보' })
     expect(calls(fetchMock, 'POST /api/v1/auth/login')).toEqual([{ memberId: 'user1@test.com', memberPw: 'pw', rememberMe: true }])
   })
 
@@ -76,17 +76,34 @@ describe('공개 사이트의 로그인 화면 (#196)', () => {
   })
 })
 
-describe('로그아웃', () => {
-  it('메뉴의 로그아웃은 서버에 알리고 비로그인 메뉴로 바꾼다', async () => {
-    const fetchMock = renderApp('/', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })
+describe('약관 안내 (#281)', () => {
+  it.each([
+    ['/login', '처음 로그인하면 가입되고, 이용약관에 동의하는 것으로 봅니다. 만 14세 이상만 가입할 수 있습니다.'],
+    ['/signup', '가입하면 이용약관에 동의하는 것으로 봅니다. 만 14세 이상만 가입할 수 있습니다.'],
+  ])('%s: 가입하기 전에 알리고, 쓰던 입력이 남게 새 탭으로 연다', async (path, notice) => {
+    renderApp(path, base)
+    const main = within(await screen.findByRole('main'))
+    const terms = await main.findByRole('link', { name: '이용약관' })
+    expect(terms.parentElement).toHaveTextContent(notice)
+    for (const [link, href] of [[terms, '/terms'], [main.getByRole('link', { name: '개인정보 처리방침' }), '/privacy']] as const) {
+      expect(link).toHaveAttribute('href', href)
+      expect(link).toHaveAttribute('target', '_blank')
+    }
+  })
+})
 
-    await userEvent.click(await screen.findByRole('button', { name: '로그아웃' }))
+describe('로그아웃', () => {
+  it('내 정보의 로그아웃은 서버에 알리고, 로그인 화면이 아니라 홈으로 간다', async () => {
+    const fetchMock = renderApp('/profile', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })
+
+    await userEvent.click(await screen.findByRole('link', { name: '로그아웃' }))
 
     expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /기다리던 그래픽카드/ })).toBeInTheDocument()
     expect(calls(fetchMock, 'POST /api/v1/auth/logout')).toHaveLength(1)
   })
 
-  it('/logout 주소(옛 화면 링크)도 로그아웃 후 홈으로', async () => {
+  it('/logout 주소로 바로 들어와도 로그아웃 후 홈으로', async () => {
     const fetchMock = renderApp('/logout', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })
 
     expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
@@ -102,8 +119,8 @@ describe('회원가입', () => {
     'POST /api/v1/auth/sms-codes/verify': ok(null),
   }
 
-  // 이메일·휴대폰 인증 칸은 같은 모양이라, 칸(입력 이름)으로 범위를 좁혀 누른다
-  const box = (label: string) => within(screen.getByLabelText(label).closest('div.rounded') as HTMLElement)
+  // 이메일·휴대폰 인증 칸은 같은 모양이라, 칸 이름으로 범위를 좁혀 누른다 (모양 클래스에 기대지 않게)
+  const box = (label: string) => within(screen.getByRole('group', { name: `${label} 인증` }))
 
   async function fillForm(pwConfirm = 'pw123456') {
     await userEvent.type(await screen.findByLabelText('이메일'), 'new@test.com')

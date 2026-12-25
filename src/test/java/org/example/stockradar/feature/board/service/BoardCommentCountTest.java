@@ -7,6 +7,7 @@ import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
 import org.example.stockradar.global.exception.BusinessException;
@@ -52,7 +53,7 @@ import static org.mockito.BDDMockito.given;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, CommentService.class, BoardWriteGuard.class})
+@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class BoardCommentCountTest {
 
     @Container
@@ -79,8 +80,8 @@ class BoardCommentCountTest {
         return boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
     }
 
-    private void comment(Long boardId, String memberId) {
-        commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content("댓글").build(), memberId);
+    private Long comment(Long boardId, String memberId) {
+        return commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content("댓글").build(), memberId);
     }
 
     private Board board(Long boardId) {
@@ -102,9 +103,7 @@ class BoardCommentCountTest {
     void 댓글을_지우면_댓글_수만_내려가고_게시글_수정_시각은_생기지_않는다() {
         String memberId = newMember();
         Long boardId = newBoard(memberId);
-        comment(boardId, memberId);
-        Long commentId = commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, PageRequest.of(0, 10))
-                .getContent().get(0).getCommentId();
+        Long commentId = comment(boardId, memberId);
         given(passwordEncoder.matches(any(), any())).willReturn(true);
 
         boolean deleted = commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId);
@@ -120,9 +119,7 @@ class BoardCommentCountTest {
         String memberId = newMember();
         Long boardId = newBoard(memberId);
         comment(boardId, memberId);
-        comment(boardId, memberId);
-        Long commentId = commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, PageRequest.of(0, 10))
-                .getContent().get(0).getCommentId();
+        Long commentId = comment(boardId, memberId);
         given(passwordEncoder.matches(any(), any())).willReturn(true);
         commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId);
 
@@ -136,9 +133,7 @@ class BoardCommentCountTest {
     void 관리자가_남의_댓글을_지우면_비밀번호_없이_지워지고_댓글_수가_준다() {
         String memberId = newMember();
         Long boardId = newBoard(memberId);
-        comment(boardId, memberId);
-        Long commentId = commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, PageRequest.of(0, 10))
-                .getContent().get(0).getCommentId();
+        Long commentId = comment(boardId, memberId);
 
         commentService.deleteCommentByAdmin(commentId);
 
@@ -195,9 +190,7 @@ class BoardCommentCountTest {
         String memberId = newMember();
         Long boardId = newBoard(memberId);
         comment(boardId, memberId);
-        comment(boardId, memberId);
-        Long commentId = commentRepository.findByBoardBoardIdAndDeletedAtIsNull(boardId, PageRequest.of(0, 10))
-                .getContent().get(0).getCommentId();
+        Long commentId = comment(boardId, memberId);
         given(passwordEncoder.matches(any(), any())).willReturn(true);
         AtomicReference<CompletableFuture<Boolean>> byAuthor = new AtomicReference<>();
 

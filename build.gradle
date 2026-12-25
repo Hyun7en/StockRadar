@@ -91,6 +91,8 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // 크롤러와 함께 쓰는 목록 (TrackedModelTest). 이 파일만 바꿔도 테스트를 다시 돌린다
+    inputs.file('crawlingServer/tests/fixtures/model_names.json')
 }
 
 

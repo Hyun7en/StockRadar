@@ -4,17 +4,25 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.board.dto.BoardLikeDto;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.dto.MyBoardDto;
 import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.entity.BoardContent;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
+import org.example.stockradar.feature.board.repository.BoardImageRepository;
 import org.example.stockradar.feature.board.repository.BoardRepository;
+import org.example.stockradar.feature.product.TrackedModel;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,12 +40,16 @@ public class BoardService {
     private final BoardRepository boardRepository;
     private final MemberRepository memberRepository;
     private final BoardWriteGuard guard;
+    private final ReportCloser reportCloser;
+    private final BoardImageLinker imageLinker;
+    private final BoardImageRepository imageRepository;
 
-    /**
-     * 게시글 목록 조회 (DTO 프로젝션 사용)
-     */
-    public Page<BoardResponseDto> findBoardListDto(Pageable pageable) {
-        return boardRepository.findBoardListDto(pageable);
+    /** 최신순 목록. 조건은 null이면 보지 않는다. keyword는 제목 검색 (#255) */
+    public Page<BoardResponseDto> findBoards(BoardCategory category, String model, String keyword, Pageable pageable) {
+        if (model != null && TrackedModel.fromSlug(model).isEmpty()) {
+            throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "추적하지 않는 모델입니다: " + model);
+        }
+        return boardRepository.findBoardListDto(category, model, keyword, pageable);
     }
 
     /**
@@ -55,6 +67,8 @@ public class BoardService {
         // Board 엔터티 생성 (빌더 사용)
         Board board = Board.builder()
                 .boardTitle(boardRequestDto.getBoardTitle())
+                .category(boardRequestDto.getCategory())
+                .model(toSlug(boardRequestDto.getModel()))
                 .member(member)
                 .build();
 
@@ -65,7 +79,9 @@ public class BoardService {
         board.addBoardContent(boardContent);  // 양쪽 연관관계를 설정하는 편의 메서드
 
         // Cascade 설정 덕분에 board와 연관된 boardContent가 함께 저장됨
-        return boardRepository.save(board);
+        board = boardRepository.save(board);
+        imageLinker.link(board, boardRequestDto.getImageIds());
+        return board;
     }
 
     /**
@@ -74,10 +90,14 @@ public class BoardService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Board saveGuestBoard(BoardRequestDto request, String ip) {
+        String model = toSlug(request.getModel()); // 거절할 글로 횟수 제한을 쓰지 않게 먼저 본다
+        imageLinker.rejectForGuest(request.getImageIds());
         String passwordHash = guard.admitGuestPost(request.getGuestNickname(), request.getGuestPassword(), ip,
                 request.getBoardTitle(), request.getContent());
         Board board = Board.builder()
                 .boardTitle(request.getBoardTitle())
+                .category(request.getCategory())
+                .model(model)
                 .guestNickname(request.getGuestNickname())
                 .guestPassword(passwordHash)
                 .guestIp(ip)
@@ -105,14 +125,70 @@ public class BoardService {
         if (dto == null) {
             throw new BusinessException(ErrorCode.BOARD_NOT_FOUND);
         }
+        dto.setImages(imageRepository.findByBoardId(boardId));
         return dto;
+    }
+
+    /** 인기글 (#257): 최근 30일에 쓴 글 중 추천이 많은 순으로 5개 */
+    @Transactional(readOnly = true)
+    public List<BoardResponseDto> findPopular() {
+        return boardRepository.findPopular(LocalDateTime.now().minusDays(30), Limit.of(5));
+    }
+
+    /** 내가 쓴 글, 최신순 (#263) */
+    @Transactional(readOnly = true)
+    public Page<MyBoardDto> findMyBoards(String memberId, Pageable pageable) {
+        return boardRepository.findMine(memberId, pageable);
+    }
+
+    /** memberId: 로그인한 회원, 비로그인은 null */
+    @Transactional(readOnly = true)
+    public boolean isLiked(Long boardId, String memberId) {
+        return memberId != null && boardRepository.countLike(boardId, memberId) > 0;
+    }
+
+    /** 추천 (#257). 이미 추천했으면 그대로 두고 성공으로 답한다 */
+    @Transactional(rollbackFor = Exception.class)
+    public BoardLikeDto like(Long boardId, String memberId) {
+        return changeLike(boardId, memberId, true);
+    }
+
+    /** 추천 취소 (#257). 추천하지 않았으면 그대로 두고 성공으로 답한다 */
+    @Transactional(rollbackFor = Exception.class)
+    public BoardLikeDto unlike(Long boardId, String memberId) {
+        return changeLike(boardId, memberId, false);
+    }
+
+    /**
+     * 추천 수는 실제로 넣거나 지운 줄 수만큼만 바꾼다. 이미 추천했는지 조회해서 정하면,
+     * 동시에 온 요청이 앞 요청의 커밋 전 모습을 보고(REPEATABLE READ) 두 번 셀 수 있다
+     */
+    private BoardLikeDto changeLike(Long boardId, String memberId, boolean like) {
+        Board board = boardRepository.findForLike(boardId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
+        Member member = memberRepository.findByMemberId(memberId);
+        if (member == null) {
+            throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
+        }
+        Long memberCode = member.getMemberCode();
+        if (like && board.getMember() != null && board.getMember().getMemberCode().equals(memberCode)) {
+            throw new BusinessException(ErrorCode.OWN_BOARD_LIKE);
+        }
+
+        int delta = like ? boardRepository.insertLike(boardId, memberCode, LocalDateTime.now())
+                : -boardRepository.deleteLike(boardId, memberCode);
+        if (delta != 0) {
+            boardRepository.addLikeCount(boardId, delta);
+        }
+        return new BoardLikeDto(board.getLikeCount() + delta, like);
     }
 
     /**
      * 게시글 수정 처리. memberId: 로그인한 회원, 비로그인은 null.
-     * 비회원 글은 로그인과 관계없이 글 비밀번호(guestPassword)로만 고친다 (#215)
+     * 비회원 글은 로그인과 관계없이 글 비밀번호(guestPassword)로만 고친다 (#215).
+     * READ COMMITTED인 이유는 BoardImageLinker.link에 있다 (#275)
      */
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public Board updateBoard(Long boardId, BoardRequestDto boardRequestDto, String memberId) {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
@@ -121,17 +197,21 @@ public class BoardService {
                 throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
             }
             guard.rejectLinks(boardRequestDto.getBoardTitle(), boardRequestDto.getContent());
+            imageLinker.rejectForGuest(boardRequestDto.getImageIds());
         } else {
             checkOwner(board, memberId);
         }
 
-        // Board 엔터티의 도메인 메서드를 통해 제목,내용 업데이트 (필요에 따라 추가 업데이트 로직 작성)
-        board.updateBoard(boardRequestDto.getBoardTitle());
+        // Board 엔터티의 도메인 메서드를 통해 제목,말머리,모델 업데이트. 모델은 null이면 연결을 푼다
+        board.updateBoard(boardRequestDto.getBoardTitle(), boardRequestDto.getCategory(), toSlug(boardRequestDto.getModel()));
         // BoardContent 업데이트: 엔터티 내 도메인 메서드 updateContent() 사용
         if (board.getBoardContent() != null) {
             board.getBoardContent().updateContent(boardRequestDto.getContent());
         }
         board = boardRepository.save(board);
+        if (!board.isGuest()) {
+            imageLinker.link(board, boardRequestDto.getImageIds());
+        }
         return board;
     }
 
@@ -143,23 +223,36 @@ public class BoardService {
     public boolean deleteBoard(Long boardId, String password, String memberId) {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
-        if (board.isGuest()) {
-            if (!guard.matchesGuest("BOARD:" + boardId, password, board.getGuestPassword())) {
-                return false;
-            }
-        } else {
-            checkOwner(board, memberId);
-            // 소셜 로그인으로만 가입해 비밀번호가 없는 회원은 건너뛴다 (#168)
-            if (!guard.matchesMember(board.getMember(), password)) {
-                return false;
-            }
+        if (!matchesPassword(board, password, memberId)) {
+            return false;
         }
 
         // 실제 삭제 대신 `deletedAt` 업데이트 (소프트 딜리트)
         board.softDelete();
         boardRepository.save(board); // 변경 사항 저장
+        reportCloser.boardDeleted(boardId);
 
         return true;
+    }
+
+    /**
+     * 비밀번호가 맞는지만 본다 (#261). 화면이 고치거나 지우기 전에 부른다.
+     * 틀린 횟수는 수정·삭제와 함께 세고, 수정과 삭제는 비밀번호를 다시 확인한다
+     */
+    @Transactional(readOnly = true)
+    public boolean checkPassword(Long boardId, String password, String memberId) {
+        Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
+        return matchesPassword(board, password, memberId);
+    }
+
+    private boolean matchesPassword(Board board, String password, String memberId) {
+        if (board.isGuest()) {
+            return guard.matchesGuest("BOARD:" + board.getBoardId(), password, board.getGuestPassword());
+        }
+        checkOwner(board, memberId);
+        // 소셜 로그인으로만 가입해 비밀번호가 없는 회원은 건너뛴다 (#168)
+        return guard.matchesMember(board.getMember(), password);
     }
 
     /** 관리자 삭제 (#205): 작성자와 비밀번호를 보지 않고 지운다. 작성자가 지운 글과 같이 3개월 뒤 완전히 지워진다 */
@@ -168,6 +261,7 @@ public class BoardService {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
         board.softDelete();
+        reportCloser.boardDeleted(boardId);
         log.info("관리자가 게시글 삭제: boardId={}", boardId);
     }
 
@@ -177,6 +271,15 @@ public class BoardService {
         return boardRepository.findById(boardId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND))
                 .getGuestIp();
+    }
+
+    /** 쓸 때만 추적 모델인지 확인한다. 이미 저장된 값은 나중에 추적 모델에서 빠져도 그대로 읽는다 (#255) */
+    private static String toSlug(String model) {
+        if (model == null) {
+            return null;
+        }
+        return TrackedModel.fromSlug(model).map(TrackedModel::getSlug)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT, "추적하지 않는 모델입니다."));
     }
 
     // 회원 글은 작성자 본인만 수정/삭제 가능. 비로그인이면 401 (세션을 확인하지 못한 경우는 컨트롤러가 503으로 먼저 막는다)
@@ -200,15 +303,11 @@ public class BoardService {
         // 3개월 이상 지난 Soft Deleted 게시글 조회
         List<Board> boardsToDelete = boardRepository.findAllByDeletedAtBefore(threeMonthsAgo);
 
-        boardRepository.deleteAll(boardsToDelete);
+        if (!boardsToDelete.isEmpty()) {
+            boardRepository.deleteReplies(boardsToDelete);
+            boardRepository.deleteAll(boardsToDelete);
+        }
 
         log.info("Deleted old soft deleted boards");
-    }
-
-    /**
-     * 게시글 제목 검색 (DTO 프로젝션 사용)
-     */
-    public Page<BoardResponseDto> searchBoards(String keyword, Pageable pageable) {
-        return boardRepository.findBoardListDtoByKeyword(keyword, pageable);
     }
 }

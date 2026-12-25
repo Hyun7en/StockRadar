@@ -1,6 +1,7 @@
 package org.example.stockradar.config;
 
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryService;
+import org.example.stockradar.feature.auth.accesslog.AdminAccessLogRepository;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
@@ -12,12 +13,16 @@ import org.example.stockradar.feature.auth.service.MemberService;
 import org.example.stockradar.feature.auth.service.MemberWithdrawalService;
 import org.example.stockradar.feature.auth.service.PhoneVerificationService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
+import org.example.stockradar.feature.board.image.BoardImageService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
+import org.example.stockradar.feature.board.service.ReportService;
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.news.service.NewsService;
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationService;
 import org.example.stockradar.feature.notification.service.NotificationSettingService;
+import org.example.stockradar.feature.product.service.ModelPriceTrendService;
 import org.example.stockradar.feature.product.service.ProductQueryService;
 import org.junit.jupiter.api.Test;
 import org.springdoc.core.configuration.SpringDocConfiguration;
@@ -72,8 +77,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(OpenApiConfig.class)
 @MockitoBean(types = {
         AccountRecoveryService.class,
+        AdminAccessLogRepository.class,
         AuthCookieManager.class,
         AuthService.class,
+        BoardImageService.class,
         BoardService.class,
         CommentService.class,
         CustomUserDetailsService.class,
@@ -84,10 +91,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         MemberRepository.class,
         MemberService.class,
         MemberWithdrawalService.class,
+        NewsService.class,
         NotificationService.class,
         NotificationSettingService.class,
         PhoneVerificationService.class,
-        ProductQueryService.class,
+        ProductQueryService.class, ModelPriceTrendService.class,
+        ReportService.class,
         LoginSessionService.class,
         SocialLinkIntentStore.class,
 })
