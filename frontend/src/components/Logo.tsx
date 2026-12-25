@@ -1,6 +1,6 @@
 /**
  * 웃는 눈을 가진 그래픽카드. 밝은 화면은 파란 카드에 분홍 눈동자, 어두운 화면은 분홍 카드에 파란 눈동자다 (ADR 0025).
- * 탭 아이콘(public/logo.svg)과 같은 그림이라 모양을 바꾸면 함께 바꾼다. 탭 아이콘은 늘 밝은 화면의 색이다
+ * 탭 아이콘(public/logo.svg, logo-dark.svg)과 같은 그림이라 모양을 바꾸면 세 파일을 함께 바꾼다
  */
 export default function Logo() {
   return (
