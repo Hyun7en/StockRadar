@@ -33,7 +33,7 @@ class ListingItem:
     product_no: str
     name: str
     price: Optional[int]  # 품절이면 None (목록에 가격이 표시되지 않음)
-    in_stock: bool
+    in_stock: Optional[bool]  # None이면 모름: 품절 표시도 가격도 없다. 결과를 보내지 않는다 (#269)
 
     @property
     def url(self) -> str:
@@ -71,6 +71,12 @@ def _to_int(price_text: Optional[str]) -> Optional[int]:
     return int(digits) if digits and int(digits) > 0 else None
 
 
+def _is_coming(name_link, image_id: str) -> bool:
+    """그 상품 칸(상품명과 이미지를 함께 담은 가장 작은 요소)에 "입고예정"이 적혀 있는지"""
+    block = next((parent for parent in name_link.parents if parent.find(id=image_id)), None)
+    return block is not None and "입고예정" in block.get_text()
+
+
 def parse_list(html: str) -> List[ListingItem]:
     """목록 HTML에서 상품을 뽑는다. 같은 상품 번호는 한 번만."""
     soup = BeautifulSoup(html, "html.parser")
@@ -88,14 +94,19 @@ def parse_list(html: str) -> List[ListingItem]:
             price = _to_int(price_div.get("data-discountprice")) or _to_int(price_div.get("data-price"))
 
         # 품절 표시는 상품 이미지 영역(prd_info_main_img_{번호})에 있다
-        image_link = soup.find(id=f"prd_info_main_img_{product_no}")
+        image_id = f"prd_info_main_img_{product_no}"
+        image_link = soup.find(id=image_id)
         sold_out = image_link is not None and image_link.find(class_="sold_out_dimmed") is not None
+        if sold_out or (price is None and _is_coming(name_link, image_id)):
+            in_stock = False
+        else:
+            in_stock = True if price is not None else None
 
         items.append(ListingItem(
             product_no=product_no,
             name=" ".join(name_link.get_text().split()),
             price=price,
-            in_stock=not sold_out and price is not None,
+            in_stock=in_stock,
         ))
     return items
 
@@ -137,7 +148,8 @@ async def collect_model(session, model: str, max_pages: int = 5) -> Collected:
         page_items = await fetch_list(session, model, page)
         collected.extend(filter_model(page_items, model))
         if len(page_items) < PAGE_SIZE:
-            reached_end = True
+            # 둘째 쪽부터 0건이면 응답이 잘못된 것일 수 있다. 상품 수가 60의 배수일 때도 목록을 보내지 않게 되지만 해가 없다
+            reached_end = bool(page_items)
             break
     if not collected:
         logger.warning("컴퓨존 '%s' 수집 결과 0건: 페이지 구조가 바뀌었거나 판매가 없음", model)
