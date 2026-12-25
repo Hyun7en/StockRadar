@@ -530,6 +530,9 @@ class ReportServiceTest {
     private void assertBothClosed() {
         assertThat(count("result = 'DELETED' AND email IS NULL")).isEqualTo(2);
         assertThat(count("resolved_at IS NULL")).isZero();
+        for (String to : List.of("a@test.com", "b@test.com")) { // 기다리지 않으면 늦게 나간 메일이 다음 테스트에서 세어진다
+            verify(mailService, timeout(3000)).sendMail(eq(to), anyString(), contains("신고하신 댓글이 지워졌습니다."));
+        }
     }
 
     private static void inOtherThread(Runnable work) {
