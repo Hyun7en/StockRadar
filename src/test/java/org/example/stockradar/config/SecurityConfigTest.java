@@ -34,6 +34,11 @@ import org.example.stockradar.feature.board.entity.ReportTarget;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.ReportService;
+import org.example.stockradar.feature.news.controller.NewsAdminController;
+import org.example.stockradar.feature.news.controller.NewsController;
+import org.example.stockradar.feature.news.dto.NewsRequestDto;
+import org.example.stockradar.feature.news.entity.NewsCategory;
+import org.example.stockradar.feature.news.service.NewsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,7 +73,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
         "spring.security.oauth2.client.registration.naver.client-id=test",
         "spring.security.oauth2.client.registration.google.client-id=test",
@@ -102,6 +107,8 @@ class SecurityConfigTest {
     CommentService commentService;
     @MockitoBean
     ReportService reportService;
+    @MockitoBean
+    NewsService newsService;
 
     @BeforeEach
     void setUp() {
@@ -305,6 +312,68 @@ class SecurityConfigTest {
         verify(reportService).resolve(ReportTarget.board(1L), ReportResult.DELETED);
         mockMvc.perform(post("/api/v1/admin/comments/2/reports/resolve").cookie(admin).contentType(MediaType.APPLICATION_JSON).content("{\"result\":\"KEPT\"}")).andExpect(status().isOk());
         verify(reportService).resolve(ReportTarget.comment(2L), ReportResult.KEPT);
+    }
+
+    @Test
+    void 뉴스는_누구나_보고_올리기와_지우기는_관리자만_한다() throws Exception {
+        Cookie admin = loginAsAdmin();
+        String news = news("https://example.com/a");
+
+        mockMvc.perform(get("/api/v1/news?category=AI&page=2")).andExpect(status().isOk());
+        verify(newsService).findNews(NewsCategory.AI, PageRequest.of(2, 10));
+        mockMvc.perform(get("/api/v1/news?category=없는분류")).andExpect(status().isBadRequest());
+        verifyNoMoreInteractions(newsService);
+
+        mockMvc.perform(get("/api/v1/admin/news")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/admin/news").cookie(SESSION)).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/admin/news").contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/admin/news").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/v1/admin/news/1")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/v1/admin/news/1").cookie(SESSION)).andExpect(status().isForbidden());
+        verifyNoMoreInteractions(newsService);
+
+        given(newsService.findAll(any())).willReturn(Page.empty());
+        mockMvc.perform(get("/api/v1/admin/news?page=-1").cookie(admin)).andExpect(status().isOk());
+        verify(newsService).findAll(PageRequest.of(0, 10));
+        mockMvc.perform(post("/api/v1/admin/news").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isCreated());
+        verify(newsService).add(new NewsRequestDto("https://example.com/a", "제목", "예시 매체 A", NewsCategory.GUIDE, "소개", false));
+        mockMvc.perform(delete("/api/v1/admin/news/1").cookie(admin)).andExpect(status().isOk());
+        verify(newsService).delete(1L);
+    }
+
+    @Test
+    void 뉴스_주소는_http와_https만_받고_빈_값과_너무_긴_값은_400이다() throws Exception {
+        Cookie admin = loginAsAdmin();
+        String url = "https://example.com/a";
+        for (String body : new String[]{
+                news(""), news("   "), news("javascript:alert(1)"), news(" javascript:alert('https://example.com')"), news("data:text/html,x"),
+                news("//example.com/a"), news("example.com/a"), news("https://"), news("https:///a"), news("https://example.com/a b"),
+                news("https://example.com/\\njavascript:alert(1)"), news("https://example.com/" + "a".repeat(481)),
+                news(url).replace("\"제목\"", "\"  \""), news(url).replace("제목", "가".repeat(101)),
+                news(url).replace("예시 매체 A", " "), news(url).replace("예시 매체 A", "가".repeat(51)),
+                news(url).replace("소개", ""), news(url).replace("소개", "가".repeat(201)),
+                news(url).replace("GUIDE", "없는분류"), news(url).replace("\"GUIDE\"", "null"), "{}"}) {
+            mockMvc.perform(post("/api/v1/admin/news").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(newsService);
+
+        // 앞뒤 공백은 지우고 길이를 센다
+        String longest = "HTTP://example.com/" + "a".repeat(481);
+        mockMvc.perform(post("/api/v1/admin/news").cookie(admin).contentType(MediaType.APPLICATION_JSON)
+                .content(news("  " + longest + " ").replace("제목", " " + "가".repeat(100) + " "))).andExpect(status().isCreated());
+        verify(newsService).add(new NewsRequestDto(longest, "가".repeat(100), "예시 매체 A", NewsCategory.GUIDE, "소개", false));
+    }
+
+    private static String news(String url) {
+        return "{\"url\":\"" + url + "\",\"title\":\"제목\",\"source\":\"예시 매체 A\",\"category\":\"GUIDE\",\"summary\":\"소개\",\"featured\":false}";
+    }
+
+    private Cookie loginAsAdmin() {
+        given(sessions.getMemberId("admin")).willReturn("admin@test.com");
+        given(sessions.extendIfRemembered("admin")).willReturn(null);
+        given(members.findByMemberId("admin@test.com")).willReturn(new Member("admin@test.com", "pw", "운영", null, Role.ADMIN));
+        return new Cookie("SESSION_ID", "admin");
     }
 
     @Test
