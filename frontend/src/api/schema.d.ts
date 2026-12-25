@@ -163,6 +163,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 올린 뉴스 목록 (최신순)
+         * @description 크게 보이는 뉴스도 들어 있다
+         */
+        get: operations["getNews"];
+        put?: never;
+        /**
+         * 뉴스 올리기
+         * @description 주소는 http, https만 받는다. 이미 올린 주소면 409. featured면 앞의 크게 보이는 뉴스는 보통 뉴스가 된다
+         */
+        post: operations["addNews"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/news/{newsId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 뉴스 지우기
+         * @description 이미 지웠으면 404
+         */
+        delete: operations["deleteNews"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -755,6 +799,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 뉴스 목록 (최신순)
+         * @description category(분류)는 선택이다. 크게 보이는 뉴스는 분류나 쪽과 관계없이 featured에 따로 주고 목록에서는 뺀다
+         */
+        get: operations["getNews_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/product-models": {
         parameters: {
             query?: never;
@@ -988,6 +1052,12 @@ export interface components {
             message: string;
             success: boolean;
         };
+        ApiResponseNewsListDto: {
+            data: components["schemas"]["NewsListDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponseNotificationSettingsDto: {
             data: components["schemas"]["NotificationSettingsDto"];
             errorCode: string;
@@ -1020,6 +1090,12 @@ export interface components {
         };
         ApiResponsePageResponseMyCommentDto: {
             data: components["schemas"]["PageResponseMyCommentDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
+        ApiResponsePageResponseNewsDto: {
+            data: components["schemas"]["PageResponseNewsDto"];
             errorCode: string;
             message: string;
             success: boolean;
@@ -1302,6 +1378,32 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        NewsDto: {
+            /** @enum {string} */
+            category: "NEWS" | "GUIDE" | "COMPARE" | "AI";
+            /** Format: date-time */
+            createdAt: string;
+            featured: boolean;
+            /** Format: int64 */
+            newsId: number;
+            source: string;
+            summary: string;
+            title: string;
+            url: string;
+        };
+        NewsListDto: {
+            featured: components["schemas"]["NewsDto"];
+            news: components["schemas"]["PageResponseNewsDto"];
+        };
+        NewsRequestDto: {
+            /** @enum {string} */
+            category: "NEWS" | "GUIDE" | "COMPARE" | "AI";
+            featured?: boolean;
+            source: string;
+            summary: string;
+            title: string;
+            url: string;
+        };
         NotificationSettingsDto: {
             discordNotification: boolean;
             emailNotification: boolean;
@@ -1361,6 +1463,19 @@ export interface components {
         };
         PageResponseMyCommentDto: {
             content: components["schemas"]["MyCommentDto"][];
+            first: boolean;
+            last: boolean;
+            /** Format: int32 */
+            number: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PageResponseNewsDto: {
+            content: components["schemas"]["NewsDto"][];
             first: boolean;
             last: boolean;
             /** Format: int32 */
@@ -1893,6 +2008,128 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseInquiryAnswerResultDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNews: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseNewsDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    addNews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsRequestDto"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteNews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                newsId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
@@ -3678,6 +3915,47 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseProfileResponse"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNews_1: {
+        parameters: {
+            query?: {
+                category?: "NEWS" | "GUIDE" | "COMPARE" | "AI";
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseNewsListDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */

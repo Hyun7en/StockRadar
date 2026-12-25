@@ -16,6 +16,7 @@ import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.ReportService;
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.news.service.NewsService;
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationService;
 import org.example.stockradar.feature.notification.service.NotificationSettingService;
@@ -86,6 +87,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         MemberRepository.class,
         MemberService.class,
         MemberWithdrawalService.class,
+        NewsService.class,
         NotificationService.class,
         NotificationSettingService.class,
         PhoneVerificationService.class,

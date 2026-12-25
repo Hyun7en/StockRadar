@@ -10,17 +10,11 @@
     "url" : "http://localhost"
   } ],
   "tags" : [ {
-    "description" : "글·댓글 삭제, 비회원 작성 IP (ADMIN 권한 필요)",
-    "name" : "관리자 게시판"
-  }, {
     "description" : "문의 목록·상세·답변 (ADMIN 권한 필요)",
     "name" : "관리자 문의"
   }, {
     "description" : "조회는 공개, 작성·삭제는 회원 또는 비회원 닉네임·비밀번호",
     "name" : "댓글"
-  }, {
-    "description" : "신고 목록과 처리 (ADMIN 권한 필요)",
-    "name" : "관리자 신고"
   }, {
     "description" : "회원가입, 내 정보, 소셜 계정 연결",
     "name" : "회원"
@@ -31,14 +25,26 @@
     "description" : "조회는 공개, 작성·수정·삭제는 회원 또는 비회원 닉네임·비밀번호",
     "name" : "게시판"
   }, {
+    "description" : "기사 링크와 한 줄 소개 (공개)",
+    "name" : "뉴스"
+  }, {
+    "description" : "문의 접수 (로그인 필요)",
+    "name" : "고객문의"
+  }, {
+    "description" : "글·댓글 삭제, 비회원 작성 IP (ADMIN 권한 필요)",
+    "name" : "관리자 게시판"
+  }, {
+    "description" : "뉴스 올리기와 지우기 (ADMIN 권한 필요)",
+    "name" : "관리자 뉴스"
+  }, {
+    "description" : "신고 목록과 처리 (ADMIN 권한 필요)",
+    "name" : "관리자 신고"
+  }, {
     "description" : "로그인·로그아웃과 가입용 SMS·메일 인증번호 (공개)",
     "name" : "인증"
   }, {
     "description" : "추적 모델과 판매처별 재고·가격 (공개)",
     "name" : "상품"
-  }, {
-    "description" : "문의 접수 (로그인 필요)",
-    "name" : "고객문의"
   }, {
     "description" : "관심상품 등록·조회·삭제와 채널별 알림 설정 (로그인 필요)",
     "name" : "관심상품·알림"
@@ -524,6 +530,162 @@
         } ],
         "summary" : "문의 답변 (답변 메일 발송)",
         "tags" : [ "관리자 문의" ]
+      }
+    },
+    "/api/v1/admin/news" : {
+      "get" : {
+        "description" : "크게 보이는 뉴스도 들어 있다",
+        "operationId" : "getNews",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseNewsDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "올린 뉴스 목록 (최신순)",
+        "tags" : [ "관리자 뉴스" ]
+      },
+      "post" : {
+        "description" : "주소는 http, https만 받는다. 이미 올린 주소면 409. featured면 앞의 크게 보이는 뉴스는 보통 뉴스가 된다",
+        "operationId" : "addNews",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewsRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "뉴스 올리기",
+        "tags" : [ "관리자 뉴스" ]
+      }
+    },
+    "/api/v1/admin/news/{newsId}" : {
+      "delete" : {
+        "description" : "이미 지웠으면 404",
+        "operationId" : "deleteNews",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "newsId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "뉴스 지우기",
+        "tags" : [ "관리자 뉴스" ]
       }
     },
     "/api/v1/admin/reports" : {
@@ -2763,6 +2925,64 @@
         "tags" : [ "회원" ]
       }
     },
+    "/api/v1/news" : {
+      "get" : {
+        "description" : "category(분류)는 선택이다. 크게 보이는 뉴스는 분류나 쪽과 관계없이 featured에 따로 주고 목록에서는 뺀다",
+        "operationId" : "getNews_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "NEWS", "GUIDE", "COMPARE", "AI" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseNewsListDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "뉴스 목록 (최신순)",
+        "tags" : [ "뉴스" ]
+      }
+    },
     "/api/v1/product-models" : {
       "get" : {
         "operationId" : "productModels",
@@ -3378,6 +3598,23 @@
           }
         }
       },
+      "ApiResponseNewsListDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/NewsListDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseNotificationSettingsDto" : {
         "type" : "object",
         "properties" : {
@@ -3468,6 +3705,23 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/PageResponseMyCommentDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponsePageResponseNewsDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseNewsDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -4197,6 +4451,84 @@
           }
         }
       },
+      "NewsDto" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string",
+            "enum" : [ "NEWS", "GUIDE", "COMPARE", "AI" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "featured" : {
+            "type" : "boolean"
+          },
+          "newsId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        }
+      },
+      "NewsListDto" : {
+        "type" : "object",
+        "properties" : {
+          "featured" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/NewsDto"
+          },
+          "news" : {
+            "$ref" : "#/components/schemas/PageResponseNewsDto"
+          }
+        }
+      },
+      "NewsRequestDto" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string",
+            "enum" : [ "NEWS", "GUIDE", "COMPARE", "AI" ]
+          },
+          "featured" : {
+            "type" : "boolean"
+          },
+          "source" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "summary" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "url" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "(?i)https?://[^\\s/?#]\\S*"
+          }
+        },
+        "required" : [ "category", "source", "summary", "title", "url" ]
+      },
       "NotificationSettingsDto" : {
         "type" : "object",
         "properties" : {
@@ -4350,6 +4682,39 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/MyCommentDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseNewsDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NewsDto"
             }
           },
           "first" : {

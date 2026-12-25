@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V14까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V15까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -31,6 +31,8 @@ erDiagram
 
     member |o--o{ customer_inquiry : "문의"
     customer_inquiry |o--o| inquiry_processing : "답변"
+
+    news
 ```
 
 ## 상품과 알림
@@ -215,3 +217,21 @@ erDiagram
 - 회원이 탈퇴하면 글과 댓글은 작성자 없이 남기고, 문의, 관심상품, 추천, 알림 설정과 이력은 지웁니다. 신고는 남기고 회원과 이메일만 비웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
 - 비회원 글은 `guest_*` 컬럼을 씁니다. ([ADR 0023](adr/0023-guest-posts.md))
 - 신고는 글이나 댓글 하나를 가리킵니다. 처리하면 이메일을 지우고 결과만 남깁니다. ([ADR 0027](adr/0027-reports.md))
+
+## 테크 뉴스
+
+```mermaid
+erDiagram
+    news {
+        bigint news_id PK
+        varchar url UK "기사 주소. 대소문자를 구분"
+        varchar title
+        varchar source "매체 이름"
+        enum category "NEWS, GUIDE, COMPARE, AI"
+        varchar summary "직접 쓴 한 줄 소개"
+        boolean featured "맨 위에 크게. 많아야 하나"
+        datetime created_at "올린 때"
+    }
+```
+
+- 다른 테이블과 이어지지 않습니다. 기사의 링크와 직접 쓴 소개만 저장합니다. ([ADR 0028](adr/0028-news-links-only.md))

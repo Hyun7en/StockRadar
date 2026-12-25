@@ -52,6 +52,19 @@ export function PostRow({ board, list }: { board: Board; list?: string }) {
   )
 }
 
+/** 홈에서 뉴스 옆 좁은 칸에 두는 한 줄 (#271). 인기글은 추천 수, 새 글은 지난 시간을 보여 준다 */
+export function CompactPostRow({ board, popular }: { board: Board; popular: boolean }) {
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-3.5 sm:grid-cols-[72px_minmax(0,1fr)_auto]">
+      <span className="text-sm text-dim max-sm:col-span-2">{CATEGORY_NAMES[board.category]}</span>
+      <PostTitle board={board} />
+      <span className="text-sm whitespace-nowrap tabular-nums text-dim">
+        {popular ? `추천 ${board.likeCount}` : <PostTime value={board.createdAt} />}
+      </span>
+    </li>
+  )
+}
+
 /** 불러오는 동안 줄 수만큼 자리를 둔다 */
 export function PostRowPlaceholders({ count }: { count: number }): ReactNode {
   return Array.from({ length: count }, (_, i) => (

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { boardPage, homeRoutes, item, model, product, trend } from '../test/home'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
@@ -210,4 +210,38 @@ it('비로그인이 알림 받기를 누르면 로그인하고 홈으로 돌아�
   await userEvent.click(screen.getByRole('button', { name: '로그인' }))
 
   expect(await screen.findByRole('heading', { name: /기다리던 그래픽카드/ })).toBeInTheDocument()
+})
+
+describe('테크 뉴스 (#271)', () => {
+  const news = (newsId: number, featured = false) => ({
+    newsId, url: `https://example.com/${newsId}`, title: `기사${newsId}`, source: '예시 매체 A', category: 'GUIDE', summary: `소개${newsId}`, featured, createdAt: minutesAgo(30),
+  })
+
+  it('크게 보이는 것까지 최신 3개를 커뮤니티 옆에 보여 준다', async () => {
+    open({
+      'GET /api/v1/news?page=0': ok({ featured: news(3, true), news: boardPage([news(5), news(4), news(2)]) }),
+      'GET /api/v1/boards/popular': popular(3),
+    })
+    const rows = (await section('테크 뉴스')).getAllByRole('listitem')
+    expect(rows.map((row) => within(row).getByRole('link').textContent)).toEqual(['기사5 (새 탭)', '기사4 (새 탭)', '기사3 (새 탭)'])
+    expect(rows[0]).toHaveTextContent('소개5')
+    expect(rows[0]).toHaveTextContent('가이드')
+    expect(screen.getByRole('link', { name: '테크 뉴스 모두 보기' })).toHaveAttribute('href', '/news')
+    // 좁은 칸에는 작성자를 빼고 추천 수만 둔다
+    const post = (await section('커뮤니티 인기글')).getAllByRole('listitem')[0]
+    expect(post).toHaveTextContent('추천 9')
+    expect(post).not.toHaveTextContent('조립초보')
+  })
+
+  it('뉴스가 없으면 칸을 두지 않고 커뮤니티는 지금처럼 보인다', async () => {
+    open({ 'GET /api/v1/boards/popular': popular(3) })
+    expect((await section('커뮤니티 인기글')).getAllByRole('listitem')[0]).toHaveTextContent('조립초보')
+    expect(screen.queryByText('테크 뉴스')).not.toBeInTheDocument()
+  })
+
+  it('뉴스를 불러오지 못해도 커뮤니티는 보인다', async () => {
+    open({ 'GET /api/v1/news?page=0': fail(500, 'ERR-005', '뉴스를 불러오지 못했습니다.'), 'GET /api/v1/boards/popular': popular(3) })
+    expect(await (await section('테크 뉴스')).findByRole('alert')).toHaveTextContent('뉴스를 불러오지 못했습니다.')
+    expect((await section('커뮤니티 인기글')).getAllByRole('listitem')).toHaveLength(3)
+  })
 })

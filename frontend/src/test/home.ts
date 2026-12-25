@@ -69,6 +69,7 @@ export const homeRoutes: Routes = {
   'GET /api/v1/product-models': ok([]),
   'GET /api/v1/product-models/price-trends': ok([]),
   'GET /api/v1/restocks': ok({ restocks: [], available: [] }),
+  'GET /api/v1/news?page=0': ok({ featured: null, news: boardPage([]) }),
   'GET /api/v1/boards/popular': ok([]),
   'GET /api/v1/boards?page=0': ok(boardPage([])),
 }

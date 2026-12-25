@@ -507,9 +507,72 @@ test('관리자가 문의에 답변하고, 신고된 글을 지운다 (#267)', a
   expect((await request.get(`/api/v1/boards/${boardId}`)).status()).toBe(404)
 })
 
+test('관리자가 올린 뉴스가 뉴스 화면과 홈에 나오고, 지우면 사라진다 (#271)', async ({ page }) => {
+  const title = `E2E 뉴스 ${Date.now()}`
+  const url = `https://example.com/${Date.now()}`
+  await page.goto('/login')
+  await login(page, admin)
+  await page.goto('/admin/news')
+  await page.getByLabel('기사 주소').fill(url)
+  await page.getByLabel('제목').fill(title)
+  await page.getByLabel('분류').selectOption('가이드')
+  await page.getByLabel('매체 이름').fill('예시 매체 A')
+  await page.getByLabel('한 줄 소개').fill('직접 쓴 소개입니다')
+  await page.getByLabel('뉴스 맨 위에 크게 보이기').check()
+  await page.getByRole('button', { name: '올리기' }).click()
+  await expect(page.getByText('올렸습니다.')).toBeVisible()
+  await expect(page.getByLabel('기사 주소')).toHaveValue('')
+  await expect(page.getByLabel('기사 주소')).toBeFocused()
+  const posted = page.getByRole('list', { name: '올린 뉴스' }).getByRole('listitem').filter({ hasText: title })
+  await expect(posted).toContainText('크게 보이는 중')
+
+  const menu = page.getByRole('navigation', { name: '메뉴', exact: true })
+  await menu.getByRole('link', { name: '뉴스' }).click()
+  const card = page.getByRole('article')
+  await expect(card.getByRole('heading', { name: title })).toBeVisible()
+  await expect(card.getByRole('link', { name: '원문 보기' })).toHaveAttribute('href', url)
+  await menu.getByRole('link', { name: '홈' }).click()
+  await expect(page.getByRole('link', { name: title })).toHaveAttribute('href', url)
+
+  await page.goto('/admin/news')
+  await page.getByRole('button', { name: `${title} 지우기` }).click()
+  await page.getByRole('dialog', { name: '뉴스 삭제' }).getByRole('button', { name: '지우기' }).click()
+  await expect(page.getByText('지웠습니다.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^올린 뉴스/ })).toBeFocused()
+  await expect(posted).toHaveCount(0)
+  await menu.getByRole('link', { name: '홈' }).click()
+  await expect(page.getByRole('heading', { name: /^커뮤니티/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: title })).toHaveCount(0)
+})
+
+test('좁은 휴대폰에서도 메뉴가 한 줄이고, 로그인 확인 뒤에 헤더 높이가 그대로다 (#271)', async ({ page }) => {
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    let answer = () => {}
+    const held = new Promise<void>((resolve) => (answer = resolve))
+    await page.route('**/api/v1/auth/me', async (route) => {
+      await held
+      await route.fallback()
+    })
+    await page.goto('/about')
+    const header = page.getByRole('banner')
+    const links = header.getByRole('navigation', { name: '메뉴' }).getByRole('link')
+    await expect(links).toHaveCount(6)
+    const before = (await header.boundingBox())!.height
+    answer()
+    await expect(header.getByRole('link', { name: '로그인' })).toBeVisible()
+    expect((await header.boundingBox())!.height, `${width}px 헤더 높이`).toBe(before)
+    const boxes = await links.evaluateAll((all) => all.map((link) => link.getBoundingClientRect().toJSON()))
+    expect(new Set(boxes.map((box) => box.top)).size, `${width}px 메뉴 줄 수`).toBe(1)
+    // 마지막 메뉴가 화면의 오른쪽 여백(24px) 안에 있다
+    expect(boxes[5].right, `${width}px 메뉴 끝`).toBeLessThanOrEqual(width - 24)
+    await page.unroute('**/api/v1/auth/me')
+  }
+})
+
 test('휴대폰 폭에서 화면이 옆으로 넘치지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  for (const path of ['/', '/products', '/products/rtx5070', '/compare', '/ai', '/boards', '/boards/new', '/login', '/signup']) {
+  for (const path of ['/', '/products', '/products/rtx5070', '/compare', '/ai', '/news', '/boards', '/boards/new', '/login', '/signup']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390)

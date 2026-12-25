@@ -35,6 +35,7 @@ public enum ErrorCode {
     BOARD_NOT_FOUND(404, "ERR-019", "게시글 없음", "게시글을 찾을 수 없습니다."),
     COMMENT_NOT_FOUND(404, "ERR-020", "댓글 없음", "댓글을 찾을 수 없습니다."),
     INTEREST_PRODUCT_NOT_FOUND(404, "ERR-021", "관심 상품 없음", "관심 상품을 찾을 수 없습니다."),
+    NEWS_NOT_FOUND(404, "ERR-044", "뉴스 없음", "이미 지운 뉴스입니다."),
     PRODUCT_NOT_FOUND(404, "ERR-205", "상품 없음", "상품을 조회 할수 없습니다."),
 
     // 405 Method Not Allowed
@@ -50,6 +51,7 @@ public enum ErrorCode {
     INQUIRY_ALREADY_ANSWERED(409, "ERR-029", "답변 완료 문의", "이미 답변한 문의입니다."),
     ALREADY_REPORTED(409, "ERR-042", "중복 신고", "이미 신고했습니다."),
     REPORT_ALREADY_RESOLVED(409, "ERR-043", "처리한 신고", "이미 처리한 신고입니다."),
+    DUPLICATE_NEWS(409, "ERR-045", "중복 뉴스", "이미 올린 기사 주소입니다."),
     LAST_LOGIN_METHOD(409, "ERR-032", "마지막 로그인 방법", "로그인할 수 있는 방법이 이 소셜 계정뿐이라 해제할 수 없습니다. 비밀번호를 먼저 만들어 주세요."),
 
     // 429 Too Many Requests
