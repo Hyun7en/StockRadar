@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-  <!-- 탭 아이콘. 화면 안의 로고는 색이 화면을 따라 바뀌어 components/Logo.tsx에 따로 있다 (ADR 0025) -->
-  <path fill="#76808c" d="M0 1H16V10H14V14H6V10H4V14H2V10H0Z"/>
-  <circle cx="11.5" cy="5.5" r="3.5" fill="#fff" shape-rendering="auto"/>
-  <path fill="#0b5fff" d="M2 10H4V14H2ZM6 10H8V14H6ZM9 10H11V14H9ZM12 10H14V14H12Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- 탭 아이콘. 16px에서 눈이 보이게 단순하게 그리고, 어두운 탭에서도 보이게 안쪽을 흰색으로 채웠다. 화면 안의 로고는 components/Logo.tsx (ADR 0025) -->
+  <rect x="1" y="2" width="14" height="10" rx="2.5" fill="#fff" stroke="#0b5fff" stroke-width="2"/>
+  <path fill="#0b5fff" d="M3 14H9V16H3Z"/>
+  <circle cx="5" cy="7" r="1.5" fill="#0b5fff"/>
+  <path fill="#ff5c8a" d="M8 9V7.5a2.5 2.5 0 0 1 5 0V9Q10.5 7.5 8 9Z"/>
 </svg>
