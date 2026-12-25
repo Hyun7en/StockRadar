@@ -134,6 +134,17 @@ class MemberWithdrawalServiceTest {
     }
 
     @Test
+    void 관리자가_탈퇴해도_접속기록은_남는다() {
+        Long code = me.getMemberCode();
+        jdbc.update("INSERT INTO admin_access_log (member_code, accessed_at, ip, method, path) VALUES (?, NOW(6), '1.2.3.4', 'GET', '/api/v1/admin/reports')", code);
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(rows("member", me)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM admin_access_log WHERE member_code = " + code)).isOne();
+    }
+
+    @Test
     void 글과_댓글은_작성자_없이_남고_다른_회원이_건드릴_수_없다() {
         withdrawalService.withdraw(me.getMemberId(), "my-pw");
 

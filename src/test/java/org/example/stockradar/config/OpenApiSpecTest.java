@@ -1,6 +1,7 @@
 package org.example.stockradar.config;
 
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryService;
+import org.example.stockradar.feature.auth.accesslog.AdminAccessLogRepository;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
@@ -76,6 +77,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(OpenApiConfig.class)
 @MockitoBean(types = {
         AccountRecoveryService.class,
+        AdminAccessLogRepository.class,
         AuthCookieManager.class,
         AuthService.class,
         BoardImageService.class,
