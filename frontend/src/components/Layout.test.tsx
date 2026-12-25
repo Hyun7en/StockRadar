@@ -47,6 +47,8 @@ describe('레이아웃 메뉴', () => {
     renderAt('/nope', { memberId: null, role: 'GUEST' })
 
     expect(await screen.findByText('페이지를 찾을 수 없습니다')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '홈으로' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: '상품 보기' })).toHaveAttribute('href', '/products')
   })
 })
 

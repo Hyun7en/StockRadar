@@ -9,6 +9,7 @@ import {
   stockDaysLabel,
   stockLabel,
   timeAgo,
+  priceTrend,
   usePriceTrends,
   useProductModels,
   useRestocks,
@@ -165,7 +166,7 @@ function Models() {
           {models ? (
             models.slice(page * MODELS_PER_PAGE, (page + 1) * MODELS_PER_PAGE).map((model) => (
               <li key={model.slug}>
-                <ModelCard model={model} trend={trends.data?.find((t) => t.slug === model.slug)} failed={trends.isError} />
+                <ModelCard model={model} trend={priceTrend(trends.data, model.slug)} failed={trends.isError} />
               </li>
             ))
           ) : (

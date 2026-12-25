@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
@@ -210,6 +210,7 @@ describe('회원가입', () => {
     renderApp('/signup', { ...base, ...verifyRoutes, 'POST /api/v1/members': fail(400, 'ERR-001', rule) })
     expect(await screen.findByText(/영문·숫자·특수문자 8~72자/)).toBeInTheDocument()
     expect(screen.getByLabelText('비밀번호')).toHaveAttribute('maxLength', '72')
+    expect(screen.getByLabelText('비밀번호')).toHaveAccessibleDescription(/영문·숫자·특수문자 8~72자.*공백·한글 불가/)
     await fillForm()
     await verifyEmail()
     await verifyPhone()
@@ -230,6 +231,74 @@ describe('회원가입', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('인증번호가 일치하지 않거나 만료되었습니다.')
     expect(screen.getByLabelText('휴대폰 번호')).toBeEnabled()
+  })
+
+  /** 다음 요청 하나를 answer를 부를 때까지 기다리게 한다 */
+  function holdNext(fetchMock: ReturnType<typeof renderApp>) {
+    let answer = () => {}
+    fetchMock.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = () => resolve(new Response(JSON.stringify({ success: true, data: null }))))),
+    )
+    return () => answer()
+  }
+
+  it('인증번호를 다시 받으면 칸은 그대로 있고, 넣었던 번호와 틀렸다는 오류가 지워진다', async () => {
+    const fetchMock = renderApp('/signup', {
+      ...base,
+      'POST /api/v1/auth/sms-codes': ok(null),
+      'POST /api/v1/auth/sms-codes/verify': fail(400, 'ERR-026', '인증번호가 일치하지 않거나 만료되었습니다.'),
+    })
+    await fillForm()
+    await verifyBy('휴대폰 번호', '', '000000')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    const answer = holdNext(fetchMock)
+    await userEvent.click(box('휴대폰 번호').getByRole('button', { name: '다시 받기' }))
+    expect(screen.getByLabelText('인증번호')).toHaveValue('000000')
+
+    answer()
+    expect(await screen.findByText('인증번호를 보냈습니다. 3분 안에 입력해 주세요.')).toBeInTheDocument()
+    expect(screen.getByLabelText('인증번호')).toHaveValue('')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes')).toHaveLength(2)
+  })
+
+  it('인증번호를 받는 중에 번호를 바꾸면 인증번호 칸이 나오지 않는다', async () => {
+    const fetchMock = renderApp('/signup', { ...base, ...verifyRoutes })
+    await fillForm()
+
+    const answer = holdNext(fetchMock)
+    await userEvent.click(box('휴대폰 번호').getByRole('button', { name: '인증번호 받기' }))
+    await userEvent.type(screen.getByLabelText('휴대폰 번호'), '{Backspace}9')
+    answer()
+
+    // 바꾼 번호로 받을 수 있는 처음 상태다
+    await waitFor(() => expect(box('휴대폰 번호').getByRole('button', { name: '인증번호 받기' })).toBeEnabled())
+    expect(screen.queryByLabelText('인증번호')).not.toBeInTheDocument()
+  })
+
+  it('확인을 기다리는 사이에 번호를 바꾸면 바꾼 번호는 인증되지 않는다', async () => {
+    const fetchMock = renderApp('/signup', { ...base, ...verifyRoutes })
+    await fillForm()
+    await userEvent.click(box('휴대폰 번호').getByRole('button', { name: '인증번호 받기' }))
+    await userEvent.type(await screen.findByLabelText('인증번호'), '123456')
+
+    const answer = holdNext(fetchMock)
+    await userEvent.click(box('휴대폰 번호').getByRole('button', { name: '확인' }))
+    // 기다리는 동안 다시 받으면 성공한 인증이 버려진다
+    expect(box('휴대폰 번호').getByRole('button', { name: '다시 받기' })).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('휴대폰 번호'), '{Backspace}9')
+    await act(async () => answer())
+
+    expect(screen.queryByText('휴대폰 인증이 완료되었습니다.')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('휴대폰 번호')).toBeEnabled()
+    expect(box('휴대폰 번호').getByRole('button', { name: '인증번호 받기' })).toBeEnabled()
+  })
+
+  it('이미 계정이 있으면 로그인 화면으로 갈 수 있다', async () => {
+    renderApp('/signup', base)
+    await userEvent.click(await within(screen.getByRole('main')).findByRole('link', { name: '로그인' }))
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
   })
 })
 

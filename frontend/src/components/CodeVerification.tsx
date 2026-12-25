@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { sendEmailCode, sendSmsCode, verifyEmailCode, verifySmsCode } from '../api/auth'
-import { Field, Notice, outlineButtonClass } from './form'
+import { Field, hintClass, Notice, outlineButtonClass } from './form'
 
 const KINDS = {
   phone: {
@@ -31,6 +31,8 @@ type Props = {
   onProgress?: () => void
   needed?: boolean
   required?: boolean
+  /** 번호·이메일 칸 아래의 안내 */
+  hint?: string
 }
 
 /**
@@ -48,56 +50,89 @@ export default function CodeVerification({
   onProgress,
   needed = true,
   required = false,
+  hint,
 }: Props & { kind: keyof typeof KINDS }) {
   const k = KINDS[kind]
+  const hintId = useId()
   const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)
   const send = useMutation({ mutationFn: () => k.send(value), onSuccess: () => onProgress?.() })
-  const verify = useMutation({
-    mutationFn: () => k.verify(value, code),
-    onSuccess: () => {
-      onVerified()
-      onProgress?.()
-    },
-  })
-  const showCode = needed && send.isSuccess && !verified
+  const verify = useMutation({ mutationFn: () => k.verify(value, code) })
+  const showCode = needed && sent && !verified
+  const error = verify.error ?? send.error
+
+  // 응답을 기다리는 사이에 번호를 바꾸면 reset()으로 아래 두 onSuccess는 불리지 않는다.
+  // useMutation에 두면 불려서, 바꾼 번호에 인증번호 칸이 열리거나 바꾼 번호가 인증된 것으로 잠긴다 (#296)
+  const onSend = () => {
+    verify.reset()
+    send.mutate(undefined, {
+      onSuccess: () => {
+        setSent(true)
+        setCode('')
+      },
+    })
+  }
+  const onVerify = () =>
+    verify.mutate(undefined, {
+      onSuccess: () => {
+        onVerified()
+        onProgress?.()
+      },
+    })
 
   return (
-    <div role="group" aria-label={`${k.label} 인증`} className="space-y-2 border p-3">
-      <div className="flex items-end gap-2">
-        <div className="flex-1">
-          <Field
-            label={k.label}
-            {...k.input}
-            required={required}
-            disabled={verified}
-            value={value}
-            onChange={(e) => {
-              send.reset()
-              verify.reset()
-              onChange(e.target.value)
-            }}
-          />
+    <div role="group" aria-label={`${k.label} 인증`} className="space-y-2.5">
+      <div className="space-y-1">
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <Field
+              label={k.label}
+              {...k.input}
+              required={required}
+              disabled={verified}
+              aria-describedby={hint && hintId}
+              value={value}
+              onChange={(e) => {
+                setSent(false)
+                send.reset()
+                verify.reset()
+                onChange(e.target.value)
+              }}
+            />
+          </div>
+          {needed && (
+            <button type="button" disabled={verified || !value || send.isPending || verify.isPending} onClick={onSend} className={`${outlineButtonClass} min-w-28 px-3.5!`}>
+              {sent ? '다시 받기' : '인증번호 받기'}
+            </button>
+          )}
         </div>
-        {needed && (
-          <button type="button" disabled={verified || !value || send.isPending} onClick={() => send.mutate()} className={outlineButtonClass}>
-            인증번호 받기
-          </button>
+        {hint && (
+          <p id={hintId} className={`break-keep ${hintClass}`}>
+            {hint}
+          </p>
         )}
       </div>
       {showCode && (
         <div className="flex items-end gap-2">
-          <div className="flex-1">
-            <Field label="인증번호" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
+          <div className="min-w-0 flex-1">
+            <Field label="인증번호" placeholder="6자리" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
           </div>
-          <button type="button" disabled={!code || verify.isPending} onClick={() => verify.mutate()} className={outlineButtonClass}>
+          <button type="button" disabled={!code || verify.isPending} onClick={onVerify} className={`${outlineButtonClass} px-3.5!`}>
             확인
           </button>
         </div>
       )}
-      {showCode && !verify.error && <Notice kind="success">{k.sent}</Notice>}
-      {verified && <Notice kind="success">{k.done}</Notice>}
-      {send.error && <Notice kind="error">{send.error.message}</Notice>}
-      {verify.error && !verified && <Notice kind="error">{verify.error.message}</Notice>}
+      {showCode && !error && (
+        <p role="status" className="text-sm break-keep text-dim">
+          {send.isPending ? '인증번호를 다시 보내고 있습니다.' : k.sent}
+        </p>
+      )}
+      {verified && (
+        <p role="status" className="text-sm font-semibold text-accent">
+          {k.done}
+        </p>
+      )}
+      {error && !verified && <Notice kind="error">{error.message}</Notice>}
     </div>
   )
 }

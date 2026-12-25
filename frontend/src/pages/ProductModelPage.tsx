@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
-import { memoryChoices, useCards } from '../api/cards'
+import { memoryChoices, useCards, type ModelCard } from '../api/cards'
 import { ApiError } from '../api/client'
 import { useTracking, type Tracking } from '../api/interests'
 import {
@@ -8,6 +8,7 @@ import {
   cardKind,
   formatWon,
   lastChecked,
+  priceTrend,
   stockLabel,
   timeAgo,
   usePriceTrends,
@@ -34,7 +35,7 @@ export default function ProductModelPage() {
   const { slug = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const { data: models, error: modelsError, refetch: refetchModels } = useProductModels()
-  const { data: cards, isPending: cardsPending } = useCards()
+  const { data: cards, isPending: cardsPending, refetch: refetchCards } = useCards()
   const trends = usePriceTrends()
   const { data: items, isPending: itemsPending, error, refetch, isFetching } = useProducts(slug)
 
@@ -56,7 +57,8 @@ export default function ProductModelPage() {
   const memories = memoryChoices(cards ?? [], slug)
   const memory = memories.find((gb) => String(gb) === params.get('memory')) ?? null
   // 용량 목록을 받기 전에 다 보여 줬다가 줄이지 않는다
-  const isPending = itemsPending || (params.has('memory') && cardsPending)
+  const memoryPending = params.has('memory') && cardsPending
+  const isPending = itemsPending || memoryPending
   /** 조건을 바꾸면 1쪽으로 간다 */
   const query = (next: { onlyInStock?: boolean; memory?: number | null; sort?: ListSort; page?: number }) => {
     const q = new URLSearchParams()
@@ -73,7 +75,7 @@ export default function ProductModelPage() {
   const page = Math.min(Math.max((Number.parseInt(params.get('page') ?? '') || 1) - 1, 0), totalPages - 1)
   const content = shown?.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
   const checkedAt = items && lastChecked(items)
-  const refresh = () => Promise.all([refetch(), refetchModels(), trends.refetch()])
+  const refresh = () => Promise.all([refetch(), refetchModels(), refetchCards(), trends.refetch()])
 
   return (
     <section className="space-y-7">
@@ -104,7 +106,7 @@ export default function ProductModelPage() {
         </nav>
       )}
 
-      {!modelsError && <Summary slug={slug} />}
+      {!modelsError && <Summary slug={slug} card={cards?.find((c) => c.slug === slug && c.memoryGb === memory)} isPending={memoryPending} />}
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-[15px]">
         <div className="flex w-full items-center justify-between gap-3 sm:mr-auto sm:w-auto">
@@ -182,12 +184,16 @@ export default function ProductModelPage() {
   )
 }
 
-/** 재고 수, 지금 최저가, 30일 시세. 홈과 같은 API 값이라 숫자가 늘 같고, 체험 상품은 빠진다. 불러오는 동안에도 같은 자리를 둔다 */
-function Summary({ slug }: { slug: string }) {
+/**
+ * 재고 수, 지금 최저가, 30일 시세. 홈과 같은 API 값이라 숫자가 늘 같고, 체험 상품은 빠진다. 불러오는 동안에도 같은 자리를 둔다.
+ * 용량을 고르면(card) 모두 그 용량의 값이다 (#288)
+ */
+function Summary({ slug, card, isPending }: { slug: string; card?: ModelCard; isPending: boolean }) {
   const { data: models } = useProductModels()
   const { data: trends, isError } = usePriceTrends()
-  const model = models?.find((m) => m.slug === slug)
-  const trend = trends?.find((t) => t.slug === slug)
+  const whole = models?.find((m) => m.slug === slug)
+  const model = isPending ? undefined : (card ?? whole)
+  const trend = priceTrend(trends, slug, card?.memoryGb)
   const known = trend?.lowestPrice && trend.highestPrice
   return (
     <section
@@ -198,7 +204,7 @@ function Summary({ slug }: { slug: string }) {
         {model && (
           <>
             <p className="space-x-2.5 font-semibold">
-              <span>{model.displayName}</span> <ModelStock model={model} />
+              <span>{card?.name ?? whole?.displayName}</span> <ModelStock model={model} />
             </p>
             <p className="text-[34px] leading-tight font-semibold tracking-tight tabular-nums">
               <ModelPrice model={model} />

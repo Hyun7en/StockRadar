@@ -1,6 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-  <!-- 탭 아이콘. 화면 안의 로고는 색이 화면을 따라 바뀌어 components/Logo.tsx에 따로 있다 (ADR 0025) -->
-  <path fill="#76808c" d="M0 1H16V10H14V14H6V10H4V14H2V10H0Z"/>
-  <circle cx="11.5" cy="5.5" r="3.5" fill="#fff" shape-rendering="auto"/>
-  <path fill="#0b5fff" d="M2 10H4V14H2ZM6 10H8V14H6ZM9 10H11V14H9ZM12 10H14V14H12Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- 탭 아이콘. 16px에서도 눈이 보이게 카드를 파랗게 채우고 흰 눈을 크게 그렸다. 화면 안의 로고는 components/Logo.tsx (ADR 0025) -->
+  <rect y="1" width="16" height="12" rx="3.5" fill="#0b5fff"/>
+  <rect x="3" y="14" width="6" height="2" rx=".5" fill="#0b5fff"/>
+  <circle cx="4.3" cy="7" r="1.9" fill="#fff"/>
+  <circle cx="10.7" cy="7" r="3.6" fill="#fff"/>
+  <circle cx="10.7" cy="6.9" r="2.1" fill="#ff5c8a"/>
+  <path fill="#0b5fff" d="M6.1 10.1Q10.7 7.1 15.3 10.1V11H6.1Z"/>
 </svg>

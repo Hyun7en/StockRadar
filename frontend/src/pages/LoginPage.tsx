@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useLogin } from '../api/auth'
-import { buttonClass, Field, linkClass, Notice } from '../components/form'
+import { buttonClass, Field, formLinkClass, hintClass, Notice, strongFormLinkClass } from '../components/form'
 import SignupTerms from '../components/SignupTerms'
 import { isDemo, isProviderHidden } from '../demo'
 
@@ -36,8 +36,8 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="mx-auto max-w-sm space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">로그인</h1>
+    <section className="mx-auto max-w-100 space-y-6 break-keep">
+      <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">로그인</h1>
       {state?.message && <Notice kind="success">{state.message}</Notice>}
       {params.has('withdrawn') && <Notice kind="success">탈퇴했습니다. 그동안 이용해 주셔서 감사합니다.</Notice>}
       {params.get('error') === 'oauth' && <Notice kind="error">소셜 로그인에 실패했습니다. 다시 시도해 주세요.</Notice>}
@@ -50,11 +50,11 @@ export default function LoginPage() {
       <form onSubmit={onSubmit} className="space-y-4">
         <Field label="이메일" type="email" autoComplete="username" required value={memberId} onChange={(e) => setMemberId(e.target.value)} />
         <Field label="비밀번호" type="password" autoComplete="current-password" required value={memberPw} onChange={(e) => setMemberPw(e.target.value)} />
-        <label className="flex gap-2">
-          <input type="checkbox" className="mt-1 size-4 shrink-0" aria-describedby="remember-hint" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
-          <span className="text-sm">
-            <span className="block">로그인 상태 유지</span>
-            <span id="remember-hint" className="text-dim">14일 유지됩니다. 공용 PC에서는 쓰지 마세요.</span>
+        <label className="flex gap-2.5">
+          <input type="checkbox" className="mt-0.5 size-5 shrink-0" aria-describedby="remember-hint" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
+          <span>
+            <span className="block text-[15px]">로그인 상태 유지</span>
+            <span id="remember-hint" className={`block ${hintClass}`}>14일 유지됩니다. 공용 PC에서는 쓰지 마세요.</span>
           </span>
         </label>
         {login.error && <Notice kind="error">{login.error.message}</Notice>}
@@ -77,30 +77,24 @@ export default function LoginPage() {
           </a>
         ))}
       </div>
+      {isDemo() && <p className="text-center text-[15px] text-dim">계정이 없으면 구글이나 디스코드로 로그인하세요.</p>}
       <SignupTerms when="처음 로그인하면 가입되고," />
-      <p className="flex justify-center gap-4 text-sm text-dim">
+      {/* 회원가입과 아이디 찾기는 문자 인증이 필요한데, 공개 사이트에서는 문자를 보내지 않는다 (ADR 0021) */}
+      <div className="flex flex-wrap justify-center gap-x-5 border-t pt-2.5">
         {!isDemo() && (
-          <Link to="/find-id" className={linkClass}>
-            아이디 찾기
-          </Link>
-        )}
-        <Link to="/password-reset" className={linkClass}>
-          비밀번호 재설정
-        </Link>
-      </p>
-      <p className="text-center text-sm text-dim">
-        {/* 회원가입과 아이디 찾기는 문자 인증이 필요한데, 공개 사이트에서는 문자를 보내지 않는다 (ADR 0021) */}
-        {isDemo() ? (
-          '계정이 없으면 구글이나 디스코드로 로그인하세요.'
-        ) : (
           <>
-            계정이 없으신가요?{' '}
-            <Link to="/signup" className={`text-ink ${linkClass}`}>
+            <Link to="/signup" className={strongFormLinkClass}>
               회원가입
+            </Link>
+            <Link to="/find-id" className={formLinkClass}>
+              아이디 찾기
             </Link>
           </>
         )}
-      </p>
+        <Link to="/password-reset" className={formLinkClass}>
+          비밀번호 재설정
+        </Link>
+      </div>
     </section>
   )
 }

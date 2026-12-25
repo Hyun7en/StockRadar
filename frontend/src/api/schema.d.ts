@@ -1408,6 +1408,8 @@ export interface components {
             highestPrice: number | null;
             /** Format: int64 */
             lowestPrice: number | null;
+            /** Format: int32 */
+            memoryGb: number | null;
             slug: string;
         };
         MyBoardDto: {

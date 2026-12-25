@@ -6,11 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
     <script>
-      // 고른 화면을 첫 그림 전에 적용한다. 나중에 하면 밝은 화면이 잠깐 보인다 (src/theme.ts와 같은 키와 색)
+      // 고른 화면을 첫 그림 전에 적용한다. 나중에 하면 밝은 화면이 잠깐 보인다 (src/theme.ts와 같은 키, 색, 탭 아이콘)
       try {
         if (localStorage.getItem('theme') === 'dark') {
           document.documentElement.dataset.theme = 'dark'
           document.querySelector('meta[name="theme-color"]').content = '#0e1320'
+          document.querySelector('link[rel="icon"]').href = '/logo-dark.svg'
         }
       } catch {
         // 저장소를 막은 브라우저는 밝은 화면으로 연다

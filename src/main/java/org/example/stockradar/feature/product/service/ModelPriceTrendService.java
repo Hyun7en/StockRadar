@@ -33,7 +33,10 @@ public class ModelPriceTrendService {
     private final PriceTimelineService priceTimelineService;
     private final StockTimelineService stockTimelineService;
 
-    /** 5분마다 재고가 바뀌는 체험 상품(ADR 0020)은 뺀다 */
+    /**
+     * 모델마다 전체 하나, 용량이 둘인 모델은 용량마다 하나씩 더 (#288). 용량을 모르는 상품은 전체에만 넣는다.
+     * 5분마다 재고가 바뀌는 체험 상품(ADR 0020)은 뺀다
+     */
     @Transactional(readOnly = true)
     public List<ModelPriceTrendDto> findTrends() {
         LocalDateTime now = LocalDateTime.now();
@@ -46,22 +49,32 @@ public class ModelPriceTrendService {
         Map<Long, List<StockChange>> stocks = stockTimelineService.findChangesSince(ids, from);
         Map<Long, List<PriceChange>> prices = findPriceChanges(products, from);
 
-        return Arrays.stream(TrackedModel.values()).map(model -> {
+        return Arrays.stream(TrackedModel.values()).flatMap(model -> {
             List<ProductResponseDto> own = products.stream().filter(p -> model.matches(p.getProductName())).toList();
-            Long[] daily = new Long[DAYS];
-            for (ProductResponseDto p : own) {
-                // 오래 확인되지 않은 상품은 마지막으로 확인한 때까지만 안다 (#142)
-                addLowest(daily, stocks.getOrDefault(p.getProductStoreId(), List.of()),
-                        prices.getOrDefault(p.getProductStoreId(), List.of()), p.isStale() ? p.getLastUpdated() : now, now);
+            Stream<ModelPriceTrendDto> whole = Stream.of(trend(model, null, own, stocks, prices, now));
+            if (model.getMemoryGb().size() == 1) {
+                return whole;
             }
-            // 오늘 싼 상품이 품절되면 지금 최저가가 하루 최저가보다 높다. "지금 가격"이 최고가를 넘지 않게 함께 넣는다
-            Stream<Long> current = own.stream().filter(ProductQueryService::isInStock).map(ProductResponseDto::getPrice)
-                    .filter(price -> price != null && price > 0).min(Comparator.naturalOrder()).stream();
-            LongSummaryStatistics range = Stream.concat(Arrays.stream(daily).filter(Objects::nonNull), current)
-                    .mapToLong(Long::longValue).summaryStatistics();
-            boolean known = range.getCount() > 0;
-            return new ModelPriceTrendDto(model.getSlug(), known ? range.getMin() : null, known ? range.getMax() : null, Arrays.asList(daily));
+            return Stream.concat(whole, model.getMemoryGb().stream().map(memoryGb -> trend(model, memoryGb,
+                    own.stream().filter(p -> memoryGb.equals(p.getMemoryGb())).toList(), stocks, prices, now)));
         }).toList();
+    }
+
+    private static ModelPriceTrendDto trend(TrackedModel model, Integer memoryGb, List<ProductResponseDto> own,
+                                            Map<Long, List<StockChange>> stocks, Map<Long, List<PriceChange>> prices, LocalDateTime now) {
+        Long[] daily = new Long[DAYS];
+        for (ProductResponseDto p : own) {
+            // 오래 확인되지 않은 상품은 마지막으로 확인한 때까지만 안다 (#142)
+            addLowest(daily, stocks.getOrDefault(p.getProductStoreId(), List.of()),
+                    prices.getOrDefault(p.getProductStoreId(), List.of()), p.isStale() ? p.getLastUpdated() : now, now);
+        }
+        // 오늘 싼 상품이 품절되면 지금 최저가가 하루 최저가보다 높다. "지금 가격"이 최고가를 넘지 않게 함께 넣는다
+        Stream<Long> current = own.stream().filter(ProductQueryService::isInStock).map(ProductResponseDto::getPrice)
+                .filter(price -> price != null && price > 0).min(Comparator.naturalOrder()).stream();
+        LongSummaryStatistics range = Stream.concat(Arrays.stream(daily).filter(Objects::nonNull), current)
+                .mapToLong(Long::longValue).summaryStatistics();
+        boolean known = range.getCount() > 0;
+        return new ModelPriceTrendDto(model.getSlug(), memoryGb, known ? range.getMin() : null, known ? range.getMax() : null, Arrays.asList(daily));
     }
 
     /** 상품마다 from부터의 기록과 그 직전 기록 하나. 1년 넘게 그대로라 이력이 지워진 상품(ADR 0013)은 현재가가 이어진 것으로 본다 */

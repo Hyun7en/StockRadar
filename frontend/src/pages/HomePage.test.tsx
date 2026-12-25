@@ -78,6 +78,19 @@ it('모델이 4개 이하면 넘기는 버튼이 없고, 품절인 모델과 시
   expect(screen.queryByRole('button', { name: '다음 모델' })).not.toBeInTheDocument()
 })
 
+it('용량별 시세가 함께 와도 모델 전체의 시세를 보여 준다 (#288)', async () => {
+  open({
+    'GET /api/v1/product-models': ok([model('rtx5060ti', 'RTX 5060 Ti')]),
+    'GET /api/v1/product-models/price-trends': ok([
+      trend('rtx5060ti', { memoryGb: 16, lowestPrice: 690_000, highestPrice: 720_000 }),
+      trend('rtx5060ti', { lowestPrice: 610_000, highestPrice: 650_000 }),
+    ]),
+  })
+
+  const card = await screen.findByRole('link', { name: /^RTX 5060 Ti/ })
+  await waitFor(() => expect(card).toHaveTextContent('30일 최저 ₩610,000 최고 ₩650,000'))
+})
+
 it('모델이 많으면 4개씩 넘기고, 처음과 끝에서는 버튼을 막는다', async () => {
   open({ 'GET /api/v1/product-models': ok(Array.from({ length: 9 }, (_, i) => model(`m${i + 1}`, `모델${i + 1}`))) })
   const shown = () => screen.getAllByRole('link', { name: /^모델\d/ }).map((a) => a.getAttribute('href'))

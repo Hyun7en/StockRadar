@@ -49,9 +49,7 @@ function CompareTable({ cards }: { cards: ModelCard[] }) {
             {picked.map((card, i) => (
               <th key={i} scope="col" className={`${cell} pb-5`}>
                 <div className="mb-3 rounded-xl bg-panel px-2.5 py-6">
-                  <div className="mx-auto max-w-50">
-                    <CardTile kind={modelCardKind(card)} />
-                  </div>
+                  <CardTile kind={modelCardKind(card)} />
                 </div>
                 <CardSelect card={card} label={`${i + 1}번째 카드`} cards={cards} others={picked.filter((c) => c !== card)} onPick={(id) => pick(i, id)} />
               </th>

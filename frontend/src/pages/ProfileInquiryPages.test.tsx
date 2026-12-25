@@ -255,6 +255,11 @@ describe('고객문의', () => {
     expect(screen.getByLabelText('제목')).toHaveValue('')
   })
 
+  it('보내기 전에 알림 받을 곳을 확인하러 갈 수 있다', async () => {
+    renderApp('/inquiry', asMember)
+    expect(await screen.findByRole('link', { name: '내 상품' })).toHaveAttribute('href', '/wishlist')
+  })
+
   it('서버 검증 오류를 보여 준다', async () => {
     renderApp('/inquiry', { ...asMember, 'POST /api/v1/inquiries': fail(400, 'ERR-001', '문의 내용을 입력하세요.') })
 

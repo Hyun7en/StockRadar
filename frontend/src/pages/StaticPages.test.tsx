@@ -17,7 +17,8 @@ describe('정적 페이지', () => {
   it('소개는 API 없이 그린다', async () => {
     const fetchMock = renderApp('/about', asGuest)
     expect(await screen.findByRole('heading', { name: 'StockRadar 소개' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '재고 알림' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '알림을 받는 방법' })).toBeInTheDocument()
+    expect(within(screen.getByRole('main')).queryByRole('img')).not.toBeInTheDocument() // 예시 띠가 실제 재고처럼 읽히지 않는다
     expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith('/api/v1/auth/'))).toBe(true)
   })
 
@@ -164,9 +165,9 @@ describe('예시 데이터 안내 (#193)', () => {
   it('배포된 사이트의 알림 소개에는 SMS가 없고, 디스코드 DM 조건을 알려 준다 (#213)', async () => {
     vi.stubEnv('PROD', true)
     renderApp('/about', asGuest)
-    const card = within((await screen.findByRole('heading', { name: '재고 알림' })).parentElement!)
-    expect(card.getByText(/이메일·Discord 중/)).toBeInTheDocument()
-    expect(card.queryByText(/SMS/)).not.toBeInTheDocument()
+    const card = within((await screen.findByRole('heading', { name: '2. 받을 곳 정하기' })).parentElement!)
+    expect(card.getByText(/이메일이나 디스코드 DM으로/)).toBeInTheDocument()
+    expect(card.queryByText(/SMS|문자/)).not.toBeInTheDocument()
     expect(screen.getByText(/StockRadar 봇과 같은 디스코드 서버/)).toBeInTheDocument()
   })
 
