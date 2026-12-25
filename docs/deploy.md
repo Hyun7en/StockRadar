@@ -103,6 +103,8 @@ ssh VM주소 'cd StockRadar && docker compose -f docker-compose.prod.yml exec -T
 tar -C ~/stockradar-uploads -c . | ssh VM주소 'cd StockRadar && docker compose -f docker-compose.prod.yml exec -T app tar -C /app/uploads -x'
 ```
 
+서버에서 지운 사진도 받아 둔 폴더에는 남는다. 오래 둘 필요가 없으면 폴더를 비우고 새로 받는다.
+
 DB만 옛 시점으로 되돌리면 DB와 사진 파일이 어긋난다.
 
 - 그 뒤에 올린 사진은 파일만 남는다. 어디에도 보이지 않고 자동으로 지워지지도 않으며, 5GB 한도에도 세지 않는다.
