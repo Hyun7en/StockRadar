@@ -37,7 +37,7 @@ export default function FindIdPage() {
             </ul>
           </div>
         ))}
-      <div className="flex gap-5">
+      <div className="-mt-2.5 flex gap-5">
         <Link to="/login" className={strongFormLinkClass}>
           로그인
         </Link>

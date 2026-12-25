@@ -72,7 +72,7 @@ export default function SignupPage() {
           가입하기
         </button>
       </form>
-      <p className="text-center text-[15px] text-dim">
+      <p className="-mt-2.5 text-center text-[15px] text-dim">
         이미 계정이 있으면{' '}
         <Link to="/login" className={`inline-flex min-h-11 items-center text-ink ${linkClass}`}>
           로그인

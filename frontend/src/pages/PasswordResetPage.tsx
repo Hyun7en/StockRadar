@@ -16,7 +16,7 @@ export default function PasswordResetPage() {
       </div>
       {token ? <NewPasswordForm token={token} /> : <RequestMailForm />}
       {!token && (
-        <Link to="/login" className={formLinkClass}>
+        <Link to="/login" className={`-mt-2.5 ${formLinkClass}`}>
           로그인으로 돌아가기
         </Link>
       )}
