@@ -30,6 +30,30 @@ def test_품절_상품은_재고_없음이고_가격이_없다():
     assert sold_out.price is None
 
 
+def test_품절_표시가_없는데_가격도_없으면_품절이_아니라_모름이다():
+    # 가격을 담은 속성 이름이 바뀐 경우 (#269)
+    items = {item.product_no: item for item in compuzone.parse_list(SAMPLE.replace("data-pricetable", "data-newtable"))}
+
+    assert items["1234579"].in_stock is None and items["1353723"].in_stock is None
+    assert items["1242692"].in_stock is False  # 품절 표시가 있는 상품
+
+
+def test_품절_표시_없이_입고예정만_있어도_재고_없음이다():
+    # ADR 0006: 품절이면 가격 대신 "품절"이나 "입고예정"이 나온다
+    page = SAMPLE.replace('<span class="sold_out_dimmed">품절</span>', "")
+    items = {item.product_no: item for item in compuzone.parse_list(page)}
+
+    assert items["1242692"].in_stock is False
+    assert items["1234579"].in_stock is True and items["1353723"].in_stock is True
+
+
+def test_다른_상품의_입고예정으로_품절을_판단하지_않는다():
+    items = {item.product_no: item for item in compuzone.parse_list(
+        SAMPLE.replace('<span class="sold_out_dimmed">품절</span>', "").replace("data-pricetable", "data-newtable"))}
+
+    assert {no: item.in_stock for no, item in items.items()} == {"1234579": None, "1353723": None, "1242692": False}
+
+
 def test_모델_필터는_Ti를_섞지_않는다():
     items = compuzone.parse_list(SAMPLE)
 

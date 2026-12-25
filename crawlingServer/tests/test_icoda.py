@@ -2,6 +2,8 @@ import json
 import pathlib
 import sys
 
+import pytest
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import icoda  # noqa: E402
@@ -47,6 +49,22 @@ def test_품절과_출시예정은_재고_없음이다():
     assert items["1616323"].price == 684990
     assert items["1614772"].in_stock is False  # 출시예정
     assert items["1616890"].price is None  # 가격 "0"
+
+
+def first_row(**changes):
+    row = {**FETCH["list"][0], **changes}
+    return icoda.parse_fetch({"list": [{key: value for key, value in row.items() if value is not None}]})[0]
+
+
+@pytest.mark.parametrize("changes", [
+    {"리스트그룹": [{"상품금액": "0"}]},
+    {"리스트그룹": None},
+    {"판매상태": None},
+    {"판매상태": "처음 보는 값"},
+])
+def test_판매중인데_가격이_없거나_판매상태를_모르면_모름이다(changes):
+    assert first_row().in_stock is True
+    assert first_row(**changes).in_stock is None  # (#269)
 
 
 def test_모델_필터는_Ti를_섞지_않는다():
