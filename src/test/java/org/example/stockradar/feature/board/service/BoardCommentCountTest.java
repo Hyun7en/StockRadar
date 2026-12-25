@@ -7,6 +7,7 @@ import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
 import org.example.stockradar.global.exception.BusinessException;
@@ -52,7 +53,7 @@ import static org.mockito.BDDMockito.given;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class BoardCommentCountTest {
 
     @Container

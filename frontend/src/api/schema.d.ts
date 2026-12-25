@@ -587,6 +587,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 사진 올리기 (회원만, 한 장씩)
+         * @description JPEG만, 3MB와 2000×2000까지, 1시간에 20번. 24시간 안에 글에 붙이지 않으면 지운다
+         */
+        post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/images/{imageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 사진 보기 (지우지 않은 글에 붙은 사진만) */
+        get: operations["getImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inquiries": {
         parameters: {
             query?: never;
@@ -954,6 +991,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ApiResponseBoardImageDto: {
+            data: components["schemas"]["BoardImageDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponseBoardLikeDto: {
             data: components["schemas"]["BoardLikeDto"];
             errorCode: string;
@@ -1153,6 +1196,14 @@ export interface components {
             boardId: number;
             password: string;
         };
+        BoardImageDto: {
+            /** Format: int32 */
+            height: number;
+            /** Format: uuid */
+            imageId: string;
+            /** Format: int32 */
+            width: number;
+        };
         BoardLikeDto: {
             /** Format: int64 */
             likeCount: number;
@@ -1167,6 +1218,8 @@ export interface components {
             guestNickname?: string | null;
             /** @description 비회원 글 비밀번호. 쓸 때 정하고 고칠 때 확인한다 */
             guestPassword?: string | null;
+            /** @description 글에 붙일 사진 번호를 보여 줄 순서대로. 고칠 때 빠진 사진은 뗀다. null이면 사진을 그대로 둔다. 비회원 글에는 넣을 수 없다 */
+            imageIds?: string[] | null;
             /** @description 글의 모델 slug (예: rtx5070). null이면 모델을 연결하지 않는다 */
             model?: string | null;
         };
@@ -1182,6 +1235,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             guest: boolean;
+            /** @description 글에 붙은 사진을 순서대로. 글 목록과 인기글에는 없다 */
+            images: components["schemas"]["BoardImageDto"][] | null;
             /** Format: int64 */
             likeCount: number;
             liked: boolean;
@@ -1642,6 +1697,10 @@ export interface components {
             productStoreId: number;
             /** Format: int64 */
             targetPrice: number | null;
+        };
+        UploadForm: {
+            /** Format: binary */
+            file: string;
         };
         ViewResponseDto: {
             memberId: string | null;
@@ -3221,6 +3280,88 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadForm"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBoardImageDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */

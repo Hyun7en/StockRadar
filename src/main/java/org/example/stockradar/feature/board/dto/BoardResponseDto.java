@@ -2,11 +2,13 @@ package org.example.stockradar.feature.board.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.board.entity.BoardCategory;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * @author Hyun7en
@@ -43,6 +45,11 @@ public class BoardResponseDto {
 
     /** 비회원이 쓴 글인지 (#215). 고치거나 지울 때 글 비밀번호를 받는다 */
     private boolean guest;
+
+    /** 글에 붙은 사진을 순서대로 (#275). 상세에서만 채우고 목록 응답에는 이 필드가 없다 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(nullable = true, description = "글에 붙은 사진을 순서대로. 글 목록과 인기글에는 없다")
+    private List<BoardImageDto> images;
 
     /** 회원 글 (테스트에서 쓴다) */
     public BoardResponseDto(Long boardId, String boardTitle, String content, Long viewCount, Long commentCount,

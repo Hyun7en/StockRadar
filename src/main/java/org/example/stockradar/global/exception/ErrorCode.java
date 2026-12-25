@@ -15,6 +15,8 @@ public enum ErrorCode {
     EMAIL_NOT_VERIFIED(400, "ERR-031", "이메일 미인증", "이메일 인증이 완료되지 않았습니다."),
     INVALID_RESET_TOKEN(400, "ERR-030", "재설정 링크 만료", "유효하지 않거나 만료된 링크입니다. 비밀번호 재설정을 다시 요청해주세요."),
     GUEST_LINK_NOT_ALLOWED(400, "ERR-036", "링크 금지", "비회원은 글과 댓글에 링크를 넣을 수 없습니다. 로그인하면 넣을 수 있습니다."),
+    INVALID_IMAGE(400, "ERR-046", "읽을 수 없는 사진", "사진을 읽지 못했습니다. JPEG 파일인지 확인해 주세요."),
+    IMAGE_NOT_ATTACHABLE(400, "ERR-047", "붙일 수 없는 사진", "붙일 수 없는 사진이 있습니다. 사진을 빼고 다시 올려 주세요."),
     REPLY_NOT_ALLOWED(400, "ERR-040", "답글 불가", "이 댓글에는 답글을 쓸 수 없습니다."),
 
     // 401 Unauthorized
@@ -35,11 +37,15 @@ public enum ErrorCode {
     BOARD_NOT_FOUND(404, "ERR-019", "게시글 없음", "게시글을 찾을 수 없습니다."),
     COMMENT_NOT_FOUND(404, "ERR-020", "댓글 없음", "댓글을 찾을 수 없습니다."),
     INTEREST_PRODUCT_NOT_FOUND(404, "ERR-021", "관심 상품 없음", "관심 상품을 찾을 수 없습니다."),
+    IMAGE_NOT_FOUND(404, "ERR-048", "사진 없음", "사진을 찾을 수 없습니다."),
     NEWS_NOT_FOUND(404, "ERR-044", "뉴스 없음", "이미 지운 뉴스입니다."),
     PRODUCT_NOT_FOUND(404, "ERR-205", "상품 없음", "상품을 조회 할수 없습니다."),
 
     // 405 Method Not Allowed
     METHOD_NOT_ALLOWED(405, "ERR-037", "지원하지 않는 요청", "이 주소에서 지원하지 않는 요청 방식입니다."),
+
+    // 413 Content Too Large
+    IMAGE_TOO_LARGE(413, "ERR-049", "큰 파일", "사진은 3MB까지 올릴 수 있습니다."),
 
     // 415 Unsupported Media Type
     UNSUPPORTED_MEDIA_TYPE(415, "ERR-038", "지원하지 않는 형식", "요청 본문은 JSON으로 보내 주세요."),
@@ -64,7 +70,10 @@ public enum ErrorCode {
     NOTIFICATION_SEND_FAILED(502, "ERR-024", "알림 발송 실패", "메일·SMS·Discord로 알림을 보내지 못했습니다."),
 
     // 503 Service Unavailable
-    SERVICE_UNAVAILABLE(503, "ERR-033", "일시적 장애", "서버가 잠시 응답하지 못합니다. 잠시 후 다시 시도해주세요.");
+    SERVICE_UNAVAILABLE(503, "ERR-033", "일시적 장애", "서버가 잠시 응답하지 못합니다. 잠시 후 다시 시도해주세요."),
+
+    // 507 Insufficient Storage
+    IMAGE_STORAGE_FULL(507, "ERR-050", "사진 저장 공간 부족", "사진을 저장할 공간이 가득 차서 지금은 올릴 수 없습니다.");
 
 
     private final int httpStatus;          // HTTP 상태 코드

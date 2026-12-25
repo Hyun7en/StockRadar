@@ -12,6 +12,7 @@ import org.example.stockradar.feature.auth.service.MemberService;
 import org.example.stockradar.feature.auth.service.MemberWithdrawalService;
 import org.example.stockradar.feature.auth.service.PhoneVerificationService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
+import org.example.stockradar.feature.board.image.BoardImageService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.ReportService;
@@ -77,6 +78,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         AccountRecoveryService.class,
         AuthCookieManager.class,
         AuthService.class,
+        BoardImageService.class,
         BoardService.class,
         CommentService.class,
         CustomUserDetailsService.class,

@@ -9,6 +9,7 @@ import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.MyBoardDto;
 import org.example.stockradar.feature.board.dto.MyCommentDto;
 import org.example.stockradar.feature.board.entity.BoardCategory;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.global.security.RedisRateLimiter;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -45,7 +46,7 @@ import static org.mockito.BDDMockito.given;
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class MyPostsTest {
 
     @Container

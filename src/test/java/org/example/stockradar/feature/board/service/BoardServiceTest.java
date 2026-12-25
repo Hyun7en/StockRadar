@@ -4,6 +4,8 @@ import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.entity.Board;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
+import org.example.stockradar.feature.board.repository.BoardImageRepository;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -24,7 +26,7 @@ class BoardServiceTest {
     private final BoardRepository boardRepository = mock(BoardRepository.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final BoardService boardService = new BoardService(boardRepository, mock(MemberRepository.class),
-            new BoardWriteGuard(mock(MemberRepository.class), passwordEncoder, mock(RedisRateLimiter.class)), mock(ReportCloser.class));
+            new BoardWriteGuard(mock(MemberRepository.class), passwordEncoder, mock(RedisRateLimiter.class)), mock(ReportCloser.class), mock(BoardImageLinker.class), mock(BoardImageRepository.class));
 
     private Board boardWrittenBy(String memberId) {
         Member author = new Member(memberId, "hashed", "작성자", null, Role.MEMBER);

@@ -7,6 +7,7 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
+import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.BoardWriteGuard;
@@ -46,7 +47,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({MemberWithdrawalService.class, MemberService.class, BoardService.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({MemberWithdrawalService.class, MemberService.class, BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class MemberWithdrawalServiceTest {
 
     @Container
@@ -148,6 +149,20 @@ class MemberWithdrawalServiceTest {
 
         assertThatThrownBy(() -> boardService.deleteBoard(myBoard, "my-pw", other.getMemberId()))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
+    }
+
+    @Test
+    void 글에_붙은_사진은_올린_사람만_비우고_남긴다() {
+        for (Member member : List.of(me, other)) {
+            jdbc.update("INSERT INTO board_image (image_id, member_code, board_id, display_order, width, height, size_bytes, unattached_at) VALUES (?, ?, ?, 0, 1, 1, 1, NOW(6))",
+                    UUID.randomUUID().toString(), member.getMemberCode(), member == me ? myBoard : otherBoard);
+        }
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(boardService.findBoard(myBoard).getImages()).hasSize(1);
+        assertThat(count("SELECT COUNT(*) FROM board_image WHERE member_code IS NULL AND board_id = " + myBoard)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM board_image WHERE member_code = " + other.getMemberCode())).isOne();
     }
 
     @Test

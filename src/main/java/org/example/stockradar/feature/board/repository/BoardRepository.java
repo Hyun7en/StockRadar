@@ -102,6 +102,10 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     @Query("SELECT b FROM Board b WHERE b.boardId = :boardId AND b.deletedAt IS NULL")
     Optional<Board> findForLike(@Param("boardId") Long boardId);
 
+    /** 글 행만 잠근다. 사진을 붙이고 떼는 일이 글마다 차례로 처리되게 한다 (#275) */
+    @Query(value = "SELECT board_id FROM board WHERE board_id = :boardId FOR UPDATE", nativeQuery = true)
+    Long lockRow(@Param("boardId") Long boardId);
+
     /** 이미 추천했으면 넣지 않고 0을 돌려준다. 추천 수는 이 줄 수만큼만 바꾼다 (#257) */
     @Modifying
     @Query(value = "INSERT IGNORE INTO board_like (board_id, member_code, created_at) VALUES (:boardId, :memberCode, :now)", nativeQuery = true)
