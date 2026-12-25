@@ -121,7 +121,7 @@ describe('글쓰기의 사진 (#277)', () => {
     await write()
     await pick('a.jpg')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('사진 1을 올리지 못했습니다. 사진을 저장할 공간이 가득 찼습니다.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('1번 사진을 올리지 못했습니다. 사진을 저장할 공간이 가득 찼습니다.')
     expect(submit()).toBeDisabled()
     expect(submit()).toHaveAccessibleDescription('올리지 못한 사진을 다시 올리거나 빼 주세요.')
     expect(calls(fetchMock, UPLOAD)).toHaveLength(1)

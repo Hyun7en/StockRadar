@@ -23,7 +23,7 @@ export default function PhotoField({ value: { photos, notes, add, retry, remove 
 
   return (
     <div role="group" aria-labelledby={titleId} className="space-y-2">
-      <p id={titleId} ref={title} tabIndex={-1} className={`w-fit tabular-nums ${labelClass}`}>
+      <p id={titleId} ref={title} tabIndex={-1} className={`w-fit tabular-nums outline-none ${labelClass}`}>
         사진 {photos.length}/{MAX_PHOTOS}
       </p>
       <ul className="flex flex-wrap gap-2.5">
@@ -31,14 +31,14 @@ export default function PhotoField({ value: { photos, notes, add, retry, remove 
           <li key={photo.key} className={`relative overflow-hidden bg-panel ${tileClass}`}>
             {photo.src && <PhotoImage src={photo.src} alt={`사진 ${i + 1}`} className="size-full object-contain" />}
             {photo.state === 'uploading' && (
-              <span className="absolute inset-x-0 bottom-0 bg-page/90 py-1 text-center text-xs">올리는 중…</span>
+              <span className="absolute inset-x-0 bottom-0 bg-panel/90 py-1 text-center text-xs">올리는 중…</span>
             )}
             {photo.state === 'failed' && (
               <button
                 type="button"
                 aria-label={`사진 ${i + 1} 다시 올리기`}
                 onClick={() => keepFocus(() => retry(photo))}
-                className="absolute inset-x-0 bottom-0 min-h-9 bg-page/90 text-sm font-semibold text-danger hover:underline"
+                className="absolute inset-x-0 bottom-0 min-h-9 bg-panel/90 text-sm font-semibold text-danger hover:underline"
               >
                 다시 올리기
               </button>
@@ -48,11 +48,12 @@ export default function PhotoField({ value: { photos, notes, add, retry, remove 
               aria-label={`사진 ${i + 1} 빼기`}
               onClick={() => {
                 keepFocus(() => remove(photo.key))
-                notify(`사진 ${i + 1}을 뺐습니다.`, { quiet: true })
+                notify(`${i + 1}번 사진을 뺐습니다.`, { quiet: true })
               }}
-              className="absolute top-0 right-0 flex size-9 items-center justify-center rounded-bl-lg bg-page/90 text-xl leading-none hover:text-danger"
+              className="absolute top-0 right-0 flex size-9 items-center justify-center hover:text-danger"
             >
-              ×
+              {/* 누르는 크기는 36px이고, 사진 위에서도 보이게 작은 동그라미를 깐다 */}
+              <span className="flex size-6 items-center justify-center rounded-full bg-page/90 text-lg leading-none">×</span>
             </button>
           </li>
         ))}
@@ -91,7 +92,7 @@ export default function PhotoField({ value: { photos, notes, add, retry, remove 
         ({ key, error }, i) =>
           error && (
             <Notice key={key} kind="error">
-              사진 {i + 1}을 올리지 못했습니다. {error}
+              {i + 1}번 사진을 올리지 못했습니다. {error}
             </Notice>
           ),
       )}
