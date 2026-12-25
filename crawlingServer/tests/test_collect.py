@@ -35,6 +35,50 @@ def test_컴퓨존은_페이지_제한에_걸리거나_0건이면_끝까지_읽�
     assert collect_compuzone(monkeypatch, [[]]).complete is False
 
 
+def test_컴퓨존은_둘째_쪽부터_빈_응답이_오면_끝까지_읽은_것이_아니다(monkeypatch):
+    result = collect_compuzone(monkeypatch, [items(0, 60), []])  # (#269)
+
+    assert len(result.items) == 60
+    assert result.complete is False
+
+
+def collect_icoda_pages(monkeypatch, pages):
+    """아이코다의 쪽별 응답을 그대로 흉내 낸다. 요청한 쪽 번호도 돌려준다"""
+    requested = []
+
+    async def fetch_spno(session, keyword):
+        return "1,2"
+
+    async def fetch_page(session, keyword, spno, page):
+        requested.append(page)
+        return pages[page - 1]
+
+    monkeypatch.setattr(icoda, "fetch_spno", fetch_spno)
+    monkeypatch.setattr(icoda, "fetch_page", fetch_page)
+    monkeypatch.setattr(icoda, "REQUEST_INTERVAL_SECONDS", 0)
+    return asyncio.run(icoda.collect_model(None, "RTX 5060")), requested
+
+
+def rows(start, count):
+    return [{"pno": start + i, "상품명": "지포스 RTX 5060", "판매상태": "판매중", "리스트그룹": [{"상품금액": "500000"}]} for i in range(count)]
+
+
+def test_아이코다는_전체_수를_모르거나_빈_쪽이_오면_끝까지_읽은_것이_아니다(monkeypatch):
+    # (#269)
+    assert collect_icoda_pages(monkeypatch, [{"list": rows(1, 60)}])[0].complete is False
+    assert collect_icoda_pages(monkeypatch, [{"list": rows(1, 5)}])[0].complete is False
+    assert collect_icoda_pages(monkeypatch, [{"total": 90, "list": rows(1, 60)}, {"total": 90, "list": []}])[0].complete is False
+    assert collect_icoda_pages(monkeypatch, [{"total": 90, "list": rows(1, 60)}, {"total": 90}])[0].complete is False
+
+
+def test_아이코다는_전체_수만큼_읽으면_멈춘다(monkeypatch):
+    # 같은 상품이 두 번 와도 전체 수는 줄 수로 센다
+    result, requested = collect_icoda_pages(monkeypatch, [{"total": "62", "list": rows(1, 60)}, {"total": "62", "list": rows(60, 2)}])
+
+    assert result.complete is True
+    assert requested == [1, 2]
+
+
 def collect_icoda(monkeypatch, spno, total, **kwargs):
     async def fetch_spno(session, keyword):
         return spno

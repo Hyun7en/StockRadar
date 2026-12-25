@@ -4,6 +4,6 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY *.py ./
-RUN useradd --system crawler && chown crawler /app
+RUN useradd --system crawler
 USER crawler
 CMD ["sh", "-c", "while true; do python coroutine.py; sleep ${CRAWL_INTERVAL_SECONDS:-600}; done"]

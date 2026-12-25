@@ -158,6 +158,7 @@ pip install -r requirements-dev.txt && python -m pytest tests   # 테스트
 - 크롤러는 DB에 직접 쓰지 않습니다. Spring Boot의 `CrawlResultConsumer` → `CrawlIngestService`가 저장하고, 저장 직후 `StockChangeService`가 재고 변화를 감지해 알립니다. 발행에 실패한 알림은 `StockChangeScheduler`가 1분마다 다시 시도합니다.
 - 공개 서버는 실제 크롤러를 돌리지 않고 `demo.py`의 예시 데이터로 운영합니다. 이유는 [ADR 0020](docs/adr/0020-public-demo-data.md)에 있습니다.
 - 품절 상품은 가격이 표시되지 않아, 재고만 0으로 바꾸고 직전 가격을 유지합니다.
+- 품절 표시도 가격도 없으면 품절로 보지 않고 결과를 보내지 않습니다. 화면 구조가 바뀌었을 때 모든 상품이 품절로 저장되지 않게 하려는 것이고, 로그에 경고가 남습니다.
 
 ## 브랜치 규칙
 
