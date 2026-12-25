@@ -59,6 +59,7 @@ org.example.stockradar
     ├── notification/  관심상품, 알림 설정, 채널별 Kafka 토픽으로 발송·이력 기록
     ├── board/         게시판·댓글
     ├── inquiry/       고객문의 접수와 관리자 답변
+    ├── news/          테크 뉴스: 기사 링크와 직접 쓴 소개만 (ADR 0028)
     └── demo/          공개 서버(예시 데이터)에서만 켜지는 자동 정리 (app.demo.enabled, ADR 0020)
 
 frontend/src                React (ADR 0010)
