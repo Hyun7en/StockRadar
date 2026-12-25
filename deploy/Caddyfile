@@ -1,4 +1,16 @@
 # 백엔드 앞단 (#91). BACKEND_DOMAIN의 HTTPS 인증서를 Let's Encrypt로 자동 발급한다.
+{
+	# 오류 로그에 방문자를 알 수 있는 값을 남기지 않는다. 물음표 뒤에는 소셜 로그인 코드가 들어갈 수 있다 (#279)
+	log {
+		format filter {
+			request>remote_ip delete
+			request>client_ip delete
+			request>headers delete
+			request>uri regexp \?.* ""
+		}
+	}
+}
+
 {$BACKEND_DOMAIN} {
 	reverse_proxy app:8099 {
 		# Vercel이 x-real-ip에 실제 사용자 IP를 담아 보낸다. 앱(Tomcat, forward-headers-strategy: native)은
