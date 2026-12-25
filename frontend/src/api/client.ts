@@ -57,7 +57,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers)
-  if (init.body !== undefined && !headers.has('Content-Type')) {
+  // 사진(FormData)의 Content-Type은 브라우저가 정한다 (#277)
+  if (typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
   return fetch(path, { ...init, headers, credentials: 'same-origin' })

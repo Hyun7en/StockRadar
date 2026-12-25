@@ -247,6 +247,7 @@ describe('관리자 신고 (#267)', () => {
     content: `신고된 본문 ${boardId}`,
     nickname: '새계정01',
     guest: false,
+    imageCount: 0,
     editedAfterReport: false,
     lastReportedAt: `2026-12-2${boardId}T10:00:00`,
     reportCount: 1,
@@ -258,6 +259,7 @@ describe('관리자 신고 (#267)', () => {
   const spam = post(3, {
     content: '<b>싸게</b> 팝니다',
     guest: true,
+    imageCount: 2,
     editedAfterReport: true,
     reportCount: 3,
     reasons: [{ reason: 'SPAM', count: 2 }, { reason: 'OTHER', count: 1 }],
@@ -306,6 +308,7 @@ describe('관리자 신고 (#267)', () => {
     expect(shown.getByText('<b>싸게</b> 팝니다')).toBeInTheDocument()
     expect(shown.getByText('쓴 사람 새계정01 (비회원)')).toBeInTheDocument()
     expect(shown.getByText('신고된 뒤에 고친 글입니다.')).toBeInTheDocument()
+    expect(shown.getByText('사진 2장이 붙어 있습니다. 원래 글에서 볼 수 있습니다.')).toBeInTheDocument()
     expect(shown.getByRole('heading', { name: '신고 3건' })).toBeInTheDocument()
     expect(shown.getAllByRole('term').map((t) => t.textContent)).toEqual(['광고·도배 2건', '기타 1건'])
     expect(shown.getAllByRole('definition').map((d) => d.textContent)).toEqual(['세 번째 봅니다', '남긴 내용 없음'])

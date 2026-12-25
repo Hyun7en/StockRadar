@@ -271,6 +271,90 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
   await expect(link).toHaveCount(0)
 })
 
+test('사진을 붙여 글을 쓰면 바로 선 채로 보이고, 글을 지우면 사진도 볼 수 없다 (#277)', async ({ page }) => {
+  await page.goto('/login')
+  await login(page)
+  await page.goto('/boards/new')
+
+  /** 브라우저에서 그린 그림 파일. half면 왼쪽 반은 빨강, 오른쪽 반은 파랑이고, 아니면 가운데만 파랗고 나머지는 투명하다 */
+  const draw = async (width: number, height: number, type: string, half: boolean) =>
+    Buffer.from(
+      await page.evaluate(
+        async ([width, height, type, half]) => {
+          const canvas = new OffscreenCanvas(width, height)
+          const context = canvas.getContext('2d')!
+          context.fillStyle = 'blue'
+          context.fillRect(width / 4, height / 4, width / 2, height / 2)
+          if (half) {
+            context.fillRect(0, 0, width, height)
+            context.fillStyle = 'red'
+            context.fillRect(0, 0, width / 2, height)
+          }
+          return [...new Uint8Array(await (await canvas.convertToBlob({ type })).arrayBuffer())]
+        },
+        [width, height, type, half] as const,
+      ),
+    )
+  // 휴대폰을 세워 찍은 사진: 옆으로 누운 채 저장하고 "시계 방향으로 90도 돌려 보기"(EXIF 방향 6)를 적는다
+  const lying = await draw(2400, 1600, 'image/jpeg', true)
+  const exif = Buffer.from('ffe10022457869660000' + '4d4d002a00000008' + '0001' + '011200030000000100060000' + '00000000', 'hex')
+  const phone = Buffer.concat([lying.subarray(0, 2), exif, lying.subarray(2)])
+  const png = await draw(300, 200, 'image/png', false)
+
+  await page.getByLabel('제목', { exact: true }).fill(`E2E 사진 ${Date.now()}`)
+  await page.getByLabel('내용').fill('본문입니다')
+  await page.getByLabel('사진 파일').setInputFiles([
+    { name: 'phone.jpg', mimeType: 'image/jpeg', buffer: phone },
+    { name: 'logo.png', mimeType: 'image/png', buffer: png },
+  ])
+  await expect(page.getByRole('group', { name: '사진 2/4' })).toBeVisible()
+  const saved = page.waitForResponse((r) => /\/api\/v1\/boards\/\d+$/.test(r.url()) && r.request().method() === 'GET')
+  await page.getByRole('button', { name: '올리기', exact: true }).click()
+
+  // 서버가 알려 준 크기, 실제 파일의 크기, 화면에서 차지한 모양이 같다
+  const { images } = (await (await saved).json()).data as { images: { imageId: string; width: number; height: number }[] }
+  expect(images.map(({ width, height }) => [width, height])).toEqual([[1067, 1600], [300, 200]])
+  /** 사진을 점으로 읽는다. x, y는 가로세로를 1로 본 자리 */
+  const colorAt = (alt: string, x: number, y: number) =>
+    page.getByAltText(alt).evaluate(
+      async (img: HTMLImageElement, [x, y]) => {
+        img.loading = 'eager'
+        await img.decode()
+        const canvas = new OffscreenCanvas(img.naturalWidth, img.naturalHeight)
+        const context = canvas.getContext('2d')!
+        context.drawImage(img, 0, 0)
+        const [r, g, b] = context.getImageData(img.naturalWidth * x, img.naturalHeight * y, 1, 1).data
+        return { size: [img.naturalWidth, img.naturalHeight], color: [r, g, b].map((v) => (v > 200 ? 1 : 0)).join('') }
+      },
+      [x, y] as const,
+    )
+  expect(await colorAt('사진 1/2', 0.5, 0.1)).toEqual({ size: [1067, 1600], color: '100' }) // 누운 사진의 왼쪽이 위로
+  expect(await colorAt('사진 1/2', 0.5, 0.9)).toEqual({ size: [1067, 1600], color: '001' })
+  expect(await colorAt('사진 2/2', 0.02, 0.02)).toEqual({ size: [300, 200], color: '111' }) // 투명한 곳은 흰색
+  expect(await colorAt('사진 2/2', 0.5, 0.5)).toEqual({ size: [300, 200], color: '001' })
+  const box = (await page.getByAltText('사진 1/2').boundingBox())!
+  expect(box.width / box.height).toBeCloseTo(1067 / 1600, 2)
+  expect(box.height).toBeLessThanOrEqual(page.viewportSize()!.height * 0.8 + 1)
+  expect((await page.getByAltText('사진 2/2').boundingBox())!.width).toBe(300) // 작은 사진은 늘리지 않는다
+
+  const file = await page.request.get(`/api/v1/images/${images[0].imageId}`)
+  expect(file.headers()['content-type']).toBe('image/jpeg')
+  expect((await file.body()).includes('Exif')).toBe(false)
+
+  // 첫 사진을 빼고 저장한다
+  await page.getByRole('article').getByRole('link', { name: '수정' }).click()
+  await page.getByRole('button', { name: '사진 1 빼기' }).click()
+  await page.getByRole('button', { name: '저장' }).click()
+  await expect(page.getByAltText('사진 1/1')).toBeVisible()
+  expect((await page.request.get(`/api/v1/images/${images[0].imageId}`)).status()).toBe(404)
+  expect((await page.request.get(`/api/v1/images/${images[1].imageId}`)).status()).toBe(200)
+
+  await page.getByRole('article').getByRole('button', { name: '삭제' }).first().click()
+  await confirmDelete(page, '글', member.password)
+  await expect(page).toHaveURL(/\/boards$/)
+  expect((await page.request.get(`/api/v1/images/${images[1].imageId}`)).status()).toBe(404)
+})
+
 test('내가 쓴 글과 댓글을 모아 보고, 고치고, 지운다 (#263)', async ({ page }) => {
   await page.goto('/login')
   await login(page)

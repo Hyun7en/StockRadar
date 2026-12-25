@@ -75,7 +75,7 @@ export function GuestFields({ what, value, onChange }: { what: '글' | '댓글' 
       {fields}
       <ul className="list-disc pl-4.5 text-sm break-keep text-dim">
         <li>비밀번호를 잊으면 고치거나 지울 수 없습니다.</li>
-        <li>링크는 넣을 수 없습니다.</li>
+        <li>링크와 사진은 넣을 수 없습니다.</li>
         <li>
           작성 IP를 3개월 동안 보관합니다 ({privacy}).
         </li>

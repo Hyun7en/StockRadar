@@ -63,17 +63,18 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
     /** 신고된 글 */
     @Query("SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Post(" +
-            "b.boardId, CAST(NULL AS Long), b.boardTitle, bc.content, m.nickname, b.guestNickname, b.updatedAt) " +
+            "b.boardId, CAST(NULL AS Long), b.boardTitle, bc.content, m.nickname, b.guestNickname, b.updatedAt, " +
+            "(SELECT COUNT(i) FROM BoardImage i WHERE i.board = b)) " +
             "FROM Board b JOIN b.boardContent bc LEFT JOIN b.member m WHERE b.boardId IN :boardIds")
     List<Post> findBoards(@Param("boardIds") Collection<Long> boardIds);
 
     /** 신고된 댓글과 그 글의 제목. 댓글은 고칠 수 없어 수정 시각은 보지 않는다 */
     @Query("SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Post(" +
-            "b.boardId, c.commentId, b.boardTitle, c.content, m.nickname, c.guestNickname, CAST(NULL AS LocalDateTime)) " +
+            "b.boardId, c.commentId, b.boardTitle, c.content, m.nickname, c.guestNickname, CAST(NULL AS LocalDateTime), 0L) " +
             "FROM Comments c JOIN c.board b LEFT JOIN c.member m WHERE c.commentId IN :commentIds")
     List<Post> findComments(@Param("commentIds") Collection<Long> commentIds);
 
-    record Post(Long boardId, Long commentId, String boardTitle, String content, String nickname, String guestNickname, LocalDateTime updatedAt) {
+    record Post(Long boardId, Long commentId, String boardTitle, String content, String nickname, String guestNickname, LocalDateTime updatedAt, long imageCount) {
     }
 
     /** 탈퇴한 회원의 신고에서 회원과 이메일을 비운다 */

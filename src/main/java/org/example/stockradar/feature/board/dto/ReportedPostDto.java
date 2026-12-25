@@ -16,6 +16,8 @@ public record ReportedPostDto(
         String boardTitle,
         /* 신고된 글의 본문이나 댓글 */
         String content,
+        /* 글에 붙은 사진 수. 댓글은 0 (#277) */
+        long imageCount,
         String nickname,
         boolean guest,
         /* 처음 신고된 뒤에 글을 고쳤으면 true */

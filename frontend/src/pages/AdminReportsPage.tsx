@@ -137,6 +137,11 @@ function ReportDetail({ post, outcome, onHandled }: { post: ReportedPost; outcom
       {/* 신고된 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
       <div className="space-y-2">
         <p className="rounded-lg bg-page px-4.5 py-4 leading-[1.7] whitespace-pre-wrap wrap-anywhere">{post.content}</p>
+        {post.imageCount > 0 && (
+          <p className="text-sm">
+            사진 {post.imageCount}장{!outcome?.gone && '이 붙어 있습니다. 원래 글에서 볼 수 있습니다.'}
+          </p>
+        )}
         {post.editedAfterReport && <p className="text-sm font-semibold">신고된 뒤에 고친 글입니다.</p>}
       </div>
       <section aria-labelledby="report-reasons">

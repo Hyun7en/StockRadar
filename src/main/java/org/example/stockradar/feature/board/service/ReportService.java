@@ -158,7 +158,7 @@ public class ReportService {
                 .map(count -> new ReportedPostDto.ReasonCount(count.getKey(), count.getValue())).toList();
         List<ReportedPostDto.Detail> details = lines.stream().filter(line -> line.detail() != null)
                 .map(line -> new ReportedPostDto.Detail(line.reason(), line.detail(), line.createdAt())).toList();
-        return new ReportedPostDto(target.type(), post.boardId(), post.commentId(), post.boardTitle(), post.content(),
+        return new ReportedPostDto(target.type(), post.boardId(), post.commentId(), post.boardTitle(), post.content(), post.imageCount(),
                 Stream.of(post.nickname(), post.guestNickname()).filter(Objects::nonNull).findFirst().orElse(Member.WITHDRAWN_NAME),
                 post.guestNickname() != null, post.updatedAt() != null && post.updatedAt().isAfter(group.firstAt()),
                 group.lastAt(), lines.size(), reasons, details, group.recipientCount());

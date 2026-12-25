@@ -105,6 +105,16 @@ tar -C ~/stockradar-uploads -c . | ssh VM주소 'cd StockRadar && docker compose
 
 서버에서 지운 사진도 받아 둔 폴더에는 남는다. 오래 둘 필요가 없으면 폴더를 비우고 새로 받는다.
 
+관리자가 글을 지우면 사진은 바로 안 보이지만, 파일은 약 3개월 뒤 글과 함께 지워진다. **파일을 당장 없애야 하면** 화면에서 글을 먼저 지우고 VM에서 파일을 지운다. DB의 줄은 그대로 두면 나중에 정리된다.
+
+```bash
+# 글의 사진 번호를 본다 (글 주소 /boards/글_번호). 비밀번호는 DB_PASSWORD
+docker compose -f docker-compose.prod.yml exec mysql mysql -uroot -p stockradar -e 'SELECT image_id FROM board_image WHERE board_id = 글_번호'
+docker compose -f docker-compose.prod.yml exec app rm /app/uploads/사진_번호.jpg
+```
+
+받아 둔 폴더(`~/stockradar-uploads/사진_번호.jpg`)에서도 지운다. 남겨 두면 되돌릴 때 다시 올라간다.
+
 DB만 옛 시점으로 되돌리면 DB와 사진 파일이 어긋난다.
 
 - 그 뒤에 올린 사진은 파일만 남는다. 어디에도 보이지 않고 자동으로 지워지지도 않으며, 5GB 한도에도 세지 않는다.

@@ -26,8 +26,8 @@ export default function WithdrawPage() {
       <div className="space-y-2 border-t pt-4 text-sm">
         <h2 className="font-semibold">남습니다</h2>
         <ul className="list-disc space-y-1 pl-5 text-dim">
-          <li>커뮤니티에 쓴 글과 댓글. 작성자 이름은 탈퇴한 회원으로 바뀝니다.</li>
-          <li>탈퇴한 뒤에는 지울 수 없으니, 지울 글이 있으면 먼저 지워 주세요.</li>
+          <li>커뮤니티에 쓴 글과 댓글, 글에 붙인 사진. 작성자 이름은 탈퇴한 회원으로 바뀝니다.</li>
+          <li>탈퇴한 뒤에는 글과 사진을 직접 지울 수 없으니, 지울 글이 있으면 먼저 지워 주세요.</li>
         </ul>
       </div>
 

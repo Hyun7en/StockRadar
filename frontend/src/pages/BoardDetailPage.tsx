@@ -27,6 +27,7 @@ import { GuestFields, WriterName } from '../components/guest'
 import { ModelPrice, ModelStock } from '../components/ModelSummary'
 import { useNotify } from '../components/notify'
 import Pagination from '../components/Pagination'
+import { PostPhotos } from '../components/PostPhotos'
 import ReportButton from '../components/ReportButton'
 import { DeleteButton, GuestEditButton } from '../components/WriteConfirm'
 import { holdGuestPassword } from '../guestPassword'
@@ -89,6 +90,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
       </header>
       {/* 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
       <div className="min-h-24 text-[17px] leading-[1.7] whitespace-pre-wrap wrap-anywhere">{board.content}</div>
+      {!!board.images?.length && <PostPhotos images={board.images} />}
       {board.model && <BoardModel slug={board.model} />}
       <div className="flex justify-center gap-2.5">
         <LikeButton board={board} />

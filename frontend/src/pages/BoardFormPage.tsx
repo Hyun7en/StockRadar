@@ -1,13 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
-import { CATEGORIES, CATEGORY_NAMES, useBoard, useCreateBoard, usePasswordCheck, useUpdateBoard, type BoardInput } from '../api/boards'
+import { CATEGORIES, CATEGORY_NAMES, useBoard, useCreateBoard, usePasswordCheck, useUpdateBoard, type BoardImage, type BoardInput } from '../api/boards'
 import { useProfile } from '../api/members'
 import { useProductModels } from '../api/products'
 import { buttonClass, chipClass, Field, hintClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass, selectedChipClass } from '../components/form'
 import { GuestFields, type GuestInfo } from '../components/guest'
 import { useNotify } from '../components/notify'
+import PhotoField from '../components/PhotoField'
+import { usePhotos } from '../components/usePhotos'
 import { PasswordForm } from '../components/WriteConfirm'
 import { dropGuestPassword, heldGuestPassword } from '../guestPassword'
 import NotFoundPage from './NotFoundPage'
@@ -31,6 +33,7 @@ export function BoardWritePage() {
       nickname={asGuest ? undefined : (profile?.nickname ?? '')}
       guest={asGuest ? 'write' : undefined}
       initial={{ category: 'FREE', model: params.get('model'), boardTitle: '', content: '' }}
+      images={asGuest ? undefined : []}
       pending={create.isPending}
       error={create.error?.message}
       cancelTo="/boards"
@@ -96,6 +99,8 @@ function BoardEdit({ boardId }: { boardId: number }) {
       submit="저장"
       guest={board.guest ? 'edit' : undefined}
       initial={{ category: board.category, model: board.model, boardTitle: board.boardTitle, content: board.content }}
+      // 사진 목록을 받지 못했으면 칸을 두지 않고 보내지도 않는다. 모르고 떼는 일이 없다
+      images={board.guest ? undefined : (board.images ?? undefined)}
       pending={update.isPending}
       error={update.error?.message}
       cancelTo={backTo}
@@ -118,6 +123,7 @@ function BoardForm({
   nickname,
   guest,
   initial,
+  images,
   pending,
   error,
   cancelTo,
@@ -132,6 +138,8 @@ function BoardForm({
   /** 비회원 글: write는 닉네임·비밀번호를 정한다. edit는 비밀번호를 이미 확인했다 */
   guest?: 'write' | 'edit'
   initial: BoardInput
+  /** 지금 붙은 사진. 없으면(비회원 글) 사진 칸이 없고 imageIds를 보내지 않는다 (#277) */
+  images?: BoardImage[]
   pending: boolean
   error?: string
   cancelTo: string
@@ -141,6 +149,8 @@ function BoardForm({
 }) {
   const [input, setInput] = useState(initial)
   const [guestInfo, setGuestInfo] = useState<GuestInfo>({ guestNickname: '', guestPassword: '' })
+  const photos = usePhotos(images ?? [])
+  const blockedId = useId()
   const { data: models } = useProductModels()
   // 목록을 받기 전이거나 못 받았으면 저장된 모델을 그대로 둔다. 모르고 연결을 푸는 일이 없다.
   // 받은 목록에 없는 모델(추적을 그만둔 모델, 잘못된 주소)은 고르지 않은 것으로 본다. 그대로 보내면 서버가 거절한다
@@ -166,7 +176,14 @@ function BoardForm({
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          const fields = { category: input.category, model, boardTitle: input.boardTitle.trim(), content: input.content }
+          if (photos.blocked) return
+          const fields = {
+            category: input.category,
+            model,
+            boardTitle: input.boardTitle.trim(),
+            content: input.content,
+            ...(images && { imageIds: photos.photos.map((photo) => photo.imageId!) }),
+          }
           if (guest === 'write') onSubmit({ ...fields, ...guestInfo, guestNickname: guestInfo.guestNickname.trim() })
           else onSubmit(fields)
         }}
@@ -229,14 +246,20 @@ function BoardForm({
           />
         </label>
         {guest === 'edit' && (
-          <p className={hintClass}>비회원 글에는 링크를 넣을 수 없습니다.</p>
+          <p className={hintClass}>비회원 글에는 링크와 사진을 넣을 수 없습니다.</p>
         )}
+        {images && <PhotoField value={photos} />}
         {error && <Notice kind="error">{error}</Notice>}
-        <div className="flex justify-end gap-2.5">
+        <div className="flex items-center justify-end gap-2.5">
+          {photos.blocked && (
+            <p id={blockedId} className="min-w-0 flex-1 text-sm break-keep text-dim">
+              {photos.blocked}
+            </p>
+          )}
           <Link to={cancelTo} state={cancelState} className={outlineButtonClass}>
             취소
           </Link>
-          <button type="submit" disabled={pending} className={buttonClass}>
+          <button type="submit" disabled={pending || !!photos.blocked} aria-describedby={photos.blocked && blockedId} className={buttonClass}>
             {submit}
           </button>
         </div>
