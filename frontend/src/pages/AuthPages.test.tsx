@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
@@ -275,6 +275,24 @@ describe('회원가입', () => {
     // 바꾼 번호로 받을 수 있는 처음 상태다
     await waitFor(() => expect(box('휴대폰 번호').getByRole('button', { name: '인증번호 받기' })).toBeEnabled())
     expect(screen.queryByLabelText('인증번호')).not.toBeInTheDocument()
+  })
+
+  it('확인을 기다리는 사이에 번호를 바꾸면 바꾼 번호는 인증되지 않는다', async () => {
+    const fetchMock = renderApp('/signup', { ...base, ...verifyRoutes })
+    await fillForm()
+    await userEvent.click(box('휴대폰 번호').getByRole('button', { name: '인증번호 받기' }))
+    await userEvent.type(await screen.findByLabelText('인증번호'), '123456')
+
+    const answer = holdNext(fetchMock)
+    await userEvent.click(box('휴대폰 번호').getByRole('button', { name: '확인' }))
+    // 기다리는 동안 다시 받으면 성공한 인증이 버려진다
+    expect(box('휴대폰 번호').getByRole('button', { name: '다시 받기' })).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('휴대폰 번호'), '{Backspace}9')
+    await act(async () => answer())
+
+    expect(screen.queryByText('휴대폰 인증이 완료되었습니다.')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('휴대폰 번호')).toBeEnabled()
+    expect(box('휴대폰 번호').getByRole('button', { name: '인증번호 받기' })).toBeEnabled()
   })
 
   it('이미 계정이 있으면 로그인 화면으로 갈 수 있다', async () => {

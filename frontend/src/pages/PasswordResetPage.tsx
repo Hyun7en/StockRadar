@@ -2,7 +2,8 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { resetPassword, sendPasswordResetMail } from '../api/auth'
-import { buttonClass, Field, formLinkClass, Notice, passwordHint } from '../components/form'
+import { isResetLinkExpired } from '../api/client'
+import { buttonClass, Field, formLinkClass, linkClass, Notice, passwordHint } from '../components/form'
 
 /** 비밀번호 재설정: 링크(?token=)로 들어오면 새 비밀번호 입력, 아니면 재설정 메일 요청 */
 export default function PasswordResetPage() {
@@ -84,7 +85,16 @@ function NewPasswordForm({ token }: { token: string }) {
     >
       <Field label="새 비밀번호" hint={passwordHint} type="password" autoComplete="new-password" required maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
       <Field label="새 비밀번호 확인" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-      {(formError || reset.error) && <Notice kind="error">{formError ?? reset.error?.message}</Notice>}
+      {(formError || reset.error) && (
+        <div>
+          <Notice kind="error">{formError ?? reset.error?.message}</Notice>
+          {!formError && isResetLinkExpired(reset.error) && (
+            <Link to="/password-reset" className={`inline-flex min-h-11 items-center text-[15px] ${linkClass}`}>
+              재설정 메일 다시 받기
+            </Link>
+          )}
+        </div>
+      )}
       <button type="submit" disabled={reset.isPending} className={`${buttonClass} w-full`}>
         비밀번호 바꾸기
       </button>

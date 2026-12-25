@@ -47,6 +47,11 @@ export function isPasswordMismatch(error: unknown): boolean {
   return error instanceof ApiError && error.errorCode === 'ERR-017'
 }
 
+/** 비밀번호 재설정 링크가 만료됐거나 이미 썼다 (INVALID_RESET_TOKEN) */
+export function isResetLinkExpired(error: unknown): boolean {
+  return error instanceof ApiError && error.errorCode === 'ERR-030'
+}
+
 /**
  * JSON API 호출. 성공하면 body.data를 돌려주고, 실패하면 ApiError를 던진다.
  * 로그인은 HttpOnly 세션 쿠키로 유지돼 JS가 다루지 않는다 (ADR 0019).
