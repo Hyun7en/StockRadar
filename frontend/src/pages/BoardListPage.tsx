@@ -122,8 +122,8 @@ export default function BoardListPage() {
 
       {filter.model && <ModelFilter slug={filter.model} onClear={() => go({ model: '' })} />}
 
-      {/* 높이: 결과가 적어 페이지가 짧아져도 검색칸이 밀리지 않게 */}
-      <div className="min-h-100">
+      {/* 높이: 아래로 내려 둔 채 검색해 결과가 줄어도 페이지가 짧아지며 검색칸이 밀리지 않게 */}
+      <div className={filter.keyword || isPlaceholderData ? 'min-h-screen' : 'min-h-100'}>
         <div role="status">
           {/* 말머리를 바꾼 직후에는 앞 말머리의 결과가 잠시 남아 있으므로, 새 결과를 받은 뒤에 없다고 말한다 */}
           {empty && (!isPlaceholderData || filter.keyword) && <p className="border-t py-10 break-keep text-dim">{emptyText(filter)}</p>}
