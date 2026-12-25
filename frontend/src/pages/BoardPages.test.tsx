@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -103,7 +103,6 @@ describe('게시글 목록', () => {
 
     expect(await screen.findByRole('link', { name: '글쓰기' })).toHaveAttribute('href', '/boards/new')
     await userEvent.type(await screen.findByLabelText('제목 검색'), ' rtx ')
-    await userEvent.click(screen.getByRole('button', { name: '검색' }))
 
     expect(await screen.findByText('찾는 글이 없습니다. 다른 말로 검색해 보세요.')).toBeInTheDocument()
     expect(calls(fetchMock, 'GET /api/v1/boards?page=0&keyword=rtx')).toHaveLength(1)
@@ -142,15 +141,6 @@ describe('게시글 목록', () => {
     await userEvent.click(categories.getByRole('button', { name: '전체' }))
     expect(await screen.findByRole('link', { name: '글 3' })).toBeInTheDocument()
     expect(calls(fetchMock, 'GET /api/v1/boards?page=0&keyword=rtx')).toHaveLength(1)
-  })
-
-  it('검색 칸은 쓰는 동안 요청하지 않는다', async () => {
-    const fetchMock = renderApp('/boards', { ...asGuest, 'GET /api/v1/boards?page=0': ok(page([board(1)])) })
-
-    await screen.findByRole('link', { name: '글 1' })
-    const before = fetchMock.mock.calls.length
-    await userEvent.type(screen.getByLabelText('제목 검색'), 'rtx')
-    expect(fetchMock.mock.calls).toHaveLength(before)
   })
 
   it('말머리에 글이 없으면 그렇게 알리고, 주소의 없는 말머리는 무시한다', async () => {
@@ -199,6 +189,152 @@ describe('게시글 목록', () => {
     expect(await screen.findByRole('button', { name: '질문' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByLabelText('제목 검색')).toHaveValue('rtx')
     expect(await screen.findByRole('button', { name: '2' })).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('치는 대로 검색 (#298)', () => {
+  const routes: Routes = {
+    ...asGuest,
+    'GET /api/v1/boards/popular': ok([board(9, { boardTitle: '인기 9' })]),
+    'GET /api/v1/boards?page=0': ok(page([board(1)], 0, 2)),
+    'GET /api/v1/boards?page=1': ok(page([board(2)], 1, 2)),
+    'GET /api/v1/boards?page=0&keyword=rtx': ok(page([board(3), board(4)])),
+    'GET /api/v1/boards?page=0&category=QUESTION': ok(page([board(5)])),
+    'GET /api/v1/boards?page=0&category=QUESTION&keyword=rtx': ok(page([board(6)])),
+  }
+  const field = () => screen.getByLabelText('제목 검색')
+  const link = (name: string) => screen.findByRole('link', { name })
+  /** 검색어가 들어간 목록 요청들 */
+  const searches = (fetchMock: ReturnType<typeof renderApp>) =>
+    fetchMock.mock.calls.map(([url]) => new URL(url, 'http://t')).filter((u) => u.searchParams.has('keyword')).map((u) => u.searchParams.get('keyword'))
+  const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)))
+
+  function Address() {
+    const { pathname, search } = useLocation()
+    const navigate = useNavigate()
+    return (
+      <>
+        <output>{pathname + search}</output>
+        <button onClick={() => navigate(-1)}>뒤로</button>
+      </>
+    )
+  }
+  async function open(path = '/boards', extra: Routes = {}) {
+    const fetchMock = renderApp(path, { ...routes, ...extra }, <Address />)
+    await screen.findByRole('list', { name: '글' })
+    return fetchMock
+  }
+
+  it('글자마다 요청하지 않고, 멈추면 마지막 말로 한 번만 요청한다. 칸의 포커스와 글자, 인기글은 그대로다', async () => {
+    const fetchMock = await open()
+    const input = field()
+    await userEvent.type(input, 'rtx')
+    expect(searches(fetchMock)).toEqual([])
+
+    expect(await link('글 3')).toBeInTheDocument()
+    expect(searches(fetchMock)).toEqual(['rtx'])
+    expect(field()).toBe(input)
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('rtx')
+    expect(screen.getByRole('heading', { name: '인기글' })).toBeInTheDocument()
+    expect(screen.getByText('글 2개를 찾았습니다.').parentElement).toHaveAttribute('role', 'status')
+
+    // 공백만 더하면 찾는 말이 같다
+    await userEvent.type(input, ' ')
+    await wait(400)
+    expect(searches(fetchMock)).toEqual(['rtx'])
+    expect(input).toHaveValue('rtx ')
+  })
+
+  it('엔터는 기다리지 않고 검색하고, 비우면 바로 전체 목록이다', async () => {
+    const fetchMock = await open()
+    await userEvent.type(field(), 'rtx{Enter}')
+    expect(searches(fetchMock)).toEqual(['rtx'])
+    expect(await link('글 3')).toBeInTheDocument()
+
+    await userEvent.clear(field())
+    await wait(50)
+    expect(screen.getByText('/boards')).toBeInTheDocument()
+    expect(await link('글 1')).toBeInTheDocument()
+  })
+
+  it('치는 동안의 검색어는 뒤로 가기에 쌓이지 않고, 뒤로 가면 칸도 그때의 말로 바뀐다', async () => {
+    await open('/boards?page=1')
+    await userEvent.click(screen.getByRole('button', { name: '질문' }))
+    await link('글 5')
+    await userEvent.type(field(), 'rt')
+    await wait(400)
+    await userEvent.type(field(), 'x')
+    await link('글 6')
+    expect(screen.getByText('/boards?category=QUESTION&keyword=rtx')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '뒤로' }))
+    expect(await link('글 2')).toBeInTheDocument()
+    expect(screen.getByText('/boards?page=1')).toBeInTheDocument()
+    expect(field()).toHaveValue('')
+  })
+
+  it('메뉴의 커뮤니티를 누르면 칸을 비우고, 아직 검색하지 않은 말도 버린다', async () => {
+    const fetchMock = await open()
+    await userEvent.type(field(), 'rtx')
+    await userEvent.click(within(screen.getAllByRole('navigation')[0]).getByRole('link', { name: '커뮤니티' }))
+    expect(field()).toHaveValue('')
+    await wait(400)
+    expect(searches(fetchMock)).toEqual([])
+  })
+
+  it('멈추기 전에 말머리를 눌러도 검색어와 말머리가 모두 반영된다', async () => {
+    const fetchMock = await open()
+    await userEvent.type(field(), 'rtx')
+    await userEvent.click(screen.getByRole('button', { name: '질문' }))
+    expect(await link('글 6')).toBeInTheDocument()
+    await wait(400)
+    expect(screen.getByText('/boards?category=QUESTION&keyword=rtx')).toBeInTheDocument()
+    expect(searches(fetchMock)).toEqual(['rtx'])
+  })
+
+  it('멈추기 전에 글을 열면 검색하지 않고 글에 머문다', async () => {
+    const fetchMock = await open('/boards', { 'GET /api/v1/boards/1': ok(board(1)), 'GET /api/v1/boards/1/comments?page=0': ok(page([])) })
+    await userEvent.type(field(), 'rtx')
+    await userEvent.click(await link('글 1'))
+    await wait(400)
+    expect(screen.getByRole('heading', { name: '글 1' })).toBeInTheDocument()
+    expect(searches(fetchMock)).toEqual([])
+  })
+
+  it('둘째 쪽에서 검색하면 첫 쪽으로 가고, 없던 인기글이 나타나 칸을 밀지 않는다', async () => {
+    await open('/boards?page=1')
+    await userEvent.type(field(), 'rtx')
+    expect(await link('글 3')).toBeInTheDocument()
+    expect(screen.getByText('/boards?keyword=rtx')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '인기글' })).not.toBeInTheDocument()
+  })
+
+  it('한글은 조합 중에도 멈추면 찾고, 끝에 홀로 남은 자음은 빼고 찾는다. 엔터는 쓴 그대로 찾는다', async () => {
+    const fetchMock = await open()
+    const input = field()
+    fireEvent.compositionStart(input)
+    fireEvent.change(input, { target: { value: '그래ㅍ' } })
+    await wait(400)
+    expect(searches(fetchMock)).toEqual(['그래'])
+    expect(input).toHaveValue('그래ㅍ')
+
+    fireEvent.change(input, { target: { value: '그래픽' } })
+    await wait(400)
+    expect(searches(fetchMock)).toEqual(['그래', '그래픽'])
+
+    fireEvent.change(input, { target: { value: '그래픽ㅋ' } })
+    fireEvent.submit(screen.getByRole('search'))
+    await wait(400)
+    expect(searches(fetchMock)).toEqual(['그래', '그래픽', '그래픽ㅋ'])
+  })
+
+  it('검색에 실패해도 칸은 남아 다시 찾을 수 있다', async () => {
+    await open('/boards', { 'GET /api/v1/boards?page=0&keyword=rt': fail(500, 'ERR-005', '서버 오류') })
+    await userEvent.type(field(), 'rt{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('서버 오류')
+    await userEvent.type(field(), 'x')
+    expect(await link('글 3')).toBeInTheDocument()
   })
 })
 
