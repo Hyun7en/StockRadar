@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useLogin } from '../api/auth'
 import { buttonClass, Field, linkClass, Notice } from '../components/form'
+import SignupTerms from '../components/SignupTerms'
 import { isDemo, isProviderHidden } from '../demo'
 
 /** 다른 화면이 넘겨 준 state: from(로그인 뒤 돌아갈 경로), message(가입 완료 안내 등) */
@@ -76,6 +77,7 @@ export default function LoginPage() {
           </a>
         ))}
       </div>
+      <SignupTerms when="처음 로그인하면 가입되고," />
       <p className="flex justify-center gap-4 text-sm text-dim">
         {!isDemo() && (
           <Link to="/find-id" className={linkClass}>

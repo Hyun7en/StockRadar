@@ -26,6 +26,7 @@ import ProductDetailPage from './pages/ProductDetailPage'
 import ProductModelPage from './pages/ProductModelPage'
 import ProfilePage from './pages/ProfilePage'
 import SignupPage from './pages/SignupPage'
+import TermsPage from './pages/TermsPage'
 import WishlistPage from './pages/WishlistPage'
 import WithdrawPage from './pages/WithdrawPage'
 
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="find-id" element={<FindIdPage />} />
         <Route path="password-reset" element={<PasswordResetPage />} />
         <Route path="about" element={<AboutPage />} />
+        <Route path="terms" element={<TermsPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
         <Route element={<WaitForMe />}>
           <Route path="boards/new" element={<BoardWritePage />} />
