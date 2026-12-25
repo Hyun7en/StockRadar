@@ -94,6 +94,23 @@ export function useMyComments(page: number) {
   })
 }
 
+/** 글에 붙은 사진 (#277) */
+export type BoardImage = Schemas['BoardImageDto']
+
+export const imageUrl = (imageId: string) => `/api/v1/images/${imageId}`
+
+/** 사진을 올리고 번호를 받는다. 글을 저장할 때 그 번호로 붙인다. 원래 파일 이름은 보내지 않는다 */
+export function useUploadImage() {
+  return useMutation({
+    gcTime: 0, // 사진을 메모리에 오래 두지 않는다
+    mutationFn: (photo: Blob) => {
+      const body = new FormData()
+      body.append('file', photo, 'photo.jpg')
+      return api<BoardImage>('/api/v1/images', { method: 'POST', body })
+    },
+  })
+}
+
 export function useCreateBoard() {
   const client = useQueryClient()
   return useMutation({
