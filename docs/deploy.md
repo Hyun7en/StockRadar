@@ -111,7 +111,9 @@ rsync -a VM주소:StockRadar/backups/ ~/stockradar-backups/ && find ~/stockradar
 
 ### 복구한 뒤 되살아난 것 찾기
 
-되돌리기 전과 뒤에 남아 있는 번호를 적어 비교한다. 이름이나 이메일은 적지 않는다.
+되돌리기 전과 뒤에 남아 있는 번호를 적어 비교한다. 이름이나 이메일은 적지 않는다. 세 단계를 같은 터미널에서 하나씩 실행한다. 한꺼번에 붙여 넣으면 복구를 확인하는 질문이 다음 줄을 답으로 읽어 취소된다.
+
+1. 되돌리기 전
 
 ```bash
 alive() {
@@ -121,10 +123,20 @@ UNION ALL SELECT 'board', board_id FROM board WHERE deleted_at IS NULL
 UNION ALL SELECT 'comment', comment_id FROM comments WHERE deleted_at IS NULL
 SQL
 }
-alive > before.txt                                            # 되돌리기 전
+alive > before.txt
+```
+
+2. 되돌리기. `restore`를 입력하고 끝날 때까지 기다린다
+
+```bash
 deploy/restore.sh backups/stockradar-20261219-040000.sql.gz
-alive > after.txt                                             # 되돌린 뒤
-comm -13 before.txt after.txt                                 # 되살아난 회원, 글, 댓글의 번호
+```
+
+3. 비교. 되살아난 회원, 글, 댓글의 번호가 나온다
+
+```bash
+alive > after.txt
+comm -13 before.txt after.txt
 ```
 
 - 글과 댓글은 관리자로 로그인해 그 글 화면에서 다시 지운다.

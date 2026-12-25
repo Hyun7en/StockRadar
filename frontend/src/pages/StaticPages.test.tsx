@@ -50,7 +50,7 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
   it('처리방침에 법에서 정한 항목이 모두 있다', async () => {
     expect(await headings('/privacy', '개인정보 처리방침')).toEqual([
       '1. 수집하는 항목',
-      '2. 이용 목적',
+      '2. 이용 목적과 근거',
       '3. 처리를 맡기는 곳',
       '4. 국외 이전',
       '5. 보관 기간',
@@ -60,6 +60,15 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
       '9. 이용자의 권리',
       '10. 담당 부서와 연락처',
     ])
+  })
+
+  it('동의 없이 처리하는 항목과 법적 근거를 적고, 횟수를 셀 때 이메일도 쓴다는 것을 알린다', async () => {
+    vi.stubEnv('PROD', true)
+    renderApp('/privacy', asGuest)
+    expect(await screen.findByText(/동의를 따로 받지 않습니다\(개인정보 보호법 제15조 제1항 제4호, 계약 이행\): 회원 정보/)).toBeInTheDocument()
+    expect(screen.getByText(/같은 항 제6호, 정당한 이익\): 비회원의 작성 IP, 횟수를 세는 접속 IP와 이메일/)).toBeInTheDocument()
+    expect(screen.getByText(/^횟수를 세는 접속 IP와 이메일: 로그인 실패, 비밀번호 확인과 재설정/)).toBeInTheDocument()
+    expect(screen.getByText(/^횟수를 세는 접속 IP와 이메일: 길어야 하루 쓰고, 서버 파일에서도 이틀 안에/)).toBeInTheDocument()
   })
 
   it('외국 회사마다 연락처, 보내는 항목, 나라, 목적, 보관 기간, 거부하는 방법을 적는다', async () => {
