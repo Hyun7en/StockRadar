@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, login, member, product, test } from './fixtures.ts'
+import { admin, expect, login, member, product, test } from './fixtures.ts'
 
 /** 모델별 목록에서 테스트 상품이 있는 줄 */
 const listRow = (page: Page) => page.getByRole('list', { name: '상품' }).getByRole('listitem').filter({ hasText: product })
@@ -460,6 +460,51 @@ test('비회원으로 글과 댓글을 쓰고, 고치고, 지운다 (#230)', asy
   await confirmDelete(page, '글', 'guest-pw1')
   await expect(page).toHaveURL(/\/boards$/)
   await expect(page.getByRole('link', { name: `${title} 고침` })).toHaveCount(0)
+})
+
+test('관리자가 문의에 답변하고, 신고된 글을 지운다 (#267)', async ({ page, request }) => {
+  const at = Date.now()
+  // 회원이 문의와 글을 남기고(request), 비회원이 그 글을 신고한다(page는 아직 로그인 전)
+  await request.post('/api/v1/auth/login', { data: { memberId: member.id, memberPw: member.password } })
+  await request.post('/api/v1/inquiries', { data: { title: `E2E 문의 ${at}`, category: 2, content: '메일이 오지 않습니다' } })
+  const created = await request.post('/api/v1/boards', { data: { boardTitle: `E2E 신고될 글 ${at}`, content: '광고입니다', category: 'FREE' } })
+  const { boardId } = (await created.json()).data
+  expect((await page.request.post(`/api/v1/boards/${boardId}/reports`, { data: { reason: 'SPAM', detail: '도배입니다' } })).status()).toBe(201)
+
+  // 휴대폰 폭: 목록과 내용을 하나씩 보여 준다
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/login')
+  await login(page, admin)
+  await page.getByRole('link', { name: '관리자', exact: true }).click()
+  const inquiry = page.getByRole('link', { name: `E2E 문의 ${at}` })
+  // 제목 글자가 아니라 줄의 빈 곳을 눌러도 열린다
+  await inquiry.click({ position: { x: 5, y: 5 } })
+  await expect(page.getByRole('heading', { name: `E2E 문의 ${at}` })).toBeVisible()
+  await expect(page.getByRole('region', { name: '문의 내용' })).toBeFocused()
+  await expect(inquiry).toBeHidden()
+  await page.getByLabel('답변 제목').fill('답변드립니다')
+  await page.getByLabel('답변 내용').fill('확인했습니다')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await page.getByRole('button', { name: '답변 보내기' }).click()
+  await expect(page.getByText('답변을 이메일로 보냈습니다.')).toBeVisible()
+  await page.getByRole('link', { name: '목록으로' }).click()
+  await expect(inquiry).toContainText('답변 완료')
+  await expect(inquiry).toBeFocused()
+
+  // 넓은 폭: 목록 옆에 내용이 나온다. 새로고침해도 고른 신고가 그대로다
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('navigation', { name: '관리자 메뉴' }).getByRole('link', { name: '신고' }).click()
+  const report = page.getByRole('link', { name: `E2E 신고될 글 ${at}` })
+  await report.click()
+  await page.reload()
+  const detail = page.getByRole('region', { name: '신고 내용' })
+  await expect(detail).toContainText('도배입니다')
+  await expect(report).toHaveAttribute('aria-current', 'true')
+  await detail.getByRole('button', { name: '글 지우기' }).click()
+  await page.getByRole('dialog', { name: '글 삭제' }).getByRole('button', { name: '지우기' }).click()
+  await expect(detail).toContainText('글을 지웠습니다.')
+  await expect(report).toContainText('지움')
+  expect((await request.get(`/api/v1/boards/${boardId}`)).status()).toBe(404)
 })
 
 test('휴대폰 폭에서 화면이 옆으로 넘치지 않는다', async ({ page }) => {

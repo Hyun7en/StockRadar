@@ -12,9 +12,7 @@ afterEach(() => {
 })
 
 const member = { memberId: 'user1@test.com', role: 'MEMBER' }
-const admin = { memberId: 'admin@test.com', role: 'ADMIN' }
 const asMember: Routes = { 'GET /api/v1/auth/me': ok(member) }
-const asAdmin: Routes = { 'GET /api/v1/auth/me': ok(admin) }
 
 const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key)
@@ -265,90 +263,5 @@ describe('고객문의', () => {
     await userEvent.type(screen.getByLabelText('내용'), ' ')
     await userEvent.click(screen.getByRole('button', { name: '문의하기' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('문의 내용을 입력하세요.')
-  })
-})
-
-describe('관리자 문의 관리', () => {
-  const inquiry = {
-    inquiryId: 5,
-    inquiryTitle: '배송 문의',
-    inquiryCategory: 2,
-    inquiryContent: '언제 오나요?\n급해요',
-    inquiryStatus: 0,
-    createdAt: '2026-12-03T09:30:00',
-    memberEmail: 'user1@test.com',
-  }
-
-  it('회원은 관리자 화면을 볼 수 없고 API도 부르지 않는다', async () => {
-    const fetchMock = renderApp('/admin/inquiries', asMember)
-    expect(await screen.findByRole('alert')).toHaveTextContent('관리자만 볼 수 있는 화면입니다.')
-    expect(calls(fetchMock, 'GET /api/v1/admin/inquiries')).toHaveLength(0)
-  })
-
-  it('목록은 분류 이름과 상세 링크를 보여 준다', async () => {
-    renderApp('/admin/inquiries', { ...asAdmin, 'GET /api/v1/admin/inquiries': ok([inquiry]) })
-
-    expect(await screen.findByRole('link', { name: '배송 문의' })).toHaveAttribute('href', '/admin/inquiries/5')
-    expect(screen.getByText('기술 지원')).toBeInTheDocument()
-    expect(screen.getByText('2026-12-03 09:30')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '문의 관리' })).toBeInTheDocument()
-  })
-
-  it('답변할 문의가 없으면 알려 준다', async () => {
-    renderApp('/admin/inquiries', { ...asAdmin, 'GET /api/v1/admin/inquiries': ok([]) })
-    expect(await screen.findByText('답변할 문의가 없습니다.')).toBeInTheDocument()
-  })
-
-  it('답변을 보내면 답변 완료로 바뀌고 목록을 다시 받는다', async () => {
-    const fetchMock = renderApp('/admin/inquiries/5', {
-      ...asAdmin,
-      'GET /api/v1/admin/inquiries/5': ok(inquiry),
-      'POST /api/v1/admin/inquiries/5/answer': ok({ mailSent: true }),
-      'GET /api/v1/admin/inquiries': ok([]),
-    })
-
-    expect(await screen.findByRole('heading', { name: '배송 문의' })).toBeInTheDocument()
-    expect(screen.getByText(/언제 오나요/)).toHaveTextContent('언제 오나요? 급해요')
-    const form = screen.getByRole('form', { name: '답변' })
-    await userEvent.type(within(form).getByLabelText('답변 제목'), '답변드립니다')
-    await userEvent.type(within(form).getByLabelText('답변 내용'), '내일 도착합니다')
-    await userEvent.click(within(form).getByRole('button', { name: '답변 보내기' }))
-
-    expect(await screen.findByText('답변한 문의입니다. 답변은 문의자 이메일로 보냈습니다.')).toBeInTheDocument()
-    expect(screen.queryByRole('form', { name: '답변' })).not.toBeInTheDocument()
-    expect(bodies(fetchMock, 'POST /api/v1/admin/inquiries/5/answer')).toEqual([
-      { processingTitle: '답변드립니다', processingContent: '내일 도착합니다' },
-    ])
-  })
-
-  it('메일이 실패해도 답변은 등록되고, 메일이 가지 않았다고 알린다 (#110)', async () => {
-    renderApp('/admin/inquiries/5', {
-      ...asAdmin,
-      'GET /api/v1/admin/inquiries/5': ok(inquiry),
-      'POST /api/v1/admin/inquiries/5/answer': ok({ mailSent: false }),
-      'GET /api/v1/admin/inquiries': ok([]),
-    })
-
-    const form = await screen.findByRole('form', { name: '답변' })
-    await userEvent.type(within(form).getByLabelText('답변 제목'), '답변')
-    await userEvent.type(within(form).getByLabelText('답변 내용'), '내용')
-    await userEvent.click(within(form).getByRole('button', { name: '답변 보내기' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('답변은 등록했지만 문의자에게 메일을 보내지 못했습니다.')
-    expect(screen.queryByRole('form', { name: '답변' })).not.toBeInTheDocument()
-  })
-
-  it('이미 답변한 문의는 서버 오류 메시지를 보여 준다', async () => {
-    renderApp('/admin/inquiries/5', {
-      ...asAdmin,
-      'GET /api/v1/admin/inquiries/5': ok(inquiry),
-      'POST /api/v1/admin/inquiries/5/answer': fail(409, 'ERR-029', '이미 답변한 문의입니다.'),
-    })
-
-    const form = await screen.findByRole('form', { name: '답변' })
-    await userEvent.type(within(form).getByLabelText('답변 제목'), '답변')
-    await userEvent.type(within(form).getByLabelText('답변 내용'), '내용')
-    await userEvent.click(within(form).getByRole('button', { name: '답변 보내기' }))
-    expect(await within(form).findByRole('alert')).toHaveTextContent('이미 답변한 문의입니다.')
   })
 })

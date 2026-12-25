@@ -34,13 +34,13 @@ describe('레이아웃 메뉴', () => {
     expect(screen.queryByRole('link', { name: '관심상품' })).not.toBeInTheDocument()
     expect(screen.queryByText('로그아웃')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '로그인' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: '문의 관리' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '관리자' })).not.toBeInTheDocument()
   })
 
-  it('관리자면 문의 관리 메뉴가 보인다', async () => {
+  it('관리자면 관리자 메뉴가 보인다', async () => {
     renderAt('/', { memberId: 'admin', role: 'ADMIN' })
 
-    expect(await screen.findByRole('link', { name: '문의 관리' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '관리자' })).toHaveAttribute('href', '/admin/inquiries')
   })
 
   it('없는 주소는 안내 화면을 보여 준다', async () => {

@@ -37,6 +37,11 @@ export function isLoginNeeded(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401 && error.errorCode !== LOGIN_FAILED
 }
 
+/** 다른 창이나 다른 사람이 먼저 처리했거나 지웠다 */
+export function isAlreadyDone(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 409)
+}
+
 /** 비밀번호가 틀렸다 (PASSWORD_MISMATCH) */
 export function isPasswordMismatch(error: unknown): boolean {
   return error instanceof ApiError && error.errorCode === 'ERR-017'

@@ -1,5 +1,6 @@
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, Outlet } from 'react-router'
 import { outlineButtonClass } from './form'
+import Tabs from './Tabs'
 
 const TABS = [
   { to: '/wishlist', label: '내 상품' },
@@ -20,21 +21,7 @@ export default function MyPageLayout() {
             로그아웃
           </Link>
         </div>
-        {/* 360px에서 한 줄에 들어간다. 더 좁거나 글자를 키우면 이 줄만 옆으로 민다 */}
-        <nav aria-label="내 정보 메뉴" className="flex gap-x-4 overflow-x-auto border-b sm:gap-x-7">
-          {TABS.map(({ to, label }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end
-              className={({ isActive }) =>
-                `inline-flex min-h-12 shrink-0 items-center border-b-2 font-semibold whitespace-nowrap focus-visible:-outline-offset-2 ${isActive ? 'border-accent' : 'border-transparent text-dim hover:text-ink'}`
-              }
-            >
-              {label}
-            </NavLink>
-          ))}
-        </nav>
+        <Tabs label="내 정보 메뉴" end tabs={TABS} />
       </div>
       <Outlet />
     </div>

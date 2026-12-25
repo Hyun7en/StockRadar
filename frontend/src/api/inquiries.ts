@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type Schemas } from './client'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, isAlreadyDone, type Schemas } from './client'
 
 /** 문의 카테고리 (CustomerInquiryUserRequestDto.category) */
 export const INQUIRY_CATEGORIES: Record<number, string> = {
@@ -38,9 +38,15 @@ export function useAdminInquiry(inquiryId: number) {
   })
 }
 
+const answerKey = (inquiryId: number) => ['answer-inquiry', inquiryId]
+
+/** 답변을 보내는 중인지. 다른 문의를 보다가 돌아와도 안다 */
+export const useAnswering = (inquiryId: number) => useIsMutating({ mutationKey: answerKey(inquiryId) }) > 0
+
 export function useAnswerInquiry(inquiryId: number) {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: answerKey(inquiryId),
     mutationFn: (input: AnswerInput) =>
       api<Schemas['InquiryAnswerResultDto']>(`/api/v1/admin/inquiries/${inquiryId}/answer`, {
         method: 'POST',
@@ -48,7 +54,13 @@ export function useAnswerInquiry(inquiryId: number) {
       }),
     onSuccess: () => {
       client.setQueryData<AdminInquiry>(['admin-inquiry', inquiryId], (inquiry) => inquiry && { ...inquiry, inquiryStatus: 1 })
-      return client.invalidateQueries({ queryKey: ['admin-inquiries'] })
+      client.invalidateQueries({ queryKey: ['admin-inquiries'] })
+    },
+    // 다른 창에서 먼저 답변했으면 목록과 내용을 다시 받는다
+    onError: (e) => {
+      if (!isAlreadyDone(e)) return
+      client.invalidateQueries({ queryKey: ['admin-inquiries'] })
+      client.invalidateQueries({ queryKey: ['admin-inquiry', inquiryId] })
     },
   })
 }

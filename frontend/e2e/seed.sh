@@ -1,5 +1,5 @@
 #!/bin/bash
-# 브라우저 테스트용 데이터: 회원 한 명(DB에 직접)과 상품 한 개(크롤러처럼 Kafka로). 여러 번 실행해도 된다.
+# 브라우저 테스트용 데이터: 회원과 관리자 한 명씩(DB에 직접)과 상품 한 개(크롤러처럼 Kafka로). 여러 번 실행해도 된다.
 # 로컬·CI 전용이다. docker-compose.yml의 컨테이너와 떠 있는 앱이 필요하다.
 set -euo pipefail
 
@@ -10,7 +10,8 @@ mysql() {
 # 비밀번호: E2e-pass1! (BCrypt)
 mysql <<'SQL'
 INSERT INTO member (member_id, member_pw, nickname, role, created_at, last_modified_at)
-VALUES ('e2e@example.com', '$2a$14$SQGURJsxWBW6arNZ6Q59XONW5.WZE0OWd.9EWrz5BLuV2vPJ5uyJG', '테스트회원', 'MEMBER', NOW(6), NOW(6))
+VALUES ('e2e@example.com', '$2a$14$SQGURJsxWBW6arNZ6Q59XONW5.WZE0OWd.9EWrz5BLuV2vPJ5uyJG', '테스트회원', 'MEMBER', NOW(6), NOW(6)),
+       ('e2e-admin@example.com', '$2a$14$SQGURJsxWBW6arNZ6Q59XONW5.WZE0OWd.9EWrz5BLuV2vPJ5uyJG', 'E2E운영자', 'ADMIN', NOW(6), NOW(6))
 ON DUPLICATE KEY UPDATE member_pw = VALUES(member_pw);
 SQL
 
