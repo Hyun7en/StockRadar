@@ -71,6 +71,13 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
     expect(screen.getByText(/^횟수를 세는 접속 IP와 이메일: 길어야 하루 쓰고, 서버 파일에서도 이틀 안에/)).toBeInTheDocument()
   })
 
+  it('보낸 메일의 사본을 지우는 때와 관리자 접속기록을 남긴다는 것을 알린다 (#283)', async () => {
+    renderApp('/privacy', asGuest)
+    expect(await screen.findByText(/^보낸 메일의 사본: .*매달 지우므로 길어도 두 달 안에 없어집니다/)).toBeInTheDocument()
+    expect(screen.getByText('보낸 메일의 사본은 운영자가 매달 직접 지우고 휴지통도 비웁니다.')).toBeInTheDocument()
+    expect(screen.getByText('관리자가 문의, 신고, 비회원의 작성 IP를 본 기록을 1년 동안 남깁니다.')).toBeInTheDocument()
+  })
+
   it('외국 회사마다 연락처, 보내는 항목, 나라, 목적, 보관 기간, 거부하는 방법을 적는다', async () => {
     renderApp('/privacy', asGuest)
     for (const [name, contact] of [

@@ -1,6 +1,8 @@
 package org.example.stockradar.config;
 
 import jakarta.servlet.http.Cookie;
+import org.example.stockradar.feature.auth.accesslog.AdminAccessLog;
+import org.example.stockradar.feature.auth.accesslog.AdminAccessLogRepository;
 import org.example.stockradar.feature.auth.controller.AuthApiController;
 import org.example.stockradar.feature.auth.controller.MemberApiController;
 import org.example.stockradar.feature.auth.entity.Member;
@@ -46,9 +48,11 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -60,13 +64,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -110,6 +118,8 @@ class SecurityConfigTest {
     LoginSessionService sessions;
     @MockitoBean
     MemberRepository members;
+    @MockitoBean
+    AdminAccessLogRepository accessLogs;
     @MockitoBean
     BoardService boardService;
     @MockitoBean
@@ -385,6 +395,52 @@ class SecurityConfigTest {
         given(sessions.extendIfRemembered("admin")).willReturn(null);
         given(members.findByMemberId("admin@test.com")).willReturn(new Member("admin@test.com", "pw", "운영", null, Role.ADMIN));
         return new Cookie("SESSION_ID", "admin");
+    }
+
+    @Test
+    void 관리자_API를_부르면_처리하기_전에_접속기록을_한_줄_남긴다() throws Exception {
+        Cookie admin = loginAsAdmin();
+        members.findByMemberId("admin@test.com").setMemberCode(7L);
+        given(newsService.findAll(any())).willReturn(Page.empty());
+
+        mockMvc.perform(get("/api/v1/admin/boards/1/ip").cookie(admin).with(request -> {
+            request.setRemoteAddr("1.2.3.4");
+            return request;
+        })).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/v1/admin/comments/2").cookie(admin)).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/admin/news?page=3").cookie(admin)).andExpect(status().isOk());
+        // 긴 주소는 잘라서 남기고 요청은 그대로 처리한다
+        mockMvc.perform(get("/api/v1/admin/news?page=3&q=" + "a".repeat(600)).cookie(admin)).andExpect(status().isOk());
+
+        ArgumentCaptor<AdminAccessLog> saved = ArgumentCaptor.forClass(AdminAccessLog.class);
+        verify(accessLogs, times(4)).save(saved.capture());
+        AdminAccessLog first = saved.getAllValues().get(0);
+        assertThat(first.getMemberCode()).isEqualTo(7L);
+        assertThat(first.getIp()).isEqualTo("1.2.3.4");
+        assertThat(first.getAccessedAt()).isCloseTo(LocalDateTime.now(), within(1, ChronoUnit.MINUTES));
+        assertThat(saved.getAllValues()).extracting(log -> log.getMethod() + " " + log.getPath()).startsWith(
+                "GET /api/v1/admin/boards/1/ip", "DELETE /api/v1/admin/comments/2", "GET /api/v1/admin/news?page=3");
+        assertThat(saved.getAllValues().get(3).getPath()).hasSize(500).startsWith("/api/v1/admin/news?page=3&q=aaa");
+    }
+
+    @Test
+    void 관리자가_아니거나_관리자_API가_아니면_접속기록을_남기지_않는다() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/boards/1/ip")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/admin/boards/1/ip").cookie(SESSION)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/boards/1").cookie(loginAsAdmin())).andExpect(status().isOk());
+
+        verifyNoInteractions(accessLogs);
+    }
+
+    @Test
+    void 접속기록을_남기지_못하면_관리자_요청을_처리하지_않는다() throws Exception {
+        Cookie admin = loginAsAdmin();
+        given(accessLogs.save(any())).willThrow(new DataAccessResourceFailureException("저장 실패"));
+
+        mockMvc.perform(get("/api/v1/admin/boards/1/ip").cookie(admin)).andExpect(status().isInternalServerError());
+        mockMvc.perform(delete("/api/v1/admin/boards/1").cookie(admin)).andExpect(status().isInternalServerError());
+
+        verifyNoInteractions(boardService);
     }
 
     @Test

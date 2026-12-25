@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V16까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V17까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -35,6 +35,7 @@ erDiagram
     customer_inquiry |o--o| inquiry_processing : "답변"
 
     news
+    admin_access_log
 ```
 
 ## 상품과 알림
@@ -249,3 +250,19 @@ erDiagram
 ```
 
 - 다른 테이블과 이어지지 않습니다. 기사의 링크와 직접 쓴 소개만 저장합니다. ([ADR 0028](adr/0028-news-links-only.md))
+
+## 관리자 접속기록
+
+```mermaid
+erDiagram
+    admin_access_log {
+        bigint admin_access_log_id PK
+        bigint member_code "관리자의 회원 번호. 외래 키 아님"
+        datetime accessed_at
+        varchar ip
+        varchar method
+        varchar path "쿼리까지, 500자"
+    }
+```
+
+- 관리자가 탈퇴해도 남도록 회원과 잇지 않습니다. 1년이 지나면 지웁니다. ([ADR 0030](adr/0030-admin-access-log.md))
