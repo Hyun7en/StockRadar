@@ -11,7 +11,6 @@ import {
 import {
   buttonClass,
   Field,
-  hintClass,
   linkClass,
   NicknameField,
   Notice,
@@ -97,20 +96,18 @@ function ProfileForm({ profile, update }: { profile: Profile; update: ReturnType
       />
       {/* 공개 사이트는 문자를 보내지 않아 번호를 인증할 수 없다 (ADR 0021). 저장할 때 번호는 그대로 보낸다 */}
       {!isDemo() && (
-        <>
-          <PhoneVerification
-            phone={phone}
-            onPhoneChange={(next) => {
-              edited()
-              setPhone(next)
-            }}
-            verified={verified}
-            onVerified={() => setVerified(true)}
-            onProgress={() => setFormError(null)}
-            needed={phoneChanged}
-          />
-          <p className={hintClass}>재고 알림 문자는 이 번호로 갑니다. 비우면 번호를 지웁니다.</p>
-        </>
+        <PhoneVerification
+          phone={phone}
+          onPhoneChange={(next) => {
+            edited()
+            setPhone(next)
+          }}
+          verified={verified}
+          onVerified={() => setVerified(true)}
+          onProgress={() => setFormError(null)}
+          needed={phoneChanged}
+          hint="재고 알림 문자는 이 번호로 갑니다. 비우면 번호를 지웁니다."
+        />
       )}
       {(formError || update.error) && <Notice kind="error">{formError ?? update.error?.message}</Notice>}
       {update.isSuccess && <Notice kind="success">회원정보를 수정했습니다.</Notice>}
@@ -182,8 +179,7 @@ function PasswordForm({ change, onClose }: { change: ReturnType<typeof useChange
       className="space-y-4"
     >
       <Field label="현재 비밀번호" type="password" autoComplete="current-password" required autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} />
-      <Field label="새 비밀번호" type="password" autoComplete="new-password" required maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} />
-      <p className={hintClass}>{passwordHint}</p>
+      <Field label="새 비밀번호" hint={passwordHint} type="password" autoComplete="new-password" required maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} />
       <Field label="새 비밀번호 확인" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       {(formError || change.error) && <Notice kind="error">{formError ?? change.error?.message}</Notice>}
       <div className="flex gap-2">

@@ -1,17 +1,25 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { resetPassword, sendPasswordResetMail } from '../api/auth'
-import { buttonClass, Field, hintClass, Notice, passwordHint } from '../components/form'
+import { buttonClass, Field, formLinkClass, Notice, passwordHint } from '../components/form'
 
 /** 비밀번호 재설정: 링크(?token=)로 들어오면 새 비밀번호 입력, 아니면 재설정 메일 요청 */
 export default function PasswordResetPage() {
   const [params] = useSearchParams()
   const token = params.get('token')
   return (
-    <section className="mx-auto max-w-sm space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">비밀번호 재설정</h1>
+    <section className="mx-auto max-w-100 space-y-6 break-keep">
+      <div className="space-y-3">
+        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">{token ? '새 비밀번호' : '비밀번호 재설정'}</h1>
+        {!token && <p className="text-dim">가입한 이메일로 재설정 링크를 보내 드립니다.</p>}
+      </div>
       {token ? <NewPasswordForm token={token} /> : <RequestMailForm />}
+      {!token && (
+        <Link to="/login" className={formLinkClass}>
+          로그인으로 돌아가기
+        </Link>
+      )}
     </section>
   )
 }
@@ -28,7 +36,6 @@ function RequestMailForm() {
       }}
       className="space-y-4"
     >
-      <p className="text-sm text-dim">가입한 이메일로 재설정 링크를 보내 드립니다.</p>
       <Field
         label="이메일"
         type="email"
@@ -75,8 +82,7 @@ function NewPasswordForm({ token }: { token: string }) {
       }}
       className="space-y-4"
     >
-      <Field label="새 비밀번호" type="password" autoComplete="new-password" required maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
-      <p className={hintClass}>{passwordHint}</p>
+      <Field label="새 비밀번호" hint={passwordHint} type="password" autoComplete="new-password" required maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
       <Field label="새 비밀번호 확인" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
       {(formError || reset.error) && <Notice kind="error">{formError ?? reset.error?.message}</Notice>}
       <button type="submit" disabled={reset.isPending} className={`${buttonClass} w-full`}>

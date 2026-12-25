@@ -63,6 +63,12 @@ describe('비밀번호 재설정', () => {
     expect(bodies(fetchMock, 'POST /api/v1/auth/password-reset-mails')).toEqual([{ email: 'me@test.com' }])
   })
 
+  it('로그인 화면으로 돌아갈 수 있다', async () => {
+    renderApp('/password-reset', asGuest)
+    await userEvent.click(await screen.findByRole('link', { name: '로그인으로 돌아가기' }))
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
+  })
+
   it('요청이 많으면 서버 메시지를 보여 준다', async () => {
     renderApp('/password-reset', {
       ...asGuest,
@@ -77,7 +83,8 @@ describe('비밀번호 재설정', () => {
   it('링크로 들어오면 새 비밀번호를 받고, 바꾸면 로그인 화면에서 안내한다', async () => {
     const fetchMock = renderApp('/password-reset?token=tok-1', { ...asGuest, 'POST /api/v1/auth/password-reset': ok(null) })
 
-    await userEvent.type(await screen.findByLabelText('새 비밀번호'), 'newpw123')
+    expect(await screen.findByLabelText('새 비밀번호')).toHaveAccessibleDescription(/영문·숫자·특수문자 8~72자/)
+    await userEvent.type(screen.getByLabelText('새 비밀번호'), 'newpw123')
     await userEvent.type(screen.getByLabelText('새 비밀번호 확인'), 'different')
     await userEvent.click(screen.getByRole('button', { name: '비밀번호 바꾸기' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호가 서로 다릅니다.')

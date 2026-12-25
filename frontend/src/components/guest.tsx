@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Field, hintClass, linkClass, NicknameField } from './form'
+import { Field, linkClass, NicknameField } from './form'
 
 /** 작성자 닉네임. 비회원 글·댓글이면 "비회원"을 붙인다 (#230). 닉네임에는 '비회원'을 쓸 수 없어 흉내 낼 수 없다 */
 export function WriterName({ nickname, guest }: { nickname: string; guest: boolean }) {
@@ -34,21 +34,17 @@ export function GuestFields({ what, value, onChange }: { what: '글' | '댓글' 
   const fields = (
     <div className="grid gap-3.5 sm:grid-cols-2">
       <NicknameField value={value.guestNickname} onChange={(guestNickname) => onChange({ ...value, guestNickname })} />
-      <div className="space-y-1">
-        <Field
-          label={`${what} 비밀번호`}
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={4}
-          maxLength={72}
-          value={value.guestPassword}
-          onChange={(e) => onChange({ ...value, guestPassword: e.target.value })}
-        />
-        <p className={hintClass}>
-          {what === '글' ? '4자 이상. 고치거나 지울 때 씁니다.' : `4자 이상. ${what}을 지울 때 쓰고, 잊으면 지울 수 없습니다.`}
-        </p>
-      </div>
+      <Field
+        label={`${what} 비밀번호`}
+        hint={what === '글' ? '4자 이상. 고치거나 지울 때 씁니다.' : `4자 이상. ${what}을 지울 때 쓰고, 잊으면 지울 수 없습니다.`}
+        type="password"
+        autoComplete="new-password"
+        required
+        minLength={4}
+        maxLength={72}
+        value={value.guestPassword}
+        onChange={(e) => onChange({ ...value, guestPassword: e.target.value })}
+      />
     </div>
   )
   // 댓글과 답글은 한 화면에 여러 번 쓰므로 안내를 한 줄로 줄인다 (#259)
