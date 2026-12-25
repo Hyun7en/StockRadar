@@ -422,6 +422,17 @@ class BoardImageTest {
     }
 
     @Test
+    void 서버에서_파일만_먼저_지웠어도_줄은_정리되고_나머지도_지운다() throws IOException { // docs/deploy.md의 급히 지우기 (#277)
+        List<UUID> images = List.of(upload(me), upload(me));
+        images.forEach(this::makeOld);
+        Files.delete(uploads.resolve(images.get(0) + ".jpg"));
+
+        imageService.deleteUnattached();
+
+        assertThat(images).noneMatch(this::rowExists).noneMatch(this::fileExists);
+    }
+
+    @Test
     void 정리하는_사이에_글에_붙은_사진은_지우지_않는다() throws Exception {
         UUID image = upload(me);
         makeOld(image);

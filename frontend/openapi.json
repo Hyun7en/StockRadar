@@ -5223,6 +5223,10 @@
           "guest" : {
             "type" : "boolean"
           },
+          "imageCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "lastReportedAt" : {
             "type" : "string",
             "format" : "date-time"

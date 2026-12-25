@@ -1658,6 +1658,8 @@ export interface components {
             details: components["schemas"]["Detail"][];
             editedAfterReport: boolean;
             guest: boolean;
+            /** Format: int64 */
+            imageCount: number;
             /** Format: date-time */
             lastReportedAt: string;
             nickname: string;

@@ -58,6 +58,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -356,6 +357,19 @@ class ReportServiceTest {
         statistics.clear();
         reports();
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(before);
+    }
+
+    @Test
+    void 신고된_글에_붙은_사진_수를_알려_주고_댓글은_0이다() {
+        for (int i = 0; i < 2; i++) {
+            jdbc.update("INSERT INTO board_image (image_id, board_id, display_order, width, height, size_bytes, unattached_at) VALUES (?, ?, ?, 1, 1, 1, NOW(6))",
+                    UUID.randomUUID().toString(), boardId, i);
+        }
+        reportService.reportAsMember(ReportTarget.comment(comment(null, "댓글")), spam(), me);
+        reportService.reportAsMember(board, spam(), me);
+
+        assertThat(reports().getContent()).extracting(ReportedPostDto::type, ReportedPostDto::imageCount)
+                .containsExactlyInAnyOrder(tuple(ReportTarget.Type.BOARD, 2L), tuple(ReportTarget.Type.COMMENT, 0L));
     }
 
     @Test
