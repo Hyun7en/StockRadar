@@ -45,7 +45,8 @@ export default function NewsPage() {
     <section className="space-y-7">
       <Title />
       {featured && <Featured news={featured} />}
-      <div role="group" aria-label="분류" className="flex flex-wrap gap-2">
+      {/* 휴대폰(360px)에서도 다섯 개가 한 줄에 들어가게 조금 좁힌다 */}
+      <div role="group" aria-label="분류" className="flex flex-wrap gap-2 max-sm:gap-1.5">
         {[undefined, ...NEWS_CATEGORIES].map((c) => (
           <button key={c ?? ''} type="button" aria-pressed={c === category} onClick={() => go(c)} className={c === category ? selectedChipClass : chipClass}>
             {c ? NEWS_CATEGORY_NAMES[c] : '전체'}
