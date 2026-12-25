@@ -13,7 +13,7 @@ const steps = () => [
     title: '받을 곳 정하기',
     body: `${isDemo() ? '이메일이나 디스코드 DM' : '이메일, 문자, 디스코드 DM'}으로 받습니다. 목표가도 정할 수 있습니다.`,
   },
-  { title: '들어오면 바로 확인', body: '알림에 있는 링크를 누르면 판매처의 상품 페이지가 열립니다.' },
+  { title: '알림이 오면 바로 확인', body: '알림에 있는 링크를 누르면 판매처의 상품 페이지가 열립니다.' },
 ]
 
 /** 서비스 소개 (/about) */
@@ -29,12 +29,12 @@ export default function AboutPage() {
           <h2 className="text-[22px] font-semibold">재고 띠 읽는 법</h2>
           <p className="text-dim">
             칸 하나가 하루입니다. 그날 재고가 있던 시간만큼 아래에서부터 찹니다. 오른쪽 끝이 오늘이고, 비어 있으면 종일 품절이었다는
-            뜻입니다.
+            뜻입니다. 색이 옅은 칸은 아직 기록이 없는 날입니다.
           </p>
         </div>
         {/* 옆의 글이 설명한다. 예시 값이 실제 재고처럼 읽히지 않게 보조 기술에는 숨긴다 */}
         <div aria-hidden="true" className="space-y-2">
-          <StockStrip days={EXAMPLE_DAYS} now="2026-01-14T12:00:00" large />
+          <StockStrip days={EXAMPLE_DAYS} now="재고 있음" large />
           <div className="flex justify-between text-sm text-dim">
             <span>2주 전</span>
             <span>오늘</span>
