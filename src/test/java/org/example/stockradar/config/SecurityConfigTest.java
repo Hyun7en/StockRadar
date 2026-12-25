@@ -41,6 +41,8 @@ import org.example.stockradar.feature.news.controller.NewsController;
 import org.example.stockradar.feature.news.dto.NewsRequestDto;
 import org.example.stockradar.feature.news.entity.NewsCategory;
 import org.example.stockradar.feature.news.service.NewsService;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -418,5 +420,16 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/images/..%2Fa")).andExpect(status().is4xxClientError());
         mockMvc.perform(get("/api/v1/images/a.html")).andExpect(status().isBadRequest());
         mockMvc.perform(delete("/api/v1/images/" + imageId)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 이미지만_받겠다는_요청에도_없는_사진은_500이_아니라_404로_답한다() throws Exception {
+        UUID imageId = UUID.randomUUID();
+        given(imageService.findFile(imageId)).willThrow(new BusinessException(ErrorCode.IMAGE_NOT_FOUND));
+
+        mockMvc.perform(get("/api/v1/images/" + imageId).accept("image/*"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.IMAGE_NOT_FOUND.getErrorCode()));
+        mockMvc.perform(get("/api/v1/images/a").accept("image/*")).andExpect(status().isBadRequest());
     }
 }

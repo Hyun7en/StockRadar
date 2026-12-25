@@ -34,6 +34,7 @@ public class GlobalExceptionHandler {
             log.warn("BusinessException: {} {}", errorCode.getErrorCode(), ex.getMessage());
         }
         return ResponseEntity.status(errorCode.getHttpStatus())
+                .contentType(MediaType.APPLICATION_JSON) // 이미지만 받겠다는 요청(Accept: image/*)에도 500이 아니라 이 응답이 나간다 (#275)
                 .body(ApiResponse.error(errorCode, ex.getMessage()));
     }
 
@@ -61,6 +62,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleMalformedRequest(Exception ex) {
         log.warn("Malformed request: {}", ex.getMessage());
         return ResponseEntity.status(ErrorCode.INVALID_INPUT.getHttpStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(ErrorCode.INVALID_INPUT));
     }
 
