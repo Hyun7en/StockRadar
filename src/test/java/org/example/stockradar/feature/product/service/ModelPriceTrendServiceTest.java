@@ -138,10 +138,43 @@ class ModelPriceTrendServiceTest {
         em.persist(StockHistory.builder().productStore(ps).availability(availability).recordedAt(now.minusDays(daysAgo)).build());
     }
 
-    private ModelPriceTrendDto trend(String slug) {
+    private List<ModelPriceTrendDto> trends(String slug) {
         em.flush();
         em.clear();
-        return service.findTrends().stream().filter(t -> t.slug().equals(slug)).findFirst().orElseThrow();
+        return service.findTrends().stream().filter(t -> t.slug().equals(slug)).toList();
+    }
+
+    /** 용량으로 나누지 않은 모델 전체 */
+    private ModelPriceTrendDto trend(String slug) {
+        return trends(slug).stream().filter(t -> t.memoryGb() == null).findFirst().orElseThrow();
+    }
+
+    @Test
+    void 용량이_둘인_모델은_용량마다_따로_더_주고_용량을_모르는_상품은_전체에만_넣는다() {
+        product("지포스 RTX 5060 Ti A 8GB", "https://x/1", 620_000, 1, now);
+        ProductStore gone16 = product("지포스 RTX 5060 Ti B 16GB", "https://x/2", 690_000, 0, now);
+        recordPrice(gone16, 690_000, 60);
+        recordStock(gone16, 1, 60);
+        recordStock(gone16, 0, 10);
+        product("지포스 RTX 5060 Ti C 16GB", "https://x/3", 720_000, 1, now);
+        product("지포스 RTX 5060 Ti 용량 모름", "https://x/4", 600_000, 1, now);
+
+        List<ModelPriceTrendDto> trends = trends("rtx5060ti");
+
+        assertThat(trends).extracting(ModelPriceTrendDto::memoryGb).containsExactly(null, 8, 16);
+        assertThat(trends).extracting(ModelPriceTrendDto::lowestPrice).containsExactly(600_000L, 620_000L, 690_000L);
+        assertThat(trends).extracting(ModelPriceTrendDto::highestPrice).containsExactly(600_000L, 620_000L, 720_000L);
+        assertThat(trends.get(0).dailyLowestPrices()).containsOnly(600_000L);
+        assertThat(trends.get(1).dailyLowestPrices()).containsOnly(620_000L);
+        assertThat(trends.get(2).dailyLowestPrices().subList(0, 19)).containsOnly(690_000L);
+        assertThat(trends.get(2).dailyLowestPrices().subList(20, 30)).containsOnly(720_000L);
+    }
+
+    @Test
+    void 용량이_하나인_모델은_전체_하나만_준다() {
+        product("지포스 RTX 5070 A 12GB", "https://x/1", 950_000, 1, now);
+
+        assertThat(trends("rtx5070")).extracting(ModelPriceTrendDto::memoryGb).containsExactly((Integer) null);
     }
 
     @Test

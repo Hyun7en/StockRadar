@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cards, item, model, product, trend } from '../test/home'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
 afterEach(() => {
@@ -190,18 +190,100 @@ describe('모델별 상품 화면', () => {
         'GET /api/v1/products?model=rtx5060ti': ok([...twelve, item(product(1, '8기가', { memoryGb: 8 })), item(product(2, '용량 모름'))]),
       }
 
-      it('용량이 둘인 모델에서만 고를 수 있고, 고르면 1쪽부터 그 용량만 보여 준다. 요약은 그대로다', async () => {
+      it('용량이 둘인 모델에서만 고를 수 있고, 고르면 1쪽부터 그 용량만 보여 준다', async () => {
         renderApp('/products/rtx5060ti?page=2', routes(guest, both))
         expect(await names()).toEqual(['16기가 11', '16기가 12', '8기가', '용량 모름'])
 
         await userEvent.selectOptions(await screen.findByLabelText('메모리'), '16GB')
         expect(await names()).toEqual(twelve.slice(0, 10).map((i) => i.product.productName))
         expect(screen.getByText(/^상품 12개/)).toBeInTheDocument()
-        expect(summary()).toHaveTextContent('RTX 5060 Ti 재고 2개')
         expect(screen.getByRole('link', { name: '모델 비교하기' })).toHaveAttribute('href', '/compare?card=rtx5060ti-16')
 
         await userEvent.selectOptions(screen.getByLabelText('메모리'), '전체')
         expect(screen.getByText(/^상품 14개/)).toBeInTheDocument()
+      })
+
+      describe('위의 요약도 그 용량의 값이다 (#288)', () => {
+        // 전체는 8GB의 싼 값, 16GB는 카드와 용량별 시세의 값
+        const whole = ['RTX 5060 Ti 재고 4개', '₩625,000부터', '최근 30일 ₩610,000 ~ ₩650,000']
+        const only16 = ['RTX 5060 Ti 16GB 재고 2개', '₩699,000부터', '최근 30일 ₩690,000 ~ ₩720,000']
+        const line = () => summary().querySelector('path')?.getAttribute('d')
+        const withTrends = {
+          ...both,
+          'GET /api/v1/product-models': ok([model('rtx5060ti', 'RTX 5060 Ti', { inStockCount: 4, lowestPrice: 625_000 }), models[1]]),
+          'GET /api/v1/product-models/price-trends': ok([
+            trend('rtx5060ti', { lowestPrice: 610_000, highestPrice: 650_000, dailyLowestPrices: Array(30).fill(610_000) }),
+            trend('rtx5060ti', { memoryGb: 8, lowestPrice: 610_000, highestPrice: 650_000, dailyLowestPrices: Array(30).fill(610_000) }),
+            trend('rtx5060ti', { memoryGb: 16, lowestPrice: 690_000, highestPrice: 720_000, dailyLowestPrices: [690_000, ...Array(29).fill(720_000)] }),
+            trend('rtx5060'),
+          ]),
+        }
+        const expectSummary = (texts: string[]) => texts.forEach((text) => expect(summary()).toHaveTextContent(text))
+
+        it('고르면 이름, 재고 수, 최저가, 30일 시세가 모두 바뀌고, 전체로 돌리면 돌아온다', async () => {
+          renderApp('/products/rtx5060ti', routes(guest, withTrends))
+          await rows()
+          expectSummary(whole)
+          const wholeLine = line()
+
+          await userEvent.selectOptions(await screen.findByLabelText('메모리'), '16GB')
+          expectSummary(only16)
+          expect(line()).not.toBe(wholeLine)
+
+          await userEvent.selectOptions(screen.getByLabelText('메모리'), '전체')
+          expectSummary(whole)
+          expect(summary()).not.toHaveTextContent('16GB')
+          expect(line()).toBe(wholeLine)
+        })
+
+        it('주소로 바로 열어도 같고, 용량 목록을 받기 전에 전체 값을 보여 주지 않는다', async () => {
+          const fetchMock = renderApp('/about', routes(guest, withTrends), <Link to="/products/rtx5060ti?memory=16">바로 열기</Link>)
+          // 용량 목록의 답만 풀어 줄 때까지 붙잡는다
+          const reply = fetchMock.getMockImplementation()!
+          let release = () => {}
+          const held = new Promise<void>((resolve) => (release = resolve))
+          fetchMock.mockImplementation(async (url, init) => {
+            if (url.endsWith('/cards')) await held
+            return reply(url, init)
+          })
+          await userEvent.click(screen.getByRole('link', { name: '바로 열기' }))
+          await screen.findByRole('link', { name: 'RTX 5060 Ti' })
+          await new Promise((r) => setTimeout(r, 50)) // 시세까지 받을 때를 준다
+          expect(summary()).toHaveTextContent(/^$/)
+          expect(line()).toBeUndefined()
+
+          release()
+          await rows()
+          expectSummary(only16)
+        })
+
+        it('그 용량이 모두 품절이면 다른 용량에 재고가 있어도 모두 품절이다', async () => {
+          renderApp('/products/rtx5060ti?memory=16', routes(guest, {
+            ...withTrends,
+            'GET /api/v1/product-models/cards': ok(cards.map((c) => (c.name === 'RTX 5060 Ti 16GB' ? { ...c, inStockCount: 0, lowestPrice: null } : c))),
+          }))
+          await rows()
+          expectSummary(['RTX 5060 Ti 16GB 품절', '모두 품절', '최근 30일 ₩690,000 ~ ₩720,000'])
+        })
+
+        it('다른 모델로 옮기면 그 모델의 값이다', async () => {
+          renderApp('/products/rtx5060ti?memory=16', routes(guest, withTrends))
+          await rows()
+          await userEvent.click(screen.getByRole('link', { name: 'RTX 5060' }))
+          expect(await names()).toEqual(['지포스 RTX 5060 A', '지포스 RTX 5060 B'])
+          expectSummary(['RTX 5060 재고 1개', '₩450,000부터', '최근 30일 ₩880,000 ~ ₩950,000'])
+        })
+
+        it('새로고침하면 용량별 값도 다시 받는다', async () => {
+          let now = cards
+          renderApp('/products/rtx5060ti?memory=16', routes(guest, { ...withTrends, 'GET /api/v1/product-models/cards': () => ok(now) }))
+          await rows()
+          expectSummary(only16)
+
+          now = cards.map((c) => (c.name === 'RTX 5060 Ti 16GB' ? { ...c, inStockCount: 1, lowestPrice: 705_000 } : c))
+          await userEvent.click(screen.getByRole('button', { name: '새로고침' }))
+          await waitFor(() => expectSummary(['RTX 5060 Ti 16GB 재고 1개', '₩705,000부터']))
+        })
       })
 
       it('주소로 바로 열면 고른 용량만 보여 준다', async () => {
@@ -254,7 +336,7 @@ describe('모델별 상품 화면', () => {
     fetchMock.mockClear()
     await userEvent.click(screen.getByRole('button', { name: '새로고침' }))
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      '/api/v1/products?model=rtx5060', '/api/v1/product-models', '/api/v1/product-models/price-trends',
+      '/api/v1/products?model=rtx5060', '/api/v1/product-models', '/api/v1/product-models/cards', '/api/v1/product-models/price-trends',
     ])
   })
 
