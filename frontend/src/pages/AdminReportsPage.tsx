@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { formatDateTime, type WriteKind } from '../api/boards'
 import { isAlreadyDone, type ApiError } from '../api/client'
-import { REASON_NAMES, useAdminReports, useResolveReport, type ReportedPost, type ReportResult } from '../api/reports'
+import { REASON_NAMES, useAdminReports, useResolveReport, useResolving, type ReportedPost, type ReportResult } from '../api/reports'
 import AdminSplit, { AdminRow } from '../components/AdminSplit'
 import { focusDetail } from '../components/focusDetail'
 import { linkClass, Notice, outlineButtonClass, solidDangerButtonClass } from '../components/form'
@@ -178,6 +178,7 @@ function ReportDetail({ post, outcome, onHandled }: { post: ReportedPost; outcom
 function ReportActions({ post, onHandled }: { post: ReportedPost; onHandled: (outcome: Outcome) => void }) {
   const { kind, id, what } = targetOf(post)
   const resolve = useResolveReport(kind, id)
+  const resolving = useResolving(kind, id)
   const deleted = useRef<Outcome>(null)
   const [error, setError] = useState<string>()
   // 메일은 처리한 뒤에 따로 보내므로 갔는지는 모른다 (ADR 0027)
@@ -211,7 +212,7 @@ function ReportActions({ post, onHandled }: { post: ReportedPost; onHandled: (ou
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-sm text-dim">{mail || '결과를 받을 이메일을 남긴 사람이 없습니다.'}</span>
         <span className="flex gap-2.5">
-          <button type="button" disabled={resolve.isPending} className={outlineButtonClass} onClick={keep}>
+          <button type="button" disabled={resolving} className={outlineButtonClass} onClick={keep}>
             문제없음
           </button>
           <DeleteButton
@@ -220,6 +221,7 @@ function ReportActions({ post, onHandled }: { post: ReportedPost; onHandled: (ou
             what={what}
             label={`${what} 지우기`}
             className={solidDangerButtonClass}
+            disabled={resolving}
             ask={null}
             remove={async () => {
               deleted.current = await settle('DELETED')

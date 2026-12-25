@@ -345,6 +345,60 @@ describe('관리자 신고 (#267)', () => {
     expect(button).toHaveFocus()
   })
 
+  describe('처리하는 동안에는 다시 처리할 수 없고, 첫 처리의 결과가 남는다', () => {
+    /** 서버처럼 두 번째부터는 이미 처리했다고 답한다 */
+    const openHeld = () => {
+      let done = false
+      const fetchMock = open('/admin/reports/boards/3', () => {
+        if (done) return fail(409, 'ERR-043', '이미 처리한 신고입니다.')
+        done = true
+        return ok(null)
+      })
+      return { fetchMock, release: hold(fetchMock, '/resolve') }
+    }
+    const visitOther = async () => {
+      await userEvent.click(row(/^글 2/))
+      await screen.findByRole('heading', { name: '글 2' })
+      expect(screen.getByRole('button', { name: '문제없음' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: '댓글 지우기' })).toBeEnabled()
+      await userEvent.click(row(/^글 3/))
+      await screen.findByRole('heading', { name: '글 3' })
+    }
+
+    it('문제없음을 누른 뒤 바로 지우기를 눌러도 묻지 않는다', async () => {
+      const { release } = openHeld()
+      await userEvent.click((await detail()).getByRole('button', { name: '문제없음' }))
+      await userEvent.click(screen.getByRole('button', { name: '글 지우기' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await act(async () => release())
+      expect(await screen.findByText(/^문제없음으로 처리했습니다/)).toBeInTheDocument()
+    })
+
+    it('문제없음을 처리하는 동안 다른 신고에 다녀왔을 때', async () => {
+      const { fetchMock, release } = openHeld()
+      await userEvent.click((await detail()).getByRole('button', { name: '문제없음' }))
+      await visitOther()
+      await userEvent.click(screen.getByRole('button', { name: '문제없음' }))
+      await act(async () => release())
+      expect(await screen.findByText(/^문제없음으로 처리했습니다/)).toBeInTheDocument()
+      expect(row(/^글 3/)).toHaveTextContent('글 3문제없음')
+      expect(bodies(fetchMock, RESOLVE)).toEqual([{ result: 'KEPT' }])
+    })
+
+    it('지우는 동안 다른 신고에 다녀왔을 때', async () => {
+      const { fetchMock, release } = openHeld()
+      await remove()
+      await visitOther()
+      await userEvent.click(screen.getByRole('button', { name: '문제없음' }))
+      await userEvent.click(screen.getByRole('button', { name: '글 지우기' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await act(async () => release())
+      expect(await screen.findByText(/^글을 지웠습니다/)).toBeInTheDocument()
+      expect(row(/^글 3/)).toHaveTextContent('글 3지움')
+      expect(bodies(fetchMock, RESOLVE)).toEqual([{ result: 'DELETED' }])
+    })
+  })
+
   it('지우기는 한 번 묻고, 지운 글은 원래 글 링크가 없다', async () => {
     const fetchMock = open('/admin/reports/boards/3')
     await userEvent.click((await detail()).getByRole('button', { name: '글 지우기' }))

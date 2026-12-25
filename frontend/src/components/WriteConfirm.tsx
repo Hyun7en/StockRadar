@@ -153,8 +153,8 @@ type DeleteProps = {
 }
 
 /** 삭제 버튼과 확인 창. ask가 null이면 비밀번호 없이 한 번만 묻는다 (관리자) */
-export function DeleteButton({ kind, id, ask, label = '삭제', className = textButtonClass, ...props }: Target &
-  DeleteProps & { ask: PasswordKind | null; label?: string; className?: string }) {
+export function DeleteButton({ kind, id, ask, label = '삭제', className = textButtonClass, disabled = false, ...props }: Target &
+  DeleteProps & { ask: PasswordKind | null; label?: string; className?: string; disabled?: boolean }) {
   const check = usePasswordCheck(kind, id)
   const [open, setOpen] = useState(false)
   // 소셜 로그인으로만 가입해 비밀번호가 없는 회원에게는 묻지 않는다 (#168). 못 받았으면 묻고, 판단은 서버에 맡긴다
@@ -162,7 +162,8 @@ export function DeleteButton({ kind, id, ask, label = '삭제', className = text
   const ready = ask !== 'account' || !isPending
   return (
     <>
-      <button type="button" aria-haspopup="dialog" className={className} onClick={() => setOpen(true)}>
+      {/* 창이 열려 있는 동안 잠그면 창을 닫을 때 초점이 이 버튼으로 돌아오지 못한다 */}
+      <button type="button" aria-haspopup="dialog" disabled={disabled && !open} className={className} onClick={() => setOpen(true)}>
         {label}
       </button>
       {open && ready && (

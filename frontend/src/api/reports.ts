@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { WriteKind } from './boards'
 import { api, type Page, type Schemas } from './client'
 
@@ -35,10 +35,16 @@ export function useAdminReports(page: number) {
   })
 }
 
+const resolveKey = (kind: WriteKind, id: number) => ['resolve-report', kind, id]
+
+/** 처리하는 중인지. 다른 신고를 보다가 돌아와도 안다 */
+export const useResolving = (kind: WriteKind, id: number) => useIsMutating({ mutationKey: resolveKey(kind, id) }) > 0
+
 /** 신고 처리. DELETED는 글이나 댓글도 지운다 */
 export function useResolveReport(kind: WriteKind, id: number) {
   const client = useQueryClient()
   return useMutation({
+    mutationKey: resolveKey(kind, id),
     mutationFn: (result: ReportResult) =>
       api<null>(`/api/v1/admin/${kind}/${id}/reports/resolve`, { method: 'POST', body: JSON.stringify({ result }) }),
     onSettled: (_data, _error, result) => {
