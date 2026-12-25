@@ -40,7 +40,7 @@ curl https://BACKEND_DOMAIN/api/v1/product-models        # {"success":true,...}
 
 업데이트: `git pull && docker compose -f docker-compose.prod.yml up -d --build`
 로그는 `docker compose -f docker-compose.prod.yml logs --since 1h app`으로 본다. 컨테이너마다 최근 100MB까지 남고, 컨테이너를 새로 만들면(업데이트) 그 전 로그는 사라진다.
-DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data` 볼륨에 남는다. `down -v`는 데이터를 지우므로 쓰지 않는다.
+DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data`, 글에 붙인 사진은 `uploads` 볼륨에 남는다. `down -v`는 데이터를 지우므로 쓰지 않는다.
 
 ## 3. 프론트 띄우기 (Vercel)
 
@@ -66,7 +66,7 @@ DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data` 볼륨에 남는�
 
 ### 관리자 계정과 글 정리
 
-관리자는 소셜 로그인으로 한 번 로그인한 뒤 DB에서 바꾼다. 남의 글을 지우는 화면은 아직 없어서 이것도 DB에서 한다.
+관리자는 소셜 로그인으로 한 번 로그인한 뒤 DB에서 바꾼다. 남의 글과 댓글은 관리자로 로그인해 그 글 화면이나 관리자의 신고 탭에서 지운다.
 
 ```bash
 docker compose -f docker-compose.prod.yml exec mysql mysql -uroot -p stockradar   # 비밀번호는 DB_PASSWORD
@@ -74,7 +74,6 @@ docker compose -f docker-compose.prod.yml exec mysql mysql -uroot -p stockradar 
 ```sql
 SELECT member_code, member_id, role FROM member;
 UPDATE member SET role = 'ADMIN' WHERE member_code = 내_번호;
-UPDATE board SET deleted_at = NOW(6) WHERE board_id = 글_번호;   -- 글 주소 /boards/글_번호
 ```
 
 ## 6. DB 백업과 복구
@@ -92,7 +91,24 @@ deploy/restore.sh backups/stockradar-20261219-040000.sql.gz                # 복
 - **서버 밖에도 복사한다.** 디스크가 고장 나면 백업도 함께 사라진다. 가장 쉬운 방법은 내 PC에서 주기적으로 받는 것이다: `rsync -a VM주소:StockRadar/backups/ ~/stockradar-backups/`
 - 첫 배포 뒤와 큰 변경 전에 복구가 되는지 한 번 해 본다.
 
+### 글에 붙인 사진
+
+사진은 DB가 아니라 `uploads` 볼륨에 파일로 있어서 **위의 DB 백업에 들어가지 않는다.** 내 PC에서 따로 받는다. 모두 합쳐 5GB까지다.
+
+```bash
+# 받기: 내 PC의 ~/stockradar-uploads 에 모은다 (전에 받은 파일은 지우지 않는다)
+mkdir -p ~/stockradar-uploads
+ssh VM주소 'cd StockRadar && docker compose -f docker-compose.prod.yml exec -T app tar -C /app/uploads -c .' | tar -x -C ~/stockradar-uploads
+# 되돌리기
+tar -C ~/stockradar-uploads -c . | ssh VM주소 'cd StockRadar && docker compose -f docker-compose.prod.yml exec -T app tar -C /app/uploads -x'
+```
+
+DB만 옛 시점으로 되돌리면 DB와 사진 파일이 어긋난다.
+
+- 그 뒤에 올린 사진은 파일만 남는다. 어디에도 보이지 않고 자동으로 지워지지도 않으며, 5GB 한도에도 세지 않는다.
+- 그 뒤에 지워진 사진은 DB에만 있다. 글에서 사진 자리가 비고 앱 로그에 "글에 붙은 사진의 파일이 없습니다"가 남는다. 받아 둔 사진이 있으면 위 명령으로 되돌린다.
+
 ## 알려진 한계
 
 - 백엔드 주소로 직접 요청하면서 `X-Real-IP`를 꾸미면 IP 기준 제한을 피할 수 있다. 계정 기준 제한은 그대로 걸린다. 막으려면 Vercel이 비밀 헤더를 붙이고 Caddy가 확인해야 하는데, 공개 저장소의 `vercel.json`에 비밀을 둘 수 없어 보류했다.
-- 단일 VM이라 VM이 내려가면 서비스 전체가 멈춘다. DB 백업도 같은 VM에 있으므로 서버 밖에 복사해 두어야 한다 (6번).
+- 단일 VM이라 VM이 내려가면 서비스 전체가 멈춘다. DB 백업과 사진도 같은 VM에 있으므로 서버 밖에 복사해 두어야 한다 (6번).
