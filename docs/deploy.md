@@ -62,8 +62,8 @@ DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data`, 글에 붙인 �
   - 이메일은 꼭 있어야 한다. 고객문의는 로그인해야 쓸 수 있어, 비회원이 개인정보나 권리 침해를 알릴 방법이 이메일뿐이다.
   - 서버 업체가 외국 회사이거나 서버가 외국에 있으면 처리방침의 "국외 이전"(`frontend/src/pages/PrivacyPage.tsx`)에도 그 회사를 더한다.
 - [ ] 처리방침에 적은 외국 회사(Vercel, Google, Discord)의 이름과 연락처가 바뀌지 않았는지 각 회사의 처리방침에서 확인한다.
-
-보낸 메일의 사본은 보낸 Gmail 계정의 보낸편지함에 남는다. 탈퇴한 회원에게 보낸 메일도 남으므로 주기적으로 지운다. 휴지통에 든 메일은 30일 뒤 없어진다.
+- [ ] 관리자로 쓸 구글 계정에 2단계 인증을 켠다. 관리자는 구글로만 로그인하고, 사이트 비밀번호를 만들지 않으며, "로그인 상태 유지"를 고르지 않는다. 비밀번호 재설정 메일도 이 계정으로 오므로 2단계 인증이 함께 막아 준다.
+- [ ] VM의 로그인 기록(SSH)이 1년 동안 남게 설정한다. DB에 직접 들어가서 본 것은 관리자 접속기록에 남지 않는다. 방법은 서버를 정한 뒤 적는다.
 
 ### 배포 후 확인
 
@@ -85,6 +85,17 @@ SELECT member_code, member_id, role FROM member;
 UPDATE member SET role = 'ADMIN' WHERE member_code = 내_번호;
 ```
 
+권한을 주거나 뺄 때마다 날짜, 회원 번호, 이유를 적어 3년 동안 둔다. 저장소가 아니라 나만 보는 곳에 적는다. 접속기록에는 회원 번호만 있어서, 그 번호가 누구인지도 이것으로 안다.
+
+### 매달 할 일
+
+- [ ] 보낸 Gmail 계정의 보낸편지함을 비우고 **휴지통도 비운다.** 탈퇴한 회원에게 보낸 메일도 여기 남는다. 처리방침에 두 달 안에 없어진다고 적었는데, 휴지통에 두면 30일이 더 걸려 넘길 수 있다.
+- [ ] 관리자 접속기록을 훑어본다. 모르는 IP나 하지 않은 일이 있는지 본다. 기록은 1년이 지나면 저절로 지워진다 ([ADR 0030](adr/0030-admin-access-log.md)).
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot stockradar -e "SELECT accessed_at, member_code, ip, method, path FROM admin_access_log WHERE accessed_at >= NOW() - INTERVAL 1 MONTH ORDER BY accessed_at"'
+```
+
 ## 6. DB 백업과 복구
 
 `backup` 컨테이너가 시작할 때 한 번, 그 뒤로 매일 04시에 `backups/stockradar-날짜-시각.sql.gz`를 만든다. 14일 지난 파일은 지운다. 회원 정보가 들어 있으므로 저장소나 공개된 곳에 올리지 않는다.
@@ -101,6 +112,7 @@ deploy/restore.sh backups/stockradar-20261219-040000.sql.gz                # 복
 - **서버 밖에도 복사한다.** 디스크가 고장 나면 백업도 함께 사라진다. 가장 쉬운 방법은 내 PC에서 주기적으로 받는 것이다. 아래 명령은 받기에 성공했을 때만 PC에서도 14일 지난 백업을 지운다. 지운 회원의 정보가 백업에 16일 넘게 남지 않아야 하므로, 더 받지 않을 때는 PC에 남은 백업도 직접 지운다.
 - 첫 배포 뒤와 큰 변경 전에 복구가 되는지 한 번 해 본다.
 - 복구하면 백업 뒤에 탈퇴한 회원과 지운 글, 댓글이 되살아난다. 아래 방법으로 찾는다.
+- 관리자 접속기록도 백업한 때로 돌아간다. 복구하기 전에 "매달 할 일"의 접속기록 명령 끝에 `> access-log.txt`를 붙여 결과를 파일로 남기고 1년 동안 둔다.
 
 ```bash
 mkdir -p ~/stockradar-backups
