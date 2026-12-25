@@ -20,13 +20,17 @@ export function useProductModels() {
   })
 }
 
-/** 모델별 최근 30일 시세 (#247) */
+/** 모델별 최근 30일 시세 (#247). 용량이 둘인 모델은 용량별 시세도 있다 (#288). priceTrend로 찾는다 */
 export function usePriceTrends() {
   return useQuery({
     queryKey: ['price-trends'],
     queryFn: () => api<PriceTrend[]>('/api/v1/product-models/price-trends'),
   })
 }
+
+/** memoryGb가 null이면 모델 전체의 시세 */
+export const priceTrend = (trends: PriceTrend[] | undefined, slug: string, memoryGb: number | null = null) =>
+  trends?.find((t) => t.slug === slug && t.memoryGb === memoryGb)
 
 /** 최근 14일에 다시 들어온 상품과 지금 살 수 있는 상품 (#235, #247) */
 export function useRestocks() {

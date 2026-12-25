@@ -4551,6 +4551,10 @@
             "type" : [ "integer", "null" ],
             "format" : "int64"
           },
+          "memoryGb" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "slug" : {
             "type" : "string"
           }

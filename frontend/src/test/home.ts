@@ -55,6 +55,7 @@ export const cards: ModelCard[] = [
 
 export const trend = (slug: string, over: Partial<PriceTrend> = {}): PriceTrend => ({
   slug,
+  memoryGb: null,
   lowestPrice: 880_000,
   highestPrice: 950_000,
   dailyLowestPrices: [...Array(29).fill(950_000), 880_000],

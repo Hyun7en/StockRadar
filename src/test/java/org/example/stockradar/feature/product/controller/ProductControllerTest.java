@@ -144,7 +144,7 @@ class ProductControllerTest {
     @Test
     void 시세는_재고가_없던_날을_null로_준다() throws Exception {
         given(trendService.findTrends()).willReturn(List.of(
-                new ModelPriceTrendDto("rtx5070", 910_000L, 950_000L, Arrays.asList(null, 950_000L, 910_000L))));
+                new ModelPriceTrendDto("rtx5070", null, 910_000L, 950_000L, Arrays.asList(null, 950_000L, 910_000L))));
 
         mockMvc.perform(get("/api/v1/product-models/price-trends"))
                 .andExpect(status().isOk())

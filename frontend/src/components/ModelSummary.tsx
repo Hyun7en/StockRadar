@@ -6,7 +6,7 @@ export function ModelStock({ model }: { model: { inStockCount: number } }) {
   return model.inStockCount === 0 ? <span className="text-dim">품절</span> : <span className="text-accent">재고 {model.inStockCount}개</span>
 }
 
-export function ModelPrice({ model }: { model: ProductModel }) {
+export function ModelPrice({ model }: { model: Pick<ProductModel, 'inStockCount' | 'lowestPrice'> }) {
   if (model.inStockCount === 0) return '모두 품절'
   if (!model.lowestPrice) return '가격 정보 없음'
   return (
