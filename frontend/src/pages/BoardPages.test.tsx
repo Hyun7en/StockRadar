@@ -925,7 +925,7 @@ describe('글쓰기·수정', () => {
     await userEvent.click(screen.getByRole('button', { name: '올리기' }))
 
     expect(await screen.findByRole('heading', { name: '새 글' })).toBeInTheDocument()
-    expect(bodyOf(fetchMock, 'POST /api/v1/boards')).toEqual({ category: 'FREE', model: null, boardTitle: '새 글', content: '내용입니다' })
+    expect(bodyOf(fetchMock, 'POST /api/v1/boards')).toEqual({ category: 'FREE', model: null, boardTitle: '새 글', content: '내용입니다', imageIds: [] })
   })
 
   it('수정 화면은 기존 글을 채우고, 저장하면 상세로 돌아간다', async () => {
@@ -1063,7 +1063,7 @@ describe('비회원 글·댓글 (#230)', () => {
 
     const fields = await fillGuestBoard()
     expect(fields).toHaveTextContent('비밀번호를 잊으면 고치거나 지울 수 없습니다.')
-    expect(fields).toHaveTextContent('링크는 넣을 수 없습니다.')
+    expect(fields).toHaveTextContent('링크와 사진은 넣을 수 없습니다.')
     expect(fields).toHaveTextContent('작성 IP를 3개월 동안 보관합니다')
     const password = within(fields).getByLabelText('글 비밀번호')
     expect(password).toHaveAttribute('type', 'password')
@@ -1127,7 +1127,7 @@ describe('비회원 글·댓글 (#230)', () => {
     await userEvent.click(screen.getByRole('button', { name: '올리기' }))
 
     expect(await screen.findByRole('status', { name: '로그인 필요' })).toBeInTheDocument()
-    expect(bodyOf(fetchMock, 'POST /api/v1/boards')).toEqual({ category: 'FREE', model: null, boardTitle: '쓰던 제목', content: '쓰던 내용' })
+    expect(bodyOf(fetchMock, 'POST /api/v1/boards')).toEqual({ category: 'FREE', model: null, boardTitle: '쓰던 제목', content: '쓰던 내용', imageIds: [] })
 
     // 탭으로 돌아와 me를 다시 받았더니 비로그인이다 (메뉴가 로그인으로 바뀐다)
     me = guest
@@ -1192,7 +1192,7 @@ describe('비회원 글·댓글 (#230)', () => {
 
     const title = await screen.findByLabelText('제목')
     expect(screen.queryByLabelText(/비밀번호/)).not.toBeInTheDocument()
-    expect(screen.getByText('비회원 글에는 링크를 넣을 수 없습니다.')).toBeInTheDocument()
+    expect(screen.getByText('비회원 글에는 링크와 사진을 넣을 수 없습니다.')).toBeInTheDocument()
     await userEvent.clear(title)
     await userEvent.type(title, '고친 제목')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
