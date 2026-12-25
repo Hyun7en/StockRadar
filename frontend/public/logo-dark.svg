@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- 어두운 화면의 탭 아이콘. logo.svg에서 색만 바꾼 것이다. theme.ts와 index.html이 화면에 맞춰 바꿔 건다 (ADR 0025) -->
+  <rect y="1" width="16" height="12" rx="3.5" fill="#ff7fa3"/>
+  <rect x="3" y="14" width="6" height="2" rx=".5" fill="#ff7fa3"/>
+  <circle cx="4.3" cy="7" r="1.9" fill="#fff"/>
+  <circle cx="10.7" cy="7" r="3.6" fill="#fff"/>
+  <circle cx="10.7" cy="6.9" r="2.1" fill="#0b5fff"/>
+  <path fill="#ff7fa3" d="M6.1 10.1Q10.7 7.1 15.3 10.1V11H6.1Z"/>
+</svg>

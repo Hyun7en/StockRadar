@@ -1,10 +1,16 @@
-/** 팬이 달린 그래픽카드와 메인보드에 꽂는 단자. 16px 격자라 32px(2배)에서 선이 흐려지지 않는다. 같은 모양이 public/logo.svg에도 있다 */
+/**
+ * 웃는 눈을 가진 그래픽카드. 밝은 화면은 파란 카드에 분홍 눈동자, 어두운 화면은 분홍 카드에 파란 눈동자다 (ADR 0025).
+ * 탭 아이콘(public/logo.svg, logo-dark.svg)과 같은 그림이라 모양을 바꾸면 세 파일을 함께 바꾼다
+ */
 export default function Logo() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" className="size-8">
-      <path className="fill-mute" d="M0 1H16V10H14V14H6V10H4V14H2V10H0Z" />
-      <circle className="fill-page" cx="11.5" cy="5.5" r="3.5" />
-      <path className="fill-accent" d="M2 10H4V14H2ZM6 10H8V14H6ZM9 10H11V14H9ZM12 10H14V14H12Z" />
+      <rect className="fill-logo-body" y="1" width="16" height="12" rx="3.5" />
+      <rect className="fill-logo-body" x="3" y="14" width="6" height="2" rx=".5" />
+      <circle fill="#fff" cx="4.3" cy="7" r="1.9" />
+      <circle fill="#fff" cx="10.7" cy="7" r="3.6" />
+      <circle className="fill-logo-eye" cx="10.7" cy="6.9" r="2.1" />
+      <path className="fill-logo-body" d="M6.1 10.1Q10.7 7.1 15.3 10.1V11H6.1Z" />
     </svg>
   )
 }
