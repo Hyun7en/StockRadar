@@ -74,8 +74,18 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
   it('보낸 메일의 사본을 지우는 때와 관리자 접속기록을 남긴다는 것을 알린다 (#283)', async () => {
     renderApp('/privacy', asGuest)
     expect(await screen.findByText(/^보낸 메일의 사본: .*매달 지우므로 길어도 두 달 안에 없어집니다/)).toBeInTheDocument()
-    expect(screen.getByText('보낸 메일의 사본은 운영자가 매달 직접 지우고 휴지통도 비웁니다.')).toBeInTheDocument()
     expect(screen.getByText('관리자가 문의, 신고, 비회원의 작성 IP를 본 기록을 1년 동안 남깁니다.')).toBeInTheDocument()
+  })
+
+  it('이메일로 보낸 요청의 항목, 근거, 맡기는 곳, 지우는 때와 방법을 적는다 (#285)', async () => {
+    renderApp('/privacy', asGuest)
+    expect(await screen.findByText('이메일로 보낸 요청: 보낸 사람의 이메일과 내용')).toBeInTheDocument()
+    expect(screen.getByText(/제4호, 계약 이행\): .*이메일로 보낸 문의/)).toBeInTheDocument()
+    expect(screen.getByText(/같은 항 제2호, 법에서 정한 의무\): 요청한 사람의 이메일과 내용/)).toBeInTheDocument()
+    expect(screen.getByText(/^Google\(Gmail\): .*이메일로 보낸 요청 받기/)).toBeInTheDocument()
+    expect(screen.getByText(/^보내는 항목: 주고받는 사람의 이메일/)).toBeInTheDocument()
+    expect(screen.getByText(/^이메일로 보낸 요청: 처리가 끝난 것을 매달 지우므로, 끝난 뒤 길어도 두 달 안에/)).toBeInTheDocument()
+    expect(screen.getByText('보낸 메일의 사본과 처리가 끝난 받은 메일은 운영자가 매달 직접 지우고 휴지통도 비웁니다.')).toBeInTheDocument()
   })
 
   it('외국 회사마다 연락처, 보내는 항목, 나라, 목적, 보관 기간, 거부하는 방법을 적는다', async () => {
