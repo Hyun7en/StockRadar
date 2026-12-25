@@ -76,6 +76,22 @@ describe('공개 사이트의 로그인 화면 (#196)', () => {
   })
 })
 
+describe('약관 안내 (#281)', () => {
+  it.each([
+    ['/login', '처음 로그인하면 가입되고, 이용약관에 동의하는 것으로 봅니다. 만 14세 이상만 가입할 수 있습니다.'],
+    ['/signup', '가입하면 이용약관에 동의하는 것으로 봅니다. 만 14세 이상만 가입할 수 있습니다.'],
+  ])('%s: 가입하기 전에 알리고, 쓰던 입력이 남게 새 탭으로 연다', async (path, notice) => {
+    renderApp(path, base)
+    const main = within(await screen.findByRole('main'))
+    const terms = await main.findByRole('link', { name: '이용약관' })
+    expect(terms.parentElement).toHaveTextContent(notice)
+    for (const [link, href] of [[terms, '/terms'], [main.getByRole('link', { name: '개인정보 처리방침' }), '/privacy']] as const) {
+      expect(link).toHaveAttribute('href', href)
+      expect(link).toHaveAttribute('target', '_blank')
+    }
+  })
+})
+
 describe('로그아웃', () => {
   it('내 정보의 로그아웃은 서버에 알리고, 로그인 화면이 아니라 홈으로 간다', async () => {
     const fetchMock = renderApp('/profile', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { signup } from '../api/auth'
 import { buttonClass, Field, hintClass, NicknameField, Notice, passwordHint } from '../components/form'
+import SignupTerms from '../components/SignupTerms'
 import CodeVerification, { PhoneVerification } from '../components/CodeVerification'
 
 /** 회원가입: 메일 인증을 마친 이메일과 휴대폰 인증을 마친 번호로만 가입된다 (CodeVerification) */
@@ -67,6 +68,7 @@ export default function SignupPage() {
         />
 
         {(formError || submit.error) && <Notice kind="error">{formError ?? submit.error?.message}</Notice>}
+        <SignupTerms when="가입하면" />
         <button type="submit" disabled={submit.isPending} className={`${buttonClass} w-full`}>
           가입하기
         </button>

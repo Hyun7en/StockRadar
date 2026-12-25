@@ -654,9 +654,17 @@ test('좁은 휴대폰에서도 메뉴가 한 줄이고, 로그인 확인 뒤에
   }
 })
 
+test('푸터에서 이용약관과 개인정보 처리방침을 연다 (#281)', async ({ page }) => {
+  await page.goto('/')
+  for (const name of ['이용약관', '개인정보 처리방침']) {
+    await page.getByRole('contentinfo').getByRole('link', { name }).click()
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
+  }
+})
+
 test('휴대폰 폭에서 화면이 옆으로 넘치지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  for (const path of ['/', '/products', '/products/rtx5070', '/compare', '/ai', '/news', '/boards', '/boards/new', '/login', '/signup']) {
+  for (const path of ['/', '/products', '/products/rtx5070', '/compare', '/ai', '/news', '/boards', '/boards/new', '/login', '/signup', '/terms', '/privacy']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390)

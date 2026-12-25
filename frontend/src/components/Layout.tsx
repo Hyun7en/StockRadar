@@ -110,6 +110,9 @@ export default function Layout() {
           <Link to="/about" className="hover:text-ink">
             소개
           </Link>
+          <Link to="/terms" className="hover:text-ink">
+            이용약관
+          </Link>
           <Link to="/privacy" className="font-semibold text-ink hover:underline">
             개인정보 처리방침
           </Link>

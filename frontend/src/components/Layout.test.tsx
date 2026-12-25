@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
@@ -51,9 +51,14 @@ describe('레이아웃 메뉴', () => {
 })
 
 describe('푸터', () => {
-  it('소개와 개인정보 처리방침으로 간다', async () => {
+  it('소개, 이용약관, 개인정보 처리방침, 고객문의 순서로 있다', async () => {
     renderAt('/', { memberId: null, role: 'GUEST' })
-    expect(await screen.findByRole('link', { name: '소개' })).toHaveAttribute('href', '/about')
-    expect(screen.getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute('href', '/privacy')
+    const links = within(await screen.findByRole('contentinfo')).getAllByRole('link')
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['소개', '/about'],
+      ['이용약관', '/terms'],
+      ['개인정보 처리방침', '/privacy'],
+      ['고객문의', '/inquiry'],
+    ])
   })
 })

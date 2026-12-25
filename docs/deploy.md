@@ -56,7 +56,16 @@ DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data`, 글에 붙인 �
 - 디스코드: `https://DOMAIN/login/oauth2/code/discord`
 - 네이버는 등록하지 않는다. 검수를 받기 전에는 등록한 아이디만 로그인할 수 있어 배포용 화면에서 버튼을 뺐다 ([ADR 0021](adr/0021-public-site-login.md)).
 
-## 5. 배포 후 확인
+## 5. 공개 전 확인
+
+- [ ] `frontend/src/legal.ts`의 세 값(연락 이메일, 시행일, 서버 업체)을 채우고 배포한다. 비어 있으면 이용약관과 개인정보 처리방침에 "공개 전에 정합니다"로 보인다.
+  - 이메일은 꼭 있어야 한다. 고객문의는 로그인해야 쓸 수 있어, 비회원이 개인정보나 권리 침해를 알릴 방법이 이메일뿐이다.
+  - 서버 업체가 외국 회사이거나 서버가 외국에 있으면 처리방침의 "국외 이전"(`frontend/src/pages/PrivacyPage.tsx`)에도 그 회사를 더한다.
+- [ ] 처리방침에 적은 외국 회사(Vercel, Google, Discord)의 이름과 연락처가 바뀌지 않았는지 각 회사의 처리방침에서 확인한다.
+
+보낸 메일의 사본은 보낸 Gmail 계정의 보낸편지함에 남는다. 탈퇴한 회원에게 보낸 메일도 남으므로 주기적으로 지운다. 휴지통에 든 메일은 30일 뒤 없어진다.
+
+### 배포 후 확인
 
 - [ ] `https://DOMAIN` 접속, 화면 위에 "예시 데이터" 안내가 있고 상품 화면에 `[예시]` 상품만 보인다 (앱이 뜬 뒤 1~2분). 상품 이름을 누르면 우리 사이트의 소개 화면이 열린다.
 - [ ] 구글과 디스코드 로그인이 끝나면 `https://DOMAIN`으로 돌아오고, 새로고침 후에도 유지된다.
@@ -91,6 +100,7 @@ deploy/restore.sh backups/stockradar-20261219-040000.sql.gz                # 복
 - 되돌릴 수 있는 것은 백업을 받은 시점까지다. 그 뒤의 변경은 되살릴 수 없다. MySQL의 변경 기록(binlog)은 지운 회원 정보가 30일 남아서 껐다.
 - **서버 밖에도 복사한다.** 디스크가 고장 나면 백업도 함께 사라진다. 가장 쉬운 방법은 내 PC에서 주기적으로 받는 것이다. 아래 명령은 받기에 성공했을 때만 PC에서도 14일 지난 백업을 지운다. 지운 회원의 정보가 백업에 16일 넘게 남지 않아야 하므로, 더 받지 않을 때는 PC에 남은 백업도 직접 지운다.
 - 첫 배포 뒤와 큰 변경 전에 복구가 되는지 한 번 해 본다.
+- 복구하면 백업 뒤에 탈퇴한 회원과 지운 글, 댓글이 되살아난다. 아래 방법으로 찾는다.
 
 ```bash
 mkdir -p ~/stockradar-backups
@@ -98,6 +108,28 @@ rsync -a VM주소:StockRadar/backups/ ~/stockradar-backups/ && find ~/stockradar
 ```
 
 `backup` 컨테이너는 같은 때 Redis 파일도 정리한다. Redis는 지운 로그인 기록과 IP를 파일에 남겨 두고, 파일을 새로 쓸 때 없앤다. 로그의 "Redis 파일 정리 실패"가 되풀이되면 `redis` 컨테이너를 확인한다.
+
+### 복구한 뒤 되살아난 것 찾기
+
+되돌리기 전과 뒤에 남아 있는 번호를 적어 비교한다. 이름이나 이메일은 적지 않는다.
+
+```bash
+alive() {
+  docker compose -f docker-compose.prod.yml exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N stockradar' <<'SQL' | sort
+SELECT 'member', member_code FROM member
+UNION ALL SELECT 'board', board_id FROM board WHERE deleted_at IS NULL
+UNION ALL SELECT 'comment', comment_id FROM comments WHERE deleted_at IS NULL
+SQL
+}
+alive > before.txt                                            # 되돌리기 전
+deploy/restore.sh backups/stockradar-20261219-040000.sql.gz
+alive > after.txt                                             # 되돌린 뒤
+comm -13 before.txt after.txt                                 # 되살아난 회원, 글, 댓글의 번호
+```
+
+- 글과 댓글은 관리자로 로그인해 그 글 화면에서 다시 지운다.
+- 회원을 다시 지우는 명령은 아직 없다. 여러 테이블을 순서대로 지워야 한다(`MemberWithdrawalService`).
+- DB가 망가져 `before.txt`를 만들 수 없거나 비어 있으면 이 방법으로 찾을 수 없다. 비어 있는 채로 비교하면 모두 되살아난 것으로 나온다.
 
 ### 글에 붙인 사진
 
