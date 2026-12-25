@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { signup } from '../api/auth'
-import { buttonClass, Field, hintClass, NicknameField, Notice, passwordHint } from '../components/form'
+import { buttonClass, Field, linkClass, NicknameField, Notice, passwordHint } from '../components/form'
 import SignupTerms from '../components/SignupTerms'
 import CodeVerification, { PhoneVerification } from '../components/CodeVerification'
 
@@ -40,9 +40,9 @@ export default function SignupPage() {
   }
 
   return (
-    <section className="mx-auto max-w-sm space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">회원가입</h1>
-      <form onSubmit={onSubmit} className="space-y-4">
+    <section className="mx-auto max-w-100 space-y-6 break-keep">
+      <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">회원가입</h1>
+      <form onSubmit={onSubmit} className="space-y-5">
         <CodeVerification
           kind="email"
           value={form.memberId}
@@ -52,8 +52,7 @@ export default function SignupPage() {
           onProgress={() => setFormError(null)}
           required
         />
-        <Field label="비밀번호" type="password" autoComplete="new-password" required maxLength={72} value={form.memberPw} onChange={set('memberPw')} />
-        <p className={hintClass}>{passwordHint}</p>
+        <Field label="비밀번호" hint={passwordHint} type="password" autoComplete="new-password" required maxLength={72} value={form.memberPw} onChange={set('memberPw')} />
         <Field label="비밀번호 확인" type="password" autoComplete="new-password" required value={form.memberPwConfirm} onChange={set('memberPwConfirm')} />
         <NicknameField value={form.nickname} onChange={(nickname) => setForm({ ...form, nickname })} />
 
@@ -73,6 +72,12 @@ export default function SignupPage() {
           가입하기
         </button>
       </form>
+      <p className="-mt-2.5 text-center text-[15px] text-dim">
+        이미 계정이 있으면{' '}
+        <Link to="/login" className={`inline-flex min-h-11 items-center text-ink ${linkClass}`}>
+          로그인
+        </Link>
+      </p>
     </section>
   )
 }
