@@ -57,19 +57,14 @@ export default function CodeVerification({
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
   const send = useMutation({ mutationFn: () => k.send(value), onSuccess: () => onProgress?.() })
-  const verify = useMutation({
-    mutationFn: () => k.verify(value, code),
-    onSuccess: () => {
-      onVerified()
-      onProgress?.()
-    },
-  })
+  const verify = useMutation({ mutationFn: () => k.verify(value, code) })
   const showCode = needed && sent && !verified
   const error = verify.error ?? send.error
 
+  // 응답을 기다리는 사이에 번호를 바꾸면 reset()으로 아래 두 onSuccess는 불리지 않는다.
+  // useMutation에 두면 불려서, 바꾼 번호에 인증번호 칸이 열리거나 바꾼 번호가 인증된 것으로 잠긴다 (#296)
   const onSend = () => {
     verify.reset()
-    // 보내는 중에 번호를 바꾸면 send.reset()으로 이 콜백은 불리지 않아, 바꾼 번호에 인증번호 칸이 열리지 않는다
     send.mutate(undefined, {
       onSuccess: () => {
         setSent(true)
@@ -77,6 +72,13 @@ export default function CodeVerification({
       },
     })
   }
+  const onVerify = () =>
+    verify.mutate(undefined, {
+      onSuccess: () => {
+        onVerified()
+        onProgress?.()
+      },
+    })
 
   return (
     <div role="group" aria-label={`${k.label} 인증`} className="space-y-2.5">
@@ -99,7 +101,7 @@ export default function CodeVerification({
             />
           </div>
           {needed && (
-            <button type="button" disabled={verified || !value || send.isPending} onClick={onSend} className={`${outlineButtonClass} min-w-28 px-3.5!`}>
+            <button type="button" disabled={verified || !value || send.isPending || verify.isPending} onClick={onSend} className={`${outlineButtonClass} min-w-28 px-3.5!`}>
               {sent ? '다시 받기' : '인증번호 받기'}
             </button>
           )}
@@ -115,7 +117,7 @@ export default function CodeVerification({
           <div className="min-w-0 flex-1">
             <Field label="인증번호" placeholder="6자리" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
           </div>
-          <button type="button" disabled={!code || verify.isPending} onClick={() => verify.mutate()} className={`${outlineButtonClass} px-3.5!`}>
+          <button type="button" disabled={!code || verify.isPending} onClick={onVerify} className={`${outlineButtonClass} px-3.5!`}>
             확인
           </button>
         </div>
