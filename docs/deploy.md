@@ -39,7 +39,7 @@ curl https://BACKEND_DOMAIN/api/v1/product-models        # {"success":true,...}
 - `REDIS_HOST`, `REDIS_PORT`, `KAFKA_BROKER`는 compose가 채우므로 비워 둔다.
 
 업데이트: `git pull && docker compose -f docker-compose.prod.yml up -d --build`
-로그는 `docker compose -f docker-compose.prod.yml logs --since 1h app`으로 본다. 컨테이너마다 최근 100MB까지 남고, 컨테이너를 새로 만들면(업데이트) 그 전 로그는 사라진다.
+로그는 `docker compose -f docker-compose.prod.yml logs --since 1h app`으로 본다. 컨테이너마다 최근 100MB까지 남고, 컨테이너를 새로 만들면(업데이트) 그 전 로그는 사라진다. Caddy 로그에는 방문자의 IP와 요청 헤더를 남기지 않는다 (`deploy/Caddyfile`).
 DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data`, 글에 붙인 사진은 `uploads` 볼륨에 남는다. `down -v`는 데이터를 지우므로 쓰지 않는다.
 
 ## 3. 프론트 띄우기 (Vercel)
@@ -88,8 +88,16 @@ deploy/restore.sh backups/stockradar-20261219-040000.sql.gz                # 복
 ```
 
 - 복구하면 DB가 백업 시점으로 돌아간다. 스크립트가 앱과 크롤러를 멈추고, 지금 상태를 먼저 백업한 뒤 되돌린다.
-- **서버 밖에도 복사한다.** 디스크가 고장 나면 백업도 함께 사라진다. 가장 쉬운 방법은 내 PC에서 주기적으로 받는 것이다: `rsync -a VM주소:StockRadar/backups/ ~/stockradar-backups/`
+- 되돌릴 수 있는 것은 백업을 받은 시점까지다. 그 뒤의 변경은 되살릴 수 없다. MySQL의 변경 기록(binlog)은 지운 회원 정보가 30일 남아서 껐다.
+- **서버 밖에도 복사한다.** 디스크가 고장 나면 백업도 함께 사라진다. 가장 쉬운 방법은 내 PC에서 주기적으로 받는 것이다. 아래 명령은 받기에 성공했을 때만 PC에서도 14일 지난 백업을 지운다. 지운 회원의 정보가 백업에 16일 넘게 남지 않아야 하므로, 더 받지 않을 때는 PC에 남은 백업도 직접 지운다.
 - 첫 배포 뒤와 큰 변경 전에 복구가 되는지 한 번 해 본다.
+
+```bash
+mkdir -p ~/stockradar-backups
+rsync -a VM주소:StockRadar/backups/ ~/stockradar-backups/ && find ~/stockradar-backups -maxdepth 1 -name 'stockradar-*.sql.gz' -mtime +14 -delete
+```
+
+`backup` 컨테이너는 같은 때 Redis 파일도 정리한다. Redis는 지운 로그인 기록과 IP를 파일에 남겨 두고, 파일을 새로 쓸 때 없앤다. 로그의 "Redis 파일 정리 실패"가 되풀이되면 `redis` 컨테이너를 확인한다.
 
 ### 글에 붙인 사진
 
