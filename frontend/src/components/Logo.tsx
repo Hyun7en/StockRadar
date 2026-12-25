@@ -1,19 +1,16 @@
 /**
- * 웃는 눈을 가진 그래픽카드. 밝은 화면은 파란 몸과 분홍 눈, 어두운 화면은 그 반대다 (ADR 0025).
- * 눈동자의 반짝임은 어두운 화면에서도 흰색이다. 배경색으로 하면 검은 구멍처럼 보인다. 탭 아이콘은 더 단순한 public/logo.svg
+ * 웃는 눈을 가진 그래픽카드. 밝은 화면은 파란 카드에 분홍 눈동자, 어두운 화면은 분홍 카드에 파란 눈동자다 (ADR 0025).
+ * 탭 아이콘(public/logo.svg)과 같은 그림이라 모양을 바꾸면 함께 바꾼다. 탭 아이콘은 늘 밝은 화면의 색이다
  */
 export default function Logo() {
   return (
-    <svg viewBox="0 0 64 64" aria-hidden="true" className="size-8">
-      <rect className="fill-none stroke-logo-body" x="5" y="10" width="54" height="36" rx="10.5" strokeWidth="6.5" />
-      <rect className="fill-logo-body" x="14" y="51" width="24" height="7.5" rx="2.5" />
-      <circle className="fill-logo-body" cx="20.5" cy="28.5" r="7" />
-      <path
-        className="fill-logo-body"
-        d="M32.12 32.37A10.8 10.8 0 1 1 51.88 32.37Q50.58 31.75 49.29 31.29A8 8 0 1 0 34.71 31.29Q33.42 31.75 32.12 32.37Z"
-      />
-      <path className="fill-logo-eye" d="M37.26 30.55A5.8 5.8 0 1 1 46.74 30.55Q42 29.45 37.26 30.55Z" />
-      <circle fill="#fff" cx="44.2" cy="25" r="1.9" />
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="size-8">
+      <rect className="fill-logo-body" y="1" width="16" height="12" rx="3.5" />
+      <rect className="fill-logo-body" x="3" y="14" width="6" height="2" rx=".5" />
+      <circle fill="#fff" cx="4.3" cy="7" r="1.9" />
+      <circle fill="#fff" cx="10.7" cy="7" r="3.6" />
+      <circle className="fill-logo-eye" cx="10.7" cy="6.9" r="2.1" />
+      <path className="fill-logo-body" d="M6.1 10.1Q10.7 7.1 15.3 10.1V11H6.1Z" />
     </svg>
   )
 }
