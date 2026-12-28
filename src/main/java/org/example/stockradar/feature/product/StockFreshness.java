@@ -24,6 +24,11 @@ public final class StockFreshness {
 
     /** 알림을 보낼 만큼 최근에 확인한 재고·가격인지 */
     public static boolean isRecentEnoughToNotify(LocalDateTime lastUpdated) {
-        return !lastUpdated.isBefore(LocalDateTime.now().minus(NOTIFY_LIMIT));
+        return !lastUpdated.isBefore(notifiableSince());
+    }
+
+    /** 이 시각부터 확인한 재고·가격만 알린다 */
+    public static LocalDateTime notifiableSince() {
+        return LocalDateTime.now().minus(NOTIFY_LIMIT);
     }
 }

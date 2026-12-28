@@ -85,6 +85,19 @@ class DemoCleanupSchedulerTest {
     }
 
     @Test
+    void 재입고_알림을_아직_발행하지_않았으면_해제하지_않는다() {
+        Long id = interest(FAST, 1, 11);
+        jdbc.update("INSERT INTO notification_outbox (event_id, interest_product_id, type, availability, created_at) VALUES ('e', ?, 'STOCK_CHANGE', 1, NOW(6))", id);
+
+        scheduler.releaseTrialInterests();
+        assertThat(remaining()).containsExactly(id);
+
+        jdbc.update("DELETE FROM notification_outbox");
+        scheduler.releaseTrialInterests();
+        assertThat(remaining()).isEmpty();
+    }
+
+    @Test
     void 설정을_켜지_않으면_정리하지_않는다() {
         new ApplicationContextRunner().withUserConfiguration(DemoCleanupScheduler.class)
                 .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(DemoCleanupScheduler.class));

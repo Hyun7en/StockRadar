@@ -13,7 +13,7 @@ import java.util.Map;
 /**
  * 알림 이벤트를 채널별 토픽(notification-email / -sms / -discord)에 발행한다. 실제 발송은 NotificationDeliveryConsumer.
  * 재시도는 Kafka 클라이언트가 한다 (delivery.timeout.ms 안에서 자동 재전송). 그래도 실패하면 예외를 그대로 던져
- * 호출한 쪽이 알게 한다. 재고 변경 알림은 예외 때문에 '알림 완료' 상태가 갱신되지 않아 다음 주기에 다시 발행된다.
+ * 호출한 쪽(NotificationOutboxPublisher)이 다음 회차에 다시 발행하게 한다.
  */
 @Service
 @RequiredArgsConstructor

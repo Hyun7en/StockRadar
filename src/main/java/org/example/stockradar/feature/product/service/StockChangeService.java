@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 /**
  * 판매처 상품의 재고 변화(마지막으로 알린 재고 상태 last_notified_availability와 현재 재고 비교)를 감지해
  * StockChangedEvent로 알린다. 받을 회원은 notification이 찾는다 (#313).
- * 수집 결과를 저장한 직후(CrawlResultConsumer) 부르고, 발행에 실패한 상품은 StockChangeScheduler가 다시 부른다 (ADR 0015).
+ * 수집 결과를 저장한 직후(CrawlResultConsumer) 부르고, 확인하지 못한 상품은 StockChangeScheduler가 다시 부른다 (ADR 0015).
  */
 @Service
 @RequiredArgsConstructor
@@ -29,8 +29,8 @@ public class StockChangeService {
 
     /**
      * 주어진 제품의 DB에 저장된 마지막 알림 전송 상태와 현재 재고 상태를 비교하여,
-     * 변경된 경우 알림 이벤트를 생성 및 전송하고, DB의 lastNotifiedAvailability를 업데이트합니다.
-     * 행을 잠그고 확인하므로 동시에 불려도 한 번만 알린다. 발행이 실패하면 예외와 함께 되돌려져 다음 주기에 다시 시도한다.
+     * 변경된 경우 재고가 바뀌었다고 알리고, DB의 lastNotifiedAvailability를 업데이트합니다.
+     * 행을 잠그고 확인하므로 동시에 불려도 한 번만 알린다. 보낼 알림도 같은 트랜잭션에서 저장되고, 저장이 실패하면 함께 되돌려진다 (ADR 0032).
      * @param productStoreId 대상 판매처 상품 ID
      * @return 재고 상태가 바뀌어 알림 처리를 했으면 true (관심 등록한 회원이 없어도 true)
      */
