@@ -41,7 +41,6 @@ spring:
             client-secret: ${GOOGLE_CLIENT_SECRET}
             scope:
               - email
-              - profile
             redirect-uri: "https://${DOMAIN}/login/oauth2/code/google"
             client-name: Google
         provider:
