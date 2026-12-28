@@ -211,17 +211,17 @@ class MemberServiceTest {
     @Test
     void 비밀번호가_있으면_소셜_계정을_모두_해제할_수_있다() {
         Member member = existing();
-        member.linkSocial("naver", "naver-id");
+        member.linkSocial("google", "google-id");
 
-        assertThat(service.unlinkSocial("me@test.com", "naver").linkedProviders()).isEmpty();
-        assertThat(member.getNaverId()).isNull();
+        assertThat(service.unlinkSocial("me@test.com", "google").linkedProviders()).isEmpty();
+        assertThat(member.getGoogleId()).isNull();
     }
 
     @Test
     void 비밀번호가_없으면_마지막_소셜_계정은_해제할_수_없다() {
-        Member member = socialOnly("naver", "google");
+        Member member = socialOnly("discord", "google");
 
-        assertThat(service.unlinkSocial("social@test.com", "naver").linkedProviders()).containsExactly("google");
+        assertThat(service.unlinkSocial("social@test.com", "discord").linkedProviders()).containsExactly("google");
         assertThatThrownBy(() -> service.unlinkSocial("social@test.com", "google"))
                 .extracting("errorCode").isEqualTo(ErrorCode.LAST_LOGIN_METHOD);
         assertThat(member.getGoogleId()).isEqualTo("google-id");

@@ -25,12 +25,4 @@ class RoutingOAuth2UserServiceTest {
         assertThat(RoutingOAuth2UserService.toProfile("google", Map.of("sub", "g-1", "email", "b@test.com")).emailVerified())
                 .isFalse();
     }
-
-    @Test
-    void 네이버는_response_안의_id와_email을_쓴다() {
-        assertThat(RoutingOAuth2UserService.toProfile("naver", Map.of("response", Map.of("id", "n-1", "email", "c@test.com", "name", "C"))))
-                .isEqualTo(new SocialProfile("naver", "n-1", "c@test.com", true));
-        assertThat(RoutingOAuth2UserService.toProfile("naver", Map.of("response", Map.of("id", "n-1"))).emailVerified())
-                .isFalse();
-    }
 }

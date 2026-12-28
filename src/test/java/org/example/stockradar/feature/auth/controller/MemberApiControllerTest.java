@@ -189,9 +189,9 @@ class MemberApiControllerTest {
 
     @Test
     void 소셜_연결을_해제하면_남은_연결을_돌려준다() throws Exception {
-        given(memberService.unlinkSocial("me@test.com", "naver")).willReturn(new ProfileResponse("me@test.com", "나", null, List.of("google"), false));
+        given(memberService.unlinkSocial("me@test.com", "discord")).willReturn(new ProfileResponse("me@test.com", "나", null, List.of("google"), false));
 
-        mockMvc.perform(delete("/api/v1/members/me/social-links/naver").principal(me))
+        mockMvc.perform(delete("/api/v1/members/me/social-links/discord").principal(me))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.linkedProviders[0]").value("google"));
         mockMvc.perform(delete("/api/v1/members/me/social-links/kakao").principal(me))

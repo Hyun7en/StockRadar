@@ -711,7 +711,7 @@ describe('게시글 상세', () => {
   it('비밀번호가 없는 소셜 회원은 비밀번호 대신 한 번 더 확인하고 지운다 (#168)', async () => {
     const fetchMock = renderApp('/boards/1', {
       ...asMember,
-      'GET /api/v1/members/me': ok({ ...profile, linkedProviders: ['naver'], hasPassword: false }),
+      'GET /api/v1/members/me': ok({ ...profile, linkedProviders: ['google'], hasPassword: false }),
       'GET /api/v1/boards/1': ok(board(1, { mine: true })),
       'GET /api/v1/boards/1/comments?page=0': ok(page([])),
       'DELETE /api/v1/boards/1': ok(null),

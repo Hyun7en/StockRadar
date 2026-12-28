@@ -94,7 +94,6 @@ public class SocialLoginService {
         return switch (profile.provider()) {
             case "discord" -> memberRepository.findByDiscordUserId(profile.providerId());
             case "google" -> memberRepository.findByGoogleId(profile.providerId());
-            case "naver" -> memberRepository.findByNaverId(profile.providerId());
             default -> throw error("unsupported_provider");
         };
     }

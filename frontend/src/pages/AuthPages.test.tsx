@@ -35,7 +35,7 @@ describe('로그인', () => {
     expect(remember).toHaveAccessibleDescription(/공용 PC에서는 쓰지 마세요/)
 
     await userEvent.click(remember)
-    expect(screen.getByRole('link', { name: '네이버로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/naver?remember=true')
+    expect(screen.getByRole('link', { name: '구글로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/google?remember=true')
 
     await userEvent.type(screen.getByLabelText('이메일'), 'user1@test.com')
     await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
@@ -57,20 +57,20 @@ describe('로그인', () => {
 })
 
 describe('공개 사이트의 로그인 화면 (#196)', () => {
-  it('배포된 사이트에는 쓸 수 없는 회원가입, 아이디 찾기, 네이버가 없다', async () => {
+  it('배포된 사이트에는 쓸 수 없는 회원가입, 아이디 찾기가 없다', async () => {
     vi.stubEnv('PROD', true)
     renderApp('/login', base)
     expect(await screen.findByRole('link', { name: '구글로 로그인' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '디스코드로 로그인' })).toBeInTheDocument()
     expect(screen.getByText('계정이 없으면 구글이나 디스코드로 로그인하세요.')).toBeInTheDocument()
-    for (const name of ['네이버로 로그인', '회원가입', '아이디 찾기']) {
+    for (const name of ['회원가입', '아이디 찾기']) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
     }
   })
 
   it('개발 화면에는 모두 있다', async () => {
     renderApp('/login', base)
-    for (const name of ['네이버로 로그인', '회원가입', '아이디 찾기']) {
+    for (const name of ['회원가입', '아이디 찾기']) {
       expect(await screen.findByRole('link', { name })).toBeInTheDocument()
     }
   })
@@ -305,8 +305,7 @@ describe('회원가입', () => {
 describe('소셜 로그인', () => {
   it('제공자별 버튼은 백엔드 OAuth2 시작 주소로 간다', async () => {
     renderApp('/login', base)
-    expect(await screen.findByRole('link', { name: '네이버로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/naver')
-    expect(screen.getByRole('link', { name: '구글로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/google')
+    expect(await screen.findByRole('link', { name: '구글로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/google')
     expect(screen.getByRole('link', { name: '디스코드로 로그인' })).toHaveAttribute('href', '/oauth2/authorization/discord')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })

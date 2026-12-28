@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V19까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V20까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -141,7 +141,6 @@ erDiagram
         varchar member_phone
         varchar discord_user_id UK
         varchar google_id UK
-        varchar naver_id UK
         enum role "ADMIN, MEMBER"
         datetime created_at
         datetime last_modified_at

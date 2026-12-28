@@ -33,7 +33,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
                  ├── MySQL 8.4    상품·판매처·회원·게시판 (스키마는 Flyway)
                  ├── Redis        세션, 인증번호, rate limit
                  ├── Kafka        크롤링 결과 (crawl-results), 알림 (notification-email / -sms / -discord)
-                 └── 외부 서비스  Gmail SMTP, CoolSMS, Discord 봇, OAuth2(네이버·구글·디스코드)
+                 └── 외부 서비스  Gmail SMTP, CoolSMS, Discord 봇, OAuth2(구글·디스코드)
 
 [크롤러 (crawlingServer, Python)] ── 컴퓨존·아이코다 수집 → Kafka(crawl-results) → Spring Boot가 저장
 ```
@@ -73,7 +73,7 @@ cp .env.example .env
 | 키 | 설명 |
 |---|---|
 | `DB_USERNAME`, `DB_PASSWORD` | 로컬 MySQL 계정. 아래 docker compose가 같은 값으로 계정을 만듭니다 |
-| `NAVER_*`, `GOOGLE_*`, `DISCORD_CLIENT_*` | OAuth 로그인을 안 쓰더라도 빈 값이면 기동 실패. 아무 문자열이나 넣어도 됨 |
+| `GOOGLE_*`, `DISCORD_CLIENT_*` | OAuth 로그인을 안 쓰더라도 빈 값이면 기동 실패. 아무 문자열이나 넣어도 됨 |
 
 메일·SMS·Discord 봇 키가 없으면 해당 알림 발송만 실패하고 앱은 동작합니다.
 

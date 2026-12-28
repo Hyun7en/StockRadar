@@ -118,16 +118,16 @@ describe('회원 정보', () => {
     const fetchMock = renderApp('/profile', {
       ...asMember,
       'GET /api/v1/members/me': ok(profile),
-      'POST /api/v1/members/me/social-links/naver': ok({ authorizationUrl: '/oauth2/authorization/naver' }),
+      'POST /api/v1/members/me/social-links/google': ok({ authorizationUrl: '/oauth2/authorization/google' }),
     })
 
     const list = within(await screen.findByRole('list'))
     expect(list.getByText('연결됨')).toBeInTheDocument()
     expect(list.queryByRole('button', { name: '디스코드 연결' })).not.toBeInTheDocument()
-    await userEvent.click(list.getByRole('button', { name: '네이버 연결' }))
+    await userEvent.click(list.getByRole('button', { name: '구글 연결' }))
 
-    await vi.waitFor(() => expect(redirectTo).toHaveBeenCalledWith('/oauth2/authorization/naver'))
-    expect(calls(fetchMock, 'POST /api/v1/members/me/social-links/naver')).toHaveLength(1)
+    await vi.waitFor(() => expect(redirectTo).toHaveBeenCalledWith('/oauth2/authorization/google'))
+    expect(calls(fetchMock, 'POST /api/v1/members/me/social-links/google')).toHaveLength(1)
   })
 
   it('연결하고 돌아오면 결과를 알린다', async () => {
@@ -193,7 +193,7 @@ describe('회원 정보', () => {
 })
 
 describe('회원 탈퇴', () => {
-  const profile = { memberId: 'user1@test.com', nickname: '홍길동', memberPhone: null, linkedProviders: ['naver'], hasPassword: true }
+  const profile = { memberId: 'user1@test.com', nickname: '홍길동', memberPhone: null, linkedProviders: ['google'], hasPassword: true }
 
   it('내용을 확인하고 비밀번호가 맞아야 탈퇴되고, 끝나면 페이지를 새로 연다', async () => {
     const fetchMock = renderApp('/profile', {

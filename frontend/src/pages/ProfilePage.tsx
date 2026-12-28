@@ -18,7 +18,7 @@ import {
   passwordHint,
 } from '../components/form'
 import { PhoneVerification } from '../components/CodeVerification'
-import { isDemo, isProviderHidden } from '../demo'
+import { isDemo } from '../demo'
 
 /** 회원 정보: 닉네임·휴대폰 번호·비밀번호를 바꾸고 소셜 계정을 연결하거나 해제한다 */
 export default function ProfilePage() {
@@ -195,7 +195,6 @@ function PasswordForm({ change, onClose }: { change: ReturnType<typeof useChange
 }
 
 const providers = [
-  { id: 'naver', label: '네이버' },
   { id: 'google', label: '구글' },
   { id: 'discord', label: '디스코드' },
 ]
@@ -233,7 +232,7 @@ function SocialLinks({ linked, hasPassword }: { linked: string[]; hasPassword: b
       {(start.error ?? unlink.error) && <Notice kind="error">{(start.error ?? unlink.error)?.message}</Notice>}
       {unlink.isSuccess && <Notice kind="success">{labelOf(unlink.variables)} 계정 연결을 해제했습니다.</Notice>}
       <ul className="divide-y border-y">
-        {providers.filter(({ id }) => !isProviderHidden(id)).map(({ id, label }) => (
+        {providers.map(({ id, label }) => (
           <li key={id} className="flex min-h-15 items-center justify-between gap-4 py-2">
             <span>
               <span className="block font-semibold">{label}</span>{' '}
