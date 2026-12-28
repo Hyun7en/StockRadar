@@ -3,6 +3,7 @@ package org.example.stockradar.feature.notification.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
 import org.example.stockradar.feature.product.StockFreshness;
 import org.example.stockradar.feature.product.entity.ProductStore;
@@ -49,7 +50,7 @@ public class TargetPriceService {
                         interestProduct.getId(),
                         "",
                         String.format("%,d원 (목표가 %,d원)", price, targetPrice),
-                        "targetPrice",
+                        NotificationType.TARGET_PRICE,
                         productStore.getProduct().getProductName(),
                         productStore.getProductUrl(),
                         productStoreId);

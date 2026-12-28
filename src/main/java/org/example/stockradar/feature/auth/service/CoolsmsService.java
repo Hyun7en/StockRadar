@@ -5,6 +5,7 @@ import net.nurigo.sdk.message.model.Message;
 import net.nurigo.sdk.message.request.SingleMessageSendingRequest;
 import net.nurigo.sdk.message.response.SingleMessageSentResponse;
 import net.nurigo.sdk.message.service.DefaultMessageService;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -78,18 +79,18 @@ public class CoolsmsService {
     /**
      * 알림 유형에 따라 SMS 메시지를 생성하고 전송합니다.
      *
-     * @param notificationType 알림 유형 ("stockChange", "targetPrice", "registration")
+     * @param notificationType 알림 유형
      * @param to               수신자 번호
      * @param productName      상품 이름
      * @param productUrl       상품 URL
-     * @param stockStatus      재고 상태 (stockChange인 경우 사용, registration이면 빈 문자열)
+     * @param stockStatus      재고 상태 (재고 변경 알림인 경우 사용, 등록 알림이면 빈 문자열)
      */
-    public boolean sendSmsNotification(String notificationType, String to, String productName, String productUrl, String stockStatus) {
+    public boolean sendSmsNotification(NotificationType notificationType, String to, String productName, String productUrl, String stockStatus) {
         return switch (notificationType) {
-            case "stockChange" -> sendStockChangeAlert(to, productName, productUrl, stockStatus);
-            case "targetPrice" -> sendSms(to, String.format(
+            case STOCK_CHANGE -> sendStockChangeAlert(to, productName, productUrl, stockStatus);
+            case TARGET_PRICE -> sendSms(to, String.format(
                     "목표가 도달 알림\n상품: %s\n상품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
-            default -> sendRegistrationAlert(to, productName, productUrl);
+            case REGISTRATION -> sendRegistrationAlert(to, productName, productUrl);
         };
     }
 }
