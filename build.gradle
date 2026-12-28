@@ -2,7 +2,7 @@ buildscript {
     dependencies {
         constraints {
             // 앱이 아니라 빌드 도구(spring-boot-gradle-plugin)가 쓰는 3.16.0의 보안 경고 때문에 둔다. 플러그인이 3.18.0 이상을 가져오면 지운다 (#301)
-            classpath 'org.apache.commons:commons-lang3:3.18.0'
+            classpath 'org.apache.commons:commons-lang3:3.22.0'
         }
     }
 }
@@ -59,7 +59,7 @@ dependencies {
     runtimeOnly 'com.mysql:mysql-connector-j'
 
     // API 문서 (Swagger UI). springdoc 3.x = Spring Boot 4
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1'
 
     // DB 마이그레이션
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
@@ -72,7 +72,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-kafka'
     constraints {
         // kafka-clients 4.4.0이 가져오는 버전의 보안 경고 때문에 둔다. kafka-clients가 이 버전 이상을 가져오면 지운다 (#301)
-        runtimeOnly 'at.yawk.lz4:lz4-java:1.11.4'
+        runtimeOnly 'at.yawk.lz4:lz4-java:1.17.0'
         runtimeOnly 'org.xerial.snappy:snappy-java:1.1.10.9'
     }
 
@@ -92,10 +92,10 @@ dependencies {
     testAnnotationProcessor 'org.projectlombok:lombok'
 
     // CoolSMS
-    implementation 'net.nurigo:sdk:4.3.0'
+    implementation 'net.nurigo:sdk:4.3.2'
 
     //Discord
-    implementation('net.dv8tion:JDA:6.7.0') {
+    implementation('net.dv8tion:JDA:6.8.0') {
         exclude module: 'opus-java' // 음성 기능은 쓰지 않는다
     }
 
