@@ -1,6 +1,6 @@
 # 0012. 상품 도메인은 product 패키지에, crawl은 수집 결과 입구만
 
-- 상태: 채택 (재고 변화 1분 주기 감지는 0015에서 변경)
+- 상태: 채택 (재고 변화 1분 주기 감지는 0015에서, 양방향 의존은 0032에서 변경)
 - 날짜: 2026-12-18
 - 관련: #103, 이슈 #1 3-2(백엔드 패키지 구조), ADR 0002
 
@@ -18,5 +18,5 @@
 ## 결과
 - 동작·API·DB는 그대로다. 테이블 이름은 엔티티의 `@Table`로 고정돼 있어 Flyway·`ddl-auto: validate`에 영향이 없고, Kafka 역직렬화 허용 패키지(`notification.dto`)도 바뀌지 않는다.
 - 의존 방향이 `crawl → product`, `notification → product`로 정리된다. `product`가 `crawl`을 참조하지 않게 유지한다.
-- 감수하는 것: `StockChangeService`는 관심 회원을 찾고 알림을 보내려고 `notification`을 참조하므로 `product ↔ notification`은 양방향이다. 감지 결과를 이벤트로 발행하고 `notification`이 받게 하면 끊을 수 있지만, 지금은 이동만 하고 동작은 바꾸지 않는다.
+- 감수하는 것: `StockChangeService`는 관심 회원을 찾고 알림을 보내려고 `notification`을 참조하므로 `product ↔ notification`은 양방향이다. 감지 결과를 이벤트로 발행하고 `notification`이 받게 하면 끊을 수 있지만, 지금은 이동만 하고 동작은 바꾸지 않는다. → 2026-12-28에 이벤트로 바꿔 `notification → product` 한 방향이 됐다 (0032).
 - 새 판매처나 수집 방식이 생기면 `crawl`에, 상품 데이터·조회·감지 규칙은 `product`에 둔다.

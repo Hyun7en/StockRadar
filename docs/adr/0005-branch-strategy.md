@@ -27,7 +27,7 @@ Git Flow에서 `release/*`를 뺀 형태를 쓴다.
 |---|---|
 | 삭제 금지, force push 금지 | 켬 |
 | PR 필수 | 승인 0명(1인 작업), 머지 방식은 **Merge만**, 코멘트 해결 필수 |
-| 상태 체크 필수 | GitHub Actions `build` (CI의 빌드+테스트) |
+| 상태 체크 필수 | GitHub Actions `build`, `frontend`, `e2e`, `crawler` (2026-12-28 전에는 `build`만, #303) |
 | Bypass | 없음 (관리자도 규칙을 따른다) |
 
 머지 방식을 Merge로 통일하는 이유: squash/rebase는 커밋 해시를 바꿔서, `develop` → `main` PR에 이미 반영된 커밋이 다시 나타난다.

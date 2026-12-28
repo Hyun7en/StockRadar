@@ -48,14 +48,23 @@ public interface InterestProductRepository extends JpaRepository<InterestProduct
     @Query("SELECT ip FROM InterestProduct ip JOIN FETCH ip.member WHERE ip.productStore.productStoreId = :productStoreId")
     List<InterestProduct> findWithMemberByProductStoreId(@Param("productStoreId") Long productStoreId);
 
+    /** 재고 알림을 받을 관심상품. 알림을 저장하는 동안 지워지거나, 지우는 쪽과 잠그는 순서가 엇갈려 데드락이 나지 않게 잠근다 (#313) */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT ip FROM InterestProduct ip WHERE ip.productStore.productStoreId = :productStoreId")
+    List<InterestProduct> findForUpdateByProductStoreId(@Param("productStoreId") Long productStoreId);
+
     /** 탈퇴 (#167) */
     @Modifying
     @Query("DELETE FROM InterestProduct e WHERE e.member.memberCode = :memberCode")
     void deleteByMemberCode(@Param("memberCode") Long memberCode);
 
-    /** 주소가 이 모양(LIKE)인 상품의 등록 중, 등록한 뒤에 재입고 알림을 보낸 것을 지운다. 체험 서버 정리용 (#201) */
+    /**
+     * 주소가 이 모양(LIKE)인 상품의 등록 중, 등록한 뒤에 재입고 알림을 보낸 것을 지운다. 체험 서버 정리용 (#201).
+     * lastNotifiedAt은 발행보다 먼저 기록되므로, 아직 발행하지 않은 알림이 있으면 남겨 둔다. 지우면 알림도 함께 사라진다 (#313)
+     */
     @Modifying
     @Query("DELETE FROM InterestProduct ip WHERE EXISTS (SELECT 1 FROM ProductStore ps WHERE ps = ip.productStore "
-            + "AND ps.productUrl LIKE :productUrl AND ps.lastNotifiedAvailability = 1 AND ps.lastNotifiedAt > ip.createdAt)")
+            + "AND ps.productUrl LIKE :productUrl AND ps.lastNotifiedAvailability = 1 AND ps.lastNotifiedAt > ip.createdAt) "
+            + "AND NOT EXISTS (SELECT 1 FROM NotificationOutbox o WHERE o.interestProduct = ip)")
     int deleteAfterRestockNotified(@Param("productUrl") String productUrl);
 }
