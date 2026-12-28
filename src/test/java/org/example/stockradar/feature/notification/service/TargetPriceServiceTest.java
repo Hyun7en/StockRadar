@@ -5,7 +5,6 @@ import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
 import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
-import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.example.stockradar.feature.product.entity.*;
 import org.example.stockradar.feature.product.service.StockTimelineService;
 import org.example.stockradar.global.exception.BusinessException;
@@ -28,7 +27,7 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 /** 목표가 설정과 알림 규칙을 실제 MySQL에서 확인한다 (#162, Docker 필요) */
@@ -47,9 +46,10 @@ class TargetPriceServiceTest {
     @Autowired TargetPriceService service;
     @Autowired InterestProductService interestProductService;
     @Autowired TestEntityManager em;
-    @MockitoBean NotificationService notificationService;
+    @MockitoBean NotificationOutboxService outboxService;
 
     private Long id;
+    private Long memberCode;
 
     /** 재고 있고 900,000원인 상품을 관심 등록한 상태 */
     @BeforeEach
@@ -62,6 +62,7 @@ class TargetPriceServiceTest {
         Member member = em.persist(new Member(MEMBER, "pw", "A", null, Role.MEMBER));
         em.persist(InterestProduct.builder().member(member).productStore(ps).build());
         id = ps.getProductStoreId();
+        memberCode = member.getMemberCode();
     }
 
     /** 수집으로 가격·재고가 바뀐 뒤 확인한다 */
@@ -76,7 +77,7 @@ class TargetPriceServiceTest {
     }
 
     private void verifySent(int times) {
-        verify(notificationService, times(times)).sendNotificationEvent(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(outboxService, times(times)).saveTargetPrice(any());
     }
 
     @Test
@@ -89,8 +90,8 @@ class TargetPriceServiceTest {
         collected(840_000, 1);
 
         verifySent(1);
-        verify(notificationService).sendNotificationEvent(eq(MEMBER), any(), any(), eq("850,000원 (목표가 850,000원)"),
-                eq(NotificationType.TARGET_PRICE), eq("RTX 5070"), eq("https://x"), eq(id));
+        verify(outboxService).saveTargetPrice(argThat(interest -> interest.getMember().getMemberCode().equals(memberCode)
+                && interest.getProductStore().getProductStoreId().equals(id)));
     }
 
     @Test

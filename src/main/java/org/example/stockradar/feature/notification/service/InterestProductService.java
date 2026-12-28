@@ -34,6 +34,7 @@ public class InterestProductService {
     private final ProductStoreRepository productStoreRepository;
     private final InterestProductRepository interestProductRepository;
     private final StockTimelineService stockTimelineService;
+    private final NotificationOutboxService notificationOutboxService;
 
     //관심상품 추가. 목표가를 함께 정할 수 있고, 받을 수 없는 목표가면 등록하지 않는다 (#249)
     @Transactional(rollbackFor = Exception.class)
@@ -60,6 +61,9 @@ public class InterestProductService {
 
         // 관심 상품 저장
         InterestProduct saved = interestProductRepository.save(interestProduct);
+
+        // 등록 확인 메일
+        notificationOutboxService.saveRegistration(saved);
 
         // 저장된 관심 상품의 ID 반환
         return saved.getId();

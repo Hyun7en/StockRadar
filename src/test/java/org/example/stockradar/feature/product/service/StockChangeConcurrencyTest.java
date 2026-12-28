@@ -3,7 +3,7 @@ package org.example.stockradar.feature.product.service;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
-import org.example.stockradar.feature.notification.service.NotificationService;
+import org.example.stockradar.feature.notification.service.NotificationOutboxService;
 import org.example.stockradar.feature.product.entity.*;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,7 +48,7 @@ class StockChangeConcurrencyTest {
     @Autowired ProductStoreRepository productStoreRepository;
     @Autowired TransactionTemplate tx;
     @Autowired EntityManager em;
-    @MockitoBean NotificationService notificationService;
+    @MockitoBean NotificationOutboxService outboxService;
 
     private Long id;
 
@@ -77,7 +77,7 @@ class StockChangeConcurrencyTest {
         doAnswer(invocation -> {
             action.run();
             return null;
-        }).when(notificationService).sendNotificationEvent(any(), any(), any(), any(), any(), any(), any(), any());
+        }).when(outboxService).onStockChanged(any());
     }
 
     @Test
@@ -98,13 +98,13 @@ class StockChangeConcurrencyTest {
 
         assertThat(first.get(10, TimeUnit.SECONDS)).isTrue();
         assertThat(second.get(10, TimeUnit.SECONDS)).isFalse();
-        verify(notificationService, times(1)).sendNotificationEvent(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(outboxService, times(1)).onStockChanged(any());
     }
 
     @Test
-    void 발행이_실패하면_되돌려져_재시도_대상으로_남는다() {
+    void 알림을_저장하지_못하면_되돌려져_재시도_대상으로_남는다() {
         whenNotified(() -> {
-            throw new IllegalStateException("broker down");
+            throw new IllegalStateException("db down");
         });
 
         assertThatThrownBy(() -> service.checkAndNotify(id)).isInstanceOf(IllegalStateException.class);

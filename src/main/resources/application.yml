@@ -20,6 +20,12 @@ spring:
       max-request-size: 4MB
       resolve-lazily: true
 
+  # 기본은 1개다. Kafka가 멈춰 알림 발행이 오래 기다려도 다른 예약 작업이 밀리지 않게 한다 (ADR 0032)
+  task:
+    scheduling:
+      pool:
+        size: 2
+
   # 알림 메일 본문 템플릿용 (화면은 React)
   thymeleaf:
     prefix: classpath:/templates/

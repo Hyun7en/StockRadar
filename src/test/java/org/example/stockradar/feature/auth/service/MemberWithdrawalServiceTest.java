@@ -105,6 +105,7 @@ class MemberWithdrawalServiceTest {
         jdbc.update("INSERT IGNORE INTO product (product_id, product_name, model_name) VALUES (1, '상품', 'model')");
         jdbc.update("INSERT IGNORE INTO product_store (product_store_id, product_id, store_id, product_url, availability, last_updated) VALUES (1, 1, 1, 'https://example.com/1', 1, NOW(6))");
         jdbc.update("INSERT INTO interest_products (member_code, product_store_id) VALUES (?, 1)", code);
+        jdbc.update("INSERT INTO notification_outbox (event_id, interest_product_id, type, availability, created_at) SELECT UUID(), id, 'STOCK_CHANGE', 1, NOW(6) FROM interest_products WHERE member_code = ?", code);
         jdbc.update("INSERT INTO notification_settings (member_code, channel, enabled) VALUES (?, 'EMAIL', 1)", code);
         jdbc.update("INSERT INTO notification_log (member_code, product_store_id, type, channel, status, created_at) VALUES (?, 1, 'STOCK_CHANGE', 'EMAIL', 'SENT', NOW(6))", code);
         jdbc.update("INSERT INTO customer_inquiry (member_id, inquiry_title, inquiry_content, inquiry_category, inquiry_status) VALUES (?, '문의', '내용', 1, 1)", code);
@@ -122,6 +123,7 @@ class MemberWithdrawalServiceTest {
     @Test
     void 탈퇴하면_내_개인_데이터만_모두_지운다() {
         int answers = count("SELECT COUNT(*) FROM inquiry_processing");
+        int pending = count("SELECT COUNT(*) FROM notification_outbox");
 
         withdrawalService.withdraw(me.getMemberId(), "my-pw");
 
@@ -130,6 +132,7 @@ class MemberWithdrawalServiceTest {
             assertThat(rows(table, other)).as(table).isOne();
         });
         assertThat(count("SELECT COUNT(*) FROM inquiry_processing")).isEqualTo(answers - 1);
+        assertThat(count("SELECT COUNT(*) FROM notification_outbox")).isEqualTo(pending - 1);  // 보낼 알림도 (#313)
         verify(sessions).deleteAllSessions(me.getMemberId());
     }
 

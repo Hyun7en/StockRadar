@@ -63,6 +63,7 @@
 
 **받아들인 점**
 - 발송 직후 보냈다는 기록을 남기기 전에 앱이 꺼지면 같은 알림이 한 번 더 갈 수 있습니다. 알림이 사라지는 것보다 낫다고 판단했습니다. 기록이 남은 알림은 다시 받아도 보내지 않습니다([ADR 0031](adr/0031-notification-event-id.md)).
+- 관심 회원이 여럿일 때 발행이 중간에 실패하면 앞선 회원이 두 번 받는 문제가 남아 있었습니다. 보낼 알림을 재고 상태와 함께 DB에 적고 발행을 따로 하도록 바꿔 막았습니다([ADR 0032](adr/0032-notification-outbox.md)).
 - 채널마다 5개이던 동시 발송이 1개로 줄었습니다. 알림이 많아지면 파티션과 Consumer 수를 함께 늘립니다.
 
 관련: [#53](https://github.com/Hyun7en/StockRadar/issues/53), [PR #57](https://github.com/Hyun7en/StockRadar/pull/57), [ADR 0009](adr/0009-notification-channel-topics.md)
