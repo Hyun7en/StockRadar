@@ -166,6 +166,8 @@ class NotificationTypeMessageTest {
 
         assertThat(find("notification-email", v -> v.contains("\"interestProductId\":" + id + ",")))
                 .isEqualTo(MESSAGE.formatted(id, '"' + name + '"'));
+        // 앱의 소비자도 이 메시지를 받는다. 처리가 끝나기 전에 넘어가면 다음 테스트의 mock에 호출이 섞인다
+        verify(logRepository, timeout(10_000)).save(any());
     }
 
     @ParameterizedTest
