@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class MemberApiControllerTest {
 
-    private static final String BODY = "{\"memberId\":\"new@test.com\",\"memberPw\":\"pw123456\",\"nickname\":\"새회원\",\"memberPhone\":\"01012345678\"}";
+    private static final String BODY = "{\"memberId\":\"new@test.com\",\"memberPw\":\"pw123456\",\"nickname\":\"새회원\",\"memberPhone\":\"01012345678\",\"agreed\":true}";
 
     private final MemberService memberService = mock(MemberService.class);
     private final MemberWithdrawalService withdrawalService = mock(MemberWithdrawalService.class);
@@ -56,7 +56,7 @@ class MemberApiControllerTest {
         mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true));
-        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678"));
+        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678", true));
     }
 
     @Test
@@ -64,7 +64,7 @@ class MemberApiControllerTest {
         mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("new@test.com", "New@Test.com")))
                 .andExpect(status().isCreated());
-        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678"));
+        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678", true));
     }
 
     @Test
@@ -73,6 +73,16 @@ class MemberApiControllerTest {
                         .content(BODY.replace("new@test.com", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@test.com")))  // 51자
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
+        verifyNoInteractions(memberService);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"", ",\"agreed\":null", ",\"agreed\":false"})
+    void 약관에_동의하지_않으면_400이고_가입하지_않는다(String agreed) throws Exception {
+        mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace(",\"agreed\":true", agreed)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("이용약관에 동의")));
         verifyNoInteractions(memberService);
     }
 

@@ -52,6 +52,11 @@ export function isResetLinkExpired(error: unknown): boolean {
   return error instanceof ApiError && error.errorCode === 'ERR-030'
 }
 
+/** 소셜 가입을 마칠 시간이 지났거나 이미 마쳤다 (SOCIAL_SIGNUP_EXPIRED) */
+export function isSocialSignupExpired(error: unknown): boolean {
+  return error instanceof ApiError && error.errorCode === 'ERR-051'
+}
+
 /**
  * JSON API 호출. 성공하면 body.data를 돌려주고, 실패하면 ApiError를 던진다.
  * 로그인은 HttpOnly 세션 쿠키로 유지돼 JS가 다루지 않는다 (ADR 0019).

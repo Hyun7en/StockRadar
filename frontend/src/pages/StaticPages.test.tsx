@@ -89,6 +89,12 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
     expect(screen.getByText('보낸 메일의 사본과 처리가 끝난 받은 메일은 운영자가 매달 직접 지우고 휴지통도 비웁니다.')).toBeInTheDocument()
   })
 
+  it('소셜 가입을 기다리는 10분 동안의 정보와 쿠키를 적는다 (#320)', async () => {
+    renderApp('/privacy', asGuest)
+    expect(await screen.findByText(/^소셜 로그인만 하고 가입을 마치지 않은 이메일과 계정 고유 ID: 10분만/)).toBeInTheDocument()
+    expect(screen.getByText(/^SOCIAL_SIGNUP: .*길어야 10분/)).toBeInTheDocument()
+  })
+
   it('외국 회사마다 연락처, 보내는 항목, 나라, 목적, 보관 기간, 거부하는 방법을 적는다', async () => {
     renderApp('/privacy', asGuest)
     for (const [name, contact] of [

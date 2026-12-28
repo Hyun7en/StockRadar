@@ -12,10 +12,11 @@ export default function SignupPage() {
   const [form, setForm] = useState({ memberId: '', memberPw: '', memberPwConfirm: '', nickname: '', memberPhone: '' })
   const [verified, setVerified] = useState(false)
   const [emailVerified, setEmailVerified] = useState(false)
+  const [agreed, setAgreed] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
   const submit = useMutation({
-    mutationFn: () => signup({ memberId: form.memberId, memberPw: form.memberPw, nickname: form.nickname, memberPhone: form.memberPhone }),
+    mutationFn: () => signup({ memberId: form.memberId, memberPw: form.memberPw, nickname: form.nickname, memberPhone: form.memberPhone, agreed }),
     onSuccess: () => navigate('/login', { state: { message: '회원가입이 완료되었습니다. 로그인해 주세요.' } }),
   })
 
@@ -67,7 +68,7 @@ export default function SignupPage() {
         />
 
         {(formError || submit.error) && <Notice kind="error">{formError ?? submit.error?.message}</Notice>}
-        <SignupTerms when="가입하면" />
+        <SignupTerms agreed={agreed} onChange={setAgreed} />
         <button type="submit" disabled={submit.isPending} className={`${buttonClass} w-full`}>
           가입하기
         </button>

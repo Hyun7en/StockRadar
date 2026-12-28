@@ -21,13 +21,15 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
 class OAuth2LoginHandlersTest {
 
     private final LoginSessionService sessions = mock(LoginSessionService.class);
+    private final SocialSignupStore signups = mock(SocialSignupStore.class);
     private final OAuth2LoginSuccessHandler success =
-            new OAuth2LoginSuccessHandler(sessions, new AuthCookieManager(false));
+            new OAuth2LoginSuccessHandler(sessions, new AuthCookieManager(false), signups);
     private final OAuth2LoginFailureHandler failure = new OAuth2LoginFailureHandler(new AuthCookieManager(false));
 
     {
@@ -76,6 +78,22 @@ class OAuth2LoginHandlersTest {
         start.removeParameter("remember");
         resolver.resolve(start);
         assertThat(RememberLoginRequestResolver.isRemembered(callback)).isFalse();
+    }
+
+    @Test
+    void 처음_보는_계정이면_로그인시키지_않고_가입_화면으로_보낸다() throws Exception {
+        SocialAccount account = new SocialAccount("google", "g-1", "new@test.com");
+        given(signups.create(account, true)).willReturn("token-1");
+        MockHttpServletRequest callback = new MockHttpServletRequest();
+        callback.getSession().setAttribute("OAUTH_REMEMBER", true);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        success.onAuthenticationSuccess(callback, response, socialLogin(Map.of("id", "g-1", "provider", "google", "signup", account)));
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://front.test/signup/social");
+        assertThat(response.getHeaders("Set-Cookie")).singleElement().asString()
+                .startsWith("SOCIAL_SIGNUP=token-1;").contains("HttpOnly", "SameSite=Lax", "Max-Age=600;");
+        verifyNoInteractions(sessions);
     }
 
     @Test

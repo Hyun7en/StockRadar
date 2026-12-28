@@ -74,7 +74,7 @@ DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data`, 글에 붙인 �
 
 ### 관리자 계정과 글 정리
 
-관리자는 소셜 로그인으로 한 번 로그인한 뒤 DB에서 바꾼다. 남의 글과 댓글은 관리자로 로그인해 그 글 화면이나 관리자의 신고 탭에서 지운다.
+관리자는 소셜 로그인으로 가입한 뒤 DB에서 바꾼다. 남의 글과 댓글은 관리자로 로그인해 그 글 화면이나 관리자의 신고 탭에서 지운다.
 
 ```bash
 docker compose -f docker-compose.prod.yml exec mysql mysql -uroot -p stockradar   # 비밀번호는 DB_PASSWORD

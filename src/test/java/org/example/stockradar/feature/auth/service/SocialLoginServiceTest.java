@@ -40,27 +40,24 @@ class SocialLoginServiceTest {
     }
 
     @Test
-    void 인증되지_않은_이메일은_기존_회원을_찾지_않고_제공자_ID로_새_회원을_만든다() {
-        given(memberRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+    void 인증되지_않은_이메일은_기존_회원을_찾지_않고_제공자_ID로_가입하게_한다() {
+        SocialProfile unverified = discord("victim@test.com", false);
 
-        String memberId = service.resolveMemberId(discord("victim@test.com", false), null);
-
-        assertThat(memberId).isEqualTo("discord_d-1");
+        assertThat(service.resolveMemberId(unverified, null)).isNull();
+        assertThat(SocialAccount.of(unverified)).isEqualTo(new SocialAccount("discord", "d-1", "discord_d-1"));
+        assertThat(SocialAccount.of(unverified).email()).isNull();
         verify(memberRepository, never()).findByMemberId("victim@test.com");
-        verify(memberRepository).save(argThat(m -> "d-1".equals(m.getDiscordUserId())));
+        verify(memberRepository, never()).save(any());
     }
 
     @Test
-    void 아이디_칸보다_긴_이메일은_쓰지_않고_제공자_ID로_새_회원을_만든다() {
-        // member.member_id는 50자. 그대로 저장하면 Data too long으로 로그인이 500이 된다 (#222)
+    void 아이디_칸보다_긴_이메일은_쓰지_않고_제공자_ID로_가입하게_한다() {
+        // member.member_id는 50자. 그대로 저장하면 Data too long으로 가입이 500이 된다 (#222)
         String longEmail = "a".repeat(42) + "@test.com"; // 51자
-        given(memberRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
 
-        String memberId = service.resolveMemberId(discord(longEmail, true), null);
-
-        assertThat(memberId).isEqualTo("discord_d-1");
+        assertThat(service.resolveMemberId(discord(longEmail, true), null)).isNull();
+        assertThat(SocialAccount.of(discord(longEmail, true)).memberId()).isEqualTo("discord_d-1");
         verify(memberRepository, never()).findByMemberId(longEmail);
-        verify(memberRepository).save(argThat(m -> "discord_d-1".equals(m.getMemberId()) && "d-1".equals(m.getDiscordUserId())));
     }
 
     @Test
@@ -74,22 +71,24 @@ class SocialLoginServiceTest {
     }
 
     @Test
-    void 처음_보는_인증된_이메일이면_그_이메일로_가입시키고_연결한다() {
-        given(memberRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
-
-        assertThat(service.resolveMemberId(discord("new@test.com", true), null)).isEqualTo("new@test.com");
-        verify(memberRepository).save(argThat(m -> "new@test.com".equals(m.getMemberId()) && "d-1".equals(m.getDiscordUserId())));
+    void 처음_보는_계정이면_로그인만으로는_회원을_만들지_않는다() {
+        assertThat(service.resolveMemberId(discord("new@test.com", true), null)).isNull();
+        verify(memberRepository, never()).save(any());
     }
 
     @Test
-    void 소셜로_가입하면_쓰지_않는_임의의_닉네임을_준다() {
-        given(memberRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+    void 가입하면_인증된_이메일을_아이디로_쓰고_고른_닉네임으로_연결한다() {
+        assertThat(service.register(SocialAccount.of(discord("New@Test.com", true)), "레이더")).isEqualTo("new@test.com");
+        verify(memberRepository).save(argThat(m -> "new@test.com".equals(m.getMemberId()) && "d-1".equals(m.getDiscordUserId())
+                && "레이더".equals(m.getNickname()) && m.getRole() == Role.MEMBER && !m.hasPassword()));
+    }
+
+    @Test
+    void 쓰지_않는_임의의_닉네임을_추천한다() {
         given(memberRepository.existsByNickname(any())).willReturn(true, false); // 처음 뽑은 닉네임은 남이 쓰고 있다
 
-        service.resolveMemberId(discord("new@test.com", true), null);
-
+        assertThat(service.suggestNickname()).matches("회원[0-9]{6}");
         verify(memberRepository, times(2)).existsByNickname(any());
-        verify(memberRepository).save(argThat(m -> m.getNickname().matches("회원[0-9]{6}")));
     }
 
     @Test
@@ -106,9 +105,9 @@ class SocialLoginServiceTest {
         // DB는 악센트를 무시하고 찾으므로 óld@test.com으로도 old@test.com 회원이 나온다 (#174)
         Member victim = member("old@test.com", "");
         given(memberRepository.findByMemberId("óld@test.com")).willReturn(victim);
-        given(memberRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
 
-        assertThat(service.resolveMemberId(discord("óld@test.com", true), null)).isEqualTo("discord_d-1");
+        assertThat(service.resolveMemberId(discord("óld@test.com", true), null)).isNull();
+        assertThat(SocialAccount.of(discord("óld@test.com", true)).memberId()).isEqualTo("discord_d-1");
         assertThat(victim.getDiscordUserId()).isNull();
     }
 

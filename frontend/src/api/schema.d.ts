@@ -397,6 +397,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/social-signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 가입할 소셜 계정과 추천 닉네임 */
+        get: operations["get"];
+        put?: never;
+        /** 소셜 계정으로 가입 (성공하면 인증 쿠키 발급) */
+        post: operations["signUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/boards": {
         parameters: {
             query?: never;
@@ -1179,6 +1197,12 @@ export interface components {
             message: string;
             success: boolean;
         };
+        ApiResponseSocialSignupResponse: {
+            data: components["schemas"]["SocialSignupResponse"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponseViewResponseDto: {
             data: components["schemas"]["ViewResponseDto"];
             errorCode: string;
@@ -1382,6 +1406,7 @@ export interface components {
             rememberMe?: boolean;
         };
         MemberSignupDto: {
+            agreed: boolean;
             /** Format: email */
             memberId: string;
             memberPhone: string;
@@ -1686,6 +1711,16 @@ export interface components {
         };
         SocialLinkResponse: {
             authorizationUrl: string;
+        };
+        SocialSignupRequest: {
+            agreed: boolean;
+            nickname: string;
+        };
+        SocialSignupResponse: {
+            /** @description 아이디로 쓸 이메일. 제공자가 확인한 이메일이 없으면 null */
+            email: string | null;
+            provider: string;
+            suggestedNickname: string;
         };
         StockPoint: {
             /** Format: date-time */
@@ -2647,6 +2682,90 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                SOCIAL_SIGNUP?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSocialSignupResponse"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    signUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                SOCIAL_SIGNUP?: string;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialSignupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseViewResponseDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
