@@ -6,7 +6,9 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.CoolsmsService;
 import org.example.stockradar.feature.notification.dto.NotificationEvent;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.example.stockradar.global.exception.BusinessException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,10 +28,15 @@ class NotificationDeliveryServiceTest {
     private final NotificationDeliveryService service =
             new NotificationDeliveryService(memberRepository, email, sms, discord, logService);
 
+    @BeforeEach
+    void notSentYet() {
+        given(logService.start(any(), any())).willReturn(true);
+    }
+
     private static NotificationEvent event(String memberId) {
         return NotificationEvent.builder()
                 .memberId(memberId).interestProductId(1L).productStoreId(7L)
-                .notificationType("stockChange").productName("RTX 5060").productUrl("https://x").stockStatus("재고 있음")
+                .notificationType(NotificationType.STOCK_CHANGE).productName("RTX 5060").productUrl("https://x").stockStatus("재고 있음")
                 .build();
     }
 
@@ -51,9 +58,9 @@ class NotificationDeliveryServiceTest {
         service.deliver(NotificationChannel.SMS, e);
         service.deliver(NotificationChannel.DISCORD, e);
 
-        verify(email).sendEmailNotification(eq("user@test.com"), eq("stockChange"), eq("RTX 5060"), eq("https://x"), eq("재고 있음"));
-        verify(sms).sendSmsNotification(eq("stockChange"), eq("01012345678"), any(), any(), any());
-        verify(discord).sendDirectMessageNotification(eq("stockChange"), eq("123456789012345678"), any(), any(), any());
+        verify(email).sendEmailNotification(eq("user@test.com"), eq(NotificationType.STOCK_CHANGE), eq("RTX 5060"), eq("https://x"), eq("재고 있음"));
+        verify(sms).sendSmsNotification(eq(NotificationType.STOCK_CHANGE), eq("01012345678"), any(), any(), any());
+        verify(discord).sendDirectMessageNotification(eq(NotificationType.STOCK_CHANGE), eq("123456789012345678"), any(), any(), any());
         assertThat(e.getMemberCode()).isEqualTo(member.getMemberCode());
         verify(logService).recordSent(e, NotificationChannel.EMAIL);
         verify(logService).recordSent(e, NotificationChannel.SMS);
@@ -68,6 +75,32 @@ class NotificationDeliveryServiceTest {
         for (NotificationChannel channel : new NotificationChannel[]{NotificationChannel.EMAIL, NotificationChannel.SMS, NotificationChannel.DISCORD}) {
             service.deliver(channel, event("discord_123"));
             verify(logService).recordFailed(any(), eq(channel), contains("수신자 정보 없음"));
+        }
+        verifyNoInteractions(email, sms, discord);
+        verify(logService, never()).recordSent(any(), any());
+    }
+
+    @Test
+    void 알림_유형이_없으면_보내지_않고_재시도하지_않을_예외를_던진다() {
+        member();
+        for (NotificationChannel channel : new NotificationChannel[]{NotificationChannel.EMAIL, NotificationChannel.SMS, NotificationChannel.DISCORD}) {
+            NotificationEvent noType = event("user@test.com");
+            noType.setNotificationType(null);
+
+            assertThatThrownBy(() -> service.deliver(channel, noType))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting(e -> ((BusinessException) e).getErrorCode().getHttpStatus()).isEqualTo(400);
+        }
+        verifyNoInteractions(email, sms, discord, logService);
+    }
+
+    @Test
+    void 이미_보낸_이벤트면_다시_보내지_않는다() {
+        member();
+        given(logService.start(any(), any())).willReturn(false);
+
+        for (NotificationChannel channel : new NotificationChannel[]{NotificationChannel.EMAIL, NotificationChannel.SMS, NotificationChannel.DISCORD}) {
+            service.deliver(channel, event("user@test.com"));
         }
         verifyNoInteractions(email, sms, discord);
         verify(logService, never()).recordSent(any(), any());

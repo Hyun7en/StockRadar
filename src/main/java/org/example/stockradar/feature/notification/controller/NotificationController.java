@@ -15,7 +15,6 @@ import org.example.stockradar.feature.notification.dto.NotificationSettingsDto;
 import org.example.stockradar.feature.notification.dto.TargetPriceRequestDto;
 import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.service.InterestProductService;
-import org.example.stockradar.feature.notification.service.NotificationService;
 import org.example.stockradar.feature.notification.service.NotificationSettingService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -42,7 +41,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class NotificationController {
 
-    private final NotificationService notificationService;
     private final NotificationSettingService notificationSettingService;
     private final InterestProductService interestProductService;
     private final MemberRepository memberRepository;
@@ -60,10 +58,8 @@ public class NotificationController {
 
         // 현재 로그인한 회원 정보 조회
         Member member = memberRepository.findByMemberId(memberId);
-        // 관심 상품 등록 (동기 처리)
-        Long interestProductId = interestProductService.registerInterestProduct(request, member);
-        // 관심 상품 등록 후 알림 전송 (비동기 처리)
-        notificationService.dispatchNotificationForInterestProduct(interestProductId, request, memberId);
+        // 관심 상품 등록. 등록 알림은 함께 저장되고 곧 발행된다 (ADR 0032)
+        interestProductService.registerInterestProduct(request, member);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(null, "관심 상품 등록 및 알림 전송 요청 완료"));
     }
 

@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({InterestProductService.class, StockTimelineService.class})
+@Import({InterestProductService.class, StockTimelineService.class, NotificationOutboxService.class})
 class InterestListTest {
 
     private static final String MEMBER = "a@test.com";

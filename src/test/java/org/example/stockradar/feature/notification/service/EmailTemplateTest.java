@@ -2,9 +2,11 @@ package org.example.stockradar.feature.notification.service;
 
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -33,7 +35,7 @@ class EmailTemplateTest {
 
     @Test
     void 재고_변경_알림_본문() {
-        String html = emailService.generateEmailContent("stockChange", "RTX <5070>", "https://shop.test/p?a=1&b=2", "재고 있음");
+        String html = emailService.generateEmailContent(NotificationType.STOCK_CHANGE, "RTX <5070>", "https://shop.test/p?a=1&b=2", "재고 있음");
 
         assertThat(html).contains("관심 상품 재고 상태 변경 알림")
                 .contains("RTX &lt;5070&gt;")
@@ -44,23 +46,33 @@ class EmailTemplateTest {
 
     @Test
     void 목표가_알림_본문에는_가격만_있고_다른_알림_문구는_없다() {
-        assertThat(emailService.generateEmailContent("targetPrice", "RTX 5070", "https://shop.test/p", "850,000원 (목표가 860,000원)"))
+        assertThat(emailService.generateEmailContent(NotificationType.TARGET_PRICE, "RTX 5070", "https://shop.test/p", "850,000원 (목표가 860,000원)"))
                 .contains("관심 상품 목표가 도달 알림").contains("850,000원 (목표가 860,000원)")
                 .doesNotContain("등록이 성공적으로").doesNotContain("현재 재고 상태");
     }
 
     @Test
     void 등록_완료_알림_본문() {
-        assertThat(emailService.generateEmailContent("registration", "RTX 5070", "https://shop.test/p", ""))
-                .contains("관심 상품 등록 완료");
+        assertThat(emailService.generateEmailContent(NotificationType.REGISTRATION, "RTX 5070", "https://shop.test/p", ""))
+                .contains("관심 상품 등록 완료").contains("등록이 성공적으로")
+                .doesNotContain("재고 상태").doesNotContain("현재 가격");
+    }
+
+    /** 유형을 늘리고 템플릿을 고치지 않으면 빈 메일이 나가므로 여기서 실패하게 한다 (#309) */
+    @ParameterizedTest
+    @EnumSource(NotificationType.class)
+    void 모든_유형은_제목과_본문을_하나씩만_갖는다(NotificationType type) {
+        String html = emailService.generateEmailContent(type, "RTX 5070", "https://shop.test/p", "재고 있음");
+
+        assertThat(html).containsOnlyOnce("class=\"header\"").containsOnlyOnce("안녕하세요,").containsOnlyOnce("RTX 5070");
     }
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "stockChange | 재고 있음 | [StockRadar] 재고 변경: RTX 5070 · 재고 있음",
-            "targetPrice | 850,000원 (목표가 860,000원) | [StockRadar] 목표가 도달: RTX 5070 · 850,000원 (목표가 860,000원)",
-            "registration | '' | [StockRadar] 관심 상품 등록: RTX 5070"})
-    void 메일_제목에_알림_종류와_상품이_보인다(String type, String status, String subject) throws Exception {
+            "STOCK_CHANGE | 재고 있음 | [StockRadar] 재고 변경: RTX 5070 · 재고 있음",
+            "TARGET_PRICE | 850,000원 (목표가 860,000원) | [StockRadar] 목표가 도달: RTX 5070 · 850,000원 (목표가 860,000원)",
+            "REGISTRATION | '' | [StockRadar] 관심 상품 등록: RTX 5070"})
+    void 메일_제목에_알림_종류와_상품이_보인다(NotificationType type, String status, String subject) throws Exception {
         given(mailSender.createMimeMessage()).willReturn(new MimeMessage((Session) null));
 
         assertThat(emailService.sendEmailNotification("me@test.com", type, "RTX 5070", "https://shop.test/p", status)).isTrue();

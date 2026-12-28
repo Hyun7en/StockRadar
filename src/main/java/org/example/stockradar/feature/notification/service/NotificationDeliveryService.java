@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 /**
  * 알림 한 건을 한 채널로 보내고 결과를 notification_log에 남긴다.
  * Kafka 메시지에는 연락처가 없으므로(memberId만) 회원 정보를 조회해 채운다.
+ * - 알림 유형이 없으면 어떤 내용을 보낼지 알 수 없으므로 보내지 않고 예외를 던진다 (재시도 없이 DLQ로 간다, #309).
+ * - 이미 보낸 이벤트면 다시 보내지 않는다 (ADR 0031).
  * - 수신자 정보가 없으면 FAILED만 남기고 끝낸다 (재시도해도 같다).
  * - 발송에 실패하면 예외를 던져 컨테이너의 재시도·DLQ에 맡긴다. 최종 실패는 recordFailure로 FAILED를 남긴다.
  */
@@ -29,6 +31,9 @@ public class NotificationDeliveryService {
     private final NotificationLogService notificationLogService;
 
     public void deliver(NotificationChannel channel, NotificationEvent event) {
+        if (event.getNotificationType() == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "알림 유형이 없는 메시지입니다.");
+        }
         if (!fillRecipient(event)) {
             log.warn("알림 대상 회원 없음: channel={}, interestProductId={}", channel, event.getInterestProductId());
             return;
@@ -37,6 +42,11 @@ public class NotificationDeliveryService {
         if (missing != null) {
             log.info("{} 건너뜀: {} (interestProductId={})", channel, missing, event.getInterestProductId());
             notificationLogService.recordFailed(event, channel, "수신자 정보 없음: " + missing);
+            return;
+        }
+
+        if (!notificationLogService.start(event, channel)) {
+            log.info("{} 건너뜀: 이미 보낸 이벤트 (eventId={})", channel, event.getEventId());
             return;
         }
 
@@ -61,7 +71,12 @@ public class NotificationDeliveryService {
             }
         }
         log.info("{} 전송 완료: interestProductId={}", channel, event.getInterestProductId());
-        notificationLogService.recordSent(event, channel);
+        try {
+            notificationLogService.recordSent(event, channel);
+        } catch (RuntimeException e) {
+            // 이미 나갔으므로 던지지 않는다. 던지면 컨테이너가 재시도해 같은 알림이 또 나간다 (#311)
+            log.error("{} 발송 이력 저장 실패: eventId={}, interestProductId={}", channel, event.getEventId(), event.getInterestProductId(), e);
+        }
     }
 
     /** 재시도를 모두 실패해 DLQ로 보낼 때 FAILED를 남긴다 */

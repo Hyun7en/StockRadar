@@ -3,6 +3,7 @@ package org.example.stockradar.feature.notification.service;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -24,13 +25,13 @@ public class EmailService {
     /**
      * Thymeleaf 템플릿 엔진을 사용하여 이메일 콘텐츠를 생성합니다.
      *
-     * @param notificationType 알림 유형 ("stockChange" 또는 "registration" 등)
+     * @param notificationType 알림 유형
      * @param productName      제품 이름
      * @param interestProductUrl 등록된 상품 URL
      * @param stockStatus      재고 상태 (재고 변경 알림인 경우 사용, 등록 알림일 경우 빈 문자열)
      * @return 최종 이메일 본문 (HTML)
      */
-    public String generateEmailContent(String notificationType, String productName, String interestProductUrl, String stockStatus) {
+    public String generateEmailContent(NotificationType notificationType, String productName, String interestProductUrl, String stockStatus) {
         Context context = new Context();
         // 템플릿 내에서 조건부 처리를 위해 notificationType 변수를 사용합니다.
         context.setVariable("notificationType", notificationType);
@@ -68,23 +69,23 @@ public class EmailService {
      * 알림 유형에 따라 이메일 콘텐츠를 생성하고 전송합니다.
      *
      * @param to                수신자 이메일 주소
-     * @param notificationType  알림 유형 ("stockChange" 또는 "registration")
+     * @param notificationType  알림 유형
      * @param productName       제품 이름
      * @param interestProductUrl 등록된 상품 URL
      * @param stockStatus       재고 상태 (재고 변경 알림인 경우 사용, 등록 알림일 경우 빈 문자열)
      * @return 전송 성공 여부
      */
-    public boolean sendEmailNotification(String to, String notificationType, String productName, String interestProductUrl, String stockStatus) {
+    public boolean sendEmailNotification(String to, NotificationType notificationType, String productName, String interestProductUrl, String stockStatus) {
         String htmlContent = generateEmailContent(notificationType, productName, interestProductUrl, stockStatus);
         return sendHtmlEmail(to, subject(notificationType, productName, stockStatus), htmlContent);
     }
 
     /** 받은편지함에서 열지 않고도 알아보게 알림 종류와 상품을 제목에 넣는다 (#220) */
-    static String subject(String notificationType, String productName, String stockStatus) {
+    static String subject(NotificationType notificationType, String productName, String stockStatus) {
         return switch (notificationType) {
-            case "stockChange" -> String.format("[StockRadar] 재고 변경: %s · %s", productName, stockStatus);
-            case "targetPrice" -> String.format("[StockRadar] 목표가 도달: %s · %s", productName, stockStatus);
-            default -> "[StockRadar] 관심 상품 등록: " + productName;
+            case STOCK_CHANGE -> String.format("[StockRadar] 재고 변경: %s · %s", productName, stockStatus);
+            case TARGET_PRICE -> String.format("[StockRadar] 목표가 도달: %s · %s", productName, stockStatus);
+            case REGISTRATION -> "[StockRadar] 관심 상품 등록: " + productName;
         };
     }
 }

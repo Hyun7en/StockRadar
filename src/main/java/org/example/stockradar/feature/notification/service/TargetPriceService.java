@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 관심상품이 목표가 이하가 되면 알린다 (#162). 수집 결과를 저장한 직후마다 부른다.
  * 목표가 이하인 동안에는 한 번만 알리고, 목표가보다 오르면 다음에 내려올 때 다시 알린다.
- * 발행이 실패하면 알린 시각이 되돌려져 다음 수집 때 다시 시도한다.
+ * 보낼 알림과 알린 시각을 한 트랜잭션으로 저장한다. 발행은 NotificationOutboxPublisher가 한다 (ADR 0032).
  */
 @Slf4j
 @Service
@@ -24,7 +24,7 @@ public class TargetPriceService {
 
     private final ProductStoreRepository productStoreRepository;
     private final InterestProductRepository interestProductRepository;
-    private final NotificationService notificationService;
+    private final NotificationOutboxService notificationOutboxService;
 
     @Transactional(rollbackFor = Exception.class)
     public void checkAndNotify(Long productStoreId) {
@@ -44,15 +44,7 @@ public class TargetPriceService {
             if (price > targetPrice) {
                 interestProduct.clearTargetNotified();
             } else if (interestProduct.getTargetNotifiedAt() == null) {
-                notificationService.sendNotificationEvent(
-                        interestProduct.getMember().getMemberId(),
-                        interestProduct.getId(),
-                        "",
-                        String.format("%,d원 (목표가 %,d원)", price, targetPrice),
-                        "targetPrice",
-                        productStore.getProduct().getProductName(),
-                        productStore.getProductUrl(),
-                        productStoreId);
+                notificationOutboxService.saveTargetPrice(interestProduct);
                 interestProduct.markTargetNotified();
                 log.info("목표가 알림: 판매처 상품 ID {}, 관심상품 ID {}", productStoreId, interestProduct.getId());
             }

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** 수집 직후 알림에 실패한 상품을 1분마다 다시 시도한다 (ADR 0015). 감지·알림은 StockChangeService */
+/** 수집 직후 재고 변화를 확인하지 못한 상품(그사이 앱이 꺼졌거나 DB 오류)을 1분마다 다시 확인한다 (ADR 0015). 감지는 StockChangeService */
 @Component
 @Slf4j
 @RequiredArgsConstructor

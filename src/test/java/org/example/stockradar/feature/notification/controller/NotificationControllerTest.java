@@ -4,7 +4,6 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.notification.dto.NotificationSettingsDto;
 import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.service.InterestProductService;
-import org.example.stockradar.feature.notification.service.NotificationService;
 import org.example.stockradar.feature.notification.service.NotificationSettingService;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
@@ -32,7 +31,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class NotificationControllerTest {
 
     private final NotificationSettingService notificationSettingService = mock(NotificationSettingService.class);
-    private final NotificationService notificationService = mock(NotificationService.class);
     private final InterestProductService interestProductService = mock(InterestProductService.class);
     private final MemberRepository memberRepository = mock(MemberRepository.class);
     private final UsernamePasswordAuthenticationToken me = new UsernamePasswordAuthenticationToken("me", null, List.of());
@@ -41,7 +39,7 @@ class NotificationControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(new NotificationController(
-                        notificationService, notificationSettingService, interestProductService, memberRepository))
+                        notificationSettingService, interestProductService, memberRepository))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
