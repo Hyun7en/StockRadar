@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Schemas } from './client'
 import { redirectTo } from './redirect'
 
-/** 내 정보. linkedProviders: 연결한 소셜 계정 (naver, google, discord) */
+/** 내 정보. linkedProviders: 연결한 소셜 계정 (google, discord) */
 export type Profile = Schemas['ProfileResponse']
 
 export type ProfileInput = Schemas['ProfileUpdateRequest']

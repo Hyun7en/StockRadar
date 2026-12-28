@@ -92,7 +92,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
 @WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
-        "spring.security.oauth2.client.registration.naver.client-id=test",
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.discord.client-id=test",
 })

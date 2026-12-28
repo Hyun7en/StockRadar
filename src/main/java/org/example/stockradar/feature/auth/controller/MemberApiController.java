@@ -34,7 +34,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class MemberApiController {
 
-    private static final Set<String> SOCIAL_PROVIDERS = Set.of("naver", "google", "discord");
+    private static final Set<String> SOCIAL_PROVIDERS = Set.of("google", "discord");
 
     private final MemberService memberService;
     private final MemberWithdrawalService memberWithdrawalService;

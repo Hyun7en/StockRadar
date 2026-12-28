@@ -42,9 +42,6 @@ public class Member {
     @Column(name = "google_id", unique = true)
     private String googleId; // 연결한 Google 계정 ID(sub) (#80)
 
-    @Column(name = "naver_id", unique = true)
-    private String naverId; // 연결한 네이버 계정 ID (#80)
-
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false)
     private Role role;  // MEMBER, ADMIN
@@ -69,12 +66,11 @@ public class Member {
         this.lastModifiedAt = LocalDateTime.now();
     }
 
-    /** 소셜 계정(제공자 고유 ID)을 연결한다. provider: naver, google, discord */
+    /** 소셜 계정(제공자 고유 ID)을 연결한다. provider: google, discord */
     public void linkSocial(String provider, String providerId) {
         switch (provider) {
             case "discord" -> this.discordUserId = providerId;
             case "google" -> this.googleId = providerId;
-            case "naver" -> this.naverId = providerId;
             default -> throw new IllegalArgumentException("지원하지 않는 소셜 제공자: " + provider);
         }
     }
@@ -86,7 +82,6 @@ public class Member {
     /** 연결한 소셜 제공자 목록 (내 정보 화면용) */
     public List<String> linkedProviders() {
         List<String> providers = new ArrayList<>();
-        if (naverId != null) providers.add("naver");
         if (googleId != null) providers.add("google");
         if (discordUserId != null) providers.add("discord");
         return providers;

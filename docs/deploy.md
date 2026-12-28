@@ -32,7 +32,7 @@ curl https://BACKEND_DOMAIN/api/v1/product-models        # {"success":true,...}
 `.env`에 채울 것:
 - `DB_USERNAME`, `DB_PASSWORD`: MySQL 컨테이너가 처음 뜰 때 이 계정을 만든다 (`DB_URL`은 compose가 채운다).
 - `DOMAIN`, `BACKEND_DOMAIN`
-- OAuth `*_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`(Gmail 앱 비밀번호). `*_CLIENT_ID`가 하나라도 비면 앱이 뜨지 않으므로, 쓰지 않는 네이버는 `none`처럼 아무 값이나 넣는다.
+- OAuth `*_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`(Gmail 앱 비밀번호). `*_CLIENT_ID`가 하나라도 비면 앱이 뜨지 않는다.
 - `COOLSMS_*`는 비워 둔다. 공개 사이트에서는 문자를 보내지 않는다 ([ADR 0021](adr/0021-public-site-login.md)).
 - `ADMIN_EMAIL`: Redis가 멈췄을 때 알림 메일을 받을 주소. 비워 두면 메일 없이 로그만 남는다.
 - `DISCORD_BOT_TOKEN`: 비워 두면 봇 없이 뜨고 디스코드 알림만 발송 실패로 기록된다.
@@ -54,7 +54,6 @@ DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data`, 글에 붙인 �
 
 - 구글: `https://DOMAIN/login/oauth2/code/google`
 - 디스코드: `https://DOMAIN/login/oauth2/code/discord`
-- 네이버는 등록하지 않는다. 검수를 받기 전에는 등록한 아이디만 로그인할 수 있어 배포용 화면에서 버튼을 뺐다 ([ADR 0021](adr/0021-public-site-login.md)).
 
 ## 5. 공개 전 확인
 

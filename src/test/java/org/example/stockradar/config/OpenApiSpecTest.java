@@ -59,7 +59,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "springdoc.writer-with-order-by-keys=true",    // 실행마다 같은 순서로 써서 diff가 생기지 않게
         "springdoc.writer-with-default-pretty-printer=true",
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
-        "spring.security.oauth2.client.registration.naver.client-id=test",
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.discord.client-id=test",
 })

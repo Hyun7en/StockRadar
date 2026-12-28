@@ -35,7 +35,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         OAuth2User oAuth2User = (OAuth2User) authentication.getPrincipal();
         Map<String, Object> attributes = oAuth2User.getAttributes();
 
-        // 2) 모든 소셜(Naver/Discord)에서 "memberId"를 넣어두었으므로
+        // 2) 모든 소셜(Google/Discord)에서 "memberId"를 넣어두었으므로
         String memberId = (String) attributes.get("memberId");
         if (memberId == null) {
             response.sendRedirect(frontendUrl + OAuth2LoginFailureHandler.LOGIN_ERROR_PATH);

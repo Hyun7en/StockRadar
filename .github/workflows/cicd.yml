@@ -94,8 +94,6 @@ jobs:
     env:
       DB_USERNAME: stockradar
       DB_PASSWORD: stockradar
-      NAVER_CLIENT_ID: x
-      NAVER_CLIENT_SECRET: x
       GOOGLE_CLIENT_ID: x
       GOOGLE_CLIENT_SECRET: x
       DISCORD_CLIENT_ID: x
