@@ -21,6 +21,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 
     private final LoginSessionService loginSessionService;
     private final AuthCookieManager authCookieManager;
+    private final SocialSignupStore socialSignupStore;
 
     /** 로그인이 끝나면 돌아갈 React 화면 주소 (app.frontend-url, ADR 0010) */
     @Value("${app.frontend-url}")
@@ -34,6 +35,14 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         // 1) OAuth2User
         OAuth2User oAuth2User = (OAuth2User) authentication.getPrincipal();
         Map<String, Object> attributes = oAuth2User.getAttributes();
+
+        // 처음 보는 계정이면 아직 회원이 없다. 가입 화면에서 가입한 뒤에 로그인시킨다 (ADR 0033)
+        if (attributes.get("signup") instanceof SocialAccount account) {
+            String token = socialSignupStore.create(account, RememberLoginRequestResolver.isRemembered(request));
+            authCookieManager.addCookie(response, SocialSignupStore.COOKIE, token, SocialSignupStore.TTL);
+            response.sendRedirect(frontendUrl + "/signup/social");
+            return;
+        }
 
         // 2) 모든 소셜(Google/Discord)에서 "memberId"를 넣어두었으므로
         String memberId = (String) attributes.get("memberId");

@@ -26,6 +26,7 @@ import ProductDetailPage from './pages/ProductDetailPage'
 import ProductModelPage from './pages/ProductModelPage'
 import ProfilePage from './pages/ProfilePage'
 import SignupPage from './pages/SignupPage'
+import SocialSignupPage from './pages/SocialSignupPage'
 import TermsPage from './pages/TermsPage'
 import WishlistPage from './pages/WishlistPage'
 import WithdrawPage from './pages/WithdrawPage'
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="boards/:boardId" element={<BoardDetailPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />
+        <Route path="signup/social" element={<SocialSignupPage />} />
         <Route path="logout" element={<LogoutPage />} />
         <Route path="find-id" element={<FindIdPage />} />
         <Route path="password-reset" element={<PasswordResetPage />} />

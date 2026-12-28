@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
 import { answerDrafts } from '../answerDrafts'
 import { targetDrafts } from '../targetDrafts'
 import { api, type Schemas } from './client'
@@ -23,20 +24,45 @@ const post = <T>(path: string, body?: unknown) =>
   api<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 
 /**
- * 성공하면 서버가 HttpOnly 쿠키를 붙이고, 메뉴가 바로 바뀌도록 me를 채운다.
+ * 로그인됐을 때(서버가 HttpOnly 쿠키를 붙인 뒤) 할 일. 메뉴가 바로 바뀌도록 me를 채운다.
  * 로그인 전에 받은 글의 mine처럼 보는 사람에 따라 다른 값은 지워서 다시 받게 한다 (#230: 비로그인으로 연 수정 화면에 돌아올 때)
  */
+function onLoggedIn(client: QueryClient, me: Me) {
+  targetDrafts.clear()
+  answerDrafts.clear()
+  client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+  client.setQueryData(['me'], me)
+}
+
 export function useLogin() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (form: Schemas['LoginRequest']) => post<Me>('/api/v1/auth/login', form),
+    onSuccess: (me) => onLoggedIn(client, me),
+  })
+}
+
+/**
+ * 처음 소셜 로그인한 사람의 가입 (ADR 0033). 누구인지는 서버가 쿠키로 안다.
+ * 추천 닉네임은 부를 때마다 달라지므로 한 번만 받고, 가입한 뒤에는 대기 정보가 없으므로 다시 묻지 않는다
+ */
+export function useSocialSignup() {
+  const client = useQueryClient()
+  const navigate = useNavigate()
+  const submit = useMutation({
+    mutationFn: (form: Schemas['SocialSignupRequest']) => post<Me>('/api/v1/auth/social-signup', form),
     onSuccess: (me) => {
-      targetDrafts.clear()
-      answerDrafts.clear()
-      client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
-      client.setQueryData(['me'], me)
+      onLoggedIn(client, me)
+      navigate('/', { replace: true })
     },
   })
+  const account = useQuery({
+    queryKey: ['social-signup'],
+    queryFn: () => api<Schemas['SocialSignupResponse']>('/api/v1/auth/social-signup'),
+    staleTime: Infinity,
+    enabled: !submit.isSuccess,
+  })
+  return { account, submit }
 }
 
 export function useLogout() {

@@ -76,16 +76,18 @@ describe('공개 사이트의 로그인 화면 (#196)', () => {
   })
 })
 
-describe('약관 안내 (#281)', () => {
-  it.each([
-    ['/login', '처음 로그인하면 가입되고, 이용약관에 동의하는 것으로 봅니다. 만 14세 이상만 가입할 수 있습니다.'],
-    ['/signup', '가입하면 이용약관에 동의하는 것으로 봅니다. 만 14세 이상만 가입할 수 있습니다.'],
-  ])('%s: 가입하기 전에 알리고, 쓰던 입력이 남게 새 탭으로 연다', async (path, notice) => {
-    renderApp(path, base)
+const agree = '이용약관에 동의하고, 만 14세 이상입니다'
+const socialAccount = { provider: 'google', email: 'new@test.com', suggestedNickname: '회원123456' }
+
+describe('약관 동의 (#281, #320)', () => {
+  it.each(['/signup', '/signup/social'])('%s: 직접 체크해야 가입할 수 있고, 쓰던 입력이 남게 새 탭으로 연다', async (path) => {
+    renderApp(path, { ...base, 'GET /api/v1/auth/social-signup': ok(socialAccount) })
     const main = within(await screen.findByRole('main'))
-    const terms = await main.findByRole('link', { name: '이용약관' })
-    expect(terms.parentElement).toHaveTextContent(notice)
-    for (const [link, href] of [[terms, '/terms'], [main.getByRole('link', { name: '개인정보 처리방침' }), '/privacy']] as const) {
+    const box = await main.findByRole('checkbox', { name: agree })
+    expect(box).not.toBeChecked()
+    expect(box).toBeRequired()
+    const terms = main.getByRole('link', { name: '이용약관' })
+    for (const [link, href] of [[terms, '/terms'], [main.getByRole('link', { name: '개인정보 처리방침 보기' }), '/privacy']] as const) {
       expect(link).toHaveAttribute('href', href)
       expect(link).toHaveAttribute('target', '_blank')
     }
@@ -128,6 +130,7 @@ describe('회원가입', () => {
     await userEvent.type(screen.getByLabelText('비밀번호 확인'), pwConfirm)
     await userEvent.type(screen.getByLabelText('닉네임'), '새회원')
     await userEvent.type(screen.getByLabelText('휴대폰 번호'), '01012345678')
+    await userEvent.click(screen.getByRole('checkbox', { name: agree }))
   }
 
   async function verifyBy(label: string, done: string, code = '123456') {
@@ -157,7 +160,7 @@ describe('회원가입', () => {
     expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes')).toEqual([{ phone: '01012345678' }])
     expect(calls(fetchMock, 'POST /api/v1/auth/sms-codes/verify')).toEqual([{ phone: '01012345678', code: '123456' }])
     expect(calls(fetchMock, 'POST /api/v1/members')).toEqual([
-      { memberId: 'new@test.com', memberPw: 'pw123456', nickname: '새회원', memberPhone: '01012345678' },
+      { memberId: 'new@test.com', memberPw: 'pw123456', nickname: '새회원', memberPhone: '01012345678', agreed: true },
     ])
   })
 
@@ -310,6 +313,11 @@ describe('소셜 로그인', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('처음 로그인하면 바로 가입되지 않고 가입 화면으로 간다고 알린다', async () => {
+    renderApp('/login', base)
+    expect(await screen.findByText('처음 로그인하면 가입 화면으로 이어집니다.')).toBeInTheDocument()
+  })
+
   it('실패하고 돌아오면 안내한다', async () => {
     renderApp('/login?error=oauth', base)
     expect(await screen.findByRole('alert')).toHaveTextContent('소셜 로그인에 실패했습니다.')
@@ -318,5 +326,80 @@ describe('소셜 로그인', () => {
   it('이메일이 기존 계정과 겹치면 로그인 후 연결하라고 안내한다', async () => {
     renderApp('/login?error=email_exists', base)
     expect(await screen.findByRole('alert')).toHaveTextContent('같은 이메일로 가입한 계정이 있습니다.')
+  })
+})
+
+describe('소셜 가입 (#320)', () => {
+  const GET = 'GET /api/v1/auth/social-signup'
+  const POST = 'POST /api/v1/auth/social-signup'
+  const expired = fail(400, 'ERR-051', '가입을 마칠 수 있는 시간(10분)이 지났습니다. 다시 로그인해 주세요.')
+  const nickname = () => screen.findByLabelText('닉네임')
+  const join = async () => {
+    await userEvent.click(screen.getByRole('checkbox', { name: agree }))
+    await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+  }
+
+  it('추천 닉네임 그대로 동의만 하면 가입되고, 로그인된 채 홈으로 간다', async () => {
+    const fetchMock = renderApp('/signup/social', { ...base, [GET]: ok(socialAccount), [POST]: ok(member) })
+    expect(await nickname()).toHaveValue('회원123456')
+    expect(screen.getByText(/구글 계정으로 가입합니다/)).toHaveTextContent('new@test.com')
+
+    await join()
+
+    expect(await screen.findByRole('link', { name: '내 정보' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /기다리던 그래픽카드/ })).toBeInTheDocument()
+    expect(calls(fetchMock, POST)).toEqual([{ nickname: '회원123456', agreed: true }])
+    expect(calls(fetchMock, GET)).toHaveLength(1) // 가입한 뒤 다시 물으면 만료됐다는 안내가 잠깐 보인다
+  })
+
+  it('동의하지 않으면 요청을 보내지 않는다', async () => {
+    const fetchMock = renderApp('/signup/social', { ...base, [GET]: ok(socialAccount), [POST]: ok(member) })
+    await nickname()
+    await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+    expect(calls(fetchMock, POST)).toHaveLength(0)
+  })
+
+  it('닉네임이 겹치면 알려 주고, 바꿔서 다시 가입할 수 있다', async () => {
+    const fetchMock = renderApp('/signup/social', {
+      ...base,
+      [GET]: ok({ provider: 'discord', email: null, suggestedNickname: '회원123456' }),
+      [POST]: (init) => (JSON.parse(String(init?.body)).nickname === '레이더' ? ok(member) : fail(409, 'ERR-034', '이미 쓰고 있는 닉네임입니다. 다른 닉네임을 써 주세요.')),
+    })
+    await nickname()
+    expect(screen.getByText('디스코드 계정으로 가입합니다.')).toBeInTheDocument()
+    await join()
+    expect(await screen.findByRole('alert')).toHaveTextContent('이미 쓰고 있는 닉네임입니다. 다른 닉네임을 써 주세요.')
+
+    await userEvent.clear(await nickname())
+    expect(await nickname()).toHaveValue('') // 지우면 추천 닉네임이 다시 채워지지 않는다
+    await userEvent.type(await nickname(), '레이더')
+    await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+
+    expect(await screen.findByRole('link', { name: '내 정보' })).toBeInTheDocument()
+    expect(calls(fetchMock, POST)).toEqual([{ nickname: '회원123456', agreed: true }, { nickname: '레이더', agreed: true }])
+  })
+
+  it.each([
+    ['화면을 열 때', { [GET]: expired }],
+    ['가입할 때', { [GET]: ok(socialAccount), [POST]: expired }],
+  ])('%s 시간이 지났으면 입력칸 대신 다시 로그인하라고 안내한다', async (when, routes: Routes) => {
+    renderApp('/signup/social', { ...base, ...routes })
+    if (when === '가입할 때') {
+      await nickname()
+      await join()
+    }
+    expect(await screen.findByRole('alert')).toHaveTextContent('시간(10분)이 지났습니다. 다시 로그인해 주세요.')
+    expect(screen.queryByLabelText('닉네임')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: '로그인으로 돌아가기' }))
+    expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
+  })
+
+  it('서버가 잠깐 끊겨 못 불러왔으면 다시 시도할 수 있다', async () => {
+    let up = false
+    renderApp('/signup/social', { ...base, [GET]: () => (up ? ok(socialAccount) : { status: 503 }) })
+    const retry = await screen.findByRole('button', { name: '다시 시도' })
+    up = true
+    await userEvent.click(retry)
+    expect(await nickname()).toHaveValue('회원123456')
   })
 })

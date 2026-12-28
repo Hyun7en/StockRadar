@@ -18,7 +18,8 @@ import java.util.Map;
 /**
  * 소셜 로그인 사용자 정보 → 회원 아이디.
  * 제공자별로 고유 ID·이메일·이메일 인증 여부를 꺼내고, 어느 회원인지는 SocialLoginService가 정한다 (#80).
- * 결과 속성: memberId(로그인시킬 회원), provider, linking(내 정보에서 연결을 요청했는지)
+ * 결과 속성: memberId(로그인시킬 회원), provider, linking(내 정보에서 연결을 요청했는지).
+ * 처음 보는 계정이면 memberId 대신 signup(가입할 SocialAccount)을 준다 (ADR 0033)
  */
 @Service
 @RequiredArgsConstructor
@@ -36,6 +37,10 @@ public class RoutingOAuth2UserService implements OAuth2UserService<OAuth2UserReq
         String linkingMemberId = linkIntentStore.consume(
                 ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest());
         String memberId = socialLoginService.resolveMemberId(profile, linkingMemberId);
+
+        if (memberId == null) {
+            return new DefaultOAuth2User(List.of(), Map.of("provider", provider, "signup", SocialAccount.of(profile)), "provider");
+        }
 
         return new DefaultOAuth2User(
                 List.of(() -> "ROLE_MEMBER"),

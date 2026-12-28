@@ -34,6 +34,9 @@
     "description" : "문의 접수 (로그인 필요)",
     "name" : "고객문의"
   }, {
+    "description" : "처음 소셜 로그인한 사람의 가입 (공개)",
+    "name" : "소셜 가입"
+  }, {
     "description" : "글·댓글 삭제, 비회원 작성 IP (ADMIN 권한 필요)",
     "name" : "관리자 게시판"
   }, {
@@ -1220,6 +1223,108 @@
         },
         "summary" : "SMS 인증번호 확인",
         "tags" : [ "인증" ]
+      }
+    },
+    "/api/v1/auth/social-signup" : {
+      "get" : {
+        "operationId" : "get",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "SOCIAL_SIGNUP",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSocialSignupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "가입할 소셜 계정과 추천 닉네임",
+        "tags" : [ "소셜 가입" ]
+      },
+      "post" : {
+        "operationId" : "signUp",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "SOCIAL_SIGNUP",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SocialSignupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseViewResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "소셜 계정으로 가입 (성공하면 인증 쿠키 발급)",
+        "tags" : [ "소셜 가입" ]
       }
     },
     "/api/v1/boards" : {
@@ -3958,6 +4063,23 @@
           }
         }
       },
+      "ApiResponseSocialSignupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/SocialSignupResponse"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseViewResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -4479,6 +4601,9 @@
       "MemberSignupDto" : {
         "type" : "object",
         "properties" : {
+          "agreed" : {
+            "type" : "boolean"
+          },
           "memberId" : {
             "type" : "string",
             "format" : "email",
@@ -4500,7 +4625,7 @@
             "pattern" : "^(?!.*(관리자|운영자|[Aa][Dd][Mm][Ii][Nn]|비회원|탈퇴한))[가-힣A-Za-z0-9_]{2,12}$"
           }
         },
-        "required" : [ "memberId", "memberPhone", "memberPw", "nickname" ]
+        "required" : [ "agreed", "memberId", "memberPhone", "memberPw", "nickname" ]
       },
       "ModelCardDto" : {
         "type" : "object",
@@ -5303,6 +5428,35 @@
         "type" : "object",
         "properties" : {
           "authorizationUrl" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SocialSignupRequest" : {
+        "type" : "object",
+        "properties" : {
+          "agreed" : {
+            "type" : "boolean"
+          },
+          "nickname" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^(?!.*(관리자|운영자|[Aa][Dd][Mm][Ii][Nn]|비회원|탈퇴한))[가-힣A-Za-z0-9_]{2,12}$"
+          }
+        },
+        "required" : [ "agreed", "nickname" ]
+      },
+      "SocialSignupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : [ "string", "null" ],
+            "description" : "아이디로 쓸 이메일. 제공자가 확인한 이메일이 없으면 null"
+          },
+          "provider" : {
+            "type" : "string"
+          },
+          "suggestedNickname" : {
             "type" : "string"
           }
         }

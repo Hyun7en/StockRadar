@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useLogin } from '../api/auth'
 import { buttonClass, Field, formLinkClass, hintClass, Notice, strongFormLinkClass } from '../components/form'
-import SignupTerms from '../components/SignupTerms'
 import { isDemo } from '../demo'
 
 /** 다른 화면이 넘겨 준 state: from(로그인 뒤 돌아갈 경로), message(가입 완료 안내 등) */
@@ -77,7 +76,7 @@ export default function LoginPage() {
         ))}
       </div>
       {isDemo() && <p className="text-center text-[15px] text-dim">계정이 없으면 구글이나 디스코드로 로그인하세요.</p>}
-      <SignupTerms when="처음 로그인하면 가입되고," />
+      <p className={`text-center ${hintClass}`}>처음 로그인하면 가입 화면으로 이어집니다.</p>
       {/* 회원가입과 아이디 찾기는 문자 인증이 필요한데, 공개 사이트에서는 문자를 보내지 않는다 (ADR 0021) */}
       <div className="flex flex-wrap justify-center gap-x-5 border-t pt-2.5">
         {!isDemo() && (

@@ -35,7 +35,7 @@ class MemberServiceTest {
     private final RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
     private final MemberService service = new MemberService(memberRepository, encoder, settings, phone, email, sessions, rateLimiter);
 
-    private final MemberSignupDto dto = new MemberSignupDto("new@test.com", "pw", "새회원", "01012345678");
+    private final MemberSignupDto dto = new MemberSignupDto("new@test.com", "pw", "새회원", "01012345678", true);
 
     @Test
     void 인증한_번호면_가입하고_기본_알림_설정을_만든다() {
