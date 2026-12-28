@@ -5,8 +5,11 @@ import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
 import org.example.stockradar.feature.notification.dto.NotificationEvent;
+import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.example.stockradar.feature.notification.entity.NotificationType;
+import org.example.stockradar.feature.notification.repository.InterestProductRepository;
+import org.example.stockradar.feature.product.StockChangedEvent;
 import org.example.stockradar.feature.product.entity.Product;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
@@ -30,7 +33,8 @@ class NotificationServiceTest {
     private final MemberRepository members = mock(MemberRepository.class);
     private final ProductStoreRepository productStores = mock(ProductStoreRepository.class);
     private final KafkaNotificationProducer producer = mock(KafkaNotificationProducer.class);
-    private final NotificationService service = new NotificationService(settings, members, productStores, producer);
+    private final InterestProductRepository interests = mock(InterestProductRepository.class);
+    private final NotificationService service = new NotificationService(settings, members, productStores, producer, interests);
 
     private final InterestProductRequestDto request = new InterestProductRequestDto();
 
@@ -58,6 +62,23 @@ class NotificationServiceTest {
         service.dispatchNotificationForInterestProduct(7L, request, "me@test.com");
 
         verify(producer, never()).sendNotification(any());
+    }
+
+    @Test
+    void 재고가_바뀌면_관심_등록한_회원마다_알린다() {
+        given(settings.getActiveChannels(any())).willReturn(List.of(NotificationChannel.EMAIL));
+        given(interests.findWithMemberByProductStoreId(1L)).willReturn(List.of(
+                InterestProduct.builder().id(1L).member(new Member("a@test.com", "pw", "A", null, Role.MEMBER)).build(),
+                InterestProduct.builder().id(2L).member(new Member("b@test.com", "pw", "B", null, Role.MEMBER)).build()));
+
+        service.onStockChanged(new StockChangedEvent(1L, 1));
+
+        for (String member : List.of("a@test.com", "b@test.com")) {
+            verify(producer).sendNotification(argThat(e -> e.getMemberId().equals(member)
+                    && e.getNotificationType() == NotificationType.STOCK_CHANGE && e.getStockStatus().equals("재고 있음")
+                    && e.getProductName().equals("RTX 5070") && e.getProductUrl().equals("https://store.test/1")
+                    && e.getProductStoreId() == 1L));
+        }
     }
 
     @Test

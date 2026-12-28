@@ -4,14 +4,18 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.product.StockChangedEvent;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
 import org.example.stockradar.feature.notification.dto.NotificationEvent;
+import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.example.stockradar.feature.notification.entity.NotificationType;
+import org.example.stockradar.feature.notification.repository.InterestProductRepository;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +33,19 @@ public class NotificationService {
     private final MemberRepository memberRepository;
     private final ProductStoreRepository productStoreRepository;
     private final KafkaNotificationProducer kafkaNotificationProducer;
+    private final InterestProductRepository interestProductRepository;
+
+    /** 재고 상태를 바꾸는 트랜잭션 안에서 받는다. 발행이 실패하면 재고 상태도 되돌아가 다음 주기에 다시 시도한다 */
+    @EventListener
+    public void onStockChanged(StockChangedEvent change) {
+        ProductStore productStore = productStoreRepository.findWithProductById(change.productStoreId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
+        for (InterestProduct interest : interestProductRepository.findWithMemberByProductStoreId(change.productStoreId())) {
+            sendNotificationEvent(interest.getMember().getMemberId(), interest.getId(), "",
+                    change.availability() == 1 ? "재고 있음" : "재고 없음", NotificationType.STOCK_CHANGE,
+                    productStore.getProduct().getProductName(), productStore.getProductUrl(), change.productStoreId());
+        }
+    }
 
     /**
      * 관심 상품 등록 후 알림 전송을 비동기적으로 처리합니다.

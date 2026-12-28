@@ -77,7 +77,7 @@ class StockChangeConcurrencyTest {
         doAnswer(invocation -> {
             action.run();
             return null;
-        }).when(notificationService).sendNotificationEvent(any(), any(), any(), any(), any(), any(), any(), any());
+        }).when(notificationService).onStockChanged(any());
     }
 
     @Test
@@ -98,7 +98,7 @@ class StockChangeConcurrencyTest {
 
         assertThat(first.get(10, TimeUnit.SECONDS)).isTrue();
         assertThat(second.get(10, TimeUnit.SECONDS)).isFalse();
-        verify(notificationService, times(1)).sendNotificationEvent(any(), any(), any(), any(), any(), any(), any(), any());
+        verify(notificationService, times(1)).onStockChanged(any());
     }
 
     @Test
