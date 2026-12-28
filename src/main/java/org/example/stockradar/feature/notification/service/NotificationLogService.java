@@ -14,7 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 채널별 알림 발송 결과를 notification_log에 남긴다 (ADR 0004).
- * 큐 워커·Discord 콜백 스레드에서 호출되므로 연관은 ID 참조(getReferenceById)로만 건다.
+ * 연관은 ID 참조(getReferenceById)로만 건다.
+ * 이벤트 번호가 있으면 채널마다 한 줄만 두고 그 줄의 상태를 바꾼다. 번호가 없는 전 메시지는 결과마다 한 줄씩 쌓는다 (ADR 0031).
  */
 @Service
 @RequiredArgsConstructor
@@ -26,6 +27,22 @@ public class NotificationLogService {
     private final NotificationLogRepository notificationLogRepository;
     private final MemberRepository memberRepository;
     private final ProductStoreRepository productStoreRepository;
+
+    /**
+     * 보내기 전에 PENDING을 커밋해 둔다. 이미 보낸 이벤트면 false.
+     * PENDING이나 FAILED로 남아 있으면 보냈는지 모르거나 못 보낸 것이므로 같은 줄로 다시 보낸다.
+     */
+    @Transactional
+    public boolean start(NotificationEvent event, NotificationChannel channel) {
+        NotificationLog saved = find(event, channel);
+        if (saved != null && saved.getStatus() == NotificationStatus.SENT) {
+            return false;
+        }
+        if (event.getEventId() != null) {
+            record(event, channel, NotificationStatus.PENDING, null);
+        }
+        return true;
+    }
 
     @Transactional
     public void recordSent(NotificationEvent event, NotificationChannel channel) {
@@ -43,7 +60,13 @@ public class NotificationLogService {
                     event.getInterestProductId(), channel);
             return;
         }
+        NotificationLog saved = find(event, channel);
+        if (saved != null) {
+            saved.changeStatus(status, truncate(errorMessage));
+            return;
+        }
         notificationLogRepository.save(NotificationLog.builder()
+                .eventId(event.getEventId())
                 .member(memberRepository.getReferenceById(event.getMemberCode()))
                 .productStore(productStoreRepository.getReferenceById(event.getProductStoreId()))
                 .type(event.getNotificationType())
@@ -51,6 +74,11 @@ public class NotificationLogService {
                 .status(status)
                 .errorMessage(truncate(errorMessage))
                 .build());
+    }
+
+    private NotificationLog find(NotificationEvent event, NotificationChannel channel) {
+        return event.getEventId() == null ? null
+                : notificationLogRepository.findByEventIdAndChannel(event.getEventId(), channel).orElse(null);
     }
 
     private static String truncate(String message) {

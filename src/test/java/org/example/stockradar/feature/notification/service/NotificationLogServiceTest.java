@@ -94,6 +94,38 @@ class NotificationLogServiceTest {
     }
 
     @Test
+    void 이미_보낸_이벤트는_다시_시작하지_않고_실패로도_바뀌지_않는다() {
+        NotificationEvent event = event(NotificationType.STOCK_CHANGE);
+        event.setEventId("11111111-1111-1111-1111-111111111111");
+
+        assertThat(service.start(event, NotificationChannel.EMAIL)).isTrue();
+        assertThat(saved()).extracting(NotificationLog::getStatus).containsExactly(NotificationStatus.PENDING);
+        service.recordSent(event, NotificationChannel.EMAIL);
+        assertThat(service.start(event, NotificationChannel.EMAIL)).isFalse();
+        service.recordFailed(event, NotificationChannel.EMAIL, "수신자 정보 없음");
+
+        assertThat(saved()).singleElement().satisfies(log -> {
+            assertThat(log.getStatus()).isEqualTo(NotificationStatus.SENT);
+            assertThat(log.getErrorMessage()).isNull();
+        });
+        assertThat(service.start(event, NotificationChannel.SMS)).isTrue();  // 채널마다 따로
+    }
+
+    @Test
+    void 실패한_이벤트를_다시_보내면_같은_줄을_쓰고_오류_메시지를_지운다() {
+        NotificationEvent event = event(NotificationType.STOCK_CHANGE);
+        event.setEventId("22222222-2222-2222-2222-222222222222");
+        service.recordFailed(event, NotificationChannel.EMAIL, "메일 서버 전송 실패");
+
+        assertThat(service.start(event, NotificationChannel.EMAIL)).isTrue();
+
+        assertThat(saved()).singleElement().satisfies(log -> {
+            assertThat(log.getStatus()).isEqualTo(NotificationStatus.PENDING);
+            assertThat(log.getErrorMessage()).isNull();
+        });
+    }
+
+    @Test
     void 회원이나_판매처_상품이나_유형을_모르면_남기지_않는다() {
         NotificationEvent noStore = event(NotificationType.STOCK_CHANGE);
         noStore.setProductStoreId(null);

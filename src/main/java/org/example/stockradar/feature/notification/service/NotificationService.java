@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 /** 알림 이벤트를 만들어 Kafka 채널별 토픽으로 발행한다. 설정은 NotificationSettingService, 실제 발송과 이력 기록은 NotificationDeliveryService */
 @Service
@@ -54,6 +55,7 @@ public class NotificationService {
         List<NotificationChannel> channels = List.of(NotificationChannel.EMAIL);
 
         NotificationEvent event = NotificationEvent.builder()
+                .eventId(UUID.randomUUID().toString())
                 .interestProductId(interestProductId)
                 .productStoreId(productStore.getProductStoreId())
                 .memberId(member.getMemberId())       // 연락처는 consumer에서 memberId로 조회
@@ -88,6 +90,7 @@ public class NotificationService {
         List<NotificationChannel> channels = notificationSettingService.getActiveChannels(memberId);
 
         NotificationEvent event = NotificationEvent.builder()
+                .eventId(UUID.randomUUID().toString())
                 .interestProductId(interestProductId)
                 .productStoreId(productStoreId)
                 .memberId(memberId)

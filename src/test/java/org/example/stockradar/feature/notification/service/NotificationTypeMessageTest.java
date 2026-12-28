@@ -158,16 +158,17 @@ class NotificationTypeMessageTest {
 
     @ParameterizedTest
     @CsvSource({"STOCK_CHANGE, stockChange, 11", "TARGET_PRICE, targetPrice, 12", "REGISTRATION, registration, 13"})
-    void 새로_보내는_메시지의_형식은_전과_같다(NotificationType type, String name, long id) {
+    void 새로_보내는_메시지의_형식은_eventId가_더해진_것_말고는_전과_같다(NotificationType type, String name, long id) {
         producer.sendNotification(NotificationEvent.builder()
                 .interestProductId(id).productStoreId(7L).channels(List.of(NotificationChannel.EMAIL)).memberId("user@test.com")
                 .messageContent("").productName("RTX 5060").productUrl("https://x").stockStatus("재고 있음")
-                .notificationType(type).build());
+                .notificationType(type).eventId("e-" + id).build());
 
         assertThat(find("notification-email", v -> v.contains("\"interestProductId\":" + id + ",")))
-                .isEqualTo(MESSAGE.formatted(id, '"' + name + '"'));
+                .isEqualTo(MESSAGE.formatted(id, '"' + name + '"').replaceFirst("}$", ",\"eventId\":\"e-" + id + "\"}"));
         // 앱의 소비자도 이 메시지를 받는다. 처리가 끝나기 전에 넘어가면 다음 테스트의 mock에 호출이 섞인다
-        verify(logRepository, timeout(10_000)).save(any());
+        // 두 번: 시작(PENDING)과 결과(SENT). 저장소가 mock이라 결과도 새로 저장한다
+        verify(logRepository, timeout(10_000).times(2)).save(any());
     }
 
     @ParameterizedTest

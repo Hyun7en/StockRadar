@@ -4,16 +4,21 @@ import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
+import org.example.stockradar.feature.notification.dto.NotificationEvent;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.example.stockradar.feature.product.entity.Product;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
@@ -53,5 +58,20 @@ class NotificationServiceTest {
         service.dispatchNotificationForInterestProduct(7L, request, "me@test.com");
 
         verify(producer, never()).sendNotification(any());
+    }
+
+    @Test
+    void 이벤트마다_다른_번호를_붙인다() {
+        given(settings.getActiveChannels("me@test.com")).willReturn(List.of(NotificationChannel.EMAIL));
+
+        service.dispatchNotificationForInterestProduct(7L, request, "me@test.com");
+        for (int i = 0; i < 2; i++) {
+            service.sendNotificationEvent("me@test.com", 7L, "", "재고 있음", NotificationType.STOCK_CHANGE, "RTX 5070", "https://store.test/1", 1L);
+        }
+
+        ArgumentCaptor<NotificationEvent> sent = ArgumentCaptor.forClass(NotificationEvent.class);
+        verify(producer, times(3)).sendNotification(sent.capture());
+        assertThat(sent.getAllValues()).extracting(NotificationEvent::getEventId).doesNotHaveDuplicates()
+                .allSatisfy(id -> assertThat(UUID.fromString(id)).isNotNull());
     }
 }

@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V17까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V18까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -96,6 +96,7 @@ erDiagram
     }
     notification_log {
         bigint notification_log_id PK
+        varchar event_id "channel과 함께 유일. 전 이력은 NULL"
         bigint member_code FK
         bigint product_store_id FK
         enum type "REGISTRATION, STOCK_CHANGE, TARGET_PRICE"
@@ -115,7 +116,7 @@ erDiagram
 
 - 같은 모델도 판매처마다 가격과 재고가 달라 `product`와 `product_store`로 나눴습니다. 관심상품과 알림은 `product_store` 단위입니다. ([ADR 0002](adr/0002-product-store-model.md))
 - `price_history`와 `stock_history`는 값이 바뀔 때만 기록하고 1년 보관합니다. ([ADR 0013](adr/0013-price-stock-history-retention.md))
-- `notification_log`에는 발송 결과를 남깁니다. ([ADR 0004](adr/0004-notification-log.md))
+- `notification_log`에는 발송 결과를 남깁니다. `event_id`와 `channel`로 같은 알림을 두 번 보내지 않게 합니다. ([ADR 0004](adr/0004-notification-log.md), [ADR 0031](adr/0031-notification-event-id.md))
 
 ## 회원, 커뮤니티, 문의
 
