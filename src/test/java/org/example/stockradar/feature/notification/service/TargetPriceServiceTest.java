@@ -5,6 +5,7 @@ import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
 import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.example.stockradar.feature.product.entity.*;
 import org.example.stockradar.feature.product.service.StockTimelineService;
 import org.example.stockradar.global.exception.BusinessException;
@@ -89,7 +90,7 @@ class TargetPriceServiceTest {
 
         verifySent(1);
         verify(notificationService).sendNotificationEvent(eq(MEMBER), any(), any(), eq("850,000원 (목표가 850,000원)"),
-                eq("targetPrice"), eq("RTX 5070"), eq("https://x"), eq(id));
+                eq(NotificationType.TARGET_PRICE), eq("RTX 5070"), eq("https://x"), eq(id));
     }
 
     @Test

@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 
 import java.util.List;
 
@@ -38,5 +39,5 @@ public class NotificationEvent {
     private String productName;                 // 상품 이름
     private String productUrl;                  // 상품 URL
     private String stockStatus;                 // 재고 변경이면 재고 상태, 목표가이면 "850,000원 (목표가 860,000원)"
-    private String notificationType;            // 알림 유형 ("registration", "stockChange", "targetPrice")
+    private NotificationType notificationType;  // 알림 유형
 }

@@ -8,7 +8,6 @@ import org.example.stockradar.feature.notification.dto.NotificationEvent;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.example.stockradar.feature.notification.entity.NotificationLog;
 import org.example.stockradar.feature.notification.entity.NotificationStatus;
-import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.example.stockradar.feature.notification.repository.NotificationLogRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,27 +38,19 @@ public class NotificationLogService {
     }
 
     private void record(NotificationEvent event, NotificationChannel channel, NotificationStatus status, String errorMessage) {
-        if (event.getMemberCode() == null || event.getProductStoreId() == null) {
-            log.warn("발송 이력 건너뜀: 회원 또는 판매처 상품 정보 없음 (interestProductId={}, channel={})",
+        if (event.getMemberCode() == null || event.getProductStoreId() == null || event.getNotificationType() == null) {
+            log.warn("발송 이력 건너뜀: 회원, 판매처 상품 또는 알림 유형 정보 없음 (interestProductId={}, channel={})",
                     event.getInterestProductId(), channel);
             return;
         }
         notificationLogRepository.save(NotificationLog.builder()
                 .member(memberRepository.getReferenceById(event.getMemberCode()))
                 .productStore(productStoreRepository.getReferenceById(event.getProductStoreId()))
-                .type(toType(event.getNotificationType()))
+                .type(event.getNotificationType())
                 .channel(channel)
                 .status(status)
                 .errorMessage(truncate(errorMessage))
                 .build());
-    }
-
-    private static NotificationType toType(String notificationType) {
-        return switch (notificationType) {
-            case "stockChange" -> NotificationType.STOCK_CHANGE;
-            case "targetPrice" -> NotificationType.TARGET_PRICE;
-            default -> NotificationType.REGISTRATION;
-        };
     }
 
     private static String truncate(String message) {

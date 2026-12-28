@@ -6,6 +6,7 @@ import org.example.stockradar.feature.product.entity.Product;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
 import org.example.stockradar.feature.notification.service.NotificationService;
 import org.apache.kafka.common.KafkaException;
@@ -76,9 +77,9 @@ class StockChangeServiceTest {
         assertThat(service.checkAndNotify(7L)).isTrue();
 
         verify(notificationService).sendNotificationEvent(eq("a@test.com"), eq(1L), anyString(), eq("재고 있음"),
-                eq("stockChange"), eq("RTX 5070"), eq("https://x/7"), eq(7L));
+                eq(NotificationType.STOCK_CHANGE), eq("RTX 5070"), eq("https://x/7"), eq(7L));
         verify(notificationService).sendNotificationEvent(eq("b@test.com"), eq(2L), anyString(), eq("재고 있음"),
-                eq("stockChange"), eq("RTX 5070"), eq("https://x/7"), eq(7L));
+                eq(NotificationType.STOCK_CHANGE), eq("RTX 5070"), eq("https://x/7"), eq(7L));
         assertThat(ps.getLastNotifiedAvailability()).isEqualTo(1);
         assertThat(ps.getLastNotifiedAt()).isNotNull();
     }

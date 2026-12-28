@@ -58,7 +58,7 @@ class NotificationLogServiceTest {
         productStoreId = productStore.getProductStoreId();
     }
 
-    private NotificationEvent event(String type) {
+    private NotificationEvent event(NotificationType type) {
         NotificationEvent event = NotificationEvent.builder()
                 .productStoreId(productStoreId).notificationType(type).build();
         event.setMemberCode(memberCode);
@@ -73,7 +73,7 @@ class NotificationLogServiceTest {
 
     @Test
     void 성공한_발송을_채널과_종류와_함께_남긴다() {
-        service.recordSent(event("stockChange"), NotificationChannel.EMAIL);
+        service.recordSent(event(NotificationType.STOCK_CHANGE), NotificationChannel.EMAIL);
 
         NotificationLog log = saved().get(0);
         assertThat(log.getType()).isEqualTo(NotificationType.STOCK_CHANGE);
@@ -85,7 +85,7 @@ class NotificationLogServiceTest {
 
     @Test
     void 실패는_오류_메시지를_500자까지_남긴다() {
-        service.recordFailed(event("registration"), NotificationChannel.SMS, "x".repeat(600));
+        service.recordFailed(event(NotificationType.REGISTRATION), NotificationChannel.SMS, "x".repeat(600));
 
         NotificationLog log = saved().get(0);
         assertThat(log.getType()).isEqualTo(NotificationType.REGISTRATION);
@@ -94,14 +94,15 @@ class NotificationLogServiceTest {
     }
 
     @Test
-    void 회원이나_판매처_상품을_모르면_남기지_않는다() {
-        NotificationEvent noStore = event("stockChange");
+    void 회원이나_판매처_상품이나_유형을_모르면_남기지_않는다() {
+        NotificationEvent noStore = event(NotificationType.STOCK_CHANGE);
         noStore.setProductStoreId(null);
-        NotificationEvent noMember = event("stockChange");
+        NotificationEvent noMember = event(NotificationType.STOCK_CHANGE);
         noMember.setMemberCode(null);
 
         service.recordSent(noStore, NotificationChannel.EMAIL);
         service.recordSent(noMember, NotificationChannel.EMAIL);
+        service.recordFailed(event(null), NotificationChannel.EMAIL, "알림 유형이 없는 메시지입니다.");
 
         assertThat(saved()).isEmpty();
     }

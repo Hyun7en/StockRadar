@@ -2,6 +2,7 @@ package org.example.stockradar.feature.notification.service;
 
 import lombok.RequiredArgsConstructor;
 import net.dv8tion.jda.api.JDA;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.beans.factory.ObjectProvider;
@@ -21,17 +22,17 @@ public class DiscordService {
     /**
      * 알림 유형에 따라 Discord 메시지를 생성하고 전송합니다.
      *
-     * @param notificationType 알림 유형 ("stockChange", "targetPrice", "registration")
+     * @param notificationType 알림 유형
      * @param userId           디스코드 사용자 ID
      * @param productName      상품 이름
      * @param productUrl       상품 URL
-     * @param stockStatus      재고 상태 (stockChange인 경우 사용, registration이면 빈 문자열)
+     * @param stockStatus      재고 상태 (재고 변경 알림인 경우 사용, 등록 알림이면 빈 문자열)
      */
-    public void sendDirectMessageNotification(String notificationType, String userId, String productName, String productUrl, String stockStatus) {
+    public void sendDirectMessageNotification(NotificationType notificationType, String userId, String productName, String productUrl, String stockStatus) {
         String messageContent = switch (notificationType) {
-            case "stockChange" -> stockChangeMessage(productName, productUrl, stockStatus);
-            case "targetPrice" -> targetPriceMessage(productName, productUrl, stockStatus);
-            default -> registrationMessage(productName, productUrl);
+            case STOCK_CHANGE -> stockChangeMessage(productName, productUrl, stockStatus);
+            case TARGET_PRICE -> targetPriceMessage(productName, productUrl, stockStatus);
+            case REGISTRATION -> registrationMessage(productName, productUrl);
         };
         sendDirectMessage(userId, messageContent);
     }

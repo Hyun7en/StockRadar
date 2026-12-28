@@ -6,6 +6,7 @@ import org.example.stockradar.feature.product.StockFreshness;
 import org.example.stockradar.feature.product.entity.ProductStore;
 import org.example.stockradar.feature.product.repository.ProductStoreRepository;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
 import org.example.stockradar.feature.notification.service.NotificationService;
 import org.example.stockradar.global.exception.BusinessException;
@@ -71,7 +72,7 @@ public class StockChangeService {
                             interestProductId,
                             "",           // messageContent: 내부에서 생성하도록 빈 값 전달
                             newStatus,    // 재고 상태를 텍스트("재고 있음"/"재고 없음")로 전달
-                            "stockChange",
+                            NotificationType.STOCK_CHANGE,
                             productStore.getProduct().getProductName(),
                             productStore.getProductUrl(),
                             productStoreId

@@ -11,6 +11,7 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.example.stockradar.config.KafkaConsumerConfig;
 import org.example.stockradar.feature.notification.dto.NotificationEvent;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.junit.jupiter.api.AfterEach;
@@ -73,7 +74,7 @@ class NotificationDeliveryConsumerTest {
     private static NotificationEvent event(long interestProductId, NotificationChannel... channels) {
         return NotificationEvent.builder().memberId("user@test.com").interestProductId(interestProductId)
                 .channels(List.of(channels))
-                .notificationType("stockChange").productName("RTX 5060").productUrl("https://x").stockStatus("재고 있음")
+                .notificationType(NotificationType.STOCK_CHANGE).productName("RTX 5060").productUrl("https://x").stockStatus("재고 있음")
                 .build();
     }
 

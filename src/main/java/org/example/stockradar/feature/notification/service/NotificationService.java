@@ -11,6 +11,7 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.feature.notification.dto.InterestProductRequestDto;
 import org.example.stockradar.feature.notification.dto.NotificationEvent;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
+import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,7 +60,7 @@ public class NotificationService {
                 .messageContent("")
                 .channels(channels)
                 // 알림 전송에 필요한 세부 정보 전달
-                .notificationType("registration")
+                .notificationType(NotificationType.REGISTRATION)
                 .productName(productName)
                 .productUrl(productUrl)
                 .stockStatus("")                       // 등록 알림에서는 재고 상태가 없으므로 빈 문자열
@@ -77,13 +78,13 @@ public class NotificationService {
      * @param interestProductId 관심 상품 ID
      * @param messageContent   재고 상태 변경 알림 메시지 내용 (기존 코드 사용 시)
      * @param stockStatus      현재 재고 상태 (예: '재고 있음', '재고 없음')
-     * @param notificationType 알림 유형 (예: "stockChange")
+     * @param notificationType 알림 유형
      * @param productName      상품 이름
      * @param productUrl       상품 URL
      * @param productStoreId   판매처 상품 ID (발송 이력 기준)
      */
     @Transactional(rollbackFor = Exception.class)
-    public void sendNotificationEvent(String memberId, Long interestProductId, String messageContent, String stockStatus, String notificationType, String productName, String productUrl, Long productStoreId) {
+    public void sendNotificationEvent(String memberId, Long interestProductId, String messageContent, String stockStatus, NotificationType notificationType, String productName, String productUrl, Long productStoreId) {
         List<NotificationChannel> channels = notificationSettingService.getActiveChannels(memberId);
 
         NotificationEvent event = NotificationEvent.builder()
