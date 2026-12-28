@@ -18,13 +18,18 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
 @Table(name = "notification_log",
-        indexes = @Index(name = "idx_notification_log_member_created", columnList = "member_code, created_at"))
+        indexes = @Index(name = "idx_notification_log_member_created", columnList = "member_code, created_at"),
+        uniqueConstraints = @UniqueConstraint(name = "uk_notification_log_event_channel", columnNames = {"event_id", "channel"}))
 public class NotificationLog {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "notification_log_id")
     private Long notificationLogId;
+
+    /** 이벤트 번호. 전에 남긴 이력과 번호가 없는 전 메시지는 null */
+    @Column(name = "event_id", length = 36)
+    private String eventId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "member_code", nullable = false)
@@ -57,5 +62,14 @@ public class NotificationLog {
         if (createdAt == null) {
             createdAt = LocalDateTime.now();
         }
+    }
+
+    /** 이미 보낸 것은 되돌리지 않는다 */
+    public void changeStatus(NotificationStatus status, String errorMessage) {
+        if (this.status == NotificationStatus.SENT) {
+            return;
+        }
+        this.status = status;
+        this.errorMessage = errorMessage;
     }
 }

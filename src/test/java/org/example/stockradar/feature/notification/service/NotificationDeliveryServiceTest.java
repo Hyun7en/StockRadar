@@ -8,6 +8,7 @@ import org.example.stockradar.feature.notification.dto.NotificationEvent;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.example.stockradar.feature.notification.entity.NotificationType;
 import org.example.stockradar.global.exception.BusinessException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,6 +27,11 @@ class NotificationDeliveryServiceTest {
     private final NotificationLogService logService = mock(NotificationLogService.class);
     private final NotificationDeliveryService service =
             new NotificationDeliveryService(memberRepository, email, sms, discord, logService);
+
+    @BeforeEach
+    void notSentYet() {
+        given(logService.start(any(), any())).willReturn(true);
+    }
 
     private static NotificationEvent event(String memberId) {
         return NotificationEvent.builder()
@@ -86,6 +92,18 @@ class NotificationDeliveryServiceTest {
                     .extracting(e -> ((BusinessException) e).getErrorCode().getHttpStatus()).isEqualTo(400);
         }
         verifyNoInteractions(email, sms, discord, logService);
+    }
+
+    @Test
+    void 이미_보낸_이벤트면_다시_보내지_않는다() {
+        member();
+        given(logService.start(any(), any())).willReturn(false);
+
+        for (NotificationChannel channel : new NotificationChannel[]{NotificationChannel.EMAIL, NotificationChannel.SMS, NotificationChannel.DISCORD}) {
+            service.deliver(channel, event("user@test.com"));
+        }
+        verifyNoInteractions(email, sms, discord);
+        verify(logService, never()).recordSent(any(), any());
     }
 
     @Test

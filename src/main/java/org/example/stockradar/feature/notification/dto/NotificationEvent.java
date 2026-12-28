@@ -40,4 +40,5 @@ public class NotificationEvent {
     private String productUrl;                  // 상품 URL
     private String stockStatus;                 // 재고 변경이면 재고 상태, 목표가이면 "850,000원 (목표가 860,000원)"
     private NotificationType notificationType;  // 알림 유형
+    private String eventId;                     // 이벤트 번호(UUID). 같은 알림을 두 번 보내지 않는 기준. 전에 보낸 메시지에는 없다 (ADR 0031)
 }
