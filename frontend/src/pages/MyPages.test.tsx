@@ -5,7 +5,7 @@ import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const member = { memberId: 'user1@test.com', role: 'MEMBER' }
+const member = { memberId: 'user1@test.com', role: 'MEMBER', nickname: '홍길동' }
 const profile = { memberId: 'user1@test.com', nickname: '홍길동', memberPhone: null, linkedProviders: ['google'], hasPassword: true }
 const post = (boardId: number) => ({ boardId, boardTitle: `내 글 ${boardId}`, category: 'QUESTION', createdAt: '2026-12-20T10:00:00', likeCount: 3, commentCount: 2 })
 const comment = (commentId: number) => ({ commentId, content: `내 댓글 ${commentId}`, boardId: 7, boardTitle: '파워는 몇 와트 쓰세요?', createdAt: '2026-12-20T10:00:00' })
@@ -56,19 +56,19 @@ describe('내 정보의 탭', () => {
     ['/profile/posts', '내가 쓴 글'],
     ['/profile/comments', '내가 쓴 댓글'],
     ['/profile', '회원 정보'],
-  ])('%s에서는 "%s" 탭 하나와 헤더의 내 정보가 지금 화면으로 표시된다', async (path, label) => {
+  ])('%s에서는 "%s" 탭 하나와 헤더의 닉네임이 지금 화면으로 표시된다', async (path, label) => {
     renderApp(path, routes())
     const tabs = within(await screen.findByRole('navigation', { name: '내 정보 메뉴' })).getAllByRole('link')
     expect(tabs.map((tab) => tab.textContent)).toEqual(['내 상품', '내가 쓴 글', '내가 쓴 댓글', '회원 정보'])
     expect(tabs.filter((tab) => tab.getAttribute('aria-current') === 'page').map((tab) => tab.textContent)).toEqual([label])
-    expect(screen.getByRole('link', { name: '내 정보' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: '홍길동' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { level: 1, name: '내 정보' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '로그아웃' })).toBeInTheDocument()
   })
 
-  it('탈퇴 화면에서도 헤더의 내 정보가 지금 화면이다', async () => {
+  it('탈퇴 화면에서도 헤더의 닉네임이 지금 화면이다', async () => {
     renderApp('/profile/withdraw', routes())
-    expect(await screen.findByRole('link', { name: '내 정보' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('button', { name: '홍길동' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('탭을 옮겨도 머리를 다시 그리지 않는다', async () => {

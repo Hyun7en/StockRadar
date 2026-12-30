@@ -16,7 +16,7 @@ const inStock = product(11, '지포스 RTX 5060 A', { price: 450000 })
 const soldOut = product(12, '지포스 RTX 5060 B', { availability: 0, price: null })
 const products = [item(inStock), item(soldOut, null, Array(14).fill(0))]
 const guest = { memberId: null, role: 'GUEST' }
-const member = { memberId: 'user1', role: 'MEMBER' }
+const member = { memberId: 'user1', nickname: '레이더', role: 'MEMBER' }
 
 function routes(me: unknown, extra: Routes = {}): Routes {
   return {
@@ -446,7 +446,7 @@ describe('모델별 상품 화면', () => {
     await userEvent.click(screen.getByRole('button', { name: '로그인' }))
 
     expect(await screen.findByText('지포스 RTX 5060 A')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '내 정보' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '레이더' })).toBeInTheDocument()
   })
 
   it('회원은 내 상품에 넣는다', async () => {

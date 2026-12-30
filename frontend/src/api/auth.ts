@@ -6,10 +6,10 @@ import { api, type Schemas } from './client'
 
 export type Me = Schemas['ViewResponseDto']
 
-export const GUEST: Me = { memberId: null, role: 'GUEST' }
+export const GUEST: Me = { memberId: null, nickname: null, role: 'GUEST' }
 
 /**
- * 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST (AuthApiController#me).
+ * 로그인 여부, 닉네임, 권한. 비로그인은 401이 아니라 role=GUEST (AuthApiController#me).
  * Layout이 늘 받아 두므로, 그 안의 화면이 값만 볼 때는 keepFresh로 다시 요청하지 않는다 (#106)
  */
 export function useMe({ keepFresh = false } = {}) {

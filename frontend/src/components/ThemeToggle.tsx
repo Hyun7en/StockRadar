@@ -1,22 +1,18 @@
-import { useState } from 'react'
-import { changeTheme, currentTheme } from '../theme'
+import type { Theme } from '../theme'
 
-/** 밝은 화면·어두운 화면 전환. 그림과 이름은 누르면 바뀔 화면을 가리킨다 */
-export default function ThemeToggle() {
-  const [theme, setTheme] = useState(currentTheme)
+/** 밝은 화면·어두운 화면 전환. 그림과 이름은 누르면 바뀔 화면을 가리킨다. row: 휴대폰 메뉴 안의 한 줄 */
+export default function ThemeToggle({ theme, onChange, row = false }: { theme: Theme; onChange: (next: Theme) => void; row?: boolean }) {
   const next = theme === 'dark' ? 'light' : 'dark'
   const label = next === 'dark' ? '어두운 화면으로' : '밝은 화면으로'
   return (
     <button
       type="button"
-      aria-label={label}
-      title={label}
-      onClick={() => {
-        changeTheme(next)
-        setTheme(next)
-      }}
-      className="inline-grid size-11 place-items-center text-ink"
+      aria-label={row ? undefined : label}
+      title={row ? undefined : label}
+      onClick={() => onChange(next)}
+      className={row ? 'flex min-h-11 w-full items-center justify-between' : '-mr-3 inline-grid size-11 shrink-0 place-items-center'}
     >
+      {row && label}
       <svg viewBox="0 0 18 18" aria-hidden="true" className="size-5 fill-none stroke-current" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
         {next === 'dark' ? (
           <path d="M14.5 10.8A6 6 0 0 1 7.2 3.5 6 6 0 1 0 14.5 10.8Z" />

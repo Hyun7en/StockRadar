@@ -28,8 +28,10 @@ export { expect }
 
 /** 로그인 화면에서 로그인한다 */
 export async function login(page: Page, who = member) {
+  const guestLink = page.getByRole('banner').getByRole('link', { name: '로그인' })
+  await expect(guestLink).toBeVisible()
   await page.getByLabel('이메일').fill(who.id)
   await page.getByLabel('비밀번호', { exact: true }).fill(who.password)
   await page.getByRole('button', { name: '로그인', exact: true }).click()
-  await expect(page.getByRole('banner').getByRole('link', { name: '내 정보' })).toBeVisible()
+  await expect(guestLink).toHaveCount(0)
 }

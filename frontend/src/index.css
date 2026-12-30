@@ -95,6 +95,11 @@ dialog::backdrop {
     }
   }
 
+  /* 화면을 옮겨 보여 줄 때(초점, 링크로 연 댓글) 따라오는 헤더에 가리지 않게 */
+  html {
+    scroll-padding-top: 5rem;
+  }
+
   body {
     background-color: var(--color-page);
     color: var(--color-ink);

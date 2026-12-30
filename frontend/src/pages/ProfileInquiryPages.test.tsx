@@ -11,7 +11,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-const member = { memberId: 'user1@test.com', role: 'MEMBER' }
+const member = { memberId: 'user1@test.com', nickname: '홍길동', role: 'MEMBER' }
 const asMember: Routes = { 'GET /api/v1/auth/me': ok(member) }
 
 const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
@@ -41,6 +41,7 @@ describe('회원 정보', () => {
 
     expect(await screen.findByText('회원정보를 수정했습니다.')).toBeInTheDocument()
     expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ nickname: '새닉네임', memberPhone: '01011112222' }])
+    expect(screen.getByRole('button', { name: '새닉네임' })).toBeInTheDocument() // 헤더도 바로 바뀐다 (#322)
   })
 
   it('배포된 사이트는 문자를 보내지 않아 휴대폰 번호 칸이 없고, 저장해도 번호는 그대로다 (#213)', async () => {
