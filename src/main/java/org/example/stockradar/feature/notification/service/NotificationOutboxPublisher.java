@@ -70,22 +70,29 @@ public class NotificationOutboxPublisher {
         InterestProduct interest = outbox.getInterestProduct();
         ProductStore productStore = interest.getProductStore();
         String memberId = interest.getMember().getMemberId();
+        NotificationType type = typeToSend(outbox);
         return NotificationEvent.builder()
                 .eventId(outbox.getEventId())
                 .interestProductId(interest.getId())
                 .productStoreId(productStore.getProductStoreId())
                 .memberId(memberId)       // 연락처는 consumer에서 memberId로 조회
                 .messageContent("")
-                .channels(channels(outbox.getType(), memberId))
-                .notificationType(outbox.getType())
+                .channels(channels(type, memberId))
+                .notificationType(type)
                 .productName(productStore.getProduct().getProductName())
                 .productUrl(productStore.getProductUrl())
-                .stockStatus(switch (outbox.getType()) {
+                .stockStatus(switch (type) {
                     case REGISTRATION -> "";
                     case STOCK_CHANGE -> outbox.getAvailability() == 1 ? "재고 있음" : "재고 없음";
-                    case TARGET_PRICE -> String.format("%,d원 (목표가 %,d원)", productStore.getCurrentPrice(), interest.getTargetPrice());
+                    case TARGET_PRICE, RESTOCK_AT_TARGET -> String.format("%,d원 (목표가 %,d원)", productStore.getCurrentPrice(), interest.getTargetPrice());
                 })
                 .build();
+    }
+
+    /** 목표가 이하로 다시 들어온 상품은 재고와 목표가를 한 번에 알린다. 저장할 때가 아니라 지금 가격으로 정한다 (#324) */
+    private NotificationType typeToSend(NotificationOutbox outbox) {
+        return outbox.getType() == NotificationType.STOCK_CHANGE && outbox.getAvailability() == 1 && outbox.getInterestProduct().isBuyableAtTarget()
+                ? NotificationType.RESTOCK_AT_TARGET : outbox.getType();
     }
 
     /** 지금 켜 둔 채널. 등록 확인은 문자 비용 때문에 이메일로만 보내고, 이메일을 껐으면 보내지 않는다 (#175) */

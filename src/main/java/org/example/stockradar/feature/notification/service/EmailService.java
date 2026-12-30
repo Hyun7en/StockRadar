@@ -85,6 +85,7 @@ public class EmailService {
         return switch (notificationType) {
             case STOCK_CHANGE -> String.format("[StockRadar] 재고 변경: %s · %s", productName, stockStatus);
             case TARGET_PRICE -> String.format("[StockRadar] 목표가 도달: %s · %s", productName, stockStatus);
+            case RESTOCK_AT_TARGET -> String.format("[StockRadar] 목표가 이하로 재입고: %s · %s", productName, stockStatus);
             case REGISTRATION -> "[StockRadar] 관심 상품 등록: " + productName;
         };
     }

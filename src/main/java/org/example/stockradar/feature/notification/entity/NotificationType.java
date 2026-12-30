@@ -9,5 +9,8 @@ public enum NotificationType {
     @JsonProperty("stockChange")
     STOCK_CHANGE,
     @JsonProperty("targetPrice")
-    TARGET_PRICE
+    TARGET_PRICE,
+    /** 목표가 이하로 다시 들어옴. 발행할 때 STOCK_CHANGE 대신 쓰고, notification_outbox에는 적지 않는다 (#324) */
+    @JsonProperty("restockAtTarget")
+    RESTOCK_AT_TARGET
 }

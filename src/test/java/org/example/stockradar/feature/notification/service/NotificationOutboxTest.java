@@ -325,6 +325,96 @@ class NotificationOutboxTest {
         assertThat(published.get(0).getNotificationType()).isEqualTo(NotificationType.TARGET_PRICE);
     }
 
+    // ───────────── 목표가 이하로 다시 들어오면 하나만 (#324) ─────────────
+
+    private List<String> publishedTypes() {
+        return published.stream().map(event -> event.getNotificationType().name()).toList();
+    }
+
+    @Test
+    void 목표가_이하로_다시_들어오면_알림은_하나다() {
+        Member member = interested(950_000L);
+        Member noTarget = interested(null);
+
+        collected(1, 900_000);
+        publisher.publish();
+        collected(1, 890_000);
+        publisher.publish();
+
+        assertThat(published).extracting(NotificationEvent::getMemberId).containsExactly(member.getMemberId(), noTarget.getMemberId());
+        assertThat(publishedTypes()).containsExactly("RESTOCK_AT_TARGET", "STOCK_CHANGE");
+        assertThat(publishedStatuses()).containsExactly("900,000원 (목표가 950,000원)", "재고 있음");
+        assertThat(targetNotifiedAt(member)).isNotNull();
+    }
+
+    @Test
+    void 재고를_확인한_직후에_발행기가_돌아도_목표가_알림이_따로_나가지_않는다() {
+        interested(950_000L);
+
+        stockChangeService.checkAndNotify(productStoreId);
+        publisher.publish();
+        targetPriceService.checkAndNotify(productStoreId);
+        publisher.publish();
+
+        assertThat(publishedTypes()).containsExactly("RESTOCK_AT_TARGET");
+    }
+
+    @Test
+    void 목표가보다_비싸게_다시_들어오면_재고_알림만_가고_내려오면_목표가_알림이_간다() {
+        Member member = interested(850_000L);
+
+        collected(1, 900_000);
+        publisher.publish();
+        assertThat(publishedTypes()).containsExactly("STOCK_CHANGE");
+        assertThat(targetNotifiedAt(member)).isNull();
+
+        collected(1, 850_000);
+        publisher.publish();
+        assertThat(publishedTypes()).containsExactly("STOCK_CHANGE", "TARGET_PRICE");
+    }
+
+    @Test
+    void 목표가를_알린_상품이_품절됐다가_목표가_이하로_다시_들어와도_하나다() {
+        interested(950_000L);
+        product(ps -> ps.setLastNotifiedAvailability(1));
+        collected(1, 900_000);
+        publisher.publish();
+
+        collected(0, 900_000);
+        publisher.publish();
+        collected(1, 900_000);
+        publisher.publish();
+
+        assertThat(publishedTypes()).containsExactly("TARGET_PRICE", "STOCK_CHANGE", "RESTOCK_AT_TARGET");
+    }
+
+    @Test
+    void 발행하기_전에_목표가보다_오르면_재고_알림으로_가고_다음에_내려오면_다시_알린다() {
+        interested(950_000L);
+        collected(1, 900_000);
+        collected(1, 960_000);
+
+        publisher.publish();
+        assertThat(publishedTypes()).containsExactly("STOCK_CHANGE");
+
+        collected(1, 940_000);
+        publisher.publish();
+        assertThat(publishedTypes()).containsExactly("STOCK_CHANGE", "TARGET_PRICE");
+    }
+
+    @Test
+    void 재고_알림_저장이_실패하면_목표가를_알린_시각도_되돌아간다() {
+        Member member = interested(950_000L);
+        tx.executeWithoutResult(status -> willAnswer(call -> {
+            call.callRealMethod();
+            throw new IllegalStateException("db down");
+        }).given(outboxService).onStockChanged(any()));
+
+        assertThatThrownBy(() -> stockChangeService.checkAndNotify(productStoreId)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(targetNotifiedAt(member)).isNull();
+    }
+
     @Test
     void 목표가를_바꾸면_전_알림은_나가지_않고_새_목표가로_한_번만_알린다() {
         Member member = interested(850_000L);

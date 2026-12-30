@@ -38,6 +38,8 @@ public class NotificationOutboxService {
             return;
         }
         save(NotificationType.STOCK_CHANGE, interests, change.availability());
+        // 목표가 이하로 다시 들어왔으면 이 알림 하나로 알린다. 표시해 두지 않으면 바로 뒤의 TargetPriceService가 하나 더 적는다 (#324)
+        interests.stream().filter(InterestProduct::isBuyableAtTarget).forEach(InterestProduct::markTargetNotified);
     }
 
     public void saveRegistration(InterestProduct interest) {
