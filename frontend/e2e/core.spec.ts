@@ -561,6 +561,7 @@ test('관리자가 문의에 답변하고, 신고된 글을 지운다 (#267)', a
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/login')
   await login(page, admin)
+  await page.getByRole('button', { name: '전체 메뉴' }).click()
   await page.getByRole('link', { name: '관리자', exact: true }).click()
   const inquiry = page.getByRole('link', { name: `E2E 문의 ${at}` })
   // 제목 글자가 아니라 줄의 빈 곳을 눌러도 열린다
