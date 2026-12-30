@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.auth.repository;
 
 import jakarta.persistence.LockModeType;
+import org.example.stockradar.feature.auth.dto.MemberCountsDto;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -13,6 +14,15 @@ import java.util.Optional;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
     Member findByMemberId(String memberId);
+
+    /** 내 상품, 내가 쓴 글, 내가 쓴 댓글 목록과 같은 조건으로 센다 (#322) */
+    @Query("SELECT new org.example.stockradar.feature.auth.dto.MemberCountsDto(" +
+            "(SELECT COUNT(i) FROM InterestProduct i WHERE i.member = m), " +
+            "(SELECT COUNT(i) FROM InterestProduct i WHERE i.member = m AND i.productStore.availability = 1), " +
+            "(SELECT COUNT(b) FROM Board b WHERE b.member = m AND b.deletedAt IS NULL), " +
+            "(SELECT COUNT(c) FROM Comments c WHERE c.member = m AND c.deletedAt IS NULL AND c.board.deletedAt IS NULL)) " +
+            "FROM Member m WHERE m.memberId = :memberId")
+    Optional<MemberCountsDto> countMine(@Param("memberId") String memberId);
 
     /** 같은 회원의 요청을 하나씩 처리할 때 회원 행을 잠근다 (알림 설정 저장, #218) */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

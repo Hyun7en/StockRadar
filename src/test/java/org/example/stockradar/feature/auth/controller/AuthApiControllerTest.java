@@ -1,5 +1,6 @@
 package org.example.stockradar.feature.auth.controller;
 
+import org.example.stockradar.feature.auth.dto.ViewResponseDto;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
 import org.example.stockradar.feature.auth.session.SessionAuthenticationFilter;
 import org.example.stockradar.feature.auth.service.AuthService;
@@ -66,23 +67,25 @@ class AuthApiControllerTest {
     }
 
     @Test
-    void 로그인하면_아이디와_권한() throws Exception {
-        given(userDetailsService.getMemberRole("me")).willReturn("ADMIN");
+    void 로그인하면_아이디와_닉네임과_권한() throws Exception {
+        given(userDetailsService.getMe("me")).willReturn(new ViewResponseDto("me", "레이더", "ADMIN"));
 
         mockMvc.perform(get("/api/v1/auth/me").principal(new UsernamePasswordAuthenticationToken("me", null, List.of())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.memberId").value("me"))
+                .andExpect(jsonPath("$.data.nickname").value("레이더"))
                 .andExpect(jsonPath("$.data.role").value("ADMIN"));
     }
 
     @Test
     void 로그인_성공하면_쿠키를_붙이고_회원_요약을_준다() throws Exception {
-        given(authService.login("me@test.com", "pw", false, "127.0.0.1")).willReturn(new AuthService.LoginResult("me@test.com", "MEMBER", "session"));
+        given(authService.login("me@test.com", "pw", false, "127.0.0.1")).willReturn(new AuthService.LoginResult(new ViewResponseDto("me@test.com", "레이더", "MEMBER"), "session"));
 
         mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"memberId\":\"me@test.com\",\"memberPw\":\"pw\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.memberId").value("me@test.com"))
+                .andExpect(jsonPath("$.data.nickname").value("레이더"))
                 .andExpect(jsonPath("$.data.role").value("MEMBER"));
         // 유지를 고르지 않으면(안 보내도) 수명 없는 쿠키라 브라우저를 닫으면 지워진다 (#164)
         verify(cookieManager).addCookie(any(), eq(AuthCookieManager.SESSION_ID), eq("session"), eq(AuthCookieManager.UNTIL_BROWSER_CLOSES));
@@ -90,7 +93,7 @@ class AuthApiControllerTest {
 
     @Test
     void 로그인_상태_유지를_고르면_세션_쿠키가_14일() throws Exception {
-        given(authService.login("me@test.com", "pw", true, "127.0.0.1")).willReturn(new AuthService.LoginResult("me@test.com", "MEMBER", "session"));
+        given(authService.login("me@test.com", "pw", true, "127.0.0.1")).willReturn(new AuthService.LoginResult(new ViewResponseDto("me@test.com", "레이더", "MEMBER"), "session"));
 
         mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"memberId\":\"me@test.com\",\"memberPw\":\"pw\",\"rememberMe\":true}"))

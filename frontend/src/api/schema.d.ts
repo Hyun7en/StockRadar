@@ -319,7 +319,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 로그인 여부와 권한 (비로그인은 GUEST) */
+        /** 로그인 여부, 닉네임, 권한 (비로그인은 GUEST) */
         get: operations["me_1"];
         put?: never;
         post?: never;
@@ -732,6 +732,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members/me/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내 상품, 글, 댓글 수 (헤더 메뉴) */
+        get: operations["myCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members/me/interests": {
         parameters: {
             query?: never;
@@ -1113,6 +1130,12 @@ export interface components {
             message: string;
             success: boolean;
         };
+        ApiResponseMemberCountsDto: {
+            data: components["schemas"]["MemberCountsDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponseNewsListDto: {
             data: components["schemas"]["NewsListDto"];
             errorCode: string;
@@ -1404,6 +1427,16 @@ export interface components {
             memberId: string;
             memberPw: string;
             rememberMe?: boolean;
+        };
+        MemberCountsDto: {
+            /** Format: int64 */
+            boards: number;
+            /** Format: int64 */
+            comments: number;
+            /** Format: int64 */
+            inStock: number;
+            /** Format: int64 */
+            tracked: number;
         };
         MemberSignupDto: {
             agreed: boolean;
@@ -1743,6 +1776,7 @@ export interface components {
         };
         ViewResponseDto: {
             memberId: string | null;
+            nickname: string | null;
             /** @enum {string} */
             role: "GUEST" | "MEMBER" | "ADMIN";
         };
@@ -3771,6 +3805,44 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePageResponseMyCommentDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    myCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMemberCountsDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */

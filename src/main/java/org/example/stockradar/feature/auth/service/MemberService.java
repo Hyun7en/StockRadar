@@ -1,5 +1,6 @@
 package org.example.stockradar.feature.auth.service;
 
+import org.example.stockradar.feature.auth.dto.MemberCountsDto;
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
@@ -48,6 +49,11 @@ public class MemberService {
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(String memberId) {
         return ProfileResponse.from(findMember(memberId));
+    }
+
+    @Transactional(readOnly = true)
+    public MemberCountsDto getCounts(String memberId) {
+        return memberRepository.countMine(memberId).orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
     /** 닉네임은 남이 쓰지 않을 때만 바꾸고, 휴대폰 번호는 바뀔 때만 SMS 인증을 확인한다 (알림 문자가 남의 번호로 가지 않게) */
