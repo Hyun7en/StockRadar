@@ -55,15 +55,16 @@ export function PasswordField({ label, hint, children, ...input }: { label: stri
 export function PasswordConfirmField({ label, password, value, onChange }: { label: string; password: string; value: string; onChange: (value: string) => void }) {
   const input = useRef<HTMLInputElement>(null)
   const statusId = useId()
-  const same = password === value
-  useEffect(() => input.current!.setCustomValidity(same ? '' : '비밀번호가 서로 다릅니다.'), [same])
+  // 빈 칸은 required가 맡아 브라우저가 알린다
+  const different = value !== '' && password !== value
+  useEffect(() => input.current!.setCustomValidity(different ? '비밀번호가 서로 다릅니다.' : ''), [different])
   return (
     <PasswordField
       ref={input}
       label={label}
       autoComplete="new-password"
       required
-      aria-invalid={value !== '' && !same}
+      aria-invalid={different}
       aria-describedby={statusId}
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -77,8 +78,8 @@ export function PasswordConfirmField({ label, password, value, onChange }: { lab
       }}
     >
       {/* 글자가 생기기 전부터 있어야 화면 읽기 프로그램이 바뀐 것을 읽는다 */}
-      <p id={statusId} role="status" className={`text-sm font-semibold ${same ? 'text-accent' : 'text-danger'}`}>
-        {value && (same ? '비밀번호가 일치합니다.' : '비밀번호가 서로 다릅니다.')}
+      <p id={statusId} role="status" className={`text-sm font-semibold ${different ? 'text-danger' : 'text-accent'}`}>
+        {value && (different ? '비밀번호가 서로 다릅니다.' : '비밀번호가 일치합니다.')}
       </p>
     </PasswordField>
   )

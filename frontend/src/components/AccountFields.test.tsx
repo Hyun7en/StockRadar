@@ -65,6 +65,23 @@ describe('비밀번호 칸 (#328)', () => {
     await userEvent.click(screen.getByRole('button', { name: '보내기' }))
     expect(onSubmit).toHaveBeenCalledOnce()
   })
+
+  it('확인 칸을 비워 두고 보내면 브라우저가 빈 칸이라고 알린다', async () => {
+    const onSubmit = vi.fn()
+    render(<Pair onSubmit={onSubmit} />)
+    const confirm = screen.getByLabelText<HTMLInputElement>('비밀번호 확인')
+    // 막으면(preventDefault) 브라우저의 "이 입력란을 작성하세요"가 나오지 않는다
+    let invalid: Event | undefined
+    confirm.addEventListener('invalid', (e) => (invalid = e))
+
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'secret12')
+    await userEvent.click(screen.getByRole('button', { name: '보내기' }))
+
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(confirm.validity.valueMissing).toBe(true)
+    expect(confirm.validity.customError).toBe(false)
+    expect(invalid?.defaultPrevented).toBe(false)
+  })
 })
 
 describe('이메일 칸 (#328)', () => {
