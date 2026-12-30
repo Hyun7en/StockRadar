@@ -25,13 +25,30 @@ export default function Logo() {
         ))}
       </g>
       <g transform="translate(23.95 -13.6) scale(1.09)">
-        <rect className="fill-logo-body" y="1" width="16" height="12" rx="3.5" />
-        <rect className="fill-logo-body" x="3" y="14" width="6" height="2" rx=".5" />
-        <circle fill="#fff" cx="4.3" cy="7" r="1.9" />
-        <circle fill="#fff" cx="10.7" cy="7" r="3.6" />
-        <circle className="fill-logo-eye" cx="10.7" cy="6.9" r="2.1" />
-        <path className="fill-logo-body" d="M6.1 10.1Q10.7 7.1 15.3 10.1V11H6.1Z" />
+        <Face />
       </g>
+    </svg>
+  )
+}
+
+function Face() {
+  return (
+    <>
+      <rect className="fill-logo-body" y="1" width="16" height="12" rx="3.5" />
+      <rect className="fill-logo-body" x="3" y="14" width="6" height="2" rx=".5" />
+      <circle fill="#fff" cx="4.3" cy="7" r="1.9" />
+      <circle fill="#fff" cx="10.7" cy="7" r="3.6" />
+      <circle className="fill-logo-eye" cx="10.7" cy="6.9" r="2.1" />
+      <path className="fill-logo-body" d="M6.1 10.1Q10.7 7.1 15.3 10.1V11H6.1Z" />
+    </>
+  )
+}
+
+/** 글씨 없이 캐릭터만. 옆에 글이 있는 자리에 장식으로 쓴다 */
+export function LogoFace({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 1 16 15" aria-hidden="true" className={className}>
+      <Face />
     </svg>
   )
 }

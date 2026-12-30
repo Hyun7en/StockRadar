@@ -28,7 +28,7 @@ async function writeInquiry() {
 describe('폼을 쓰다 로그인이 끝났을 때 (#226)', () => {
   it('화면을 옮기지 않고 새 탭에서 로그인하라고 알리며, 쓰던 내용은 그대로다', async () => {
     // Security는 401을 본문 없이 보낸다
-    renderApp('/inquiry', { ...asMember, 'POST /api/v1/inquiries': { status: 401 } })
+    renderApp('/inquiry/new', { ...asMember, 'POST /api/v1/inquiries': { status: 401 } })
 
     await writeInquiry()
 
@@ -43,7 +43,7 @@ describe('폼을 쓰다 로그인이 끝났을 때 (#226)', () => {
 
   it('로그인한 뒤 다시 저장하면 안내가 사라진다', async () => {
     let loggedIn = false
-    renderApp('/inquiry', {
+    renderApp('/inquiry/new', {
       ...asMember,
       'POST /api/v1/inquiries': () => (loggedIn ? { status: 201, body: { success: true, data: { inquiryId: 3 } } } : { status: 401 }),
     })
@@ -54,12 +54,12 @@ describe('폼을 쓰다 로그인이 끝났을 때 (#226)', () => {
     loggedIn = true
     await userEvent.click(screen.getByRole('button', { name: '문의하기' }))
 
-    expect(await screen.findByText('문의가 접수되었습니다 (접수 번호 3).')).toBeInTheDocument()
+    expect(await screen.findByText('문의를 잘 받았어요')).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: '로그인 필요' })).not.toBeInTheDocument()
   })
 
   it('닫을 수 있고, 같은 화면에서 다시 401이 나면 다시 보인다', async () => {
-    renderApp('/inquiry', { ...asMember, 'POST /api/v1/inquiries': { status: 401 } })
+    renderApp('/inquiry/new', { ...asMember, 'POST /api/v1/inquiries': { status: 401 } })
 
     await writeInquiry()
     await userEvent.click(within(await screen.findByRole('status', { name: '로그인 필요' })).getByRole('button', { name: '닫기' }))
