@@ -156,6 +156,21 @@ describe('게시글 목록', () => {
     expect(await screen.findByText('이 말머리의 글이 아직 없습니다.')).toBeInTheDocument()
   })
 
+  it('글쓰기는 보던 말머리와 모델을 넘긴다. 검색어와 쪽은 넘기지 않고, 없는 말머리는 뺀다 (#334)', async () => {
+    renderApp('/boards?category=RESTOCK&model=rtx5070&keyword=rtx&page=1', {
+      ...asGuest,
+      ...withModels,
+      'GET /api/v1/boards?page=1&category=RESTOCK&model=rtx5070&keyword=rtx': ok(page([board(1)], 1, 2)),
+    })
+    await screen.findByRole('link', { name: '글 1' })
+    expect(screen.getByRole('link', { name: '글쓰기' })).toHaveAttribute('href', '/boards/new?category=RESTOCK&model=rtx5070')
+
+    cleanup()
+    renderApp('/boards?category=NOPE', { ...asGuest, 'GET /api/v1/boards?page=0': ok(page([board(1)])) })
+    await screen.findByRole('link', { name: '글 1' })
+    expect(screen.getByRole('link', { name: '글쓰기' })).toHaveAttribute('href', '/boards/new')
+  })
+
   it('모델로 들어오면 어떤 모델의 글인지 보여 주고, 풀어도 말머리는 남는다', async () => {
     renderApp('/boards?model=rtx5070&category=QUESTION', {
       ...asGuest,
@@ -536,11 +551,15 @@ describe('글 추천 (#257)', () => {
     expect(await screen.findByLabelText('이메일')).toBeInTheDocument()
   })
 
-  it('내 글이면 수만 보이고 누를 수 없다', async () => {
-    renderApp('/boards/1', { ...asMember, ...post({ mine: true }) })
+  it('내 글이면 추천할 수 없다고 알리고, 요청하지 않고 수도 그대로다 (#334)', async () => {
+    const fetchMock = renderApp('/boards/1', { ...asMember, ...post({ mine: true }) })
 
-    expect(await screen.findByText('추천 7')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^추천/ })).not.toBeInTheDocument()
+    expect(await button()).not.toHaveAttribute('aria-pressed')
+    await userEvent.click(await button())
+
+    expect(await screen.findByText('내 글은 추천할 수 없어요')).toBeInTheDocument()
+    expect(await button()).toHaveTextContent('추천 7')
+    expect(calls(fetchMock, PUT)).toHaveLength(0)
   })
 })
 
@@ -794,13 +813,11 @@ describe('댓글과 답글 (#259)', () => {
   const created = (commentId: number, inPage = 0) => ({ status: 201, body: { success: true, data: { commentId, page: inPage } } })
   const item = (id: number) => document.getElementById(`comment-${id}`)!
 
-  it('답글은 그 댓글 아래에 모두 보이고, 답글에는 답글 쓰기가 없다. 쓰기 칸은 목록 아래에 있다', async () => {
+  it('답글은 그 댓글 아래에 모두 보이고, 쓰기 칸은 목록 아래에 있다', async () => {
     open([replied, comment(2)])
 
     const replies = within(await screen.findByRole('list', { name: '답글' })).getAllByRole('listitem')
     expect(replies.map((r) => r.textContent)).toEqual([expect.stringContaining('답글 하나'), expect.stringContaining('손님비회원')])
-    expect(within(item(1)).getAllByRole('button', { name: '답글 쓰기' })).toHaveLength(1)
-    expect(within(replies[0]).queryByRole('button', { name: '답글 쓰기' })).not.toBeInTheDocument()
     const list = screen.getByRole('list', { name: '댓글' })
     const form = await screen.findByRole('form', { name: '댓글 쓰기' })
     expect(list.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -892,6 +909,66 @@ describe('댓글과 답글 (#259)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('지웠거나 없는 댓글에는')
     expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('답글')
+  })
+
+  describe('답글에 답글 쓰기 (#334)', () => {
+    const replyBox = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: '답글' })
+    const press = (id: number, name = '답글 쓰기') => userEvent.click(within(item(id)).getByRole('button', { name }))
+
+    it('칸에 @닉네임이 들어 있고 커서는 그 뒤에 있다. 같은 댓글의 답글로 올리고 누른 버튼으로 돌아온다', async () => {
+      const fetchMock = open([replied], { [POST]: created(13) })
+      await screen.findByText('답글 하나')
+
+      await press(12)
+      expect(replyBox()).toHaveValue('@손님 ')
+      expect(replyBox()).toHaveFocus()
+      expect(replyBox().selectionStart).toBe('@손님 '.length)
+      expect(screen.getByRole('button', { name: '답글 올리기' })).toBeDisabled() // 이름만 있고 쓴 말이 없다
+      await userEvent.keyboard('고마워요')
+      await userEvent.click(screen.getByRole('button', { name: '답글 올리기' }))
+
+      expect(await screen.findByText('답글을 올렸습니다.')).toBeInTheDocument()
+      expect(bodyOf(fetchMock, POST)).toEqual({ content: '@손님 고마워요', parentId: 1 })
+      expect(within(item(12)).getByRole('button', { name: '답글 쓰기' })).toHaveFocus()
+    })
+
+    it('@닉네임은 지울 수 있고, 쓰던 말은 누른 답글마다 따로 남는다. 열었다 닫기만 하면 남지 않는다', async () => {
+      open([replied])
+      await screen.findByText('답글 하나')
+
+      await press(11)
+      await userEvent.clear(replyBox())
+      await userEvent.keyboard('이름 없이')
+      await press(12)
+      expect(replyBox()).toHaveValue('@손님 ')
+      await press(11, '쓰던 답글 이어 쓰기')
+      expect(replyBox()).toHaveValue('이름 없이')
+      expect(within(item(12)).getByRole('button', { name: '답글 쓰기' })).toBeInTheDocument()
+    })
+
+    it('댓글에 바로 다는 답글과 탈퇴한 회원에게 다는 답글에는 @를 넣지 않는다', async () => {
+      open([comment(1, { replies: [comment(11, { nickname: '탈퇴한 회원' })] })])
+      await screen.findByText('댓글 내용 11')
+
+      await userEvent.click(document.getElementById('reply-to-1')!)
+      expect(replyBox()).toHaveValue('')
+      await press(11)
+      expect(replyBox()).toHaveValue('')
+    })
+
+    it('답글 맨 앞의 @닉네임만 색으로 구분한다', async () => {
+      open([
+        comment(1, {
+          content: '@댓글은 그대로',
+          replies: [comment(11, { content: '@손님, me@test.com 으로' }), comment(12, { content: '<b>@중간</b>' })],
+        }),
+      ])
+
+      expect(await screen.findByText('@손님')).toHaveClass('text-accent')
+      expect(within(item(11)).getByText(/me@test\.com/)).toHaveTextContent('@손님, me@test.com 으로')
+      expect(screen.getByText('<b>@중간</b>')).not.toHaveClass('text-accent')
+      expect(screen.getByText('@댓글은 그대로')).not.toHaveClass('text-accent')
+    })
   })
 
   it('비회원은 닉네임을 한 번만 넣고, 비밀번호는 칸마다 넣는다', async () => {
@@ -1120,6 +1197,30 @@ describe('말머리와 모델 고르기 (#255)', () => {
 
     await screen.findByRole('heading', { name: '글 7' })
     expect(bodyOf(fetchMock, 'POST /api/v1/boards')).toMatchObject({ category: 'RESTOCK', model: 'rtx5070' })
+  })
+
+  it('주소의 말머리가 골라져 있고, 로그인하고 와도 그대로다. 없는 값이면 자유 (#334)', async () => {
+    let loggedIn = false
+    renderApp('/boards/new?category=RESTOCK&model=rtx5070', {
+      ...asMember,
+      ...withModels,
+      'GET /api/v1/auth/me': () => ok(loggedIn ? member : guest),
+      'POST /api/v1/auth/login': () => {
+        loggedIn = true
+        return ok(member)
+      },
+    })
+    expect(await screen.findByRole('radio', { name: '재입고 제보' })).toBeChecked()
+    await userEvent.click(within(screen.getByRole('group', { name: '비회원으로 쓰기' })).getByRole('link', { name: '로그인' }))
+    await userEvent.type(await screen.findByLabelText('이메일'), 'user1@test.com')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+    expect(await screen.findByRole('radio', { name: '재입고 제보' })).toBeChecked()
+    expect(screen.queryByRole('group', { name: '비회원으로 쓰기' })).not.toBeInTheDocument()
+
+    cleanup()
+    renderApp('/boards/new?category=NOPE', { ...asMember, ...withModels })
+    expect(await screen.findByRole('radio', { name: '자유' })).toBeChecked()
   })
 
   it('주소의 모델이 없는 값이면 고르지 않은 것으로 쓴다', async () => {
