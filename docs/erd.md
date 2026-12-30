@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V20까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V21까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -108,7 +108,7 @@ erDiagram
         varchar event_id "channel과 함께 유일. 전 이력은 NULL"
         bigint member_code FK
         bigint product_store_id FK
-        enum type "REGISTRATION, STOCK_CHANGE, TARGET_PRICE"
+        enum type "REGISTRATION, STOCK_CHANGE, TARGET_PRICE, RESTOCK_AT_TARGET"
         enum channel
         enum status "SENT, FAILED, PENDING"
         varchar error_message
