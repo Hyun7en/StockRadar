@@ -42,6 +42,7 @@ describe('레이아웃 메뉴', () => {
     expect(menu[1]).toHaveAttribute('aria-current', 'page')
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'StockRadar 홈' })).toHaveAttribute('href', '/')
   })
+
   it('없는 주소는 안내 화면을 보여 준다', async () => {
     renderAt('/nope', { memberId: null, role: 'GUEST' })
 

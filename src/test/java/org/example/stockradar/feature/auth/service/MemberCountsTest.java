@@ -7,6 +7,7 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.Comments;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
+import org.example.stockradar.feature.product.StockFreshness;
 import org.example.stockradar.feature.product.entity.Category;
 import org.example.stockradar.feature.product.entity.Product;
 import org.example.stockradar.feature.product.entity.ProductStore;
@@ -44,12 +45,12 @@ class MemberCountsTest {
         return em.persist(new Member(name + "@test.com", "pw", name, null, Role.MEMBER));
     }
 
-    private void track(Member member, int no, int availability) {
+    private void track(Member member, int no, int availability, LocalDateTime checkedAt) {
         Store store = em.persist(Store.builder().name("예시몰 " + no).build());
         Category category = em.persist(Category.builder().categoryName("분류 " + no).build());
         Product product = em.persist(Product.builder().productName("RTX 5070 " + no).modelName("m" + no).category(category).build());
         ProductStore ps = em.persist(ProductStore.builder().product(product).store(store).productUrl("https://x/" + no)
-                .availability(availability).currentPrice(900_000L).lastUpdated(now).build());
+                .availability(availability).currentPrice(900_000L).lastUpdated(checkedAt).build());
         em.persist(InterestProduct.builder().member(member).productStore(ps).build());
     }
 
@@ -62,13 +63,14 @@ class MemberCountsTest {
     }
 
     @Test
-    void 내_것만_세고_지운_것과_지운_글의_댓글은_뺀다() {
+    void 내_것만_세고_지운_것과_지운_글의_댓글과_오래_확인하지_못한_재고는_뺀다() {
         Member me = member("me");
         Member other = member("other");
-        track(me, 1, 1);
-        track(me, 2, 0);
-        track(me, 3, 1);
-        track(other, 4, 1);
+        track(me, 1, 1, now);
+        track(me, 2, 0, now);
+        track(me, 3, 1, now.minusHours(1));
+        track(me, 4, 1, now.minusHours(3));
+        track(other, 5, 1, now);
         Board mine = board(me, false);
         board(me, true);
         Board theirs = board(other, false);
@@ -79,8 +81,8 @@ class MemberCountsTest {
         comment(other, mine, false);
         em.flush();
 
-        assertThat(memberRepository.countMine("me@test.com")).contains(new MemberCountsDto(3, 2, 1, 2));
-        assertThat(memberRepository.countMine("other@test.com")).contains(new MemberCountsDto(1, 1, 1, 1));
+        assertThat(memberRepository.countMine("me@test.com", StockFreshness.freshSince())).contains(new MemberCountsDto(4, 2, 1, 2));
+        assertThat(memberRepository.countMine("other@test.com", StockFreshness.freshSince())).contains(new MemberCountsDto(1, 1, 1, 1));
     }
 
     @Test
@@ -88,7 +90,7 @@ class MemberCountsTest {
         member("new");
         em.flush();
 
-        assertThat(memberRepository.countMine("new@test.com")).contains(new MemberCountsDto(0, 0, 0, 0));
-        assertThat(memberRepository.countMine("nobody@test.com")).isEmpty();
+        assertThat(memberRepository.countMine("new@test.com", StockFreshness.freshSince())).contains(new MemberCountsDto(0, 0, 0, 0));
+        assertThat(memberRepository.countMine("nobody@test.com", StockFreshness.freshSince())).isEmpty();
     }
 }
