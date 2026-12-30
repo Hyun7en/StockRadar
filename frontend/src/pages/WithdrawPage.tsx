@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useProfile, useWithdraw } from '../api/members'
-import { Field, Notice, outlineButtonClass, solidDangerButtonClass } from '../components/form'
+import { PasswordField } from '../components/AccountFields'
+import { Notice, outlineButtonClass, solidDangerButtonClass } from '../components/form'
 
 /** 회원 탈퇴 (#167): 지워지는 것과 남는 것을 먼저 보여 주고, 비밀번호와 동의를 확인한다 (ADR 0017) */
 export default function WithdrawPage() {
@@ -21,7 +22,7 @@ export default function WithdrawPage() {
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">지워집니다</h2>
           <ul className="list-disc pl-5 text-[15px] text-dim">
-            <li>이메일, 비밀번호, 이름, 휴대폰 번호, 소셜 계정 연결</li>
+            <li>이메일, 비밀번호, 닉네임, 휴대폰 번호, 소셜 계정 연결</li>
             <li>알림 받는 상품과 목표가, 알림 설정과 발송 기록</li>
             <li>고객문의와 답변 (기다리던 답변도 받을 수 없습니다)</li>
           </ul>
@@ -46,9 +47,8 @@ export default function WithdrawPage() {
           className="max-w-100 space-y-4"
         >
           {profile.hasPassword && (
-            <Field
+            <PasswordField
               label="비밀번호"
-              type="password"
               autoComplete="current-password"
               required
               value={password}

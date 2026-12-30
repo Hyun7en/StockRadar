@@ -2,7 +2,8 @@ import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { signup } from '../api/auth'
-import { buttonClass, Field, linkClass, NicknameField, Notice, passwordHint } from '../components/form'
+import { PasswordConfirmField, PasswordField } from '../components/AccountFields'
+import { buttonClass, linkClass, NicknameField, Notice, passwordHint } from '../components/form'
 import SignupTerms from '../components/SignupTerms'
 import CodeVerification, { PhoneVerification } from '../components/CodeVerification'
 
@@ -24,10 +25,6 @@ export default function SignupPage() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (form.memberPw !== form.memberPwConfirm) {
-      setFormError('비밀번호가 서로 다릅니다.')
-      return
-    }
     if (!emailVerified) {
       setFormError('이메일 인증을 먼저 완료해 주세요.')
       return
@@ -53,8 +50,8 @@ export default function SignupPage() {
           onProgress={() => setFormError(null)}
           required
         />
-        <Field label="비밀번호" hint={passwordHint} type="password" autoComplete="new-password" required maxLength={72} value={form.memberPw} onChange={set('memberPw')} />
-        <Field label="비밀번호 확인" type="password" autoComplete="new-password" required value={form.memberPwConfirm} onChange={set('memberPwConfirm')} />
+        <PasswordField label="비밀번호" hint={passwordHint} autoComplete="new-password" required maxLength={72} value={form.memberPw} onChange={set('memberPw')} />
+        <PasswordConfirmField label="비밀번호 확인" password={form.memberPw} value={form.memberPwConfirm} onChange={(memberPwConfirm) => setForm({ ...form, memberPwConfirm })} />
         <NicknameField value={form.nickname} onChange={(nickname) => setForm({ ...form, nickname })} />
 
         <PhoneVerification

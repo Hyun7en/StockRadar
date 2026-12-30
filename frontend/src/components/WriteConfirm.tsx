@@ -3,7 +3,8 @@ import { usePasswordCheck, type WriteKind } from '../api/boards'
 import { ApiError, isLoginNeeded, isPasswordMismatch } from '../api/client'
 import { useProfile } from '../api/members'
 import { Dialog } from './ConfirmDialog'
-import { buttonClass, inputClass, labelClass, Notice, outlineButtonClass, solidDangerButtonClass, textButtonClass } from './form'
+import { PasswordField } from './AccountFields'
+import { buttonClass, Notice, outlineButtonClass, solidDangerButtonClass, textButtonClass } from './form'
 
 /*
  * 글·댓글·답글을 고치거나 지우기 전의 확인 (#261).
@@ -80,23 +81,19 @@ export function PasswordForm({ check, onGone, ask, submitLabel, firstError, onCh
       }}
       className="space-y-2 pt-2"
     >
-      <label className="block space-y-1">
-        <span className={labelClass}>비밀번호</span>
-        <input
-          ref={input}
-          type="password"
-          // 비회원 글·댓글 비밀번호에 브라우저가 계정 비밀번호를 채우지 않게
-          autoComplete={ask === 'guest' ? 'new-password' : 'current-password'}
-          aria-invalid={!!error}
-          aria-describedby={error && errorId}
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value)
-            setError(undefined)
-          }}
-          className={`${inputClass} w-full`}
-        />
-      </label>
+      <PasswordField
+        ref={input}
+        label="비밀번호"
+        // 비회원 글·댓글 비밀번호에 브라우저가 계정 비밀번호를 채우지 않게
+        autoComplete={ask === 'guest' ? 'new-password' : 'current-password'}
+        aria-invalid={!!error}
+        aria-describedby={error && errorId}
+        value={password}
+        onChange={(e) => {
+          setPassword(e.target.value)
+          setError(undefined)
+        }}
+      />
       {error && (
         <div id={errorId}>
           <Notice kind="error">{error}</Notice>

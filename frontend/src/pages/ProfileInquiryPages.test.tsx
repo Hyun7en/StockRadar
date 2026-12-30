@@ -155,7 +155,7 @@ describe('회원 정보', () => {
     await userEvent.type(form.getByLabelText('새 비밀번호'), 'new-pw12')
     await userEvent.type(form.getByLabelText('새 비밀번호 확인'), 'new-pw13')
     await userEvent.click(form.getByRole('button', { name: '바꾸기' }))
-    expect(form.getByRole('alert')).toHaveTextContent('새 비밀번호가 서로 다릅니다.')
+    expect(form.getByText('비밀번호가 서로 다릅니다.')).toBeInTheDocument()
     expect(calls(fetchMock, 'PUT /api/v1/members/me/password')).toHaveLength(0)
 
     await userEvent.type(form.getByLabelText('새 비밀번호 확인'), '{Backspace}2')

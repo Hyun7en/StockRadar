@@ -211,12 +211,13 @@ describe('회원가입', () => {
   })
 
   it('비밀번호 확인이 다르면 막는다', async () => {
-    renderApp('/signup', base)
+    const fetchMock = renderApp('/signup', base)
     await fillForm('different')
 
     await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호가 서로 다릅니다.')
+    expect(screen.getByText('비밀번호가 서로 다릅니다.')).toBeInTheDocument()
+    expect(calls(fetchMock, 'POST /api/v1/members')).toHaveLength(0)
   })
 
   it('비밀번호 규칙을 안내하고, 서버가 거절하면 그 메시지를 보여 준다', async () => {

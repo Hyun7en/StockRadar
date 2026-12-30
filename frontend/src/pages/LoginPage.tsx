@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useLogin } from '../api/auth'
-import { buttonClass, Field, formLinkClass, hintClass, Notice, strongFormLinkClass } from '../components/form'
+import { EmailField, PasswordField } from '../components/AccountFields'
+import { buttonClass, formLinkClass, hintClass, Notice, strongFormLinkClass } from '../components/form'
 import { isDemo } from '../demo'
 
 /** 다른 화면이 넘겨 준 state: from(로그인 뒤 돌아갈 경로), message(가입 완료 안내 등) */
@@ -46,8 +47,8 @@ export default function LoginPage() {
         </Notice>
       )}
       <form onSubmit={onSubmit} className="space-y-4">
-        <Field label="이메일" type="email" autoComplete="username" required value={memberId} onChange={(e) => setMemberId(e.target.value)} />
-        <Field label="비밀번호" type="password" autoComplete="current-password" required value={memberPw} onChange={(e) => setMemberPw(e.target.value)} />
+        <EmailField label="이메일" autoComplete="username" required value={memberId} onChange={setMemberId} />
+        <PasswordField label="비밀번호" autoComplete="current-password" required value={memberPw} onChange={(e) => setMemberPw(e.target.value)} />
         <label className="flex gap-2.5">
           <input type="checkbox" className="mt-0.5 size-5 shrink-0" aria-describedby="remember-hint" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
           <span>

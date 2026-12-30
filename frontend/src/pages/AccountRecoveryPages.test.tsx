@@ -87,7 +87,7 @@ describe('비밀번호 재설정', () => {
     await userEvent.type(screen.getByLabelText('새 비밀번호'), 'newpw123')
     await userEvent.type(screen.getByLabelText('새 비밀번호 확인'), 'different')
     await userEvent.click(screen.getByRole('button', { name: '비밀번호 바꾸기' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('비밀번호가 서로 다릅니다.')
+    expect(screen.getByText('비밀번호가 서로 다릅니다.')).toBeInTheDocument()
     expect(calls(fetchMock, 'POST /api/v1/auth/password-reset')).toHaveLength(0)
 
     await userEvent.clear(screen.getByLabelText('새 비밀번호 확인'))

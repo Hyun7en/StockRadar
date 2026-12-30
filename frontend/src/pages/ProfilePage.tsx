@@ -8,6 +8,7 @@ import {
   useUpdateProfile,
   type Profile,
 } from '../api/members'
+import { PasswordConfirmField, PasswordField } from '../components/AccountFields'
 import {
   buttonClass,
   Field,
@@ -162,26 +163,20 @@ function PasswordForm({ change, onClose }: { change: ReturnType<typeof useChange
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [formError, setFormError] = useState<string | null>(null)
 
   return (
     <form
       aria-label="비밀번호 변경"
       onSubmit={(e) => {
         e.preventDefault()
-        if (next !== confirm) {
-          setFormError('새 비밀번호가 서로 다릅니다.')
-          return
-        }
-        setFormError(null)
         change.mutate({ currentPassword: current, newPassword: next }, { onSuccess: onClose })
       }}
       className="space-y-4"
     >
-      <Field label="현재 비밀번호" type="password" autoComplete="current-password" required autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} />
-      <Field label="새 비밀번호" hint={passwordHint} type="password" autoComplete="new-password" required maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} />
-      <Field label="새 비밀번호 확인" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-      {(formError || change.error) && <Notice kind="error">{formError ?? change.error?.message}</Notice>}
+      <PasswordField label="현재 비밀번호" autoComplete="current-password" required autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} />
+      <PasswordField label="새 비밀번호" hint={passwordHint} autoComplete="new-password" required maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} />
+      <PasswordConfirmField label="새 비밀번호 확인" password={next} value={confirm} onChange={setConfirm} />
+      {change.error && <Notice kind="error">{change.error.message}</Notice>}
       <div className="flex gap-2">
         <button type="submit" disabled={change.isPending} className={buttonClass}>
           바꾸기
