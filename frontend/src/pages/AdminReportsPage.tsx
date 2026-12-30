@@ -6,6 +6,7 @@ import { REASON_NAMES, useAdminReports, useResolveReport, useResolving, type Rep
 import AdminSplit, { AdminRow } from '../components/AdminSplit'
 import { focusDetail } from '../components/focusDetail'
 import { linkClass, Notice, outlineButtonClass, solidDangerButtonClass } from '../components/form'
+import { LoadError } from '../components/Guide'
 import { usePageParam } from '../components/pageParam'
 import Pagination from '../components/Pagination'
 import { DeleteButton } from '../components/WriteConfirm'
@@ -58,7 +59,7 @@ export default function AdminReportsPage() {
       detailRef={detailRef}
       list={
         <div className="space-y-6">
-          {error && <Notice kind="error">{error.message}</Notice>}
+          {error && <LoadError error={error} small />}
           {!data && !error && <p className="min-h-screen text-dim">불러오는 중…</p>}
           {/* 다른 곳에서 처리해 쪽이 줄었으면 남은 마지막 쪽으로 */}
           {data && !isPlaceholderData && rows.length === 0 && data.number > 0 && (

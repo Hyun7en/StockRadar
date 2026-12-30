@@ -7,6 +7,7 @@ import { categoryLabel, useAdminInquiries, useAdminInquiry, useAnswering, useAns
 import AdminSplit, { AdminRow } from '../components/AdminSplit'
 import { focusDetail } from '../components/focusDetail'
 import { buttonClass, inputClass, labelClass, Notice } from '../components/form'
+import { LoadError } from '../components/Guide'
 import NotFoundPage from './NotFoundPage'
 
 const LIST = '/admin/inquiries'
@@ -47,7 +48,7 @@ export default function AdminInquiriesPage() {
       detailRef={detailRef}
       list={
         <>
-          {error && <Notice kind="error">{error.message}</Notice>}
+          {error && <LoadError error={error} small />}
           {!data && !error && <p className="min-h-screen text-dim">불러오는 중…</p>}
           {data && rows.length === 0 && <p className="text-dim">답변할 문의가 없습니다.</p>}
           {rows.length > 0 && (
@@ -100,7 +101,7 @@ function InquiryInfo({ inquiry }: { inquiry: AdminInquiry }) {
 
 function InquiryDetail({ inquiryId, answered, onAnswered }: { inquiryId: number; answered?: Answered; onAnswered: (answered: Answered) => void }) {
   const { data: inquiry, error } = useAdminInquiry(inquiryId)
-  if (!inquiry) return error ? <Notice kind="error">{error.message}</Notice> : <p className="text-dim">불러오는 중…</p>
+  if (!inquiry) return error ? <LoadError error={error} small /> : <p className="text-dim">불러오는 중…</p>
   return (
     <>
       <header className="space-y-1.5">

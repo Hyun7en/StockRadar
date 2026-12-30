@@ -425,8 +425,8 @@ describe('모델별 상품 화면', () => {
       'GET /api/v1/products?model=rtx9999': fail(404, 'ERR-205', '추적하지 않는 모델입니다: rtx9999'),
     }))
 
-    expect(await screen.findByText('추적하지 않는 모델입니다.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '상품 목록으로' })).toHaveAttribute('href', '/products')
+    expect(await screen.findByText('아직 다루지 않는 그래픽카드예요')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '상품 보기' })).toHaveAttribute('href', '/products')
   })
 
   it('비로그인은 알림 받기를 누르면 등록 요청 없이 로그인 화면으로 가고, 로그인하면 돌아온다', async () => {

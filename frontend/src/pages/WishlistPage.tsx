@@ -14,6 +14,7 @@ import { cardKind, formatWon, stockLabel } from '../api/products'
 import { CardTile } from '../components/CardArt'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { buttonClass, inputClass, linkClass, Notice, outlineButtonClass, PriceInput } from '../components/form'
+import { LoadError } from '../components/Guide'
 import MyList from '../components/MyList'
 import { useNotify } from '../components/notify'
 import { usePageParam } from '../components/pageParam'
@@ -68,7 +69,7 @@ function ChannelForm() {
   return (
     <section className="space-y-3.5 rounded-xl bg-panel px-6 py-5.5">
       <h2 className="text-lg font-semibold">어디로 알려 드릴까요?</h2>
-      {error && <Notice kind="error">{error.message}</Notice>}
+      {error && <LoadError error={error} small />}
       {!error && (
         <form
           onSubmit={(e) => {

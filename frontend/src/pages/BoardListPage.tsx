@@ -3,7 +3,8 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 import { CATEGORIES, CATEGORY_NAMES, useBoards, usePopularBoards, type Board, type BoardFilter } from '../api/boards'
 import { useProductModels } from '../api/products'
 import { PostRow, PostRowPlaceholders } from '../components/board'
-import { buttonClass, chipClass, inputClass, linkClass, Notice, selectedChipClass } from '../components/form'
+import { buttonClass, chipClass, inputClass, linkClass, selectedChipClass } from '../components/form'
+import { LoadError } from '../components/Guide'
 import Pagination from '../components/Pagination'
 
 /**
@@ -129,7 +130,7 @@ export default function BoardListPage() {
           {empty && (!isPlaceholderData || filter.keyword) && <p className="border-t py-10 break-keep text-dim">{emptyText(filter)}</p>}
           {!error && !empty && found && <p className="sr-only">{found}</p>}
         </div>
-        {error && <Notice kind="error">{error.message}</Notice>}
+        {error && <LoadError error={error} />}
         {!error && !empty && (
           <div className="space-y-7">
             <ul aria-label="글" className="divide-y border-y">

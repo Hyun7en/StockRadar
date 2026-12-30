@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError, shouldRetry } from './client'
+import { api, ApiError, isServerDown, shouldRetry } from './client'
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -38,6 +38,15 @@ describe('api', () => {
     await api('/api/v1/x', { method: 'POST', body: JSON.stringify({ a: 1 }) })
     const headers = fetchMock.mock.calls[0][1].headers as Headers
     expect(headers.get('Content-Type')).toBe('application/json')
+  })
+})
+
+describe('isServerDown', () => {
+  it('연결하지 못했거나 프록시가 502~504로 답한 것만 서버가 꺼진 것으로 본다', () => {
+    expect(isServerDown(new TypeError('Failed to fetch'))).toBe(true)
+    expect([502, 503, 504].map((status) => isServerDown(new ApiError(status, '', null)))).toEqual([true, true, true])
+    expect([400, 401, 403, 404, 429, 500].some((status) => isServerDown(new ApiError(status, '', null)))).toBe(false)
+    expect(isServerDown(null)).toBe(false)
   })
 })
 

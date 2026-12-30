@@ -19,7 +19,7 @@ it('화면이 오류로 죽어도 메뉴와 안내가 남고, 다른 메뉴로 �
   vi.spyOn(console, 'error').mockImplementation(() => {}) // React가 잡은 오류를 콘솔에 남긴다
   renderApp('/about', homeRoutes)
 
-  expect(await screen.findByRole('heading', { name: '화면을 표시하지 못했습니다' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: '화면을 보여 주지 못했어요' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '새로고침' })).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('link', { name: 'StockRadar 홈' }))

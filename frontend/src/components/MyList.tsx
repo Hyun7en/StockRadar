@@ -1,7 +1,8 @@
 import { useId, useRef, type ComponentType } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import type { Page } from '../api/client'
-import { Notice, outlineButtonClass } from './form'
+import { outlineButtonClass } from './form'
+import { LoadError } from './Guide'
 import Pagination from './Pagination'
 
 /**
@@ -23,7 +24,7 @@ export default function MyList<T>({ title, query, empty, itemKey, Row }: {
   const { data, error, isPlaceholderData } = query
 
   // 다시 받기에 실패해도 보던 목록은 둔다
-  if (!data) return error ? <Notice kind="error">{error.message}</Notice> : <p className="min-h-screen text-dim">불러오는 중…</p>
+  if (!data) return error ? <LoadError error={error} /> : <p className="min-h-screen text-dim">불러오는 중…</p>
 
   /** 누른 버튼이 줄과 함께 사라지므로 키보드 위치를 목록 앞으로 옮긴다. 그사이 다른 칸에 쓰고 있으면 그대로 둔다 */
   const removed = () => {

@@ -17,6 +17,7 @@ import {
   outlineButtonClass,
   passwordHint,
 } from '../components/form'
+import { LoadError } from '../components/Guide'
 import { PhoneVerification } from '../components/CodeVerification'
 import { isDemo } from '../demo'
 
@@ -28,7 +29,7 @@ export default function ProfilePage() {
   return (
     <div className="divide-y break-keep *:py-7 *:first:pt-0">
       {isPending && <p className="min-h-screen text-dim">불러오는 중…</p>}
-      {error && <Notice kind="error">{error.message}</Notice>}
+      {error && <LoadError error={error} />}
       {profile && (
         <Section title="기본 정보">
           {/* 저장하면 서버 값으로 폼을 새로 그린다 (인증 상태도 초기화) */}

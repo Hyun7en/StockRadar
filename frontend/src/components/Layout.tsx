@@ -6,6 +6,7 @@ import { linkClass } from './form'
 import Header from './Header'
 import LoginNeededBanner from './LoginNeededBanner'
 import NotifyProvider from './NotifyProvider'
+import TopButton from './TopButton'
 
 export default function Layout() {
   const { pathname, state } = useLocation()
@@ -21,7 +22,7 @@ export default function Layout() {
   }, [pathname, navigationType, state])
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="group/page flex min-h-screen flex-col">
       {isDemo() && (
         <p className="border-b bg-panel text-sm text-dim">
           <span className="mx-auto block max-w-280 px-6 py-2">
@@ -43,6 +44,7 @@ export default function Layout() {
           </ErrorBoundary>
         </NotifyProvider>
       </main>
+      <TopButton />
 
       <footer className="border-t text-sm text-dim">
         <div className="mx-auto flex max-w-280 flex-wrap gap-x-5.5 gap-y-2 px-6 py-5.5">

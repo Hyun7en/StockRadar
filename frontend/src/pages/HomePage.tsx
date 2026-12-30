@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useBoards, usePopularBoards } from '../api/boards'
+import { isServerDown } from '../api/client'
 import { useTracking, type Tracking } from '../api/interests'
 import {
   cardKind,
@@ -20,7 +21,8 @@ import {
 import { NEWS_CATEGORY_NAMES, useLatestNews, type News } from '../api/news'
 import { CompactPostRow, PostRow, PostRowPlaceholders, PostTime } from '../components/board'
 import { CardTile, HeroCard } from '../components/CardArt'
-import { buttonClass, Notice, outlineButtonClass } from '../components/form'
+import { buttonClass, outlineButtonClass } from '../components/form'
+import { LoadError, ServerDown } from '../components/Guide'
 import { NewsLink } from '../components/news'
 import { ModelPrice, ModelStock, TrendLine } from '../components/ModelSummary'
 import StockStrip from '../components/StockStrip'
@@ -32,9 +34,18 @@ const POSTS = 5
 /** 인기글이 이보다 적으면 칸이 비어 보여 새 글을 보여 준다 (#257) */
 const MIN_POPULAR = 3
 
-/** 홈 (#247): 배너, 모델별 시세, 최근 다시 들어온 상품, 지금 살 수 있는 상품, AI용 추천 입구, 테크 뉴스, 커뮤니티 인기글이나 새 글. 칸마다 따로 불러와 하나가 실패해도 나머지는 보인다 */
+/** 홈 (#247): 배너, 모델별 시세, 최근 다시 들어온 상품, 지금 살 수 있는 상품, AI용 추천 입구, 테크 뉴스, 커뮤니티 인기글이나 새 글. 칸마다 따로 불러와 하나가 실패해도 나머지는 보이고, 서버가 꺼졌으면 안내를 한 번만 보여 준다 (#326) */
 export default function HomePage() {
   const tracking = useTracking()
+  const { error: modelsError } = useProductModels()
+  const { error: restocksError } = useRestocks()
+  if (isServerDown(modelsError) && isServerDown(restocksError)) {
+    return (
+      <div className="px-6">
+        <ServerDown />
+      </div>
+    )
+  }
   return (
     <>
       <Hero tracking={tracking} />
@@ -160,7 +171,7 @@ function Models() {
         )}
       </div>
       {error ? (
-        <Notice kind="error">{error.message}</Notice>
+        <LoadError error={error} small />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {models ? (
@@ -228,7 +239,7 @@ function Restocks() {
     <section>
       <h2 className={`mb-3.5 leading-11 ${heading}`}>최근 다시 들어온 상품</h2>
       {error ? (
-        <Notice kind="error">{error.message}</Notice>
+        <LoadError error={error} small />
       ) : data?.restocks.length === 0 ? (
         <Empty>최근 14일 동안 다시 들어온 상품이 없습니다.</Empty>
       ) : (
@@ -277,7 +288,7 @@ function Available({ tracking }: { tracking: Tracking }) {
     <section>
       <SectionTitle title="지금 살 수 있는 상품" to="/products" />
       {error ? (
-        <Notice kind="error">{error.message}</Notice>
+        <LoadError error={error} small />
       ) : data?.available.length === 0 ? (
         <Empty>지금 재고가 있는 상품이 없습니다. 상품 화면에서 알림 받기를 누르면 들어올 때 알려 드립니다.</Empty>
       ) : (
@@ -332,7 +343,10 @@ function AiBand() {
 /** 뉴스와 커뮤니티를 나란히 둔다 (#271). 올린 뉴스가 없으면 커뮤니티가 전체 폭을 쓴다. 뉴스가 있는지 안 뒤에 커뮤니티의 모양을 정한다 */
 function NewsAndPosts() {
   const { data: news, error, isPending } = useLatestNews()
-  const beside = news ? news.length > 0 : !!error
+  // 뉴스는 다시 시도하지 않아 먼저 실패한다. 서버가 꺼졌으면 곧 화면 전체가 안내로 바뀌므로 이 칸의 오류를 먼저 보이지 않는다
+  const { isPending: checking } = useRestocks()
+  const waiting = isPending || (isServerDown(error) && checking)
+  const beside = news ? news.length > 0 : !!error && !waiting
   return (
     <div className={beside ? 'grid gap-x-12 gap-y-15 lg:grid-cols-2' : undefined}>
       {beside && (
@@ -345,11 +359,11 @@ function NewsAndPosts() {
               ))}
             </ul>
           ) : (
-            <Notice kind="error">{error?.message}</Notice>
+            error && <LoadError error={error} small />
           )}
         </section>
       )}
-      <Posts waiting={isPending} compact={beside} />
+      <Posts waiting={waiting} compact={beside} />
     </div>
   )
 }
@@ -386,7 +400,7 @@ function Posts({ waiting, compact }: { waiting: boolean; compact: boolean }) {
         <SectionTitle title={showPopular ? '커뮤니티 인기글' : '커뮤니티 새 글'} to="/boards" />
       )}
       {error && !waiting && !showPopular ? (
-        <Notice kind="error">{error.message}</Notice>
+        <LoadError error={error} small />
       ) : boards?.length === 0 ? (
         <Empty>아직 게시글이 없습니다.</Empty>
       ) : (

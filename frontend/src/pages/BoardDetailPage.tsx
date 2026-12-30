@@ -23,6 +23,7 @@ import { useProductModels } from '../api/products'
 import { PostTime } from '../components/board'
 import { CardTile } from '../components/CardArt'
 import { buttonClass, inputClass, labelClass, Notice, outlineButtonClass, textButtonClass } from '../components/form'
+import { LoadError } from '../components/Guide'
 import { GuestFields, WriterName } from '../components/guest'
 import { ModelPrice, ModelStock } from '../components/ModelSummary'
 import { useNotify } from '../components/notify'
@@ -49,7 +50,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
     return (
       <div className="mx-auto max-w-190 space-y-7">
         <BackToList />
-        <Notice kind="error">{error.message}</Notice>
+        <LoadError error={error} />
       </div>
     )
   }
@@ -271,7 +272,7 @@ function GuestIp({ kind, id }: { kind: 'boards' | 'comments'; id: number }) {
       </button>
     )
   }
-  if (error) return <Notice kind="error">{error.message}</Notice>
+  if (error) return <LoadError error={error} small />
   if (!data) return <span className="py-1 text-sm text-dim">불러오는 중…</span>
   return (
     <span role="status" className="py-1 text-sm">
@@ -322,7 +323,7 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
           댓글 {count}
         </h2>
         {error ? (
-          <Notice kind="error">{error.message}</Notice>
+          <LoadError error={error} small />
         ) : !data ? (
           <p className="min-h-100 text-dim">불러오는 중…</p>
         ) : data.totalElements === 0 ? (

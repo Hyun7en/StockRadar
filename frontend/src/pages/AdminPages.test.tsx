@@ -30,7 +30,7 @@ function hold(fetchMock: ReturnType<typeof renderApp>, part: string) {
 describe('관리자 메뉴와 권한 (#267)', () => {
   it.each(['/admin/inquiries', '/admin/reports'])('회원은 %s를 볼 수 없고 API도 부르지 않는다', async (path) => {
     const fetchMock = renderApp(path, asMember)
-    expect(await screen.findByRole('alert')).toHaveTextContent('관리자만 볼 수 있는 화면입니다.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('여기는 관리자만 들어올 수 있어요')
     expect(fetchMock.mock.calls.filter(([url]) => url.includes('/admin/'))).toHaveLength(0)
     expect(screen.queryByRole('link', { name: '관리자' })).not.toBeInTheDocument()
   })
@@ -61,7 +61,7 @@ describe('관리자 메뉴와 권한 (#267)', () => {
 
   it.each(['/admin/inquiries/abc', '/admin/reports/boards', '/admin/reports/other/1'])('잘못된 주소 %s', async (path) => {
     renderApp(path, { ...asAdmin, 'GET /api/v1/admin/inquiries': ok([]), 'GET /api/v1/admin/reports?page=0': ok(page([])) })
-    expect(await screen.findByRole('heading', { name: '페이지를 찾을 수 없습니다' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '여기에는 아무것도 없어요' })).toBeInTheDocument()
   })
 })
 

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useProfile, useWithdraw } from '../api/members'
 import { Field, Notice, outlineButtonClass, solidDangerButtonClass } from '../components/form'
+import { LoadError } from '../components/Guide'
 
 /** 회원 탈퇴 (#167): 지워지는 것과 남는 것을 먼저 보여 주고, 비밀번호와 동의를 확인한다 (ADR 0017) */
 export default function WithdrawPage() {
@@ -36,7 +37,7 @@ export default function WithdrawPage() {
       </div>
 
       {isPending && <p className="text-dim">불러오는 중…</p>}
-      {error && <Notice kind="error">{error.message}</Notice>}
+      {error && <LoadError error={error} />}
       {profile && (
         <form
           onSubmit={(e) => {
