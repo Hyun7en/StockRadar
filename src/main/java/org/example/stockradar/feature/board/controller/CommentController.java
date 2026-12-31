@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.board.dto.CommentCreatedDto;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
+import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.service.CommentService;
@@ -32,7 +33,7 @@ import org.springframework.web.bind.annotation.*;
 
 //RestController 사용해서 해보기
 @Slf4j
-@Tag(name = "댓글", description = "조회는 공개, 작성·삭제는 회원 또는 비회원 닉네임·비밀번호")
+@Tag(name = "댓글", description = "조회는 공개, 작성·수정·삭제는 회원 또는 비회원 닉네임·비밀번호")
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -74,6 +75,15 @@ public class CommentController {
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(commentService.getComments(boardId, pageable, viewerId))));
     }
 
+    @Operation(summary = "댓글과 답글 수정 (회원 댓글은 작성자, 비회원 댓글은 댓글 비밀번호)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @PutMapping("/comments/{commentId}")
+    public ResponseEntity<ApiResponse<Void>> editComment(@PathVariable Long commentId, @Valid @RequestBody CommentEditRequestDto request,
+                                                         Authentication authentication, HttpServletRequest httpRequest) {
+        commentService.editComment(commentId, request, LoginState.memberIdOrNull(authentication, httpRequest));
+        return ResponseEntity.ok(ApiResponse.ok(null, "댓글을 고쳤습니다."));
+    }
+
     /** 본문에는 확인용 비밀번호만 담는다: {"password": "..."}. 회원 댓글은 계정 비밀번호(없는 소셜 회원은 null), 비회원 댓글은 댓글 비밀번호 */
     @Operation(summary = "댓글 삭제 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호)")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
@@ -89,9 +99,9 @@ public class CommentController {
         return ResponseEntity.ok(ApiResponse.ok(null, "댓글 삭제에 성공했습니다."));
     }
 
-    /** 지우기 전에 비밀번호를 먼저 묻는 화면용 (#261). 본문과 규칙은 삭제와 같고, 틀린 횟수도 함께 센다 */
+    /** 고치거나 지우기 전에 비밀번호를 먼저 묻는 화면용 (#261). 본문과 규칙은 삭제와 같고, 틀린 횟수도 함께 센다 */
     @Operation(summary = "댓글 비밀번호 확인 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호)",
-            description = "맞는지만 본다. 삭제는 비밀번호를 다시 확인한다")
+            description = "맞는지만 본다. 수정과 삭제는 비밀번호를 다시 확인한다")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @PostMapping("/comments/{commentId}/password-check")
     public ResponseEntity<ApiResponse<Void>> checkPassword(@PathVariable Long commentId, @RequestBody CommentDeleteRequestDto request,

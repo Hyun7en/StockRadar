@@ -71,20 +71,46 @@ export function lastChecked(items: ProductItem[]): string | null {
   return items.reduce<string | null>((last, { product: { lastUpdated } }) => (lastUpdated && (!last || lastUpdated > last) ? lastUpdated : last), null)
 }
 
-export type ListSort = 'stock' | 'price'
+export type ListSort = 'price' | 'recent' | 'drop'
+
+/** 30일 전보다 내린 금액. 오르면 음수, 그때 가격을 모르면 null */
+export const priceDrop = ({ product, priceMonthAgo }: ProductItem) => (priceMonthAgo && product.price ? priceMonthAgo - product.price : null)
 
 /**
- * 목록의 조건과 순서. 서버가 재고 있는 것부터 싼 순서로 준다.
- * 용량을 고르면 용량을 모르는 상품은 빠진다.
- * 체험 상품은 모델 요약에서 빠지므로, 요약보다 싼 값이 맨 위에 나오지 않게 늘 맨 뒤에 둔다.
+ * 목록의 조건과 순서 (#354). 같은 카드(productId)를 파는 판매처를 하나로 묶고, 묶음 안은 재고 있는 것부터 싼 순서다.
+ * - 재고 있는 판매처가 하나도 없는 카드는 뒤에 두고, "재고 있는 것만"이면 뺀다.
+ * - 체험 상품은 모델 요약에서 빠지므로, 요약보다 싼 값이 맨 위에 나오지 않게 늘 맨 뒤에 둔다.
+ * - 들어온 때나 30일 전 가격을 모르는 카드는 아는 카드 뒤에 둔다. 같으면 싼 것부터다.
+ * - 용량을 고르면 용량을 모르는 상품은 빠진다.
  */
-export function arrange(items: ProductItem[], onlyInStock: boolean, sort: ListSort, memoryGb: number | null = null): ProductItem[] {
-  const trial = (item: ProductItem) => Number(isTrialProduct(item.product.productUrl))
-  const price = (item: ProductItem) => (sort === 'price' ? (item.product.price ?? Number.MAX_SAFE_INTEGER) : 0)
-  return items
-    .filter((item) => !onlyInStock || isInStock(item.product))
-    .filter((item) => memoryGb === null || item.product.memoryGb === memoryGb)
-    .toSorted((a, b) => trial(a) - trial(b) || price(a) - price(b))
+export function arrange(items: ProductItem[], onlyInStock: boolean, sort: ListSort, memoryGb: number | null = null): ProductItem[][] {
+  const groups = new Map<number, ProductItem[]>()
+  for (const item of items) {
+    if (memoryGb !== null && item.product.memoryGb !== memoryGb) continue
+    groups.set(item.product.productId, [...(groups.get(item.product.productId) ?? []), item])
+  }
+  const price = (item: ProductItem) => item.product.price ?? Number.MAX_SAFE_INTEGER
+  return [...groups.values()]
+    .map((sellers) => {
+      const inStock = sellers.filter((s) => isInStock(s.product))
+      // 모두 작은 것이 앞이다
+      const value = {
+        price: 0,
+        recent: Math.min(...sellers.map((s) => (s.restockedAt ? -Date.parse(s.restockedAt) : Infinity))),
+        drop: Math.min(...inStock.map((s) => -(priceDrop(s) ?? -Infinity))),
+      }[sort]
+      return {
+        sellers: sellers.toSorted((a, b) => Number(isInStock(b.product)) - Number(isInStock(a.product)) || price(a) - price(b)),
+        order: [Number(sellers.some((s) => isTrialProduct(s.product.productUrl))), Number(!inStock.length), value, Math.min(...inStock.map(price))],
+        soldOut: !inStock.length,
+      }
+    })
+    .filter((card) => !onlyInStock || !card.soldOut)
+    .toSorted((a, b) => {
+      const at = a.order.findIndex((v, i) => v !== b.order[i])
+      return at < 0 ? 0 : a.order[at] - b.order[at]
+    })
+    .map((card) => card.sellers)
 }
 
 /** 지난 시간: 방금, 12분 전, 3시간 전, 2일 전 */
@@ -118,6 +144,12 @@ export function trendPath(days: (number | null)[]): string {
     })
     .join('')
 }
+
+/** trendPath에서 가장 싼 날의 높이 */
+export const trendLow = (days: (number | null)[]) => (new Set(days.filter((d) => d !== null)).size > 1 ? 58 : 33)
+
+/** trendPath의 선 아래를 채우는 면 */
+export const trendArea = (line: string) => line.replace(/M(\d+)[^M]*/g, (part, x) => `${part}V66H${x}Z`)
 
 export type CardKind = 'dual' | 'triple' | 'white' | 'mini'
 

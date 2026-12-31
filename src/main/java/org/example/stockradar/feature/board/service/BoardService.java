@@ -8,9 +8,11 @@ import org.example.stockradar.feature.board.dto.BoardLikeDto;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.dto.MyBoardDto;
+import org.example.stockradar.feature.board.dto.TalkedModelDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.entity.BoardContent;
+import org.example.stockradar.feature.board.entity.BoardImage;
 import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.repository.BoardImageRepository;
 import org.example.stockradar.feature.board.repository.BoardRepository;
@@ -26,6 +28,9 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 
 /**
@@ -44,12 +49,21 @@ public class BoardService {
     private final BoardImageLinker imageLinker;
     private final BoardImageRepository imageRepository;
 
-    /** 최신순 목록. 조건은 null이면 보지 않는다. keyword는 제목 검색 (#255) */
+    /** 인기글과 많이 이야기하는 모델을 고르는 기간 */
+    private static final int RECENT_DAYS = 30;
+
+    /** 최신순 목록. 조건은 null이면 보지 않는다. keyword는 제목 검색 (#255). 글마다 첫 사진의 번호를 함께 준다 (#338) */
+    @Transactional(readOnly = true)
     public Page<BoardResponseDto> findBoards(BoardCategory category, String model, String keyword, Pageable pageable) {
         if (model != null && TrackedModel.fromSlug(model).isEmpty()) {
             throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "추적하지 않는 모델입니다: " + model);
         }
-        return boardRepository.findBoardListDto(category, model, keyword, pageable);
+        Page<BoardResponseDto> boards = boardRepository.findBoardListDto(category, model, keyword, pageable);
+        Map<Long, UUID> thumbnails = boards.isEmpty() ? Map.of()
+                : imageRepository.findFirstOf(boards.map(BoardResponseDto::getBoardId).getContent()).stream()
+                        .collect(Collectors.toMap(image -> image.getBoard().getBoardId(), BoardImage::getImageId));
+        boards.forEach(board -> board.setThumbnail(thumbnails.get(board.getBoardId())));
+        return boards;
     }
 
     /**
@@ -132,7 +146,17 @@ public class BoardService {
     /** 인기글 (#257): 최근 30일에 쓴 글 중 추천이 많은 순으로 5개 */
     @Transactional(readOnly = true)
     public List<BoardResponseDto> findPopular() {
-        return boardRepository.findPopular(LocalDateTime.now().minusDays(30), Limit.of(5));
+        return boardRepository.findPopular(LocalDateTime.now().minusDays(RECENT_DAYS), Limit.of(5));
+    }
+
+    /** 많이 이야기하는 모델 (#338): 최근 30일에 쓴 글이 많은 순으로 4개. 추적을 그만둔 모델은 글 화면에서도 보이지 않으므로 뺀다 */
+    @Transactional(readOnly = true)
+    public List<TalkedModelDto> findTalkedModels() {
+        return boardRepository.countByModel(LocalDateTime.now().minusDays(RECENT_DAYS)).stream()
+                .flatMap(count -> TrackedModel.fromSlug(count.model()).stream()
+                        .map(model -> new TalkedModelDto(model.getSlug(), model.getDisplayName(), count.boardCount())))
+                .limit(4)
+                .toList();
     }
 
     /** 내가 쓴 글, 최신순 (#263) */
@@ -200,6 +224,7 @@ public class BoardService {
             imageLinker.rejectForGuest(boardRequestDto.getImageIds());
         } else {
             checkOwner(board, memberId);
+            guard.confirmEdit(board.getMember(), boardRequestDto.getAccountPassword());
         }
 
         // Board 엔터티의 도메인 메서드를 통해 제목,말머리,모델 업데이트. 모델은 null이면 연결을 푼다
@@ -227,11 +252,7 @@ public class BoardService {
             return false;
         }
 
-        // 실제 삭제 대신 `deletedAt` 업데이트 (소프트 딜리트)
-        board.softDelete();
-        boardRepository.save(board); // 변경 사항 저장
-        reportCloser.boardDeleted(boardId);
-
+        softDelete(boardId, false);
         return true;
     }
 
@@ -258,11 +279,25 @@ public class BoardService {
     /** 관리자 삭제 (#205): 작성자와 비밀번호를 보지 않고 지운다. 작성자가 지운 글과 같이 3개월 뒤 완전히 지워진다 */
     @Transactional(rollbackFor = Exception.class)
     public void deleteBoardByAdmin(Long boardId) {
-        Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
-        board.softDelete();
-        reportCloser.boardDeleted(boardId);
+        softDelete(boardId, true);
         log.info("관리자가 게시글 삭제: boardId={}", boardId);
+    }
+
+    /** 실제로 지우지 않고 지운 때만 적는다. 그사이 다른 요청이 먼저 지웠으면 예외 */
+    private void softDelete(Long boardId, boolean byAdmin) {
+        if (boardRepository.softDelete(boardId, LocalDateTime.now(), byAdmin) == 0) {
+            throw new BusinessException(ErrorCode.BOARD_NOT_FOUND);
+        }
+        reportCloser.boardDeleted(boardId);
+    }
+
+    /** 관리자가 지운 글을 되살린다 (#353). 글과 함께 안 보이던 댓글과 사진도 다시 보인다. 신고 기록은 그대로 둔다 */
+    @Transactional(rollbackFor = Exception.class)
+    public void restoreBoardByAdmin(Long boardId) {
+        if (boardRepository.restore(boardId) == 0) {
+            throw new BusinessException(boardRepository.existsById(boardId) ? ErrorCode.NOT_RESTORABLE : ErrorCode.BOARD_NOT_FOUND);
+        }
+        log.info("관리자가 게시글 되살림: boardId={}", boardId);
     }
 
     /** 관리자용 작성 IP (#215). 지운 글도 본다. 회원 글이거나 3개월이 지나 지웠으면 null */

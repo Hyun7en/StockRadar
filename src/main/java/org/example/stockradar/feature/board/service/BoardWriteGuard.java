@@ -108,6 +108,23 @@ public class BoardWriteGuard {
         return true;
     }
 
+    /**
+     * 회원이 자기 글이나 댓글을 고칠 때. 고칠 때도 확인하도록 켜 둔 회원만 계정 비밀번호를 본다 (#364).
+     * 보내지 않은 것은 틀린 횟수에 세지 않는다: 비밀번호를 맞혀 본 것이 아니라 켜기 전에 연 화면이 보낸 것이다
+     */
+    public void confirmEdit(Member member, String rawPassword) {
+        if (!member.isConfirmWrites()) {
+            return;
+        }
+        if (!StringUtils.hasLength(rawPassword)) {
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH,
+                    "고칠 때도 비밀번호를 확인하도록 켜 두었습니다. 쓴 내용을 복사해 두고 수정을 다시 눌러 주세요.");
+        }
+        if (!matchesMember(member, rawPassword)) {
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
+        }
+    }
+
     static void checkIp(String ip) {
         if (ip == null || ip.length() > IP_MAX_LENGTH || !IP.matcher(ip).matches()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "접속 IP를 확인하지 못했습니다.");

@@ -12,6 +12,7 @@
     <!--/* notificationType은 enum이라 문자열과 바로 비교하면 항상 거짓이다. name()으로 비교한다. 이 주석은 메일에 실리지 않는다 (#309) */-->
     <div class="header" th:if="${notificationType.name() == 'STOCK_CHANGE'}">관심 상품 재고 상태 변경 알림</div>
     <div class="header" th:if="${notificationType.name() == 'TARGET_PRICE'}">관심 상품 목표가 도달 알림</div>
+    <div class="header" th:if="${notificationType.name() == 'RESTOCK_AT_TARGET'}">관심 상품이 목표가 이하로 다시 들어왔습니다</div>
     <div class="header" th:if="${notificationType.name() == 'REGISTRATION'}">관심 상품 등록 완료</div>
     <div class="content">
         <div th:if="${notificationType.name() == 'STOCK_CHANGE'}">
@@ -25,6 +26,14 @@
         <div th:if="${notificationType.name() == 'TARGET_PRICE'}">
             안녕하세요,<br/>
             관심 상품이 정해 두신 목표가 이하가 되었습니다.<br/>
+            상품 이름: <span th:text="${productName}"></span><br/>
+            상품 URL: <a th:href="${interestProductUrl}" th:text="${interestProductUrl}"></a><br/>
+            현재 가격: <span th:text="${stockStatus}"></span><br/>
+            가격과 재고는 판매처 사정에 따라 바뀔 수 있습니다.
+        </div>
+        <div th:if="${notificationType.name() == 'RESTOCK_AT_TARGET'}">
+            안녕하세요,<br/>
+            품절이던 관심 상품이 정해 두신 목표가 이하로 다시 들어왔습니다.<br/>
             상품 이름: <span th:text="${productName}"></span><br/>
             상품 URL: <a th:href="${interestProductUrl}" th:text="${interestProductUrl}"></a><br/>
             현재 가격: <span th:text="${stockStatus}"></span><br/>

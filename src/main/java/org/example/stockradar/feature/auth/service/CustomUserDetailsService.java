@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
 
+import org.example.stockradar.feature.auth.dto.ViewResponseDto;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
@@ -33,11 +34,16 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     public String getMemberRole(String memberId) {
+        return getMe(memberId).getRole();
+    }
+
+    /** 헤더에 쓰는 회원 요약 (닉네임과 권한) */
+    public ViewResponseDto getMe(String memberId) {
         Member member = memberRepository.findByMemberId(memberId);
         if (member == null) {
             throw new UsernameNotFoundException("사용자를 찾을 수 없습니다: " + memberId);
         }
-        return member.getRole().name();
+        return ViewResponseDto.from(member);
     }
 
 

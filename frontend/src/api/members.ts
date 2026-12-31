@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Schemas } from './client'
+import type { Me } from './auth'
 import { redirectTo } from './redirect'
 
-/** 내 정보. linkedProviders: 연결한 소셜 계정 (naver, google, discord) */
+/** 내 정보. linkedProviders: 연결한 소셜 계정 (google, discord) */
 export type Profile = Schemas['ProfileResponse']
 
 export type ProfileInput = Schemas['ProfileUpdateRequest']
@@ -17,12 +18,20 @@ export function useProfile({ enabled = true } = {}) {
   })
 }
 
+/** 헤더 메뉴에 보이는 내 상품, 글, 댓글 수 (#322) */
+export function useCounts() {
+  return useQuery({ queryKey: ['counts'], queryFn: () => api<Schemas['MemberCountsDto']>('/api/v1/members/me/counts') })
+}
+
 export function useUpdateProfile() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (input: ProfileInput) =>
       api<Profile>('/api/v1/members/me', { method: 'PATCH', body: JSON.stringify(input) }),
-    onSuccess: (profile) => client.setQueryData(['profile'], profile),
+    onSuccess: (profile) => {
+      client.setQueryData(['profile'], profile)
+      client.setQueryData<Me>(['me'], (me) => me && { ...me, nickname: profile.nickname }) // 헤더의 닉네임
+    },
   })
 }
 
@@ -34,6 +43,38 @@ export function useChangePassword() {
   })
 }
 
+const confirmWrites = (enabled: boolean, password: string | null) =>
+  api<Profile>('/api/v1/members/me/write-confirm', { method: 'PUT', body: JSON.stringify({ enabled, password }) })
+
+/** 내 글과 댓글을 고칠 때도 비밀번호 확인 (#364). 끌 때는 계정 비밀번호를 함께 보내고, 그 비밀번호는 요청이 끝나면 잊는다 */
+export function useConfirmWrites() {
+  const client = useQueryClient()
+  return useMutation({
+    gcTime: 0,
+    mutationFn: ({ enabled, password = null }: { enabled: boolean; password?: string | null }) => confirmWrites(enabled, password),
+    onSuccess: (profile) => client.setQueryData(['profile'], profile),
+  })
+}
+
+/** 비밀번호를 만들 때 쓸 인증번호를 내 이메일로 받는다 (#364) */
+export function useSendPasswordCode() {
+  return useMutation({ mutationFn: () => api<null>('/api/v1/members/me/password-codes', { method: 'POST' }) })
+}
+
+/** 비밀번호가 없는 회원이 비밀번호를 만들고 이어서 켠다. 만들기만 되고 켜지 못했으면 바뀐 내 정보를 받아 다시 켤 수 있다 (#364) */
+export function useCreatePassword() {
+  const client = useQueryClient()
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async (input: Schemas['PasswordCreateRequest']) => {
+      await api<null>('/api/v1/members/me/password', { method: 'POST', body: JSON.stringify(input) })
+      return confirmWrites(true, null)
+    },
+    onSuccess: (profile) => client.setQueryData(['profile'], profile),
+    onError: () => client.invalidateQueries({ queryKey: ['profile'] }),
+  })
+}
+
 export function useUnlinkSocial() {
   const client = useQueryClient()
   return useMutation({
@@ -42,14 +83,23 @@ export function useUnlinkSocial() {
   })
 }
 
+/** 이메일이 없는 소셜 계정의 탈퇴 본인 확인 (#366). 다녀오면 서버가 /profile/withdraw?social=confirmed(실패 시 다른 값)로 돌려보낸다 */
+export function useStartWithdrawalCheck() {
+  return useMutation({
+    mutationFn: (provider: string) =>
+      api<Schemas['SocialLinkResponse']>(`/api/v1/members/me/withdrawal/social/${provider}`, { method: 'POST' }),
+    onSuccess: ({ authorizationUrl }) => redirectTo(authorizationUrl),
+  })
+}
+
 /**
- * 회원 탈퇴 (#167). 비밀번호가 없는 회원(소셜 전용)은 null을 보낸다.
+ * 회원 탈퇴 (#167). 비밀번호가 없는 회원(소셜 전용)은 본인 확인을 마친 뒤 null을 보낸다 (#366).
  * 끝나면 페이지를 새로 열어, 받아 둔 회원 데이터를 화면에서 모두 지운다
  */
 export function useWithdraw() {
   return useMutation({
-    mutationFn: (password: string | null) =>
-      api<null>('/api/v1/members/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
+    mutationFn: (form: Schemas['WithdrawRequest']) =>
+      api<null>('/api/v1/members/me', { method: 'DELETE', body: JSON.stringify(form) }),
     onSuccess: () => redirectTo('/login?withdrawn=true'),
   })
 }

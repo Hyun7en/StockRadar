@@ -7,7 +7,9 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.SmtpMailService;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
+import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
+import org.example.stockradar.feature.board.dto.HandledReportDto;
 import org.example.stockradar.feature.board.dto.ReportRequestDto;
 import org.example.stockradar.feature.board.dto.ReportedPostDto;
 import org.example.stockradar.feature.board.entity.ReportReason;
@@ -43,7 +45,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -55,6 +59,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -66,6 +71,7 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.never;
@@ -105,7 +111,9 @@ class ReportServiceTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.update("DELETE FROM report"); // 목록은 전체를 세므로 앞 테스트의 신고를 비운다
+        jdbc.update("DELETE FROM report"); // 목록은 전체를 세므로 앞 테스트의 신고와 관리자가 지운 것을 비운다
+        jdbc.update("UPDATE board SET deleted_by_admin = 0");
+        jdbc.update("UPDATE comments SET deleted_by_admin = 0");
         given(rateLimiter.tryAcquire(anyString(), anyInt(), any())).willAnswer(call ->
                 counts.merge(call.getArgument(0), 1, Integer::sum) <= call.<Integer>getArgument(1));
         willAnswer(call -> counts.remove(call.<String>getArgument(0))).given(rateLimiter).reset(anyString());
@@ -144,6 +152,10 @@ class ReportServiceTest {
 
     private Page<ReportedPostDto> reports() {
         return reportService.findOpenReports(PageRequest.of(0, 10));
+    }
+
+    private Page<HandledReportDto> handled() {
+        return reportService.findHandledReports(PageRequest.of(0, 10));
     }
 
     private static ErrorCode code(Throwable e) {
@@ -333,6 +345,19 @@ class ReportServiceTest {
     }
 
     @Test
+    void 신고된_뒤에_고친_댓글도_구분한다() {
+        Long before = comment(null, "신고 전에 고침");
+        Long after = comment(null, "신고 뒤에 고침");
+        commentService.editComment(before, new CommentEditRequestDto("고친 댓글", null, null), author);
+        reportService.reportAsMember(ReportTarget.comment(before), spam(), me);
+        reportService.reportAsMember(ReportTarget.comment(after), spam(), me);
+        commentService.editComment(after, new CommentEditRequestDto("고친 댓글", null, null), author);
+
+        assertThat(reports().getContent()).extracting(ReportedPostDto::commentId, ReportedPostDto::content, ReportedPostDto::editedAfterReport)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(after, "고친 댓글", true), org.assertj.core.groups.Tuple.tuple(before, "고친 댓글", false));
+    }
+
+    @Test
     void 열_개씩_나누고_대상과_신고가_늘어도_쿼리_수가_같다() {
         Statistics statistics = emf.unwrap(SessionFactory.class).getStatistics();
         assertThat(reports().getContent()).isEmpty();
@@ -405,6 +430,283 @@ class ReportServiceTest {
         assertThatThrownBy(() -> reportService.reportAsMember(board, spam(), me)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.ALREADY_REPORTED);
         reportService.reportAsGuest(board, spam(), "1.1.1.1");
         assertThat(reports().getContent()).singleElement().satisfies(r -> assertThat(r.reportCount()).isOne());
+    }
+
+    @Test
+    void 처리_완료_목록은_최근에_처리한_것부터_한_줄씩이고_이메일이_없다() {
+        Long commentId = comment(null, "신고된 댓글");
+        reportService.reportAsGuest(board, new ReportRequestDto(ReportReason.SPAM, "도배입니다", "a@test.com"), "1.1.1.1");
+        reportService.reportAsMember(board, new ReportRequestDto(ReportReason.ABUSE, null, "b@test.com"), me);
+        reportService.reportAsGuest(ReportTarget.comment(commentId), spam("c@test.com"), "1.1.1.1");
+        assertThat(handled().getContent()).isEmpty();
+
+        reportService.resolve(ReportTarget.comment(commentId), ReportResult.DELETED);
+        reportService.resolve(board, ReportResult.KEPT);
+
+        assertThat(handled().getTotalElements()).isEqualTo(2);
+        HandledReportDto first = handled().getContent().get(0);
+        assertThat(first.post().boardId()).isEqualTo(boardId);
+        assertThat(first.post().commentId()).isNull();
+        assertThat(first.post().reportCount()).isEqualTo(2);
+        assertThat(first.post().reasons()).extracting(ReportedPostDto.ReasonCount::reason).containsExactlyInAnyOrder(ReportReason.SPAM, ReportReason.ABUSE);
+        assertThat(first.post().details()).extracting(ReportedPostDto.Detail::text).containsExactly("도배입니다");
+        assertThat(first.post().recipientCount()).isZero();
+        assertThat(first).extracting(HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::boardDeleted)
+                .containsExactly(ReportResult.KEPT, false, false);
+        assertThat(first.handledAt()).isEqualTo(jdbc.queryForObject("SELECT MAX(resolved_at) FROM report WHERE board_id = ?", LocalDateTime.class, boardId));
+        HandledReportDto second = handled().getContent().get(1);
+        assertThat(second.post().content()).isEqualTo("신고된 댓글"); // 지운 댓글도 내용이 나온다
+        assertThat(second).extracting(HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::boardDeleted)
+                .containsExactly(ReportResult.DELETED, true, false);
+        assertThat(JsonMapper.builder().build().writeValueAsString(handled().getContent())).doesNotContain("@test.com");
+        verify(mailService, timeout(3000).times(3)).sendMail(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void 두_번_처리한_글은_한_줄이고_마지막_결과를_보여_주며_새_신고는_미처리에만_센다() {
+        Long later = newBoard("나중에 처리한 글");
+        reportService.reportAsMember(board, spam(), me);
+        reportService.reportAsMember(ReportTarget.board(later), spam(), me);
+        reportService.resolve(board, ReportResult.KEPT);
+        reportService.resolve(ReportTarget.board(later), ReportResult.KEPT);
+        reportService.reportAsGuest(board, new ReportRequestDto(ReportReason.ABUSE, null, null), "1.1.1.1");
+
+        // 처리한 뒤 다시 신고됐다: 양쪽에 나오고 서로의 신고를 세지 않는다
+        assertThat(handled().getContent()).extracting(h -> h.post().boardId(), h -> h.post().reportCount(), h -> h.post().reasons().get(0).reason())
+                .containsExactly(tuple(later, 1L, ReportReason.SPAM), tuple(boardId, 1L, ReportReason.SPAM));
+        assertThat(reports().getContent()).singleElement().satisfies(r -> {
+            assertThat(r.reportCount()).isOne();
+            assertThat(r.reasons()).containsExactly(new ReportedPostDto.ReasonCount(ReportReason.ABUSE, 1));
+        });
+
+        reportService.resolve(board, ReportResult.DELETED);
+
+        assertThat(reports().getContent()).isEmpty();
+        assertThat(handled().getContent()).extracting(h -> h.post().boardId(), h -> h.post().reportCount(), HandledReportDto::result)
+                .containsExactly(tuple(boardId, 2L, ReportResult.DELETED), tuple(later, 1L, ReportResult.KEPT));
+    }
+
+    @Test
+    void 글이_지워지면_함께_안_보이는_댓글도_처리_완료에_내용이_나온다() {
+        Long hidden = comment(null, "글과 함께 안 보이는 댓글");
+        Long kept = newBoard("문제없음 뒤에 지운 글");
+        reportService.reportAsMember(ReportTarget.comment(hidden), spam(), me);
+        reportService.reportAsMember(ReportTarget.board(kept), spam(), me);
+        reportService.resolve(ReportTarget.board(kept), ReportResult.KEPT);
+        boardService.deleteBoardByAdmin(kept);
+        assertThat(boardService.deleteBoard(boardId, "pw", author)).isTrue();
+
+        assertThat(handled().getContent()).extracting(h -> h.post().content(), h -> h.post().boardTitle(), HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::boardDeleted)
+                .containsExactly(tuple("글과 함께 안 보이는 댓글", "제목", ReportResult.DELETED, false, true),
+                        tuple("본문", "문제없음 뒤에 지운 글", ReportResult.KEPT, true, true));
+    }
+
+    @Test
+    void 처리_완료도_열_개씩_나누고_줄과_신고가_늘어도_쿼리_수가_같다() {
+        Statistics statistics = emf.unwrap(SessionFactory.class).getStatistics();
+        List<ReportTarget> targets = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            targets.add(ReportTarget.board(newBoard("글 " + i)));
+            targets.add(ReportTarget.comment(comment(null, "댓글 " + i)));
+        }
+        for (int i = 0; i < 12; i++) {
+            reportService.reportAsGuest(targets.get(i), spam(), "1.1.1." + i);
+            reportService.resolve(targets.get(i), ReportResult.KEPT);
+        }
+        statistics.clear();
+        assertThat(handled().getContent()).hasSize(10);
+        long before = statistics.getPrepareStatementCount();
+        assertThat(handled().getTotalElements()).isEqualTo(12);
+        assertThat(reportService.findHandledReports(PageRequest.of(1, 10)).getContent()).extracting(h -> h.post().boardTitle())
+                .containsExactly("제목", "글 0"); // 먼저 처리한 것이 끝 쪽에
+
+        for (int i = 0; i < 12; i++) {
+            reportService.reportAsGuest(targets.get(i), spam(), "2.2.2." + i);
+            reportService.resolve(targets.get(i), ReportResult.KEPT);
+        }
+        statistics.clear();
+        assertThat(handled().getTotalElements()).isEqualTo(12);
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(before);
+    }
+
+    @Test
+    void 관리자가_신고_없이_지운_것도_처리_완료에_시간_순서로_한_줄씩_나오고_쪽이_맞는다() {
+        List<ReportTarget> newestFirst = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            ReportTarget reported = ReportTarget.board(newBoard("신고된 글 " + i));
+            reportService.reportAsMember(reported, spam(), me);
+            reportService.resolve(reported, i % 2 == 0 ? ReportResult.KEPT : ReportResult.DELETED);
+            newestFirst.add(0, reported);
+            ReportTarget deleted = ReportTarget.board(newBoard("바로 지운 글 " + i));
+            boardService.deleteBoardByAdmin(deleted.id());
+            newestFirst.add(0, deleted);
+            ReportTarget deletedComment = ReportTarget.comment(comment(null, "바로 지운 댓글 " + i));
+            commentService.deleteCommentByAdmin(deletedComment.id());
+            newestFirst.add(0, deletedComment);
+        }
+        boardService.deleteBoard(newBoard("쓴 사람이 지운 글"), "pw", author); // 신고도 없고 관리자가 지우지도 않아 나오지 않는다
+        ReportTarget keptThenDeleted = newestFirst.remove(11); // 맨 먼저 문제없음으로 끝낸 글을 나중에 바로 지우면 맨 위로 온다
+        boardService.deleteBoardByAdmin(keptThenDeleted.id());
+        newestFirst.add(0, keptThenDeleted);
+
+        Page<HandledReportDto> first = handled();
+        Page<HandledReportDto> last = reportService.findHandledReports(PageRequest.of(1, 10));
+
+        assertThat(first.getTotalElements()).isEqualTo(12);
+        assertThat(last.getTotalElements()).isEqualTo(12);
+        assertThat(first.getContent()).hasSize(10);
+        assertThat(Stream.concat(first.stream(), last.stream()).map(h -> new ReportTarget(h.post().type(), h.post().commentId() == null ? h.post().boardId() : h.post().commentId())))
+                .containsExactlyElementsOf(newestFirst);
+        assertThat(first.getContent().get(0)).satisfies(h -> {
+            assertThat(h.result()).isEqualTo(ReportResult.KEPT);
+            assertThat(h.deletedByAdmin()).isTrue();
+            assertThat(h.post().reportCount()).isOne();
+            assertThat(h.handledAt()).isEqualTo(deletedAt(keptThenDeleted.id()));
+        });
+        assertThat(first.getContent().get(2)).satisfies(h -> {
+            assertThat(h.post().content()).isEqualTo("본문");
+            assertThat(h).extracting(HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::deletedByAdmin).containsExactly(null, true, true);
+            assertThat(h.post().reasons()).isEmpty();
+            assertThat(h.post().reportCount()).isZero();
+            assertThat(h.handledAt()).isEqualTo(deletedAt(h.post().boardId())).isEqualTo(h.post().lastReportedAt());
+        });
+    }
+
+    private LocalDateTime deletedAt(Long id) {
+        return jdbc.queryForObject("SELECT deleted_at FROM board WHERE board_id = ?", LocalDateTime.class, id);
+    }
+
+    @Test
+    void 관리자가_지운_글을_되살리면_댓글과_함께_보이고_수정_시각과_신고_기록은_그대로다() {
+        comment(null, "글과 함께 안 보이던 댓글");
+        reportService.reportAsMember(board, spam(), me);
+        reportService.resolve(board, ReportResult.DELETED);
+
+        boardService.restoreBoardByAdmin(boardId);
+
+        assertThat(boardService.findBoard(boardId)).satisfies(b -> {
+            assertThat(b.getUpdatedAt()).isNull();
+            assertThat(b.getCommentCount()).isOne();
+        });
+        assertThat(handled().getContent()).singleElement().satisfies(h -> {
+            assertThat(h).extracting(HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::deletedByAdmin, HandledReportDto::boardDeleted)
+                    .containsExactly(ReportResult.DELETED, false, false, false);
+            assertThat(h.post().reportCount()).isOne();
+        });
+        assertThat(reports().getContent()).isEmpty();
+
+        boardService.deleteBoardByAdmin(boardId); // 다시 지우면 다시 되살릴 수 있다
+        assertThat(handled().getContent()).singleElement().satisfies(h -> assertThat(h.deletedByAdmin()).isTrue());
+    }
+
+    @Test
+    void 쓴_사람이_지웠거나_이미_되살렸거나_없는_것은_되살리지_못한다() {
+        Long byAuthor = comment(null, "쓴 사람이 지운 댓글");
+        Long byAdmin = comment(null, "관리자가 지운 댓글");
+        reportService.reportAsMember(ReportTarget.comment(byAuthor), spam(), me); // 쓴 사람이 지워도 신고의 결과는 "지움"이다
+        commentService.softDeleteComment(new CommentDeleteRequestDto(byAuthor, "pw"), author);
+        commentService.deleteCommentByAdmin(byAdmin);
+        commentService.restoreCommentByAdmin(byAdmin);
+        assertThat(handled().getContent()).singleElement().satisfies(h -> // 신고 없이 지운 것은 되살리면 목록에서 빠진다
+                assertThat(h).extracting(HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::deletedByAdmin).containsExactly(ReportResult.DELETED, true, false));
+
+        for (Long commentId : List.of(byAuthor, byAdmin)) {
+            assertThatThrownBy(() -> commentService.restoreCommentByAdmin(commentId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
+        }
+        assertThat(boardService.findBoard(boardId).getCommentCount()).isOne();
+        assertThatThrownBy(() -> boardService.restoreBoardByAdmin(boardId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE); // 지운 적이 없다
+        boardService.deleteBoard(boardId, "pw", author);
+        assertThatThrownBy(() -> boardService.restoreBoardByAdmin(boardId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
+        assertThatThrownBy(() -> boardService.restoreBoardByAdmin(0L)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+        assertThatThrownBy(() -> commentService.restoreCommentByAdmin(0L)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
+    }
+
+    @Test
+    void 지운_댓글을_되살리면_답글은_그대로이고_글이_지워져_있으면_글부터_되살려야_한다() {
+        Long commentId = comment(null, "댓글");
+        comment(commentId, "답글");
+        commentService.deleteCommentByAdmin(commentId);
+        boardService.deleteBoardByAdmin(boardId);
+
+        assertThatThrownBy(() -> commentService.restoreCommentByAdmin(commentId)).hasMessageContaining("글을 먼저 되살려 주세요")
+                .extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
+        boardService.restoreBoardByAdmin(boardId);
+        assertThat(boardService.findBoard(boardId).getCommentCount()).isOne();
+        commentService.restoreCommentByAdmin(commentId);
+
+        assertThat(boardService.findBoard(boardId).getCommentCount()).isEqualTo(2);
+        assertThat(commentCount()).isEqualTo(2);
+    }
+
+    /** 지금 보이는 댓글과 답글 수 */
+    private long commentCount() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM comments WHERE board_id = ? AND deleted_at IS NULL", Long.class, boardId);
+    }
+
+    @Test
+    void 동시에_여러_번_되살리거나_지우기와_겹쳐도_댓글_수가_맞는다() throws Exception {
+        Long commentId = comment(null, "댓글");
+        commentService.deleteCommentByAdmin(commentId);
+
+        assertThat(runAtOnce(times(8, () -> commentService.restoreCommentByAdmin(commentId)))).hasSize(7).allMatch(ErrorCode.NOT_RESTORABLE::equals);
+        assertThat(boardService.findBoard(boardId).getCommentCount()).isOne();
+
+        List<Callable<Void>> mixed = times(8, () -> commentService.deleteCommentByAdmin(commentId));
+        mixed.addAll(times(8, () -> commentService.restoreCommentByAdmin(commentId)));
+        Collections.shuffle(mixed);
+        assertThat(runAtOnce(mixed)).allMatch(code -> code == ErrorCode.NOT_RESTORABLE || code == ErrorCode.COMMENT_NOT_FOUND);
+        assertThat(boardService.findBoard(boardId).getCommentCount()).isEqualTo(commentCount());
+
+        boardService.deleteBoardByAdmin(boardId);
+        assertThat(runAtOnce(times(8, () -> boardService.restoreBoardByAdmin(boardId)))).hasSize(7).allMatch(ErrorCode.NOT_RESTORABLE::equals);
+    }
+
+    @Test
+    void 쓴_사람과_관리자가_함께_지우면_먼저_지운_쪽이_남는다() throws Exception {
+        given(passwordEncoder.matches("pw", "hash")).willAnswer(call -> { // 쓴 사람의 비밀번호를 확인하는 사이 관리자가 지웠다
+            inOtherThread(() -> boardService.deleteBoardByAdmin(boardId));
+            return true;
+        });
+        assertThatThrownBy(() -> boardService.deleteBoard(boardId, "pw", author)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+        boardService.restoreBoardByAdmin(boardId);
+
+        willReturn(true).given(passwordEncoder).matches("pw", "hash");
+        Future<?> admin = whileUncommitted(() -> boardService.deleteBoard(boardId, "pw", author), () -> boardService.deleteBoardByAdmin(boardId));
+        assertThatThrownBy(() -> admin.get(10, TimeUnit.SECONDS)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+        assertThatThrownBy(() -> boardService.restoreBoardByAdmin(boardId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
+    }
+
+    /** first를 하고 아직 커밋하지 않은 동안 second를 시작해, first의 커밋을 기다리게 한다 */
+    private Future<?> whileUncommitted(Runnable first, Runnable second) {
+        return transactionTemplate.execute(status -> {
+            first.run();
+            Future<?> waiting = CompletableFuture.runAsync(second);
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            return waiting;
+        });
+    }
+
+    @Test
+    void 석_달이_지나_완전히_지우는_사이에_되살린_글은_남는다() throws Exception {
+        Long gone = newBoard("되살리기 전에 완전히 지운 글");
+        for (Long id : List.of(boardId, gone)) {
+            boardService.deleteBoardByAdmin(id);
+            jdbc.update("UPDATE board SET deleted_at = NOW(6) - INTERVAL 4 MONTH WHERE board_id = ?", id);
+        }
+
+        whileUncommitted(() -> boardService.restoreBoardByAdmin(boardId), boardService::deleteOldSoftDeletedBoards).get(10, TimeUnit.SECONDS);
+
+        assertThat(boardService.findBoard(boardId).getBoardTitle()).isEqualTo("제목");
+        assertThatThrownBy(() -> boardService.restoreBoardByAdmin(gone)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+
+        boardService.deleteBoardByAdmin(boardId);
+        jdbc.update("UPDATE board SET deleted_at = NOW(6) - INTERVAL 4 MONTH WHERE board_id = ?", boardId);
+        Future<?> late = whileUncommitted(boardService::deleteOldSoftDeletedBoards, () -> boardService.restoreBoardByAdmin(boardId));
+        assertThatThrownBy(() -> late.get(10, TimeUnit.SECONDS)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
     }
 
     @Test

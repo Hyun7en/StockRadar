@@ -8,11 +8,14 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.example.stockradar.feature.auth.dto.MemberCountsDto;
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.PasswordChangeRequest;
+import org.example.stockradar.feature.auth.dto.PasswordCreateRequest;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.dto.WithdrawRequest;
+import org.example.stockradar.feature.auth.dto.WriteConfirmRequest;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
 import org.example.stockradar.feature.auth.service.MemberService;
 import org.example.stockradar.feature.auth.service.MemberWithdrawalService;
@@ -34,7 +37,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class MemberApiController {
 
-    private static final Set<String> SOCIAL_PROVIDERS = Set.of("naver", "google", "discord");
+    private static final Set<String> SOCIAL_PROVIDERS = Set.of("google", "discord");
 
     private final MemberService memberService;
     private final MemberWithdrawalService memberWithdrawalService;
@@ -57,6 +60,13 @@ public class MemberApiController {
         return ResponseEntity.ok(ApiResponse.ok(memberService.getProfile(requireLogin(authentication))));
     }
 
+    @Operation(summary = "내 상품, 글, 댓글 수 (헤더 메뉴)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @GetMapping("/me/counts")
+    public ResponseEntity<ApiResponse<MemberCountsDto>> myCounts(Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok(memberService.getCounts(requireLogin(authentication))));
+    }
+
     @Operation(summary = "내 정보 수정 (휴대폰 번호를 바꾸면 SMS 인증 필요)")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @PatchMapping("/me")
@@ -74,6 +84,33 @@ public class MemberApiController {
                                                             Authentication authentication) {
         memberService.changePassword(requireLogin(authentication), request.currentPassword(), request.newPassword(), sessionId);
         return ResponseEntity.ok(ApiResponse.ok(null, "비밀번호를 바꿨습니다."));
+    }
+
+    @Operation(summary = "비밀번호를 만들 인증번호를 내 이메일로 발송 (비밀번호가 없는 소셜 회원, 10분 유효)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @PostMapping("/me/password-codes")
+    public ResponseEntity<ApiResponse<Void>> sendPasswordCode(Authentication authentication) {
+        memberService.sendPasswordCode(requireLogin(authentication));
+        return ResponseEntity.ok(ApiResponse.ok(null, "인증번호를 메일로 보냈습니다. (10분 내 입력)"));
+    }
+
+    @Operation(summary = "비밀번호 만들기 (비밀번호가 없는 소셜 회원, 메일 인증번호 확인, 다른 기기는 로그아웃)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @PostMapping("/me/password")
+    public ResponseEntity<ApiResponse<Void>> createPassword(@Valid @RequestBody PasswordCreateRequest request,
+                                                            @CookieValue(value = AuthCookieManager.SESSION_ID, required = false) String sessionId,
+                                                            Authentication authentication) {
+        memberService.createPassword(requireLogin(authentication), request.code(), request.newPassword(), sessionId);
+        return ResponseEntity.ok(ApiResponse.ok(null, "비밀번호를 만들었습니다."));
+    }
+
+    @Operation(summary = "내 글과 댓글을 고칠 때도 비밀번호 확인 켜고 끄기 (끌 때는 비밀번호 확인)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @PutMapping("/me/write-confirm")
+    public ResponseEntity<ApiResponse<ProfileResponse>> setWriteConfirm(@Valid @RequestBody WriteConfirmRequest request,
+                                                                        Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                memberService.setConfirmWrites(requireLogin(authentication), request.enabled(), request.password())));
     }
 
     /**
@@ -110,7 +147,7 @@ public class MemberApiController {
     @DeleteMapping("/me")
     public ResponseEntity<ApiResponse<Void>> withdraw(@RequestBody WithdrawRequest request, Authentication authentication,
                                                       HttpServletResponse response) {
-        memberWithdrawalService.withdraw(requireLogin(authentication), request.password());
+        memberWithdrawalService.withdraw(requireLogin(authentication), request.password(), Boolean.TRUE.equals(request.leaveDiscordServer()));
         authCookieManager.deleteCookie(response, AuthCookieManager.SESSION_ID);
         return ResponseEntity.ok(ApiResponse.ok(null, "탈퇴했습니다."));
     }

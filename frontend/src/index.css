@@ -19,8 +19,8 @@
   --color-accent: #0b5fff; /* 재고 있음, 주요 버튼 */
   --color-on-accent: #ffffff; /* accent·danger 바탕 위의 글자 */
   --color-danger: #b3261e; /* 오류, 삭제 */
-  --color-logo-body: #0b5fff; /* 로고에만 쓴다 (components/Logo.tsx) */
-  --color-logo-eye: #ff5c8a; /* 로고에만 쓴다 */
+  --color-logo-body: #0b5fff; /* 로고와 캐릭터에만 쓴다 (components/Logo.tsx, Character.tsx) */
+  --color-logo-eye: #ff5c8a; /* 로고와 캐릭터에만 쓴다 */
 
   --font-sans: 'IBM Plex Sans KR', system-ui, sans-serif;
 }
@@ -78,6 +78,20 @@
   --card-hole: #545d67;
 }
 
+/* 추천을 눌러 웃는 얼굴이 되면 한 번 콩 뛴다 (components/PostIcons.tsx, #338) */
+@theme {
+  --animate-jump: jump 0.45s ease-out;
+
+  @keyframes jump {
+    30% {
+      transform: translateY(-3px) rotate(-7deg);
+    }
+    65% {
+      transform: rotate(5deg);
+    }
+  }
+}
+
 dialog::backdrop {
   background-color: rgb(0 0 0 / 0.5);
 }
@@ -93,6 +107,21 @@ dialog::backdrop {
     html {
       scrollbar-gutter: stable;
     }
+  }
+
+  /* 화면을 옮겨 보여 줄 때(초점, 링크로 연 댓글) 따라오는 헤더에 가리지 않게 */
+  html {
+    scroll-padding-top: 5rem;
+  }
+
+  /* 상품 목록에서 헤더 아래에 한 줄이 더 따라오는 동안 (components/FollowBar.tsx) */
+  html:has(.follow-bar) {
+    scroll-padding-top: 8.5rem;
+  }
+
+  /* 상품 상세에서 화면 아래에 한 줄이 붙어 있는 동안 (좁은 화면) */
+  html:has([data-bottom-bar]) {
+    scroll-padding-bottom: 5rem;
   }
 
   body {

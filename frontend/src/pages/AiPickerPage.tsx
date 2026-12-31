@@ -1,9 +1,10 @@
 import { Link, useSearchParams } from 'react-router'
-import { AI_USES, isRoomy, recommend, type AiLevel } from '../ai'
+import { AI_USES, isRadeon, isRoomy, recommend, spare, type AiLevel } from '../ai'
 import { cardId, cardProductsPath, modelCardKind, useCards, type ModelCard } from '../api/cards'
 import { formatWon } from '../api/products'
 import { CardTile } from '../components/CardArt'
-import { chipClass, Notice, outlineButtonClass, selectedChipClass } from '../components/form'
+import { buttonClass, chipClass, linkClass, selectedChipClass } from '../components/form'
+import { LoadError } from '../components/Guide'
 import { ModelStock } from '../components/ModelSummary'
 
 const DEFAULT_LEVEL = 2
@@ -26,14 +27,14 @@ export default function AiPickerPage() {
     setParams(q, { replace: true })
   }
 
-  const shown = cards && recommend(cards, level, onlyInStock)
+  const picked = cards && recommend(cards, level, onlyInStock)
 
   return (
     <section className="space-y-7">
       <div className="space-y-1.5">
         {/* 휴대폰에서 글꼴을 받기 전에도 한 줄에 들어가는 크기. 두 줄이었다가 한 줄이 되면 아래가 밀린다 */}
         <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em] break-keep max-sm:text-[28px]">AI용 그래픽카드 고르기</h1>
-        <p className="break-keep text-dim">하고 싶은 것을 고르면 필요한 그래픽 메모리와 맞는 카드를 보여 드려요.</p>
+        <p className="break-keep text-dim">하고 싶은 것을 고르면 필요한 그래픽 메모리와 맞는 카드를 보여 줍니다.</p>
       </div>
 
       <div className="space-y-3.5">
@@ -64,46 +65,55 @@ export default function AiPickerPage() {
         </div>
       </div>
 
-      <div className="space-y-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-            <h2 className="text-[22px] font-semibold tracking-tight break-keep">
-              {level.min === level.roomy ? `메모리 ${level.min}GB 이상이면 됩니다` : `메모리 ${level.min}GB부터, ${level.roomy}GB면 넉넉합니다`}
-            </h2>
-            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]">
-              <input type="checkbox" className="size-4.5" checked={onlyInStock} onChange={(e) => change({ stock: e.target.checked })} />
-              재고 있는 것만
-            </label>
-          </div>
-          <p className="text-sm break-keep text-dim">필요한 메모리는 대략의 값이고 프로그램과 설정에 따라 다릅니다.</p>
+      <div className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-6">
+          <h2 className="text-xl font-semibold tracking-tight">{picked && !picked.first ? '맞는 카드' : '이 카드를 먼저 보세요'}</h2>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]">
+            <input type="checkbox" className="size-4.5" checked={onlyInStock} onChange={(e) => change({ stock: e.target.checked })} />
+            재고 있는 것만
+          </label>
         </div>
-
         {error ? (
-          <Notice kind="error">{error.message}</Notice>
-        ) : !cards || !shown ? (
-          <ul className="divide-y border-y">
-            {Array.from({ length: 6 }, (_, i) => (
-              <li key={i} className="h-54 md:h-28">
-                {i === 0 && <span className="sr-only">불러오는 중…</span>}
-              </li>
-            ))}
-          </ul>
-        ) : shown.length > 0 ? (
-          <ul aria-label="맞는 카드" className="divide-y border-y">
-            {shown.map((card) => (
+          <LoadError error={error} />
+        ) : !cards || !picked ? (
+          // 아래 안내가 화면 안에 보였다가 밀려나지 않게 한 화면 높이를 잡아 둔다
+          <p className="min-h-screen text-dim">불러오는 중…</p>
+        ) : picked.first ? (
+          <div className={`grid gap-2.5 md:gap-4 ${picked.others.length > 0 ? 'lg:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
+            <FirstCard {...picked.first} level={level} cards={cards} />
+            {picked.others.length > 0 && (
+              <div className="grid gap-2.5 md:max-lg:grid-cols-2 md:gap-4">
+                {picked.others.map(({ title, card }) => (
+                  <OtherCard key={title} title={title} card={card} level={level} cards={cards} />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          picked.rest.every((card) => card.inStockCount === 0) && (
+            <p className="break-keep text-dim">
+              맞는 카드가 지금은 모두 품절입니다.{' '}
+              {onlyInStock ? '"재고 있는 것만"을 끄면 알림을 받을 카드를 고를 수 있습니다.' : '상품 보기에서 재입고 알림을 받을 수 있습니다.'}
+            </p>
+          )
+        )}
+      </div>
+
+      {cards && picked && picked.rest.length > 0 && (
+        <div className="space-y-3">
+          {picked.first && <h2 className="text-xl font-semibold tracking-tight">이 카드로도 돌아갑니다</h2>}
+          <ul aria-label={picked.first ? '이 카드로도 돌아갑니다' : '맞는 카드'} className="divide-y border-t border-b border-t-mute">
+            {picked.rest.map((card) => (
               <CardRow key={cardId(card)} card={card} level={level} cards={cards} />
             ))}
           </ul>
-        ) : (
-          <p className="border-y py-10 break-keep text-dim">
-            맞는 카드가 지금은 모두 품절입니다. "재고 있는 것만"을 끄면 알림을 받을 카드를 고를 수 있어요.
-          </p>
-        )}
-      </div>
+        </div>
+      )}
 
       <section className="space-y-2 rounded-xl bg-panel p-6">
         <h2 className="text-lg font-semibold">고르기 전에 알아 두세요</h2>
         <ul className="list-disc space-y-1 pl-4.5 break-keep">
+          <li>필요한 메모리는 대략의 값이고 프로그램과 설정에 따라 다릅니다.</li>
           <li>글쓰기 AI는 용량을 4비트로 줄인 파일을 기준으로 했습니다. 대화가 길어지면 메모리를 더 씁니다.</li>
           <li>메모리가 모자라도 돌아가는 경우가 있지만 많이 느려집니다.</li>
           <li>라데온(RX)은 프로그램에 따라 설정이 더 필요하거나 안 될 수 있습니다. 쓰려는 프로그램이 지원하는지 먼저 확인하세요.</li>
@@ -114,38 +124,94 @@ export default function AiPickerPage() {
   )
 }
 
-function CardRow({ card, level, cards }: { card: ModelCard; level: AiLevel; cards: ModelCard[] }) {
+type CardProps = { card: ModelCard; level: AiLevel; cards: ModelCard[] }
+
+function FirstCard({ card, reason, level, cards }: CardProps & { reason: string }) {
   const roomy = isRoomy(card, level)
-  const largest = Math.max(...cards.map((c) => c.memoryGb))
   return (
-    <li className="grid grid-cols-[130px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 py-4 md:grid-cols-[104px_minmax(0,1fr)_minmax(0,340px)_130px_auto] md:gap-x-7">
-      <div className="w-26 rounded-lg bg-panel px-1.5 py-2">
+    <div className="flex items-center gap-7 rounded-xl bg-panel p-5 max-sm:flex-col max-sm:gap-4 md:p-7">
+      <div className="w-57.5 shrink-0 sm:w-50 md:w-62.5">
         <CardTile kind={modelCardKind(card)} />
       </div>
-      <div>
-        <p className="text-[17px] font-semibold">{card.name}</p>
-        <p className={`text-sm font-semibold ${roomy ? 'text-accent' : 'text-dim'}`}>{roomy ? '넉넉해요' : '돌아가지만 빠듯해요'}</p>
-      </div>
-      <div className="space-y-1.5 max-md:col-span-2">
-        {/* 막대의 길이는 카드의 메모리, 찬 부분은 쓰는 양. 같은 내용을 아래에 글로 쓴다 */}
-        <div aria-hidden="true" className="h-3.5 overflow-hidden rounded-[3px] bg-line" style={{ width: `${(card.memoryGb / largest) * 100}%` }}>
-          <div className={`h-full ${roomy ? 'bg-accent' : 'bg-mute'}`} style={{ width: `${(level.used / card.memoryGb) * 100}%` }} />
+      <div className="w-full min-w-0 flex-1 space-y-0.5">
+        <p className={`text-[15px] font-semibold break-keep ${roomy ? 'text-accent' : 'text-dim'}`}>{reason}</p>
+        <h3 className="text-[32px] leading-tight font-semibold tracking-tight break-keep max-sm:text-[28px]">{card.name}</h3>
+        <p className="flex items-center gap-2.5 font-semibold">
+          <span className="text-xl tabular-nums">{priceText(card)}</span>
+          <span className="text-sm">
+            <ModelStock model={card} />
+          </span>
+        </p>
+        <div className="space-y-1.5 pt-2.5 pb-3.5">
+          <MemoryBar card={card} level={level} className="h-3.5" />
+          <p className="text-[15px] break-keep">
+            이 작업에 약 {level.used}GB를 씁니다. {spare(card, level) > 0 ? `${spare(card, level)}GB가 남습니다.` : '남는 메모리가 없습니다.'}
+          </p>
         </div>
-        <p className="text-sm tabular-nums text-dim">
-          메모리 {card.memoryGb}GB 중 약 {level.used}GB 사용
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
+          <Link to={cardProductsPath(card, cards)} aria-label={`${card.name} 상품 보기`} className={`${buttonClass} max-sm:w-full`}>
+            상품 보기
+          </Link>
+          {isRadeon(card) && <p className="text-sm break-keep text-dim">라데온은 프로그램에 따라 설정이 더 필요할 수 있습니다.</p>}
+        </div>
       </div>
-      <div className="font-semibold">
-        {card.inStockCount > 0 && (
-          <p className="text-lg tabular-nums">{card.lowestPrice ? formatWon(card.lowestPrice) : '가격 정보 없음'}</p>
-        )}
-        <p className="text-sm">
-          <ModelStock model={card} />
-        </p>
-      </div>
-      <Link to={cardProductsPath(card, cards)} aria-label={`${card.name} 상품 보기`} className={`${outlineButtonClass} justify-self-start`}>
-        상품 보기
+    </div>
+  )
+}
+
+function OtherCard({ title, card, level, cards }: CardProps & { title: string }) {
+  return (
+    <Link to={cardProductsPath(card, cards)} className="flex items-center gap-4 rounded-xl border px-4 py-3.5 hover:border-mute md:px-5 md:py-4.5">
+      <span className="w-27 shrink-0 rounded-lg bg-panel p-1.5">
+        <CardTile kind={modelCardKind(card)} />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-dim">{title}</span>
+        <span className="block text-lg font-semibold break-keep">{card.name}</span>
+        <span className="flex flex-wrap items-center gap-x-2 font-semibold">
+          <span className="tabular-nums">{priceText(card)}</span>
+          <span className="text-sm">
+            <ModelStock model={card} />
+          </span>
+        </span>
+        <span className="block text-sm text-dim">{spare(card, level)}GB 남음</span>
+      </span>
+    </Link>
+  )
+}
+
+/** 휴대폰에서는 줄 전체를 누른다. 링크 하나를 줄 크기로 늘려 화면 읽기 프로그램에는 PC와 같게 읽힌다 */
+function CardRow({ card, level, cards }: CardProps) {
+  return (
+    <li className="relative grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1.5 py-3.5 md:min-h-14 md:grid-cols-[200px_160px_minmax(0,1fr)_120px_70px_auto] md:gap-x-5 md:py-1.5">
+      <p className="font-semibold">{card.name}</p>
+      <MemoryBar card={card} level={level} className="h-2 max-md:order-1 max-md:col-span-3" />
+      <p className="text-sm tabular-nums text-dim max-md:order-1 max-md:col-span-3">
+        {card.memoryGb}GB 중 {spare(card, level)}GB 남음{!isRoomy(card, level) && ', 빠듯함'}
+      </p>
+      <p className={`font-semibold tabular-nums ${card.inStockCount === 0 ? 'text-dim' : ''}`}>{priceText(card)}</p>
+      <p className="text-sm font-semibold">{card.inStockCount > 0 && <ModelStock model={card} />}</p>
+      <Link
+        to={cardProductsPath(card, cards)}
+        aria-label={`${card.name} 상품 보기`}
+        className={`inline-flex items-center text-sm max-md:absolute max-md:inset-0 md:min-h-11 ${linkClass}`}
+      >
+        <span className="max-md:sr-only">상품 보기</span>
       </Link>
     </li>
   )
+}
+
+/** 막대 전체가 카드의 메모리이고 찬 부분이 쓰는 양이다. 같은 내용을 옆에 글로 쓴다 */
+function MemoryBar({ card, level, className }: { card: ModelCard; level: AiLevel; className: string }) {
+  return (
+    <div aria-hidden="true" className={`overflow-hidden rounded-[3px] bg-line ${className}`}>
+      <div className={`h-full ${isRoomy(card, level) ? 'bg-accent' : 'bg-mute'}`} style={{ width: `${(level.used / card.memoryGb) * 100}%` }} />
+    </div>
+  )
+}
+
+function priceText(card: ModelCard) {
+  if (card.inStockCount === 0) return '품절'
+  return card.lowestPrice ? formatWon(card.lowestPrice) : '가격 정보 없음'
 }

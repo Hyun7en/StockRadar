@@ -1,19 +1,21 @@
 package org.example.stockradar.feature.auth.service;
 
+import org.example.stockradar.feature.auth.dto.MemberCountsDto;
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
+import org.example.stockradar.feature.auth.service.EmailVerificationService.MemberCodePurpose;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 import org.example.stockradar.feature.notification.entity.NotificationChannel;
 import org.example.stockradar.feature.notification.entity.NotificationSetting;
 import org.example.stockradar.feature.notification.repository.NotificationSettingRepository;
+import org.example.stockradar.feature.product.StockFreshness;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
@@ -40,31 +42,35 @@ public class MemberService {
     private final EmailVerificationService emailVerificationService;
     private final LoginSessionService loginSessionService;
     private final RedisRateLimiter rateLimiter;
-
-    /** 예시 데이터로 운영하는 공개 서버(ADR 0020). 가입을 받지 않는다 (ADR 0021, #209) */
-    @Value("${app.demo.enabled:false}")
-    private boolean demo;
+    private final NicknameService nicknameService;
+    private final WithdrawnAccountService withdrawnAccounts;
+    private final DiscordServerLeaver discordServer;
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(String memberId) {
-        return ProfileResponse.from(findMember(memberId));
+        return toProfile(findMember(memberId));
     }
 
-    /** 닉네임은 남이 쓰지 않을 때만 바꾸고, 휴대폰 번호는 바뀔 때만 SMS 인증을 확인한다 (알림 문자가 남의 번호로 가지 않게) */
+    @Transactional(readOnly = true)
+    public MemberCountsDto getCounts(String memberId) {
+        return memberRepository.countMine(memberId, StockFreshness.freshSince()).orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+    }
+
+    /** 닉네임은 30일에 한 번, 남이 쓰지 않을 때만 바꾸고(NicknameService), 휴대폰 번호는 바뀔 때만 SMS 인증을 확인한다 (알림 문자가 남의 번호로 가지 않게) */
     @Transactional
     public ProfileResponse updateProfile(String memberId, ProfileUpdateRequest request) {
-        Member member = findMember(memberId);
-        // 내 닉네임의 대소문자만 바꾸는 것은 중복이 아니다. 인증을 쓰기 전에 봐야 중복 오류로 인증이 날아가지 않는다
-        if (!request.nickname().equalsIgnoreCase(member.getNickname())) {
-            requireNewNickname(request.nickname());
-        }
+        // 동시에 온 두 요청이 모두 "바꾼 적 없음"을 보고 두 번 바꾸지 못하게 잠그고 읽는다
+        Member member = memberRepository.findForUpdateByMemberId(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        // 번호 인증을 쓰기 전에 봐야 닉네임 오류로 인증이 날아가지 않는다
+        nicknameService.requireChangeable(member, request.nickname());
         String phone = StringUtils.hasText(request.memberPhone()) ? request.memberPhone().strip() : null;
         if (phone != null && !phone.equals(member.getMemberPhone())) {
             phoneVerificationService.consumeVerified(phone);
         }
-        member.setNickname(request.nickname());
+        nicknameService.change(member, request.nickname());
         member.setMemberPhone(phone);
-        return ProfileResponse.from(member);
+        return toProfile(member);
     }
 
     /** 비밀번호를 바꾸고, 유출돼서 바꾼 경우를 위해 지금 쓰는 기기만 남기고 로그아웃시킨다 (#166) */
@@ -76,6 +82,45 @@ public class MemberService {
         loginSessionService.deleteOtherSessions(memberId, currentSessionId);
     }
 
+    /** 비밀번호를 만들 때 쓸 인증번호를 내 이메일로 보낸다. 메일을 보내는 동안 DB 연결을 잡지 않게 트랜잭션을 두지 않는다 (#364) */
+    public void sendPasswordCode(String memberId) {
+        emailVerificationService.sendMemberCode(MemberCodePurpose.CREATE_PASSWORD, findWithoutPassword(memberId).getMemberId());
+    }
+
+    /** 비밀번호가 없는 소셜 회원이 비밀번호를 만든다. 비밀번호를 바꿀 때처럼 지금 쓰는 기기만 남긴다 (#364) */
+    @Transactional
+    public void createPassword(String memberId, String code, String newPassword, String currentSessionId) {
+        Member member = findWithoutPassword(memberId);
+        emailVerificationService.useMemberCode(MemberCodePurpose.CREATE_PASSWORD, member.getMemberId(), code);
+        member.setMemberPw(passwordEncoder.encode(newPassword));
+        loginSessionService.deleteOtherSessions(memberId, currentSessionId);
+    }
+
+    private Member findWithoutPassword(String memberId) {
+        Member member = findMember(memberId);
+        if (member.hasPassword()) {
+            throw new BusinessException(ErrorCode.PASSWORD_ALREADY_SET);
+        }
+        return member;
+    }
+
+    /**
+     * 내 글과 댓글을 고칠 때도 비밀번호를 확인할지 (#364). 켜는 것은 바로 되고, 끄려면 비밀번호가 맞아야 한다:
+     * 로그인된 채로 둔 컴퓨터에서 남이 끄고 고치면 켜 둔 뜻이 없다
+     */
+    @Transactional
+    public ProfileResponse setConfirmWrites(String memberId, boolean enabled, String password) {
+        Member member = findMember(memberId);
+        if (!member.hasPassword()) {
+            throw new BusinessException(ErrorCode.PASSWORD_NOT_SET);
+        }
+        if (!enabled && member.isConfirmWrites()) {
+            confirmPassword(member, password == null ? "" : password);
+        }
+        member.setConfirmWrites(enabled);
+        return toProfile(member);
+    }
+
     /** 비밀번호가 없는 회원의 마지막 소셜 계정은 끊지 않는다. 끊으면 다시 로그인할 방법이 없다 (#166) */
     @Transactional
     public ProfileResponse unlinkSocial(String memberId, String provider) {
@@ -84,7 +129,7 @@ public class MemberService {
             throw new BusinessException(ErrorCode.LAST_LOGIN_METHOD);
         }
         member.unlinkSocial(provider);
-        return ProfileResponse.from(member);
+        return toProfile(member);
     }
 
     /** 로그인한 회원이 본인인지 비밀번호로 다시 확인한다. 로그인된 채로 둔 화면에서 비밀번호를 맞히지 못하게 실패를 센다 */
@@ -108,25 +153,23 @@ public class MemberService {
         return member;
     }
 
-    private void requireNewNickname(String nickname) {
-        if (memberRepository.existsByNickname(nickname)) {
-            throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
-        }
+    private ProfileResponse toProfile(Member member) {
+        return ProfileResponse.from(member, member.getDiscordUserId() != null && discordServer.isAvailable());
     }
 
     // 회원가입
     public void signUp(MemberSignupDto signupDto) {
-        if (demo) {
-            throw new BusinessException(ErrorCode.SIGNUP_CLOSED);
-        }
         // 중복 체크
         if (memberRepository.findByMemberId(signupDto.memberId()) != null) {
             throw new BusinessException(ErrorCode.DUPLICATE_MEMBER);
         }
-        requireNewNickname(signupDto.nickname());
-        // 이 이메일과 번호로 인증을 마쳤는지 (중복 검사 뒤에 써야 중복 오류로 인증이 날아가지 않는다)
+        nicknameService.requireFree(signupDto.nickname(), null);
+        // 이 이메일과, 번호를 적었으면 그 번호로 인증을 마쳤는지 (중복 검사 뒤에 써야 중복 오류로 인증이 날아가지 않는다)
         emailVerificationService.consumeVerified(signupDto.memberId());
-        phoneVerificationService.consumeVerified(signupDto.memberPhone());
+        withdrawnAccounts.requireAllowed(signupDto.memberId()); // 인증한 뒤 다른 창에서 가입하고 탈퇴했을 수 있다
+        if (signupDto.memberPhone() != null) {
+            phoneVerificationService.consumeVerified(signupDto.memberPhone());
+        }
 
         // 비밀번호 해싱
         String hashedPw = passwordEncoder.encode(signupDto.memberPw());

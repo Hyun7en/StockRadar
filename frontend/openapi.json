@@ -16,9 +16,6 @@
     "description" : "올리기는 회원만, 보기는 공개. 글에 붙이는 것은 글 작성·수정의 imageIds로 한다",
     "name" : "게시판 사진"
   }, {
-    "description" : "조회는 공개, 작성·삭제는 회원 또는 비회원 닉네임·비밀번호",
-    "name" : "댓글"
-  }, {
     "description" : "회원가입, 내 정보, 소셜 계정 연결",
     "name" : "회원"
   }, {
@@ -34,11 +31,14 @@
     "description" : "문의 접수 (로그인 필요)",
     "name" : "고객문의"
   }, {
-    "description" : "글·댓글 삭제, 비회원 작성 IP (ADMIN 권한 필요)",
+    "description" : "글·댓글 삭제와 되살리기, 비회원 작성 IP (ADMIN 권한 필요)",
     "name" : "관리자 게시판"
   }, {
-    "description" : "뉴스 올리기와 지우기 (ADMIN 권한 필요)",
-    "name" : "관리자 뉴스"
+    "description" : "처음 소셜 로그인한 사람의 가입 (공개)",
+    "name" : "소셜 가입"
+  }, {
+    "description" : "조회는 공개, 작성·수정·삭제는 회원 또는 비회원 닉네임·비밀번호",
+    "name" : "댓글"
   }, {
     "description" : "신고 목록과 처리 (ADMIN 권한 필요)",
     "name" : "관리자 신고"
@@ -48,6 +48,9 @@
   }, {
     "description" : "추적 모델과 판매처별 재고·가격 (공개)",
     "name" : "상품"
+  }, {
+    "description" : "뉴스 올리기, 고치기, 지우기 (ADMIN 권한 필요)",
+    "name" : "관리자 뉴스"
   }, {
     "description" : "관심상품 등록·조회·삭제와 채널별 알림 설정 (로그인 필요)",
     "name" : "관심상품·알림"
@@ -217,6 +220,58 @@
         "tags" : [ "관리자 신고" ]
       }
     },
+    "/api/v1/admin/boards/{boardId}/restore" : {
+      "post" : {
+        "description" : "쓴 사람이 지웠거나 이미 되살렸으면 409, 없으면 404",
+        "operationId" : "restoreBoard",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "boardId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "관리자가 지운 게시글 되살리기",
+        "tags" : [ "관리자 게시판" ]
+      }
+    },
     "/api/v1/admin/comments/{commentId}" : {
       "delete" : {
         "operationId" : "deleteComment",
@@ -381,6 +436,58 @@
         "tags" : [ "관리자 신고" ]
       }
     },
+    "/api/v1/admin/comments/{commentId}/restore" : {
+      "post" : {
+        "description" : "쓴 사람이 지웠거나 이미 되살렸거나 댓글이 달린 글이 지워져 있으면 409, 없으면 404",
+        "operationId" : "restoreComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "관리자가 지운 댓글 되살리기",
+        "tags" : [ "관리자 게시판" ]
+      }
+    },
     "/api/v1/admin/inquiries" : {
       "get" : {
         "operationId" : "getApiCustomerInquiryProcessing",
@@ -419,7 +526,101 @@
         "security" : [ {
           "cookieAuth" : [ ]
         } ],
-        "summary" : "문의 목록",
+        "summary" : "답변하지 않은 문의 목록",
+        "tags" : [ "관리자 문의" ]
+      }
+    },
+    "/api/v1/admin/inquiries/answered" : {
+      "get" : {
+        "operationId" : "getAnsweredInquiries",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseCustomerInquiryProcessingResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "답변한 문의 목록 (최근 답변순)",
+        "tags" : [ "관리자 문의" ]
+      }
+    },
+    "/api/v1/admin/inquiries/counts" : {
+      "get" : {
+        "operationId" : "getInquiryCounts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInquiryCountsDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "답변할 문의와 메일을 못 보낸 답변의 수",
         "tags" : [ "관리자 문의" ]
       }
     },
@@ -476,6 +677,7 @@
     },
     "/api/v1/admin/inquiries/{inquiryId}/answer" : {
       "post" : {
+        "description" : "답변을 저장하고 바로 답한다. 메일은 뒤에서 보내고 결과는 문의 상세의 answer.mailStatus에 남는다. 그사이 문의가 바뀌었으면 409",
         "operationId" : "answerInquiry",
         "parameters" : [ {
           "in" : "path",
@@ -501,7 +703,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseInquiryAnswerResultDto"
+                  "$ref" : "#/components/schemas/ApiResponseCustomerInquiryProcessingResponseDto"
                 }
               }
             },
@@ -531,7 +733,119 @@
         "security" : [ {
           "cookieAuth" : [ ]
         } ],
-        "summary" : "문의 답변 (답변 메일 발송)",
+        "summary" : "문의 답변",
+        "tags" : [ "관리자 문의" ]
+      },
+      "put" : {
+        "description" : "문의한 사람에게 새 답변으로 다시 보인다. 메일은 보내지 않는다",
+        "operationId" : "editInquiryAnswer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "inquiryId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InquiryAnswerEditDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCustomerInquiryProcessingResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "답변 고치기",
+        "tags" : [ "관리자 문의" ]
+      }
+    },
+    "/api/v1/admin/inquiries/{inquiryId}/answer/mail" : {
+      "post" : {
+        "description" : "못 보낸 메일(mailStatus가 FAILED)만 다시 보낸다. 아니면 409",
+        "operationId" : "resendAnswerMail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "inquiryId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCustomerInquiryProcessingResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "답변 메일 다시 보내기",
         "tags" : [ "관리자 문의" ]
       }
     },
@@ -689,6 +1003,128 @@
         } ],
         "summary" : "뉴스 지우기",
         "tags" : [ "관리자 뉴스" ]
+      },
+      "put" : {
+        "description" : "올린 때와 순서는 그대로다. 이미 지웠으면 404, 다른 뉴스의 주소면 409. featured는 올릴 때와 같은 규칙이다",
+        "operationId" : "editNews",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "newsId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewsRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "뉴스 고치기",
+        "tags" : [ "관리자 뉴스" ]
+      }
+    },
+    "/api/v1/admin/news/{newsId}/featured" : {
+      "put" : {
+        "description" : "켜면 앞의 크게 보이는 뉴스는 보통 뉴스가 된다. 이미 그 상태여도 200, 이미 지웠으면 404",
+        "operationId" : "setFeatured",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "newsId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewsFeaturedDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "크게 보이기 켜고 끄기",
+        "tags" : [ "관리자 뉴스" ]
       }
     },
     "/api/v1/admin/reports" : {
@@ -741,6 +1177,59 @@
           "cookieAuth" : [ ]
         } ],
         "summary" : "처리하지 않은 신고 목록 (최근 신고순)",
+        "tags" : [ "관리자 신고" ]
+      }
+    },
+    "/api/v1/admin/reports/done" : {
+      "get" : {
+        "description" : "같은 글이나 댓글은 한 줄이고 마지막 결과를 준다. 신고 없이 지운 것은 result가 null이다",
+        "operationId" : "getHandledReports",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseHandledReportDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "처리한 신고와 관리자가 지운 글과 댓글 (최근에 처리한 순)",
         "tags" : [ "관리자 신고" ]
       }
     },
@@ -987,6 +1476,45 @@
         "tags" : [ "인증" ]
       }
     },
+    "/api/v1/auth/logout-all" : {
+      "post" : {
+        "operationId" : "logoutAll",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "모든 기기에서 로그아웃 (로그인 필요)",
+        "tags" : [ "인증" ]
+      }
+    },
     "/api/v1/auth/me" : {
       "get" : {
         "operationId" : "me_1",
@@ -1022,7 +1550,7 @@
             "description" : "서버·외부 발송 오류"
           }
         },
-        "summary" : "로그인 여부와 권한 (비로그인은 GUEST)",
+        "summary" : "로그인 여부, 닉네임, 권한 (비로그인은 GUEST)",
         "tags" : [ "인증" ]
       }
     },
@@ -1222,6 +1750,108 @@
         "tags" : [ "인증" ]
       }
     },
+    "/api/v1/auth/social-signup" : {
+      "get" : {
+        "operationId" : "get",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "SOCIAL_SIGNUP",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSocialSignupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "가입할 소셜 계정과 추천 닉네임",
+        "tags" : [ "소셜 가입" ]
+      },
+      "post" : {
+        "operationId" : "signUp",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "SOCIAL_SIGNUP",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SocialSignupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseViewResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "소셜 계정으로 가입 (성공하면 인증 쿠키 발급)",
+        "tags" : [ "소셜 가입" ]
+      }
+    },
     "/api/v1/boards" : {
       "get" : {
         "description" : "category(말머리), model(모델 slug), keyword(제목 검색)는 선택이고 함께 쓸 수 있다",
@@ -1341,6 +1971,46 @@
           "cookieAuth" : [ ]
         } ],
         "summary" : "게시글 작성 (로그인하지 않았으면 비회원 닉네임·비밀번호)",
+        "tags" : [ "게시판" ]
+      }
+    },
+    "/api/v1/boards/models" : {
+      "get" : {
+        "description" : "최근 30일에 쓴 글이 많은 모델부터 4개까지. 글이 없으면 빈 목록",
+        "operationId" : "getTalkedModels",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListTalkedModelDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "많이 이야기하는 모델",
         "tags" : [ "게시판" ]
       }
     },
@@ -1949,11 +2619,70 @@
         } ],
         "summary" : "댓글 삭제 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호)",
         "tags" : [ "댓글" ]
+      },
+      "put" : {
+        "operationId" : "editComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CommentEditRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "댓글과 답글 수정 (회원 댓글은 작성자, 비회원 댓글은 댓글 비밀번호)",
+        "tags" : [ "댓글" ]
       }
     },
     "/api/v1/comments/{commentId}/password-check" : {
       "post" : {
-        "description" : "맞는지만 본다. 삭제는 비밀번호를 다시 확인한다",
+        "description" : "맞는지만 본다. 수정과 삭제는 비밀번호를 다시 확인한다",
         "operationId" : "checkPassword",
         "parameters" : [ {
           "in" : "path",
@@ -2173,6 +2902,56 @@
           }
         },
         "summary" : "사진 보기 (지우지 않은 글에 붙은 사진만)",
+        "tags" : [ "게시판 사진" ]
+      }
+    },
+    "/api/v1/images/{imageId}/small" : {
+      "get" : {
+        "description" : "볼 수 있는 때는 원본과 같다",
+        "operationId" : "getSmallImage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "imageId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "작은 사진 보기 (글 목록용, 긴 쪽 240px까지)",
         "tags" : [ "게시판 사진" ]
       }
     },
@@ -2524,6 +3303,315 @@
         "tags" : [ "게시판" ]
       }
     },
+    "/api/v1/members/me/counts" : {
+      "get" : {
+        "operationId" : "myCounts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMemberCountsDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내 상품, 글, 댓글 수 (헤더 메뉴)",
+        "tags" : [ "회원" ]
+      }
+    },
+    "/api/v1/members/me/inquiries" : {
+      "get" : {
+        "description" : "답변도 들어 있다. category를 주면 그 분류만",
+        "operationId" : "getMyInquiries",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseMyInquiryDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내 문의 목록 (최신순)",
+        "tags" : [ "고객문의" ]
+      }
+    },
+    "/api/v1/members/me/inquiries/summary" : {
+      "get" : {
+        "operationId" : "getMyInquirySummary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMyInquirySummaryDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "새 답변의 수와 내가 문의한 분류",
+        "tags" : [ "고객문의" ]
+      }
+    },
+    "/api/v1/members/me/inquiries/{inquiryId}" : {
+      "delete" : {
+        "description" : "문의를 지운다. 답변이 온 뒤에는 409",
+        "operationId" : "cancelMyInquiry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "inquiryId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내 문의 취소",
+        "tags" : [ "고객문의" ]
+      },
+      "put" : {
+        "description" : "답변이 온 뒤에는 409",
+        "operationId" : "editMyInquiry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "inquiryId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MyInquiryEditDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMyInquiryDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내 문의 고치기",
+        "tags" : [ "고객문의" ]
+      }
+    },
+    "/api/v1/members/me/inquiries/{inquiryId}/read" : {
+      "post" : {
+        "description" : "새 답변 표시를 끄고 지금의 문의와 답변을 돌려준다",
+        "operationId" : "readMyInquiry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "inquiryId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMyInquiryDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "답변 읽음",
+        "tags" : [ "고객문의" ]
+      }
+    },
     "/api/v1/members/me/interests" : {
       "get" : {
         "operationId" : "getInterestProducts",
@@ -2873,6 +3961,64 @@
       }
     },
     "/api/v1/members/me/password" : {
+      "post" : {
+        "operationId" : "createPassword",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "SESSION_ID",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "비밀번호 만들기 (비밀번호가 없는 소셜 회원, 메일 인증번호 확인, 다른 기기는 로그아웃)",
+        "tags" : [ "회원" ]
+      },
       "put" : {
         "operationId" : "changePassword",
         "parameters" : [ {
@@ -2929,6 +4075,48 @@
           "cookieAuth" : [ ]
         } ],
         "summary" : "비밀번호 변경 (현재 비밀번호 확인, 다른 기기는 로그아웃)",
+        "tags" : [ "회원" ]
+      }
+    },
+    "/api/v1/members/me/password-codes" : {
+      "post" : {
+        "operationId" : "sendPasswordCode",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "비밀번호를 만들 인증번호를 내 이메일로 발송 (비밀번호가 없는 소셜 회원, 10분 유효)",
         "tags" : [ "회원" ]
       }
     },
@@ -3030,9 +4218,205 @@
         "tags" : [ "회원" ]
       }
     },
+    "/api/v1/members/me/withdrawal/code" : {
+      "post" : {
+        "operationId" : "sendCode",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "탈퇴 본인 확인 번호를 내 이메일로 발송 (10분 유효)",
+        "tags" : [ "회원" ]
+      }
+    },
+    "/api/v1/members/me/withdrawal/code/verify" : {
+      "post" : {
+        "operationId" : "confirmCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WithdrawalCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "탈퇴 본인 확인 번호 확인",
+        "tags" : [ "회원" ]
+      }
+    },
+    "/api/v1/members/me/withdrawal/social/{provider}" : {
+      "post" : {
+        "operationId" : "startSocial",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "provider",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSocialLinkResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "이메일이 없는 소셜 계정의 탈퇴 본인 확인 시작 (확인 쿠키와 제공자 인증 주소)",
+        "tags" : [ "회원" ]
+      }
+    },
+    "/api/v1/members/me/write-confirm" : {
+      "put" : {
+        "operationId" : "setWriteConfirm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WriteConfirmRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내 글과 댓글을 고칠 때도 비밀번호 확인 켜고 끄기 (끌 때는 비밀번호 확인)",
+        "tags" : [ "회원" ]
+      }
+    },
     "/api/v1/news" : {
       "get" : {
-        "description" : "category(분류)는 선택이다. 크게 보이는 뉴스는 분류나 쪽과 관계없이 featured에 따로 주고 목록에서는 뺀다",
+        "description" : "category(분류)와 model(모델의 slug)은 선택이다. 크게 보이는 뉴스는 분류나 쪽과 관계없이 featured에 따로 주고 목록에서는 뺀다. model이 있으면 featured는 null이고 크게 보이는 뉴스도 목록에 넣는다. 없는 모델이면 빈 목록이다",
         "operationId" : "getNews_1",
         "parameters" : [ {
           "in" : "query",
@@ -3041,6 +4425,13 @@
           "schema" : {
             "type" : "string",
             "enum" : [ "NEWS", "GUIDE", "COMPARE", "AI" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "model",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "in" : "query",
@@ -3522,11 +4913,11 @@
           }
         }
       },
-      "ApiResponseInquiryAnswerResultDto" : {
+      "ApiResponseInquiryCountsDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
-            "$ref" : "#/components/schemas/InquiryAnswerResultDto"
+            "$ref" : "#/components/schemas/InquiryCountsDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -3679,6 +5070,26 @@
           }
         }
       },
+      "ApiResponseListTalkedModelDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TalkedModelDto"
+            }
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseListTrackedProductDto" : {
         "type" : "object",
         "properties" : {
@@ -3708,6 +5119,57 @@
               "type" : "integer",
               "format" : "int64"
             }
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseMemberCountsDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/MemberCountsDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseMyInquiryDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/MyInquiryDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseMyInquirySummaryDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/MyInquirySummaryDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -3788,6 +5250,40 @@
           }
         }
       },
+      "ApiResponsePageResponseCustomerInquiryProcessingResponseDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseCustomerInquiryProcessingResponseDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponsePageResponseHandledReportDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseHandledReportDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponsePageResponseInterestProductResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -3827,6 +5323,23 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/PageResponseMyCommentDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponsePageResponseMyInquiryDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseMyInquiryDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -3958,6 +5471,23 @@
           }
         }
       },
+      "ApiResponseSocialSignupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/SocialSignupResponse"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseViewResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -4034,6 +5564,11 @@
       "BoardRequestDto" : {
         "type" : "object",
         "properties" : {
+          "accountPassword" : {
+            "type" : [ "string", "null" ],
+            "description" : "회원 글을 고칠 때의 계정 비밀번호. 고칠 때도 확인하도록 켠 회원만 필요하다",
+            "writeOnly" : true
+          },
           "boardTitle" : {
             "type" : "string",
             "maxLength" : 100,
@@ -4125,6 +5660,11 @@
           "nickname" : {
             "type" : "string"
           },
+          "thumbnail" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "글에 붙은 첫 사진의 번호. 글 목록에만 있고, 사진이 없으면 필드가 없다"
+          },
           "updatedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
@@ -4160,6 +5700,25 @@
             "type" : "string"
           }
         }
+      },
+      "CommentEditRequestDto" : {
+        "type" : "object",
+        "properties" : {
+          "accountPassword" : {
+            "type" : [ "string", "null" ],
+            "description" : "회원 댓글을 고칠 때의 계정 비밀번호. 고칠 때도 확인하도록 켠 회원만 필요하다 (#364)"
+          },
+          "content" : {
+            "type" : "string",
+            "maxLength" : 225,
+            "minLength" : 0
+          },
+          "guestPassword" : {
+            "type" : [ "string", "null" ],
+            "description" : "비회원 댓글을 쓸 때 정한 비밀번호. 회원 댓글이면 보지 않는다"
+          }
+        },
+        "required" : [ "content" ]
       },
       "CommentRequestDto" : {
         "type" : "object",
@@ -4220,6 +5779,9 @@
           "nickname" : {
             "type" : "string"
           },
+          "postWriter" : {
+            "type" : "boolean"
+          },
           "replies" : {
             "type" : "array",
             "items" : {
@@ -4235,22 +5797,27 @@
       "CustomerInquiryProcessingRequestDto" : {
         "type" : "object",
         "properties" : {
-          "processingContent" : {
-            "type" : "string",
-            "maxLength" : 255,
-            "minLength" : 0
+          "inquiryUpdatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "보고 답한 문의의 updatedAt. 그사이 문의가 바뀌었으면 409"
           },
-          "processingTitle" : {
+          "processingContent" : {
             "type" : "string",
             "maxLength" : 255,
             "minLength" : 0
           }
         },
-        "required" : [ "processingContent", "processingTitle" ]
+        "required" : [ "processingContent" ]
       },
       "CustomerInquiryProcessingResponseDto" : {
         "type" : "object",
         "properties" : {
+          "answer" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/InquiryAnswerDto",
+            "description" : "보낸 답변. 답변하지 않았으면 null. 미처리 문의 목록에는 없다"
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -4275,6 +5842,11 @@
           },
           "memberEmail" : {
             "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "문의한 사람이 문의를 고친 때. 고친 적이 없으면 null. 답변할 때 그대로 돌려보낸다"
           }
         }
       },
@@ -4392,11 +5964,87 @@
           }
         }
       },
-      "InquiryAnswerResultDto" : {
+      "HandledReportDto" : {
         "type" : "object",
         "properties" : {
-          "mailSent" : {
+          "boardDeleted" : {
             "type" : "boolean"
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "deletedByAdmin" : {
+            "type" : "boolean"
+          },
+          "handledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "post" : {
+            "$ref" : "#/components/schemas/ReportedPostDto"
+          },
+          "result" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "DELETED", "KEPT" ]
+          }
+        }
+      },
+      "InquiryAnswerDto" : {
+        "type" : "object",
+        "properties" : {
+          "answeredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "mailStatus" : {
+            "type" : [ "string", "null" ],
+            "description" : "답변 메일의 상태. 상태를 남기기 전에 보낸 답변이면 null",
+            "enum" : [ "SENDING", "SENT", "FAILED" ]
+          },
+          "updatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "답변을 고친 때. 고친 적이 없으면 null"
+          }
+        }
+      },
+      "InquiryAnswerEditDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "content" ]
+      },
+      "InquiryCategoryDto" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "newAnswers" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "InquiryCountsDto" : {
+        "type" : "object",
+        "properties" : {
+          "mailFailed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "waiting" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -4476,9 +6124,33 @@
         },
         "required" : [ "memberId", "memberPw" ]
       },
+      "MemberCountsDto" : {
+        "type" : "object",
+        "properties" : {
+          "boards" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "comments" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inStock" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tracked" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "MemberSignupDto" : {
         "type" : "object",
         "properties" : {
+          "agreed" : {
+            "type" : "boolean"
+          },
           "memberId" : {
             "type" : "string",
             "format" : "email",
@@ -4486,8 +6158,7 @@
             "minLength" : 0
           },
           "memberPhone" : {
-            "type" : "string",
-            "minLength" : 1
+            "type" : [ "string", "null" ]
           },
           "memberPw" : {
             "type" : "string",
@@ -4500,7 +6171,7 @@
             "pattern" : "^(?!.*(관리자|운영자|[Aa][Dd][Mm][Ii][Nn]|비회원|탈퇴한))[가-힣A-Za-z0-9_]{2,12}$"
           }
         },
-        "required" : [ "memberId", "memberPhone", "memberPw", "nickname" ]
+        "required" : [ "agreed", "memberId", "memberPw", "nickname" ]
       },
       "ModelCardDto" : {
         "type" : "object",
@@ -4560,6 +6231,23 @@
           }
         }
       },
+      "MyAnswerDto" : {
+        "type" : "object",
+        "properties" : {
+          "answeredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "답변을 고친 때. 고친 적이 없으면 null"
+          }
+        }
+      },
       "MyBoardDto" : {
         "type" : "object",
         "properties" : {
@@ -4611,6 +6299,69 @@
           }
         }
       },
+      "MyInquiryDto" : {
+        "type" : "object",
+        "properties" : {
+          "answer" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/MyAnswerDto",
+            "description" : "받은 답변. 아직 답변이 없으면 null"
+          },
+          "category" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "inquiryId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "newAnswer" : {
+            "type" : "boolean",
+            "description" : "아직 열어 보지 않은 답변이 있다"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MyInquiryEditDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "title" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "content", "title" ]
+      },
+      "MyInquirySummaryDto" : {
+        "type" : "object",
+        "properties" : {
+          "categories" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/InquiryCategoryDto"
+            }
+          },
+          "newAnswers" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "NewsDto" : {
         "type" : "object",
         "properties" : {
@@ -4625,9 +6376,25 @@
           "featured" : {
             "type" : "boolean"
           },
+          "model" : {
+            "type" : [ "string", "null" ]
+          },
+          "modelName" : {
+            "type" : [ "string", "null" ]
+          },
           "newsId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "publishedOn" : {
+            "type" : "string",
+            "format" : "date"
           },
           "source" : {
             "type" : "string"
@@ -4642,6 +6409,15 @@
             "type" : "string"
           }
         }
+      },
+      "NewsFeaturedDto" : {
+        "type" : "object",
+        "properties" : {
+          "featured" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "featured" ]
       },
       "NewsListDto" : {
         "type" : "object",
@@ -4665,6 +6441,23 @@
           "featured" : {
             "type" : "boolean"
           },
+          "model" : {
+            "type" : "string"
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 60,
+              "minLength" : 0
+            },
+            "maxItems" : 3,
+            "minItems" : 0
+          },
+          "publishedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
           "source" : {
             "type" : "string",
             "maxLength" : 50,
@@ -4687,7 +6480,7 @@
             "pattern" : "(?i)https?://[^\\s/?#]\\S*"
           }
         },
-        "required" : [ "category", "source", "summary", "title", "url" ]
+        "required" : [ "category", "publishedOn", "source", "summary", "title", "url" ]
       },
       "NotificationSettingsDto" : {
         "type" : "object",
@@ -4743,6 +6536,72 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/CommentResponseDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseCustomerInquiryProcessingResponseDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CustomerInquiryProcessingResponseDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseHandledReportDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HandledReportDto"
             }
           },
           "first" : {
@@ -4868,6 +6727,39 @@
           }
         }
       },
+      "PageResponseMyInquiryDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyInquiryDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "PageResponseNewsDto" : {
         "type" : "object",
         "properties" : {
@@ -4949,6 +6841,21 @@
         },
         "required" : [ "currentPassword", "newPassword" ]
       },
+      "PasswordCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "newPassword" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^(?=.*[A-Za-z])(?=.*[0-9])[\\x21-\\x7E]{8,72}$"
+          }
+        },
+        "required" : [ "code", "newPassword" ]
+      },
       "PasswordResetMailRequest" : {
         "type" : "object",
         "properties" : {
@@ -5005,6 +6912,12 @@
             "items" : {
               "$ref" : "#/components/schemas/ProductResponseDto"
             }
+          },
+          "sellers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductResponseDto"
+            }
           }
         }
       },
@@ -5045,6 +6958,10 @@
           },
           "lowestIn90Days" : {
             "type" : "boolean"
+          },
+          "priceMonthAgo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
           },
           "product" : {
             "$ref" : "#/components/schemas/ProductResponseDto"
@@ -5118,6 +7035,12 @@
       "ProfileResponse" : {
         "type" : "object",
         "properties" : {
+          "canLeaveDiscordServer" : {
+            "type" : "boolean"
+          },
+          "confirmWrites" : {
+            "type" : "boolean"
+          },
           "hasPassword" : {
             "type" : "boolean"
           },
@@ -5135,6 +7058,10 @@
           },
           "nickname" : {
             "type" : "string"
+          },
+          "nicknameChangeableAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
           }
         }
       },
@@ -5307,6 +7234,35 @@
           }
         }
       },
+      "SocialSignupRequest" : {
+        "type" : "object",
+        "properties" : {
+          "agreed" : {
+            "type" : "boolean"
+          },
+          "nickname" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^(?!.*(관리자|운영자|[Aa][Dd][Mm][Ii][Nn]|비회원|탈퇴한))[가-힣A-Za-z0-9_]{2,12}$"
+          }
+        },
+        "required" : [ "agreed", "nickname" ]
+      },
+      "SocialSignupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : [ "string", "null" ],
+            "description" : "아이디로 쓸 이메일. 제공자가 확인한 이메일이 없으면 null"
+          },
+          "provider" : {
+            "type" : "string"
+          },
+          "suggestedNickname" : {
+            "type" : "string"
+          }
+        }
+      },
       "StockPoint" : {
         "type" : "object",
         "properties" : {
@@ -5316,6 +7272,21 @@
           },
           "inStock" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "TalkedModelDto" : {
+        "type" : "object",
+        "properties" : {
+          "boardCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
           }
         }
       },
@@ -5358,6 +7329,9 @@
           "memberId" : {
             "type" : [ "string", "null" ]
           },
+          "nickname" : {
+            "type" : [ "string", "null" ]
+          },
           "role" : {
             "type" : "string",
             "enum" : [ "GUEST", "MEMBER", "ADMIN" ]
@@ -5367,10 +7341,36 @@
       "WithdrawRequest" : {
         "type" : "object",
         "properties" : {
+          "leaveDiscordServer" : {
+            "type" : [ "boolean", "null" ]
+          },
           "password" : {
             "type" : [ "string", "null" ]
           }
         }
+      },
+      "WithdrawalCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "code" ]
+      },
+      "WriteConfirmRequest" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "password" : {
+            "type" : [ "string", "null" ],
+            "description" : "끌 때 확인할 계정 비밀번호. 켤 때는 보지 않는다"
+          }
+        },
+        "required" : [ "enabled" ]
       }
     },
     "securitySchemes" : {

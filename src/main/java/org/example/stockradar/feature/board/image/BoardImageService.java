@@ -57,14 +57,15 @@ public class BoardImageService {
             throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
         }
         JpegRewriter.Jpeg jpeg = jpegRewriter.rewrite(file);
-        if (imageRepository.sumSizeBytes() + jpeg.bytes().length > MAX_TOTAL_BYTES) {
+        long sizeBytes = (long) jpeg.bytes().length + jpeg.small().length;
+        if (imageRepository.sumSizeBytes() + sizeBytes > MAX_TOTAL_BYTES) {
             throw new BusinessException(ErrorCode.IMAGE_STORAGE_FULL); // 500번대라 오류 로그로 남는다
         }
 
-        BoardImage image = new BoardImage(UUID.randomUUID(), member, jpeg.width(), jpeg.height(), jpeg.bytes().length);
+        BoardImage image = new BoardImage(UUID.randomUUID(), member, jpeg.width(), jpeg.height(), sizeBytes);
         boolean saved = false;
         try {
-            storage.write(image.getImageId(), jpeg.bytes());
+            storage.write(image.getImageId(), jpeg.bytes(), jpeg.small());
             imageRepository.save(image);
             saved = true;
         } finally {
@@ -95,6 +96,13 @@ public class BoardImageService {
             throw new BusinessException(ErrorCode.IMAGE_NOT_FOUND);
         }
         return file;
+    }
+
+    /** 목록에 보이는 작은 사진 (#338). 볼 수 있는 때는 원본과 같다. 작은 사진을 만들기 전에 올린 것은 원본을 준다 */
+    public Path findSmallFile(UUID imageId) {
+        Path file = findFile(imageId);
+        Path small = storage.smallPath(imageId);
+        return Files.isRegularFile(small) ? small : file;
     }
 
     /** 글에 붙지 않은 지 하루가 지난 사진을 매일 지운다. 새벽 2시에 완전히 지운 글의 사진도 여기서 지운다 */

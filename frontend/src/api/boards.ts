@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { api, isLoginNeeded, type Page, type Schemas } from './client'
 
@@ -29,8 +29,20 @@ export type CommentInput = Pick<Schemas['CommentRequestDto'], 'content' | 'paren
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
 
+/** 날짜만. 예: 12월 31일. 올해가 아니면 연도까지. day는 2026-12-31처럼 온다 */
+export function formatDay(day: string, thisYear = new Date().getFullYear()): string {
+  const [year, month, date] = day.split('-').map(Number)
+  return `${year === thisYear ? '' : `${year}년 `}${month}월 ${date}일`
+}
+
 /** 서버 LocalDateTime(2026-12-02T10:15:30) → 2026-12-02 10:15 */
 export const formatDateTime = (value: string) => value.slice(0, 16).replace('T', ' ')
+
+/** 글과 댓글을 쓴 때 (#338). 오늘이면 06:30, 다른 날이면 2026.12.30 */
+export function formatPostTime(value: string) {
+  const today = new Date(value).toDateString() === new Date().toDateString()
+  return today ? value.slice(11, 16) : value.slice(0, 10).replaceAll('-', '.')
+}
 
 /** 목록 조건. 비어 있으면 보지 않는다 */
 export type BoardFilter = { category?: BoardCategory; model?: string; keyword?: string; page?: number }
@@ -48,9 +60,25 @@ export function useBoards({ category, model, keyword, page = 0 }: BoardFilter = 
   })
 }
 
+/** 최신 글을 쪽마다 이어 받는다 (글 화면의 "이어서 볼 글", #338) */
+export function useNextBoards(category?: BoardCategory) {
+  return useInfiniteQuery({
+    queryKey: ['boards', 'next', category],
+    queryFn: ({ pageParam }) => api<Page<Board>>(`/api/v1/boards?page=${pageParam}${category ? `&category=${category}` : ''}`),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.last ? undefined : last.number + 1),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** 많이 이야기하는 모델: 최근 30일에 쓴 글이 많은 순으로 4개까지 (#338) */
+export function useTalkedModels() {
+  return useQuery({ queryKey: ['boards', 'models'], queryFn: () => api<Schemas['TalkedModelDto'][]>('/api/v1/boards/models') })
+}
+
 /**
  * 인기글: 최근 30일에 쓴 글 중 추천이 많은 순으로 5개까지 (#257).
- * 화면은 이 결과를 보고 나서 그리므로, 실패하면 다시 시도하지 않고 인기글 없이 그린다
+ * 홈은 이 결과를 보고 나서 그리므로, 실패하면 다시 시도하지 않고 인기글 없이 그린다
  */
 export function usePopularBoards() {
   return useQuery({
@@ -98,6 +126,9 @@ export function useMyComments(page: number) {
 export type BoardImage = Schemas['BoardImageDto']
 
 export const imageUrl = (imageId: string) => `/api/v1/images/${imageId}`
+
+/** 목록에 쓰는 작은 사진 (긴 쪽 240px, #338) */
+export const smallImageUrl = (imageId: string) => `${imageUrl(imageId)}/small`
 
 /** 사진을 올리고 번호를 받는다. 글을 저장할 때 그 번호로 붙인다. 원래 파일 이름은 보내지 않는다 */
 export function useUploadImage() {
@@ -184,15 +215,22 @@ export function useComments(boardId: number, page: number) {
   })
 }
 
+/** 이 글의 댓글과 내 댓글을 다시 받는다 */
+function useRefreshComments(boardId: number) {
+  const client = useQueryClient()
+  return () => client.invalidateQueries({ predicate: ({ queryKey: [name, of] }) => name === 'comments' && (of === boardId || of === 'mine') })
+}
+
 /** 댓글 수는 게시글을 다시 받지 않고 고친다 (다시 받으면 조회수가 오른다) */
 export function useCommentChanged(boardId: number) {
   const client = useQueryClient()
+  const refresh = useRefreshComments(boardId)
   return (delta: number) => {
     client.setQueryData<Board>(['board', boardId], (board) =>
       board && { ...board, commentCount: Math.max(board.commentCount + delta, 0) },
     )
     client.invalidateQueries({ queryKey: ['boards'] })
-    return client.invalidateQueries({ predicate: ({ queryKey: [name, of] }) => name === 'comments' && (of === boardId || of === 'mine') })
+    return refresh()
   }
 }
 
@@ -236,6 +274,16 @@ export function useAddComment(boardId: number) {
   return useMutation({
     mutationFn: (input: CommentInput) => api<CreatedComment>(`/api/v1/boards/${boardId}/comments`, json('POST', input)),
     onSuccess: () => changed(1),
+  })
+}
+
+/** 댓글과 답글 고치기 (#344). 고친 내용이 목록에 보일 때까지 저장 중이다 */
+export function useEditComment(boardId: number, commentId: number) {
+  const refresh = useRefreshComments(boardId)
+  return useMutation({
+    ...forgetPassword,
+    mutationFn: (input: Schemas['CommentEditRequestDto']) => api<null>(`/api/v1/comments/${commentId}`, json('PUT', input)),
+    onSuccess: refresh,
   })
 }
 

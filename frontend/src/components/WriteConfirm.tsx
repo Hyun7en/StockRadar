@@ -1,26 +1,24 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { usePasswordCheck, type WriteKind } from '../api/boards'
 import { ApiError, isLoginNeeded, isPasswordMismatch } from '../api/client'
 import { useProfile } from '../api/members'
+import { holdPassword } from '../heldPassword'
 import { Dialog } from './ConfirmDialog'
-import { buttonClass, inputClass, labelClass, Notice, outlineButtonClass, solidDangerButtonClass, textButtonClass } from './form'
+import { PasswordField } from './AccountFields'
+import { buttonClass, Notice, outlineButtonClass, solidDangerButtonClass, textButtonClass } from './form'
+import { ASK, type PasswordKind } from './writePassword'
 
 /*
  * 글·댓글·답글을 고치거나 지우기 전의 확인 (#261).
  * 비밀번호를 먼저 묻고, 지울 때는 "정말 지울까요?"를 한 번 더 묻는다. 서버는 고치거나 지울 때 비밀번호를 다시 확인한다.
+ * 회원이 자기 글이나 댓글을 고칠 때는 내 정보에서 켜 둔 때만 묻는다 (#364).
  */
 
 type What = '글' | '댓글' | '답글' | '뉴스'
 
 /** 글이나 댓글 하나. 그사이 지워져 없으면(404) onGone을 부른다 */
 type Target = { kind: WriteKind; id: number; onGone: () => void }
-
-/**
- * 묻는 비밀번호.
- * guest: 비회원이 쓸 때 정한 것. 누가 지우든(소셜 회원도) 항상 묻는다 (#230)
- * account: 작성자의 계정 비밀번호
- */
-type PasswordKind = 'guest' | 'account'
 
 /** usePasswordCheck의 함수 */
 type PasswordCheck = (password: string) => Promise<void>
@@ -80,23 +78,19 @@ export function PasswordForm({ check, onGone, ask, submitLabel, firstError, onCh
       }}
       className="space-y-2 pt-2"
     >
-      <label className="block space-y-1">
-        <span className={labelClass}>비밀번호</span>
-        <input
-          ref={input}
-          type="password"
-          // 비회원 글·댓글 비밀번호에 브라우저가 계정 비밀번호를 채우지 않게
-          autoComplete={ask === 'guest' ? 'new-password' : 'current-password'}
-          aria-invalid={!!error}
-          aria-describedby={error && errorId}
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value)
-            setError(undefined)
-          }}
-          className={`${inputClass} w-full`}
-        />
-      </label>
+      <PasswordField
+        ref={input}
+        label="비밀번호"
+        // 비회원 글·댓글 비밀번호에 브라우저가 계정 비밀번호를 채우지 않게
+        autoComplete={ask === 'guest' ? 'new-password' : 'current-password'}
+        aria-invalid={!!error}
+        aria-describedby={error && errorId}
+        value={password}
+        onChange={(e) => {
+          setPassword(e.target.value)
+          setError(undefined)
+        }}
+      />
       {error && (
         <div id={errorId}>
           <Notice kind="error">{error}</Notice>
@@ -120,22 +114,48 @@ export function PasswordForm({ check, onGone, ask, submitLabel, firstError, onCh
  */
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404
 
-/** 비회원 글의 수정 버튼. 비밀번호가 맞아야 수정 화면으로 간다 */
-export function GuestEditButton({ kind, id, onGone, onChecked }: Target & { onChecked: (password: string) => void }) {
+/**
+ * 고칠 때 물을 비밀번호. 비회원 것은 늘 묻고, 내 것은 내 정보에서 켜 둔 때만 묻는다 (#364). null이면 묻지 않는다.
+ * 설정을 아직 못 받았으면 묻지 않고 판단은 서버에 맡긴다
+ */
+function useEditAsk(guest: boolean): PasswordKind | null {
+  const { data: profile } = useProfile({ enabled: !guest })
+  if (guest) return 'guest'
+  return profile?.confirmWrites ? 'account' : null
+}
+
+type EditProps = {
+  /** 비회원이 쓴 것인지. 아니면 내가 쓴 것이다 */
+  guest: boolean
+  what: What
+  buttonRef?: Ref<HTMLButtonElement>
+  /** 맞은 비밀번호. 묻지 않았으면 null */
+  onChecked: (password: string | null) => void
+}
+
+/** 수정 버튼. 물어야 하면 비밀번호가 맞아야 고친다 */
+export function EditButton({ kind, id, guest, what, buttonRef, onGone, onChecked }: Target & EditProps) {
+  const ask = useEditAsk(guest)
   const check = usePasswordCheck(kind, id)
   const [open, setOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   return (
     <>
-      <button type="button" aria-haspopup="dialog" className={textButtonClass} onClick={() => setOpen(true)}>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup={ask ? 'dialog' : undefined}
+        className={textButtonClass}
+        onClick={() => (ask ? setOpen(true) : onChecked(null))}
+      >
         수정
       </button>
-      {open && (
-        <Dialog ref={dialog} title="글 수정" message="쓸 때 정한 비밀번호를 넣으면 고칠 수 있습니다." onClose={() => setOpen(false)}>
+      {open && ask && (
+        <Dialog ref={dialog} title={`${what} 수정`} message={`${ASK[ask]}를 넣으면 고칠 수 있습니다.`} onClose={() => setOpen(false)}>
           <PasswordForm
             check={check}
             onGone={onGone}
-            ask="guest"
+            ask={ask}
             submitLabel="수정하기"
             onChecked={onChecked}
             onCancel={() => dialog.current?.close()}
@@ -146,8 +166,37 @@ export function GuestEditButton({ kind, id, onGone, onChecked }: Target & { onCh
   )
 }
 
+/** 글의 수정. 물을 것이 없으면 새 탭으로도 열 수 있는 링크다. state는 수정 화면이 돌아갈 곳을 안다 */
+export function EditBoard({ boardId, guest, state, onGone }: { boardId: number; guest: boolean; state: unknown; onGone: () => void }) {
+  const ask = useEditAsk(guest)
+  const navigate = useNavigate()
+  const path = `/boards/${boardId}/edit`
+  if (!ask) {
+    return (
+      <Link to={path} state={state} className={textButtonClass}>
+        수정
+      </Link>
+    )
+  }
+  return (
+    <EditButton
+      kind="boards"
+      id={boardId}
+      guest={guest}
+      what="글"
+      onGone={onGone}
+      onChecked={(password) => {
+        if (password !== null) holdPassword(boardId, password)
+        navigate(path, { state })
+      }}
+    />
+  )
+}
+
 type DeleteProps = {
   what: What
+  /** 관리자가 지우면 신고 관리에서 되살릴 수 있다 (#353) */
+  restorable?: boolean
   onGone: () => void
   remove: (password: string | null) => Promise<unknown>
   /** 지우고 창을 닫은 뒤의 알림과 화면 이동 */
@@ -164,6 +213,7 @@ export function DeleteButton({ kind, id, ask, ...props }: Target & DeleteProps &
   return (
     <ConfirmedDeleteButton
       {...props}
+      restorable={ask === null}
       check={check}
       ask={ask === 'account' && profile?.hasPassword === false ? null : ask}
       ready={ask !== 'account' || !isPending}
@@ -195,7 +245,7 @@ function ConfirmedDeleteButton({ label = '삭제', className = textButtonClass, 
 /** 비밀번호를 물을지(password), 정말 지울지 물을지(sure). 틀린 비밀번호로 삭제가 거절되면 다시 앞으로 간다 */
 type Step = { at: 'password'; ask: PasswordKind; error?: string } | { at: 'sure'; password: string | null }
 
-function DeleteDialog({ what, ask, check, onGone, remove, onRemoved, onClose }: DeleteProps & {
+function DeleteDialog({ what, restorable, ask, check, onGone, remove, onRemoved, onClose }: DeleteProps & {
   ask: PasswordKind | null
   check: PasswordCheck
   onClose: () => void
@@ -226,9 +276,9 @@ function DeleteDialog({ what, ask, check, onGone, remove, onRemoved, onClose }: 
 
   const [title, message] =
     step.at === 'password'
-      ? [`${what} 삭제`, step.ask === 'guest' ? '쓸 때 정한 비밀번호를 넣어 주세요.' : '로그인할 때 쓰는 비밀번호를 넣어 주세요.']
+      ? [`${what} 삭제`, `${ASK[step.ask]}를 넣어 주세요.`]
       : step.password === null
-        ? [`${what} 삭제`, `이 ${what}${what === '뉴스' ? '를' : '을'} 지울까요? 되돌릴 수 없습니다.`]
+        ? [`${what} 삭제`, `이 ${what}${what === '뉴스' ? '를' : '을'} 지울까요? ${restorable ? '신고 관리의 처리 완료에서 되살릴 수 있습니다.' : '되돌릴 수 없습니다.'}`]
         : ['정말 지울까요?', `지운 ${what}은 되돌릴 수 없습니다.`]
   return (
     <Dialog ref={dialog} title={title} message={message} locked={removing} onClose={onClose}>

@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useId, useState } from 'react'
-import { sendEmailCode, sendSmsCode, verifyEmailCode, verifySmsCode } from '../api/auth'
+import { sendEmailCode, sendSmsCode, sendWithdrawalCode, verifyEmailCode, verifySmsCode, verifyWithdrawalCode } from '../api/auth'
 import { Field, hintClass, Notice, outlineButtonClass } from './form'
 
 const KINDS = {
@@ -20,11 +20,20 @@ const KINDS = {
     sent: '인증번호를 메일로 보냈습니다. 10분 안에 입력해 주세요.',
     done: '이메일 인증이 완료되었습니다.',
   },
+  /** 로그인한 회원의 이메일로 보내므로 주소를 쓰는 칸이 없다 (#366) */
+  withdrawal: {
+    label: '본인',
+    input: null,
+    send: sendWithdrawalCode,
+    verify: (_: string, code: string) => verifyWithdrawalCode(code),
+    sent: '가입한 이메일로 인증번호를 보냈습니다. 10분 안에 입력해 주세요.',
+    done: '본인 확인을 마쳤습니다.',
+  },
 }
 
 type Props = {
   value: string
-  onChange: (value: string) => void
+  onChange?: (value: string) => void
   verified: boolean
   onVerified: () => void
   /** 인증번호 발송·확인에 성공할 때마다 (이전 안내 지우기 등) */
@@ -84,23 +93,25 @@ export default function CodeVerification({
     <div role="group" aria-label={`${k.label} 인증`} className="space-y-2.5">
       <div className="space-y-1">
         <div className="flex items-end gap-2">
-          <div className="min-w-0 flex-1">
-            <Field
-              label={k.label}
-              {...k.input}
-              required={required}
-              disabled={verified}
-              aria-describedby={hint && hintId}
-              value={value}
-              onChange={(e) => {
-                setSent(false)
-                send.reset()
-                verify.reset()
-                onChange(e.target.value)
-              }}
-            />
-          </div>
-          {needed && (
+          {k.input && (
+            <div className="min-w-0 flex-1">
+              <Field
+                label={k.label}
+                {...k.input}
+                required={required}
+                disabled={verified}
+                aria-describedby={hint && hintId}
+                value={value}
+                onChange={(e) => {
+                  setSent(false)
+                  send.reset()
+                  verify.reset()
+                  onChange?.(e.target.value)
+                }}
+              />
+            </div>
+          )}
+          {needed && (k.input || !verified) && (
             <button type="button" disabled={verified || !value || send.isPending || verify.isPending} onClick={onSend} className={`${outlineButtonClass} min-w-28 px-3.5!`}>
               {sent ? '다시 받기' : '인증번호 받기'}
             </button>

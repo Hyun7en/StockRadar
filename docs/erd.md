@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V19까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V28까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -20,6 +20,7 @@ erDiagram
     product_store ||--o{ notification_log : "알림 대상"
 
     member |o--o{ board : "작성 (비회원, 탈퇴는 NULL)"
+    member ||--o{ nickname_hold : "바꾸기 전 닉네임"
     board |o--o| board_content : "본문"
     board |o--o{ comments : "댓글"
     comments |o--o{ comments : "답글"
@@ -108,7 +109,7 @@ erDiagram
         varchar event_id "channel과 함께 유일. 전 이력은 NULL"
         bigint member_code FK
         bigint product_store_id FK
-        enum type "REGISTRATION, STOCK_CHANGE, TARGET_PRICE"
+        enum type "REGISTRATION, STOCK_CHANGE, TARGET_PRICE, RESTOCK_AT_TARGET"
         enum channel
         enum status "SENT, FAILED, PENDING"
         varchar error_message
@@ -138,13 +139,23 @@ erDiagram
         varchar member_id UK "로그인 이메일"
         varchar member_pw
         varchar nickname UK
+        datetime nickname_changed_at "바꾼 적이 없으면 NULL"
         varchar member_phone
+        boolean confirm_writes "고칠 때도 비밀번호 확인"
         varchar discord_user_id UK
         varchar google_id UK
-        varchar naver_id UK
         enum role "ADMIN, MEMBER"
         datetime created_at
         datetime last_modified_at
+    }
+    nickname_hold {
+        varchar nickname PK "바꾸기 전 닉네임"
+        bigint member_code FK "예전 주인"
+        datetime held_until "바꾼 지 30일 뒤"
+    }
+    withdrawn_account {
+        char key_hash PK "탈퇴한 이메일이나 소셜 계정을 서버 키로 바꾼 값"
+        date blocked_until "탈퇴한 지 30일 뒤"
     }
     board {
         bigint board_id PK
@@ -161,6 +172,7 @@ erDiagram
         datetime created_at
         datetime updated_at
         datetime deleted_at "있으면 지운 글"
+        boolean deleted_by_admin "관리자가 지웠으면 1. 이것만 되살린다"
     }
     board_content {
         bigint content_id PK
@@ -177,8 +189,9 @@ erDiagram
         varchar guest_password "BCrypt"
         varchar guest_ip "3개월 뒤 지움"
         datetime created_at
-        datetime updated_at
+        datetime updated_at "쓴 사람이 고친 때. 고친 적이 없으면 NULL"
         datetime deleted_at
+        boolean deleted_by_admin
     }
     board_like {
         bigint board_id PK, FK
@@ -212,18 +225,24 @@ erDiagram
         bigint member_id FK "member.member_code"
         varchar inquiry_title
         varchar inquiry_content
-        int inquiry_category
+        int inquiry_category "1 알림, 2 상품과 가격, 3 계정, 4 커뮤니티, 5 기타"
         int inquiry_status
         varchar inquiry_url "쓰지 않음"
         datetime created_at
+        datetime updated_at "고친 때. 고친 적이 없으면 NULL"
     }
     inquiry_processing {
         bigint processing_id PK
         bigint inquiry_id FK, UK
-        varchar processing_title
+        varchar processing_title "#342부터 쓰지 않음"
         varchar processing_content
         datetime finish_time
+        enum mail_status "SENDING, SENT, FAILED. 전에 보낸 답변은 NULL"
+        datetime mail_requested_at "메일을 보내기 시작한 때"
+        datetime updated_at "답변을 고친 때. 고친 적이 없으면 NULL"
+        boolean unread "문의한 사람이 아직 열어 보지 않은 답변"
     }
+    member ||--o{ nickname_hold : ""
     member |o--o{ board : ""
     board |o--o| board_content : ""
     board |o--o{ comments : ""
@@ -242,7 +261,10 @@ erDiagram
 
 - 글과 댓글은 지우면 `deleted_at`만 찍고, 지운 지 3개월이 지난 글은 본문, 댓글, 추천, 신고와 함께 완전히 지웁니다. 사진은 글에서 떨어지고, 붙지 않은 지 하루가 지난 사진과 함께 지웁니다. ([ADR 0029](adr/0029-post-images.md))
 - 회원이 탈퇴하면 글과 댓글은 작성자 없이 남기고, 문의, 관심상품, 추천, 알림 설정과 이력은 지웁니다. 신고는 남기고 회원과 이메일만 비웁니다. 글에 붙은 사진은 올린 회원만 비웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
+- `nickname_hold`에는 바꾸기 전 닉네임이 있고, `held_until`까지 다른 사람이 쓸 수 없습니다. 지난 줄은 매일 지우고, 탈퇴하면 함께 지워집니다. ([ADR 0022](adr/0022-nickname.md))
+- `withdrawn_account`에는 탈퇴한 이메일과 소셜 계정을 알아보는 값만 있고, 다른 표와 이어지지 않습니다. `blocked_until`부터 다시 가입할 수 있고, 지난 줄은 매일 지웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
 - 비회원 글은 `guest_*` 컬럼을 씁니다. ([ADR 0023](adr/0023-guest-posts.md))
+- 관리자가 지운 글과 댓글은 `deleted_by_admin`이 1이고, 되살리면 `deleted_at`과 함께 비웁니다. 쓴 사람이 지운 것은 0이라 되살리지 않습니다. ([ADR 0027](adr/0027-reports.md))
 - 신고는 글이나 댓글 하나를 가리킵니다. 처리하면 이메일을 지우고 결과만 남깁니다. ([ADR 0027](adr/0027-reports.md))
 
 ## 테크 뉴스
@@ -256,6 +278,9 @@ erDiagram
         varchar source "매체 이름"
         enum category "NEWS, GUIDE, COMPARE, AI"
         varchar summary "직접 쓴 한 줄 소개"
+        varchar model "관련 모델의 slug. 없으면 NULL"
+        date published_on "기사가 나온 날짜"
+        varchar points "볼 수 있는 것. 줄바꿈으로 나눈 세 줄까지"
         boolean featured "맨 위에 크게. 많아야 하나"
         datetime created_at "올린 때"
     }

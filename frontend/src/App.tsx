@@ -14,9 +14,11 @@ import BoardListPage from './pages/BoardListPage'
 import ComparePage from './pages/ComparePage'
 import FindIdPage from './pages/FindIdPage'
 import HomePage from './pages/HomePage'
+import InquiryFormPage from './pages/InquiryFormPage'
 import InquiryPage from './pages/InquiryPage'
 import LoginPage from './pages/LoginPage'
 import LogoutPage from './pages/LogoutPage'
+import MyInquiriesPage from './pages/MyInquiriesPage'
 import { MyCommentsPage, MyPostsPage } from './pages/MyPostsPages'
 import NewsPage from './pages/NewsPage'
 import NotFoundPage from './pages/NotFoundPage'
@@ -25,7 +27,9 @@ import PrivacyPage from './pages/PrivacyPage'
 import ProductDetailPage from './pages/ProductDetailPage'
 import ProductModelPage from './pages/ProductModelPage'
 import ProfilePage from './pages/ProfilePage'
+import RejoinBlockedPage from './pages/RejoinBlockedPage'
 import SignupPage from './pages/SignupPage'
+import SocialSignupPage from './pages/SocialSignupPage'
 import TermsPage from './pages/TermsPage'
 import WishlistPage from './pages/WishlistPage'
 import WithdrawPage from './pages/WithdrawPage'
@@ -45,12 +49,15 @@ export default function App() {
         <Route path="boards/:boardId" element={<BoardDetailPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />
+        <Route path="signup/social" element={<SocialSignupPage />} />
+        <Route path="signup/blocked" element={<RejoinBlockedPage />} />
         <Route path="logout" element={<LogoutPage />} />
         <Route path="find-id" element={<FindIdPage />} />
         <Route path="password-reset" element={<PasswordResetPage />} />
         <Route path="about" element={<AboutPage />} />
         <Route path="terms" element={<TermsPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
+        <Route path="inquiry" element={<InquiryPage />} />
         <Route element={<WaitForMe />}>
           <Route path="boards/new" element={<BoardWritePage />} />
           <Route path="boards/:boardId/edit" element={<BoardEditPage />} />
@@ -61,9 +68,10 @@ export default function App() {
             <Route path="profile" element={<ProfilePage />} />
             <Route path="profile/posts" element={<MyPostsPage />} />
             <Route path="profile/comments" element={<MyCommentsPage />} />
+            <Route path="profile/inquiries" element={<MyInquiriesPage />} />
           </Route>
           <Route path="profile/withdraw" element={<WithdrawPage />} />
-          <Route path="inquiry" element={<InquiryPage />} />
+          <Route path="inquiry/new" element={<InquiryFormPage />} />
         </Route>
         <Route element={<RequireLogin admin />}>
           <Route element={<AdminLayout />}>

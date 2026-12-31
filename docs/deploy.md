@@ -32,10 +32,12 @@ curl https://BACKEND_DOMAIN/api/v1/product-models        # {"success":true,...}
 `.env`에 채울 것:
 - `DB_USERNAME`, `DB_PASSWORD`: MySQL 컨테이너가 처음 뜰 때 이 계정을 만든다 (`DB_URL`은 compose가 채운다).
 - `DOMAIN`, `BACKEND_DOMAIN`
-- OAuth `*_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`(Gmail 앱 비밀번호). `*_CLIENT_ID`가 하나라도 비면 앱이 뜨지 않으므로, 쓰지 않는 네이버는 `none`처럼 아무 값이나 넣는다.
+- OAuth `*_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`(Gmail 앱 비밀번호). `*_CLIENT_ID`가 하나라도 비면 앱이 뜨지 않는다.
+- `WITHDRAWN_ACCOUNT_KEY`: 탈퇴한 계정이 30일 동안 다시 가입하지 못하게 막는 값을 만드는 키. `openssl rand -hex 32`로 만들어 넣는다. 비었거나 32자보다 짧으면 앱이 뜨지 않는다. 키를 바꾸면 그때까지 막아 둔 계정이 모두 풀린다 ([ADR 0017](adr/0017-member-withdrawal.md)).
 - `COOLSMS_*`는 비워 둔다. 공개 사이트에서는 문자를 보내지 않는다 ([ADR 0021](adr/0021-public-site-login.md)).
 - `ADMIN_EMAIL`: Redis가 멈췄을 때 알림 메일을 받을 주소. 비워 두면 메일 없이 로그만 남는다.
 - `DISCORD_BOT_TOKEN`: 비워 두면 봇 없이 뜨고 디스코드 알림만 발송 실패로 기록된다.
+- `DISCORD_SERVER_ID`: 회원이 탈퇴하면서 고르면 봇이 내보낼 StockRadar 디스코드 서버의 번호. 디스코드 설정에서 개발자 모드를 켜고 서버 이름을 오른쪽 클릭해 "서버 ID 복사하기"로 얻는다. 봇에 "멤버 추방하기" 권한을 주고, 봇의 역할을 회원들의 역할보다 위에 둔다. 비워 두거나 봇에 그 권한이 없으면 이 기능이 꺼지고 탈퇴 화면에도 나오지 않는다.
 - `REDIS_HOST`, `REDIS_PORT`, `KAFKA_BROKER`는 compose가 채우므로 비워 둔다.
 
 업데이트: `git pull && docker compose -f docker-compose.prod.yml up -d --build`
@@ -54,7 +56,6 @@ DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data`, 글에 붙인 �
 
 - 구글: `https://DOMAIN/login/oauth2/code/google`
 - 디스코드: `https://DOMAIN/login/oauth2/code/discord`
-- 네이버는 등록하지 않는다. 검수를 받기 전에는 등록한 아이디만 로그인할 수 있어 배포용 화면에서 버튼을 뺐다 ([ADR 0021](adr/0021-public-site-login.md)).
 
 ## 5. 공개 전 확인
 
@@ -69,13 +70,15 @@ DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data`, 글에 붙인 �
 
 - [ ] `https://DOMAIN` 접속, 화면 위에 "예시 데이터" 안내가 있고 상품 화면에 `[예시]` 상품만 보인다 (앱이 뜬 뒤 1~2분). 상품 이름을 누르면 우리 사이트의 소개 화면이 열린다.
 - [ ] 구글과 디스코드 로그인이 끝나면 `https://DOMAIN`으로 돌아오고, 새로고침 후에도 유지된다.
+- [ ] 이메일로 가입하면 인증번호 메일이 오고, 가입한 뒤 로그인된다. 로그인 화면에 회원가입은 있고 아이디 찾기는 없다 (#361).
 - [ ] 소셜 계정으로 로그인해 "5분마다 재고 변경" 상품을 등록하면 메일이 온다. 재고가 들어왔다는 메일이 오면 1분 안에 내 정보의 내 상품에서 사라진다.
 - [ ] 로그인 실패를 몇 번 낸 뒤 VM에서 `docker compose -f docker-compose.prod.yml exec redis redis-cli --scan --pattern 'RATE:LOGIN_FAIL_IP:*'`의 IP가 내 공인 IP다. Vercel IP가 보이면 IP 기준 제한이 모든 사용자를 하나로 센다.
 - [ ] 브라우저 개발자 도구에서 `/api` 응답 헤더의 `x-vercel-cache`가 `HIT`가 아니다.
+- [ ] 홈과 `/products`의 응답 헤더에 `X-Robots-Tag: noindex`가 있고, `/robots.txt`가 글자로 열린다 (검색에 나오지 않게, #325).
 
 ### 관리자 계정과 글 정리
 
-관리자는 소셜 로그인으로 한 번 로그인한 뒤 DB에서 바꾼다. 남의 글과 댓글은 관리자로 로그인해 그 글 화면이나 관리자의 신고 탭에서 지운다.
+관리자는 소셜 로그인으로 가입한 뒤 DB에서 바꾼다. 남의 글과 댓글은 관리자로 로그인해 그 글 화면이나 관리자의 신고 탭에서 지운다.
 
 ```bash
 docker compose -f docker-compose.prod.yml exec mysql mysql -uroot -p stockradar   # 비밀번호는 DB_PASSWORD
@@ -175,10 +178,10 @@ tar -C ~/stockradar-uploads -c . | ssh VM주소 'cd StockRadar && docker compose
 ```bash
 # 글의 사진 번호를 본다 (글 주소 /boards/글_번호). 비밀번호는 DB_PASSWORD
 docker compose -f docker-compose.prod.yml exec mysql mysql -uroot -p stockradar -e 'SELECT image_id FROM board_image WHERE board_id = 글_번호'
-docker compose -f docker-compose.prod.yml exec app rm /app/uploads/사진_번호.jpg
+docker compose -f docker-compose.prod.yml exec app rm -f /app/uploads/사진_번호.jpg /app/uploads/사진_번호-small.jpg
 ```
 
-받아 둔 폴더(`~/stockradar-uploads/사진_번호.jpg`)에서도 지운다. 남겨 두면 되돌릴 때 다시 올라간다.
+`-small`은 글 목록에 보이는 작은 사진이다. 받아 둔 폴더(`~/stockradar-uploads`)에서도 두 파일을 지운다. 남겨 두면 되돌릴 때 다시 올라간다.
 
 DB만 옛 시점으로 되돌리면 DB와 사진 파일이 어긋난다.
 

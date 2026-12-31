@@ -90,6 +90,8 @@ public class CoolsmsService {
             case STOCK_CHANGE -> sendStockChangeAlert(to, productName, productUrl, stockStatus);
             case TARGET_PRICE -> sendSms(to, String.format(
                     "목표가 도달 알림\n상품: %s\n상품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
+            case RESTOCK_AT_TARGET -> sendSms(to, String.format(
+                    "목표가 이하로 다시 들어왔습니다\n상품: %s\n상품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
             case REGISTRATION -> sendRegistrationAlert(to, productName, productUrl);
         };
     }

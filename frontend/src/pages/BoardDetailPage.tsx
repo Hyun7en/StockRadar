@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
 import {
+  CATEGORIES,
   CATEGORY_NAMES,
   useAddComment,
   useAdminDeleteBoard,
@@ -13,126 +14,142 @@ import {
   useDeleteBoard,
   useDeleteComment,
   useGuestIp,
+  useNextBoards,
   useToggleLike,
   type Board,
+  type BoardCategory,
   type Comment,
   type CreatedComment,
 } from '../api/boards'
-import { isLoginNeeded } from '../api/client'
+import { isLoginNeeded, isServerDown } from '../api/client'
 import { useProductModels } from '../api/products'
-import { PostTime } from '../components/board'
+import { PostTime, PostTitle, WrittenTime } from '../components/board'
+import { PopularBox, SameModelBox, sideClass } from '../components/BoardSide'
 import { CardTile } from '../components/CardArt'
-import { buttonClass, inputClass, labelClass, Notice, outlineButtonClass, textButtonClass } from '../components/form'
+import CommentEditForm from '../components/CommentEditForm'
+import { useFocusOnce } from '../components/focusOnce'
+import { buttonClass, chipClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass, selectedChipClass, textButtonClass } from '../components/form'
+import { LoadError, ServerDown } from '../components/Guide'
 import { GuestFields, WriterName } from '../components/guest'
 import { ModelPrice, ModelStock } from '../components/ModelSummary'
 import { useNotify } from '../components/notify'
 import Pagination from '../components/Pagination'
+import { CategoryIcon, LikeCount, LikeFace } from '../components/PostIcons'
 import { PostPhotos } from '../components/PostPhotos'
 import ReportButton from '../components/ReportButton'
-import { DeleteButton, GuestEditButton } from '../components/WriteConfirm'
-import { holdGuestPassword } from '../guestPassword'
+import { isTyping } from '../components/typing'
+import { DeleteButton, EditBoard, EditButton } from '../components/WriteConfirm'
+import { startDraft, type CommentDraft } from '../components/writePassword'
+import { ro } from '../josa'
 import NotFoundPage from './NotFoundPage'
 
 export default function BoardDetailPage() {
   const { boardId } = useParams()
   if (!boardId || !/^\d+$/.test(boardId)) return <NotFoundPage />
-  return <BoardDetail boardId={Number(boardId)} />
+  // 글에서 글로 옮겨 가면(인기글, 이어서 볼 글) 쓰던 댓글과 댓글 쪽을 새로 시작한다
+  return <BoardDetail key={boardId} boardId={Number(boardId)} />
 }
 
 function BoardDetail({ boardId }: { boardId: number }) {
   const { data: board, isPending, error } = useBoard(boardId)
   const { data: me } = useMe()
+  const list = useListPath()
 
   // 푸터가 화면 안에 보였다가 밀려나지 않게 한 화면 높이를 잡아 둔다
-  if (isPending) return <p className="mx-auto min-h-screen max-w-190 text-dim">불러오는 중…</p>
+  if (isPending) return <p className="min-h-screen text-dim">불러오는 중…</p>
   if (error) {
     return (
-      <div className="mx-auto max-w-190 space-y-7">
+      <div className="space-y-7">
         <BackToList />
-        <Notice kind="error">{error.message}</Notice>
+        {isServerDown(error) ? <ServerDown /> : <LoadError error={error} />}
       </div>
     )
   }
 
   return (
-    <article className="mx-auto max-w-190 space-y-7">
+    <div className="space-y-7">
       <BackToList />
-      <header className="space-y-2.5 border-b pb-5">
-        <p className="text-[15px] text-dim">{CATEGORY_NAMES[board.category]}</p>
-        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em] break-keep wrap-anywhere">{board.boardTitle}</h1>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-dim">
-          <span>
-            <WriterName nickname={board.nickname} guest={board.guest} />
-          </span>
-          <span>
-            <PostTime value={board.createdAt} />
-            {board.updatedAt && (
-              <>
-                {' '}
-                (수정 <PostTime value={board.updatedAt} />)
-              </>
-            )}
-          </span>
-          <span className="tabular-nums">조회 {board.viewCount}</span>
-          <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
-            {board.mine ? (
-              <OwnerActions board={board} />
-            ) : me?.role === 'ADMIN' ? (
-              <>
-                <AdminDeleteBoard boardId={board.boardId} />
-                {board.guest && <GuestIp kind="boards" id={board.boardId} />}
-              </>
-            ) : (
-              board.guest && <OwnerActions board={board} />
-            )}
+      {/* 좁은 화면은 글, 옆 칸, 이어서 볼 글 순으로 쌓는다 */}
+      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <article className="min-w-0 space-y-7">
+          <header className="space-y-2 border-b pb-5">
+            <p className="flex items-center gap-2 font-semibold">
+              <CategoryIcon category={board.category} className="size-5" />
+              {CATEGORY_NAMES[board.category]}
+            </p>
+            <h1 className="text-2xl leading-tight font-semibold tracking-[-0.03em] break-keep wrap-anywhere sm:text-[32px]">{board.boardTitle}</h1>
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-dim">
+              <span className="font-semibold text-ink">
+                <WriterName nickname={board.nickname} guest={board.guest} />
+              </span>
+              <WrittenTime createdAt={board.createdAt} updatedAt={board.updatedAt} />
+              <span className="tabular-nums">조회 {board.viewCount}</span>
+              <span className="tabular-nums">댓글 {board.commentCount}</span>
+              <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+                {board.mine ? (
+                  <OwnerActions board={board} />
+                ) : me?.role === 'ADMIN' ? (
+                  <>
+                    <AdminDeleteBoard boardId={board.boardId} />
+                    {board.guest && <GuestIp kind="boards" id={board.boardId} />}
+                  </>
+                ) : (
+                  board.guest && <OwnerActions board={board} />
+                )}
+              </div>
+            </div>
+          </header>
+          {/* 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
+          <div className="min-h-24 text-[17px] leading-[1.7] break-keep whitespace-pre-wrap wrap-anywhere">{board.content}</div>
+          {!!board.images?.length && <PostPhotos images={board.images} />}
+          <div className="flex justify-center gap-2.5">
+            <LikeButton board={board} />
+            {!board.mine && me?.role !== 'ADMIN' && <ReportBoard boardId={boardId} />}
           </div>
-        </div>
-      </header>
-      {/* 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
-      <div className="min-h-24 text-[17px] leading-[1.7] break-keep whitespace-pre-wrap wrap-anywhere">{board.content}</div>
-      {!!board.images?.length && <PostPhotos images={board.images} />}
-      {board.model && <BoardModel slug={board.model} />}
-      <div className="flex justify-center gap-2.5">
-        <LikeButton board={board} />
-        {!board.mine && me?.role !== 'ADMIN' && <ReportBoard boardId={boardId} />}
+          {board.model && <BoardModel slug={board.model} />}
+          <Comments boardId={boardId} count={board.commentCount} />
+        </article>
+        <aside className={`${sideClass} lg:col-start-2 lg:row-span-2 lg:row-start-1`}>
+          {board.model && <BoardModelCard slug={board.model} />}
+          <PopularBox except={boardId} list={list} className="max-lg:hidden" />
+          {board.model && <SameModelPosts board={board} />}
+        </aside>
+        <NextPosts boardId={boardId} />
       </div>
-      <Comments boardId={boardId} count={board.commentCount} />
-    </article>
+    </div>
   )
 }
 
-/** 추천 (#257). 내 글은 추천할 수 없어 수만 보인다. 폭은 수가 네 자리가 되어도 그대로다 */
+/** 추천 (#257). 내 글은 추천할 수 없고, 누르면 그렇게 알린다 (#334). 폭은 수가 네 자리가 되어도 그대로다 */
 function LikeButton({ board }: { board: Board }) {
   const { data: me } = useMe({ keepFresh: true })
   const toggle = useToggleLike(board.boardId)
   const notify = useNotify()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-
-  const label = (
-    <>
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
-        <path d="M5.5 8L9 1.8C10.6 1.8 11.2 3 10.9 4.4L10.4 6.8H14.6C15.7 6.8 16.4 7.7 16.1 8.8L14.8 14C14.6 14.9 13.9 15.5 13 15.5H5.5M5.5 8H2V15.5H5.5M5.5 8V15.5" />
-      </svg>
-      추천 {board.likeCount}
-    </>
-  )
-  if (board.mine) return <p className="flex min-h-11 items-center gap-2 text-[15px] tabular-nums text-dim">{label}</p>
+  /** 이 화면에서 눌렀는지. 이미 추천한 글을 열 때는 뛰지 않는다 */
+  const [pressed, setPressed] = useState(false)
 
   // 로그인하고 이 글로 돌아온다. 추천은 돌아와서 직접 누른다
   const goLogin = () => navigate('/login', { state: { from: pathname } })
   const onClick = () => {
+    if (board.mine) return notify('내 글은 추천할 수 없어요')
     if (me && !isLoggedIn(me)) return goLogin()
+    setPressed(true)
     toggle().catch((e: Error) => (isLoginNeeded(e) ? goLogin() : notify(e.message)))
   }
   return (
     <button
       type="button"
-      aria-pressed={board.liked}
+      aria-pressed={board.mine ? undefined : board.liked}
       onClick={onClick}
-      className={`${board.liked ? buttonClass : outlineButtonClass} min-w-32 gap-2 tabular-nums`}
+      className={`${outlineButtonClass} min-w-37 gap-2 tabular-nums ${board.liked ? 'border-accent text-accent hover:border-accent' : ''}`}
     >
-      {label}
+      <LikeFace
+        laughing={board.liked ?? false}
+        className={`size-5.5 origin-[12px_22px] ${board.liked && pressed ? 'motion-safe:animate-jump' : ''}`}
+      />
+      추천 {board.likeCount}
     </button>
   )
 }
@@ -141,20 +158,17 @@ function LikeButton({ board }: { board: Board }) {
 function ReportBoard({ boardId }: { boardId: number }) {
   const leave = useLeavePost()
   return (
-    <ReportButton kind="boards" id={boardId} what="글" onGone={() => leave('이미 지워진 글입니다.')} className={`${outlineButtonClass} gap-2`}>
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-        <path d="M4 16.5V2M4 3H14L11.8 6.5 14 10H4" />
-      </svg>
+    <ReportButton kind="boards" id={boardId} what="글" onGone={() => leave('이미 지워진 글입니다.')} className={outlineButtonClass}>
       신고
     </ReportButton>
   )
 }
 
-/** 이 글의 모델 (#255). 지금 추적하지 않는 모델이거나 조회에 실패하면 그리지 않는다. 받는 동안에는 같은 높이를 둬서 댓글이 밀리지 않는다 */
+/** 이 글의 모델 (#255). 넓은 화면에서는 옆 칸의 BoardModelCard가 대신한다. 지금 추적하지 않는 모델이거나 조회에 실패하면 그리지 않는다. 받는 동안에는 같은 높이를 둬서 댓글이 밀리지 않는다 */
 function BoardModel({ slug }: { slug: string }) {
   const { data: models, isPending } = useProductModels()
   const model = models?.find((m) => m.slug === slug)
-  const box = 'rounded-xl bg-panel h-28 sm:h-24'
+  const box = 'rounded-xl bg-panel h-28 sm:h-24 lg:hidden'
   if (isPending) return <div aria-hidden="true" className={box} />
   if (!model) return null
   return (
@@ -182,13 +196,124 @@ function BoardModel({ slug }: { slug: string }) {
   )
 }
 
+/** 옆 칸의 모델 상자 (#338) */
+function BoardModelCard({ slug }: { slug: string }) {
+  const { data: models, isPending } = useProductModels()
+  const model = models?.find((m) => m.slug === slug)
+  const box = 'overflow-hidden rounded-xl border max-lg:hidden'
+  if (isPending) return <div aria-hidden="true" className={`${box} h-80`} />
+  if (!model) return null
+  return (
+    <section className={box}>
+      <div className="bg-panel px-12 py-3">
+        <CardTile kind="dual" />
+      </div>
+      <div className="px-5 pt-4 pb-5">
+        <p className="text-sm text-dim">이 글의 모델</p>
+        <h2 className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold">
+          {model.displayName}{' '}
+          <span className="text-sm">
+            <ModelStock model={model} />
+          </span>
+        </h2>
+        {model.inStockCount > 0 && (
+          <p className="font-semibold tabular-nums">
+            <ModelPrice model={model} />
+          </p>
+        )}
+        <Link to={`/products/${slug}`} className={`${outlineButtonClass} mt-3 w-full`}>
+          상품 보기
+        </Link>
+      </div>
+    </section>
+  )
+}
+
+/** 추적을 그만둔 모델이면 서버가 그 모델의 글을 주지 않으므로 묻지 않는다 */
+function SameModelPosts({ board }: { board: Board }) {
+  const { data: models } = useProductModels()
+  const list = useListPath()
+  return models?.some((m) => m.slug === board.model) ? <SameModelBox board={board} list={list} /> : null
+}
+
+const NEXT_POSTS = 5
+
+/** 이어서 볼 글 (#338): 이 글을 뺀 최신 글. 말머리를 고르고, 5개씩 더 본다 */
+function NextPosts({ boardId }: { boardId: number }) {
+  const [category, setCategory] = useState<BoardCategory>()
+  const [count, setCount] = useState(NEXT_POSTS)
+  const { data, error, hasNextPage, isFetchingNextPage, isPlaceholderData, fetchNextPage } = useNextBoards(category)
+  const list = useListPath()
+  // 그사이 새 글이 올라오면 다음 쪽에 같은 글이 또 온다
+  const boards = data && [...new Map(data.pages.flatMap((page) => page.content).map((board) => [board.boardId, board])).values()].filter((board) => board.boardId !== boardId)
+  const more = () => {
+    setCount(count + NEXT_POSTS)
+    if (boards!.length < count + NEXT_POSTS && hasNextPage) fetchNextPage()
+  }
+  return (
+    <section className="min-w-0 border-t pt-7">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-xl font-semibold">이어서 볼 글</h2>
+        <Link to="/boards" className={`text-sm ${linkClass}`}>
+          커뮤니티 모두 보기
+        </Link>
+      </div>
+      <div role="group" aria-label="이어서 볼 글의 말머리" className="mt-3 mb-3.5 flex flex-wrap gap-2">
+        {[undefined, ...CATEGORIES].map((c) => (
+          <button
+            key={c ?? ''}
+            type="button"
+            aria-pressed={c === category}
+            onClick={() => {
+              setCategory(c)
+              setCount(NEXT_POSTS)
+            }}
+            className={c === category ? selectedChipClass : chipClass}
+          >
+            {c ? CATEGORY_NAMES[c] : '전체'}
+          </button>
+        ))}
+      </div>
+      {/* 높이: 말머리마다 글 수가 달라도 아래가 밀리지 않게 */}
+      <div className="min-h-85 sm:min-h-75">
+        {boards?.length === 0 && !hasNextPage ? (
+          !isPlaceholderData && <p className="border-t border-mute py-4 text-dim">다른 글이 아직 없습니다.</p>
+        ) : boards ? (
+          <ul aria-label="이어서 볼 글" className="divide-y border-t border-b border-t-mute">
+            {boards.slice(0, count).map((board) => (
+              <li key={board.boardId} className="grid gap-x-3.5 gap-y-0.5 py-2.5 sm:grid-cols-[76px_minmax(0,1fr)_78px_72px_40px] sm:items-center">
+                <span className="text-[15px] font-semibold">
+                  <PostTitle board={board} list={list} />
+                </span>
+                <span className="flex gap-3 text-sm whitespace-nowrap tabular-nums text-dim sm:contents">
+                  <span className="sm:order-first">{CATEGORY_NAMES[board.category]}</span>
+                  <PostTime value={board.createdAt} />
+                  <span>조회 {board.viewCount}</span>
+                  <LikeCount count={board.likeCount} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          error && <LoadError error={error} small />
+        )}
+        {boards && (boards.length > count || hasNextPage) && (
+          <button type="button" disabled={isFetchingNextPage} onClick={more} className={`${outlineButtonClass} mt-3.5 w-full`}>
+            더 보기
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
 const useListPath = () => (useLocation().state as { list?: string } | null)?.list ?? '/boards'
 
 /** 보던 말머리, 검색어, 쪽으로 돌아간다. 주소로 바로 들어왔으면 전체 목록으로 (#255) */
 function BackToList() {
   const list = useListPath()
   return (
-    <Link to={list} className="block w-fit text-[15px] text-dim underline-offset-4 hover:underline">
+    <Link to={list} className={`block w-fit text-[15px] ${linkClass}`}>
       {list.startsWith('/profile') ? '내 정보로 돌아가기' : '커뮤니티로 돌아가기'}
     </Link>
   )
@@ -201,6 +326,8 @@ function useLeavePost() {
   const notify = useNotify()
   const list = useListPath()
   return (message: string) => {
+    // 받아 둔 목록은 버린다. 남겨 두면 지운 글이 새 목록이 올 때까지 보인다
+    client.removeQueries({ queryKey: ['boards'], type: 'inactive' })
     client.invalidateQueries({ queryKey: ['boards'] })
     notify(message)
     navigate(list, { replace: true })
@@ -211,25 +338,11 @@ function useLeavePost() {
 function OwnerActions({ board }: { board: Board }) {
   const remove = useDeleteBoard(board.boardId)
   const leave = useLeavePost()
-  const navigate = useNavigate()
   const { state } = useLocation()
   const target = { kind: 'boards', id: board.boardId, onGone: () => leave('이미 지워진 글입니다.') } as const
-  const editPath = `/boards/${board.boardId}/edit`
   return (
     <>
-      {board.guest ? (
-        <GuestEditButton
-          {...target}
-          onChecked={(password) => {
-            holdGuestPassword(board.boardId, password)
-            navigate(editPath, { state })
-          }}
-        />
-      ) : (
-        <Link to={editPath} state={state} className={textButtonClass}>
-          수정
-        </Link>
-      )}
+      <EditBoard boardId={board.boardId} guest={board.guest} state={state} onGone={target.onGone} />
       <DeleteButton
         {...target}
         what="글"
@@ -271,7 +384,7 @@ function GuestIp({ kind, id }: { kind: 'boards' | 'comments'; id: number }) {
       </button>
     )
   }
-  if (error) return <Notice kind="error">{error.message}</Notice>
+  if (error) return <LoadError error={error} small />
   if (!data) return <span className="py-1 text-sm text-dim">불러오는 중…</span>
   return (
     <span role="status" className="py-1 text-sm">
@@ -284,10 +397,13 @@ function GuestIp({ kind, id }: { kind: 'boards' | 'comments'; id: number }) {
 function Comments({ boardId, count }: { boardId: number; count: number }) {
   const [page, setPage] = useState(0)
   const { data, error, isPlaceholderData } = useComments(boardId, page)
-  /** 답글 쓰기 칸이 열린 댓글. 한 번에 하나만 연다 */
+  /** 답글 쓰기 칸이 열린 댓글이나 답글. 한 번에 하나만 연다 */
   const [replyTo, setReplyTo] = useState<number | null>(null)
-  /** 댓글 번호 → 쓰던 답글. 다른 댓글의 칸을 열거나 쪽을 넘겨도 남겨 둔다 */
-  const [drafts, setDrafts] = useState<Record<number, string>>({})
+  /** "답글 쓰기"를 누른 댓글이나 답글의 번호 → 쓰던 답글. 다른 칸을 열거나 쪽을 넘겨도 남겨 둔다 */
+  const [drafts, setDrafts] = useState<Record<number, string | undefined>>({})
+  /** 고치는 중인 댓글이나 답글의 번호 → 고치던 글 (#344). 쪽을 넘기거나 새 댓글을 써도 남겨 둔다 */
+  const [edits, setEdits] = useState<Record<number, CommentDraft | undefined>>({})
+  const focus = useFocusOnce()
   /** 비회원 닉네임은 이 글을 보는 동안 모든 쓰기 칸이 함께 쓴다. 비밀번호는 칸마다 넣고 기억하지 않는다 */
   const [nickname, setNickname] = useState('')
   const notify = useNotify()
@@ -304,15 +420,75 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
   // 쪽의 마지막 댓글을 지웠거나 그사이 줄었으면 마지막 쪽으로
   if (data && !isPlaceholderData && data.content.length === 0 && page > 0) setPage(Math.max(data.totalPages - 1, 0))
 
-  const setDraft = (id: number, text: string) => setDrafts((old) => ({ ...old, [id]: text }))
+  const setDraft = (id: number, text?: string) => setDrafts((old) => ({ ...old, [id]: text }))
   /** 칸이 사라져도 키보드 위치를 잃지 않게 누른 버튼으로 돌아간다. 올리는 동안 다른 곳으로 옮겨 갔으면 그대로 둔다 */
-  const closeReply = (id: number) => {
-    setDraft(id, '')
-    setReplyTo((open) => (open === id ? null : open))
+  const stillAt = (id: number) => {
     const active = document.activeElement
-    if (active === document.body || document.getElementById(`comment-${id}`)?.contains(active)) {
-      document.getElementById(`reply-to-${id}`)?.focus()
+    return active === document.body || document.getElementById(`comment-${id}`)?.contains(active)
+  }
+  const closeReply = (id: number) => {
+    setDraft(id, undefined)
+    setReplyTo((open) => (open === id ? null : open))
+    if (stillAt(id)) document.getElementById(`reply-to-${id}`)?.focus()
+  }
+
+  /** 고치기 칸을 여닫는 것 (#344). 칸이 열리면 수정 버튼은 사라지고, 닫으면 다시 나타나 초점을 받는다 */
+  const editOf = ({ commentId: id, content, guest }: Comment): CommentEdit => {
+    const set = (draft?: CommentDraft) => setEdits((old) => ({ ...old, [id]: draft }))
+    const draft = edits[id]
+    return {
+      draft,
+      open: (password) => {
+        focus.aim(`field-${id}`)
+        set(startDraft(content, guest, password))
+      },
+      change: (text) => set({ ...draft, content: text }),
+      close: () => {
+        if (stillAt(id)) focus.aim(`button-${id}`)
+        set(undefined)
+      },
+      fieldRef: focus.take(`field-${id}`),
+      buttonRef: focus.take(`button-${id}`),
     }
+  }
+
+  /** 답글 쓰기 버튼과 칸. 답글에 다는 답글도 같은 댓글(parentId) 아래에 나란히 달리고, 누구에게 하는 말인지 @닉네임으로 시작한다 (#334) */
+  const replyTools = (target: Comment, parentId: number) => {
+    const id = target.commentId
+    // 탈퇴한 회원에게는 넣지 않는다. 공백은 닉네임에 쓸 수 없어 "탈퇴한 회원"에만 있다
+    const mention = id !== parentId && !target.nickname.includes(' ') ? `@${target.nickname} ` : ''
+    const draft = drafts[id] ?? mention
+    const written = !!draft.trim() && draft.trim() !== mention.trim()
+    const open = replyTo === id
+    return (
+      <>
+        <button
+          type="button"
+          id={`reply-to-${id}`}
+          aria-expanded={open}
+          onClick={() => setReplyTo(open ? null : id)}
+          className={`${textButtonClass} font-semibold`}
+        >
+          {written && !open ? '쓰던 답글 이어 쓰기' : '답글 쓰기'}
+        </button>
+        {open && (
+          <CommentForm
+            boardId={boardId}
+            parentId={parentId}
+            content={draft}
+            written={written}
+            onContent={(text) => setDraft(id, text)}
+            nickname={nickname}
+            onNickname={setNickname}
+            onAdded={() => {
+              closeReply(id)
+              notify('답글을 올렸습니다.', { quiet: true })
+            }}
+            onCancel={() => closeReply(id)}
+          />
+        )}
+      </>
+    )
   }
 
   return (
@@ -322,7 +498,7 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
           댓글 {count}
         </h2>
         {error ? (
-          <Notice kind="error">{error.message}</Notice>
+          <LoadError error={error} small />
         ) : !data ? (
           <p className="min-h-100 text-dim">불러오는 중…</p>
         ) : data.totalElements === 0 ? (
@@ -335,38 +511,17 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
                   <p className="text-dim">삭제된 댓글입니다</p>
                 ) : (
                   <>
-                    <CommentBody boardId={boardId} comment={comment} what="댓글" />
-                    <button
-                      type="button"
-                      id={`reply-to-${comment.commentId}`}
-                      aria-expanded={replyTo === comment.commentId}
-                      onClick={() => setReplyTo(replyTo === comment.commentId ? null : comment.commentId)}
-                      className={`${textButtonClass} font-semibold`}
-                    >
-                      {drafts[comment.commentId]?.trim() && replyTo !== comment.commentId ? '쓰던 답글 이어 쓰기' : '답글 쓰기'}
-                    </button>
-                    {replyTo === comment.commentId && (
-                      <CommentForm
-                        boardId={boardId}
-                        parentId={comment.commentId}
-                        content={drafts[comment.commentId] ?? ''}
-                        onContent={(text) => setDraft(comment.commentId, text)}
-                        nickname={nickname}
-                        onNickname={setNickname}
-                        onAdded={() => {
-                          closeReply(comment.commentId)
-                          notify('답글을 올렸습니다.', { quiet: true })
-                        }}
-                        onCancel={() => closeReply(comment.commentId)}
-                      />
-                    )}
+                    <CommentBody boardId={boardId} comment={comment} what="댓글" edit={editOf(comment)} />
+                    {replyTools(comment, comment.commentId)}
                   </>
                 )}
                 {comment.replies.length > 0 && (
-                  <ul aria-label="답글" className="ml-5 space-y-2 pt-1 md:ml-12">
+                  <ul aria-label="답글" className="ml-5 space-y-2 pt-2.5 md:ml-12">
                     {comment.replies.map((reply) => (
-                      <li key={reply.commentId} className="space-y-1 rounded-xl bg-panel px-5 py-3.5">
-                        <CommentBody boardId={boardId} comment={reply} what="답글" />
+                      <li key={reply.commentId} id={`comment-${reply.commentId}`} className="space-y-1 rounded-xl bg-panel px-5 py-3.5">
+                        <CommentBody boardId={boardId} comment={reply} what="답글" edit={editOf(reply)} />
+                        {/* 지운 댓글에는 답글을 더 달 수 없다 */}
+                        {!comment.deleted && replyTools(reply, comment.commentId)}
                       </li>
                     ))}
                   </ul>
@@ -404,18 +559,32 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
   )
 }
 
-/** 작성자, 시간, 삭제, 신고, 내용. 댓글과 답글이 같다 */
-function CommentBody({ boardId, comment, what }: { boardId: number; comment: Comment; what: '댓글' | '답글' }) {
+/** 답글 맨 앞의 @닉네임. 글자는 서버의 NicknamePolicy와 같다 */
+const MENTION = /^@[가-힣\w]+/
+
+/** 댓글 하나의 고치기. draft가 있으면 고치는 중이다 */
+type CommentEdit = {
+  draft?: CommentDraft
+  open: (password: string | null) => void
+  change: (content: string) => void
+  close: () => void
+  fieldRef: (element: HTMLElement | null) => void
+  buttonRef: (element: HTMLElement | null) => void
+}
+
+/** 작성자, 시간, 수정, 삭제, 신고, 내용. 댓글과 답글이 같다 */
+function CommentBody({ boardId, comment, what, edit }: { boardId: number; comment: Comment; what: '댓글' | '답글'; edit: CommentEdit }) {
   const { data: me } = useMe({ keepFresh: true })
   const remove = useDeleteComment(boardId)
   const adminRemove = useAdminDeleteComment(boardId)
   const changed = useCommentChanged(boardId)
   const notify = useNotify()
   const { commentId } = comment
-  /** 누른 버튼이 댓글과 함께 사라지므로 키보드 위치를 댓글 제목으로 옮긴다 */
+  const mention = what === '답글' ? (MENTION.exec(comment.content)?.[0] ?? '') : ''
+  /** 누른 버튼이 댓글과 함께 사라지므로 키보드 위치를 댓글 제목으로 옮긴다. 그사이 다른 칸에 쓰고 있으면 그대로 둔다 */
   const removed = (message: string) => {
     notify(message)
-    document.getElementById('comments')?.focus({ preventScroll: true })
+    if (!isTyping(document.getElementById(`comment-${commentId}`))) document.getElementById('comments')?.focus({ preventScroll: true })
   }
   const target = {
     kind: 'comments',
@@ -430,15 +599,19 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
         <span className="text-[15px] font-semibold text-ink">
           <WriterName nickname={comment.nickname} guest={comment.guest} />
         </span>
-        <PostTime value={comment.createdAt} />
+        {comment.postWriter && <span className="font-semibold text-accent">글쓴이</span>}
+        <WrittenTime createdAt={comment.createdAt} updatedAt={comment.updatedAt} />
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
           {comment.mine || (comment.guest && me?.role !== 'ADMIN') ? (
-            // 내 댓글, 또는 누구에게나 보이는 비회원 댓글 삭제 (댓글 비밀번호, #230)
-            <DeleteButton
-              {...target}
-              ask={comment.guest ? 'guest' : 'account'}
-              remove={(password) => remove.mutateAsync({ commentId, password })}
-            />
+            // 내 댓글, 또는 누구에게나 보이는 비회원 댓글의 수정과 삭제 (댓글 비밀번호, #230)
+            <>
+              {!edit.draft && <EditButton {...target} guest={comment.guest} buttonRef={edit.buttonRef} onChecked={edit.open} />}
+              <DeleteButton
+                {...target}
+                ask={comment.guest ? 'guest' : 'account'}
+                remove={(password) => remove.mutateAsync({ commentId, password })}
+              />
+            </>
           ) : (
             me?.role === 'ADMIN' && (
               <>
@@ -466,7 +639,28 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
           )}
         </div>
       </div>
-      <p className="break-keep whitespace-pre-wrap wrap-anywhere">{comment.content}</p>
+      {edit.draft ? (
+        <CommentEditForm
+          boardId={boardId}
+          commentId={commentId}
+          what={what}
+          saved={comment.content}
+          draft={edit.draft}
+          fieldRef={edit.fieldRef}
+          onContent={edit.change}
+          onSaved={() => {
+            edit.close()
+            notify(`${what}을 고쳤습니다.`, { quiet: true })
+          }}
+          onGone={target.onGone}
+          onCancel={edit.close}
+        />
+      ) : (
+        <p className="break-keep whitespace-pre-wrap wrap-anywhere">
+          {mention && <span className="font-semibold text-accent">{mention}</span>}
+          {comment.content.slice(mention.length)}
+        </p>
+      )}
     </>
   )
 }
@@ -481,6 +675,7 @@ function NewComment(props: WriteProps) {
       <CommentForm
         {...props}
         content={content}
+        written={!!content.trim()}
         onContent={setContent}
         onAdded={(created) => {
           setContent('')
@@ -499,12 +694,20 @@ function CommentForm({
   boardId,
   parentId,
   content,
+  written,
   onContent,
   nickname,
   onNickname,
   onAdded,
   onCancel,
-}: WriteProps & { parentId?: number; content: string; onContent: (content: string) => void; onCancel?: () => void }) {
+}: WriteProps & {
+  parentId?: number
+  content: string
+  /** 올릴 말이 있는지. 미리 넣은 @닉네임뿐이면 아니다 */
+  written: boolean
+  onContent: (content: string) => void
+  onCancel?: () => void
+}) {
   const { data: me } = useMe({ keepFresh: true })
   const add = useAddComment(boardId)
   const [asGuest, setAsGuest] = useState<boolean>()
@@ -515,6 +718,8 @@ function CommentForm({
   const focusFirst = useCallback(
     (form: HTMLFormElement | null) => {
       if (!form || !parentId) return
+      const area = form.querySelector('textarea')!
+      area.setSelectionRange(area.value.length, area.value.length) // 미리 넣은 @닉네임이나 쓰던 말 뒤에서 이어 쓴다
       const fields = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')]
       ;(fields.find((field) => !field.value) ?? fields.at(-1))?.focus()
     },
@@ -552,11 +757,12 @@ function CommentForm({
         />
       )}
       <label className="block space-y-1">
-        <span className={labelClass}>{what}</span>
+        {asGuest ? <span className={labelClass}>{what}</span> : <span className="text-[15px] font-semibold">{`${me?.nickname ? `${me.nickname}${ro(me.nickname)} ` : ''}${what} 쓰기`}</span>}
         <textarea
           required
           maxLength={225}
           rows={3}
+          placeholder={`${what}을 입력하세요`}
           value={content}
           onChange={(e) => {
             add.reset()
@@ -566,14 +772,15 @@ function CommentForm({
         />
       </label>
       {add.error && <Notice kind="error">{add.error.message}</Notice>}
-      <div className="flex justify-end gap-2">
+      <div className="flex items-center justify-end gap-2">
+        <span className="mr-auto text-sm tabular-nums text-dim">{content.length} / 225</span>
         {onCancel && (
           <button type="button" onClick={onCancel} className={`${outlineButtonClass} border-transparent text-dim`}>
             취소
           </button>
         )}
         {/* 파란 버튼은 아래의 댓글 쓰기 하나만 (ADR 0025) */}
-        <button type="submit" disabled={add.isPending || !content.trim()} className={parentId ? outlineButtonClass : buttonClass}>
+        <button type="submit" disabled={add.isPending || !written} className={parentId ? outlineButtonClass : buttonClass}>
           {parentId ? '답글 올리기' : '댓글 쓰기'}
         </button>
       </div>

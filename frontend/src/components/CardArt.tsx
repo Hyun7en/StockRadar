@@ -69,12 +69,21 @@ const TILES: Record<CardKind, { width: number; fans: number }> = {
 
 /** 상품 칸의 작은 그림. 상품 이름이 옆에 있으므로 장식이다 */
 export function CardTile({ kind }: { kind: CardKind }) {
+  return (
+    <svg viewBox="0 0 260 156" aria-hidden="true" className="block h-auto w-full">
+      <CardShape kind={kind} />
+    </svg>
+  )
+}
+
+/** 다른 그림 안에도 넣는 카드 하나. 가로 260, 세로 156 안에 그린다 */
+export function CardShape({ kind, transform }: { kind: CardKind; transform?: string }) {
   const { width, fans } = TILES[kind]
   const left = (260 - width) / 2
   const right = left + width
   const gap = (width - 16) / fans
   return (
-    <svg viewBox="0 0 260 156" aria-hidden="true" className={`card-tile ${kind === 'white' ? 'card-white' : ''} block h-auto w-full`}>
+    <g transform={transform} className={`card-tile ${kind === 'white' ? 'card-white' : ''}`}>
       <path d={`M${left} 24H${left + 6}V132H${left}Z`} fill="var(--card-metal)" />
       <path d={`M${left + 6} 30H${right - 8}L${right} 38V108L${right - 8} 116H${left + 6}Z`} fill="var(--card-dark)" />
       <path d={`M${left + 6} 30H${right - 8}L${right} 38V50L${left + 6} 84Z`} fill="var(--card-body)" />
@@ -84,6 +93,6 @@ export function CardTile({ kind }: { kind: CardKind }) {
       {Array.from({ length: 8 }, (_, i) => (
         <rect key={i} x={left + 28 + i * 9} y="118" width="6" height="12" fill="var(--color-mute)" />
       ))}
-    </svg>
+    </g>
   )
 }

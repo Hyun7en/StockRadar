@@ -1,10 +1,18 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { CATEGORIES, CATEGORY_NAMES, useBoards, usePopularBoards, type Board, type BoardFilter } from '../api/boards'
+import { CATEGORIES, CATEGORY_NAMES, smallImageUrl, useBoards, type Board, type BoardFilter } from '../api/boards'
 import { useProductModels } from '../api/products'
-import { PostRow, PostRowPlaceholders } from '../components/board'
-import { buttonClass, chipClass, inputClass, linkClass, Notice, selectedChipClass } from '../components/form'
+import { PostTime, PostTitle } from '../components/board'
+import { PopularBox, RestockBox, sideClass, TalkedModelsBox } from '../components/BoardSide'
+import { buttonClass, chipClass, inputClass, linkClass, outlineButtonClass, selectedChipClass } from '../components/form'
+import { WriterName } from '../components/guest'
+import Guide, { LoadError } from '../components/Guide'
+import InfoBand from '../components/InfoBand'
 import Pagination from '../components/Pagination'
+import { CategoryIcon, LikeCount } from '../components/PostIcons'
+
+/** 미리보기에 보이는 글자 수 */
+const PREVIEW = 150
 
 /**
  * 커뮤니티 목록. 말머리, 모델, 검색어, 쪽은 주소(?category=QUESTION&model=rtx5070&keyword=&page=)에 둬서
@@ -12,7 +20,7 @@ import Pagination from '../components/Pagination'
  */
 export default function BoardListPage() {
   const [params, setParams] = useSearchParams()
-  const { pathname, search, key, state } = useLocation()
+  const { pathname, search, key } = useLocation()
   const filter = {
     // 없는 말머리가 주소에 있으면 무시한다
     category: CATEGORIES.find((c) => c === params.get('category')),
@@ -21,11 +29,6 @@ export default function BoardListPage() {
     page: Math.max(Number(params.get('page')) || 0, 0),
   }
   const { data, isPending, isPlaceholderData, error } = useBoards(filter)
-  // 인기글은 말머리와 모델을 고르지 않은 첫 쪽에만 보인다 (#257). 고른 때도 받아 둬서 "전체"를 누르면 바로 그린다.
-  // 치는 동안에는 있던 대로 둔다. 둘째 쪽에서 검색해 첫 쪽이 될 때 인기글이 나타나면 검색칸이 밀려 내려간다 (#298)
-  const front =
-    !filter.category && !filter.model && filter.page === 0 && (state as { popular?: boolean } | null)?.popular !== false
-  const popular = usePopularBoards()
 
   const [text, setText] = useState(filter.keyword)
   const [composing, setComposing] = useState(false)
@@ -45,7 +48,12 @@ export default function BoardListPage() {
     if (page && keyword === filter.keyword) query.set('page', String(page))
     own.current = true
     // 치는 동안의 검색어는 뒤로 가기에 쌓지 않는다
-    setParams(query, typing ? { replace: true, state: { popular: front } } : undefined)
+    setParams(query, { replace: typing })
+  }
+
+  const showAll = () => {
+    setText('')
+    go({ category: undefined, model: '', keyword: '' })
   }
 
   // 뒤로 가기나 메뉴로 주소가 바뀌면 칸도 맞춘다. 이 화면이 바꾼 것이면 그사이 더 친 글자가 있을 수 있어 그대로 둔다
@@ -68,20 +76,10 @@ export default function BoardListPage() {
   if (data && !isPlaceholderData && found !== nowFound) setFound(nowFound)
   const empty = !error && data?.totalElements === 0
 
-  // 인기글이 있는지 안 뒤에 아래를 그린다. 먼저 그리면 말머리와 목록이 인기글에 밀려 내려간다
-  if (front && popular.isPending) {
-    return (
-      <section className="min-h-screen">
-        <Title />
-        <p className="sr-only">불러오는 중…</p>
-      </section>
-    )
-  }
   return (
     <section className="space-y-7">
-      <Title />
+      <Title category={filter.category} model={filter.model} />
 
-      {front && popular.data && popular.data.length > 0 && <PopularPosts boards={popular.data.slice(0, 3)} />}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3.5">
         <div role="group" aria-label="말머리" className="flex flex-wrap gap-2">
           {[undefined, ...CATEGORIES].map((category) => (
@@ -122,77 +120,149 @@ export default function BoardListPage() {
 
       {filter.model && <ModelFilter slug={filter.model} onClear={() => go({ model: '' })} />}
 
-      {/* 높이: 아래로 내려 둔 채 검색해 결과가 줄어도 페이지가 짧아지며 검색칸이 밀리지 않게 */}
-      <div className={filter.keyword || isPlaceholderData ? 'min-h-screen' : 'min-h-100'}>
-        <div role="status">
-          {/* 말머리를 바꾼 직후에는 앞 말머리의 결과가 잠시 남아 있으므로, 새 결과를 받은 뒤에 없다고 말한다 */}
-          {empty && (!isPlaceholderData || filter.keyword) && <p className="border-t py-10 break-keep text-dim">{emptyText(filter)}</p>}
-          {!error && !empty && found && <p className="sr-only">{found}</p>}
-        </div>
-        {error && <Notice kind="error">{error.message}</Notice>}
-        {!error && !empty && (
-          <div className="space-y-7">
-            <ul aria-label="글" className="divide-y border-y">
-              {isPending ? (
-                <PostRowPlaceholders count={10} />
-              ) : (
-                data?.content.map((board) => <PostRow key={board.boardId} board={board} list={pathname + search} />)
-              )}
-            </ul>
-            {data && (
-              <Pagination
-                page={data}
-                onChange={(page) => {
-                  go({ page })
-                  window.scrollTo(0, 0) // 번호가 목록 아래에 있어서, 그대로 두면 새 쪽의 끝이 보인다
-                }}
-              />
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        {/* 높이: 아래로 내려 둔 채 검색해 결과가 줄어도 페이지가 짧아지며 검색칸이 밀리지 않게 */}
+        <div className={filter.keyword || isPlaceholderData ? 'min-h-100 lg:min-h-screen' : 'min-h-100'}>
+          <div role="status">
+            {/* 말머리를 바꾼 직후에는 앞 말머리의 결과가 잠시 남아 있으므로, 새 결과를 받은 뒤에 없다고 말한다 */}
+            {empty && (!isPlaceholderData || filter.keyword) && (
+              <Empty filter={filter} onAll={showAll} />
             )}
+            {!error && !empty && found && <p className="sr-only">{found}</p>}
           </div>
-        )}
+          {error && <LoadError error={error} />}
+          {!error && !empty && (
+            <div className="space-y-7">
+              <ul aria-label="글" className="divide-y border-y">
+                {isPending ? (
+                  <BoardRowPlaceholders />
+                ) : (
+                  data?.content.map((board) => <BoardRow key={board.boardId} board={board} list={pathname + search} />)
+                )}
+              </ul>
+              {data && (
+                <Pagination
+                  page={data}
+                  onChange={(page) => {
+                    go({ page })
+                    window.scrollTo(0, 0) // 번호가 목록 아래에 있어서, 그대로 두면 새 쪽의 끝이 보인다
+                  }}
+                />
+              )}
+              {data && <InfoBand />}
+            </div>
+          )}
+        </div>
+        <aside className={sideClass}>
+          <PopularBox list={pathname + search} />
+          <RestockBox />
+          <TalkedModelsBox />
+        </aside>
       </div>
     </section>
   )
 }
 
-function Title() {
+/** 글쓰기는 보던 말머리와 모델을 골라 둔 채 연다 (#334) */
+function Title({ category, model }: Pick<BoardFilter, 'category' | 'model'>) {
+  const picked = new URLSearchParams({ ...(category && { category }), ...(model && { model }) }).toString()
   return (
     <div className="flex items-center justify-between gap-4">
       <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">커뮤니티</h1>
       {/* 로그인하지 않았으면 비회원으로 쓴다 (#230) */}
-      <Link to="/boards/new" className={buttonClass}>
+      <Link to={{ pathname: '/boards/new', search: picked }} className={buttonClass}>
         글쓰기
       </Link>
     </div>
   )
 }
 
-function PopularPosts({ boards }: { boards: Board[] }) {
+/** 글 한 줄 (#338). 미리보기는 목록과 함께 받은 내용이라 조회수가 오르지 않는다 */
+function BoardRow({ board, list }: { board: Board; list: string }) {
+  const [open, setOpen] = useState(false)
+  const content = (board.content ?? '').trim().replace(/\s+/g, ' ')
   return (
-    <section>
-      <h2 className="mb-3 text-xl font-semibold">인기글</h2>
-      <ul className="grid gap-4 md:grid-cols-3">
-        {boards.map((board) => (
-          <li key={board.boardId} className="flex min-w-0 flex-col gap-2 rounded-xl bg-panel p-5">
-            <span className="text-[13px] text-dim">{CATEGORY_NAMES[board.category]}</span>
-            <Link to={`/boards/${board.boardId}`} className="text-[17px] font-semibold break-keep wrap-anywhere underline-offset-4 hover:underline">
-              {board.boardTitle}
-            </Link>
-            <span className="mt-auto flex gap-3 text-sm tabular-nums text-dim">
-              <span className="font-semibold text-accent">추천 {board.likeCount}</span>
-              <span>댓글 {board.commentCount}</span>
+    <li className="py-3.5">
+      <div className="grid grid-cols-[36px_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 sm:grid-cols-[44px_minmax(0,1fr)_auto] sm:gap-x-3.5">
+        <span className="grid size-9 place-items-center self-start rounded-lg bg-panel sm:size-11 sm:self-center">
+          <CategoryIcon category={board.category} className="size-5 sm:size-5.5" />
+        </span>
+        <div className="space-y-0.5">
+          <p className="font-semibold">
+            <PostTitle board={board} list={list} />
+          </p>
+          <p className="flex flex-wrap items-center gap-x-3 text-sm text-dim">
+            <span className="text-ink">{CATEGORY_NAMES[board.category]}</span>
+            <span>
+              <WriterName nickname={board.nickname} guest={board.guest} />
             </span>
-          </li>
-        ))}
-      </ul>
-    </section>
+            <PostTime value={board.createdAt} />
+            <span className="whitespace-nowrap tabular-nums">조회 {board.viewCount}</span>
+            {board.likeCount > 0 && <LikeCount count={board.likeCount} />}
+          </p>
+        </div>
+        <div className="col-start-2 flex items-center justify-between gap-3.5 sm:col-start-3 sm:flex-row-reverse">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-sm whitespace-nowrap text-dim hover:border-mute hover:text-ink"
+          >
+            미리보기
+            <svg viewBox="0 0 12 8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`h-2 w-3 ${open ? 'rotate-180' : ''}`}>
+              <path d="M1.5 1.5L6 6L10.5 1.5" />
+            </svg>
+          </button>
+          {board.thumbnail && (
+            <img
+              key={board.thumbnail}
+              src={smallImageUrl(board.thumbnail)}
+              alt=""
+              loading="lazy"
+              onError={(e) => (e.currentTarget.hidden = true)}
+              className="h-12 w-18.5 rounded-lg bg-panel object-cover"
+            />
+          )}
+        </div>
+      </div>
+      {open && (
+        <p className="mt-3 rounded-lg bg-panel px-4 py-3.5 text-[15px] break-keep wrap-anywhere sm:ml-14.5">
+          {content.length > PREVIEW ? `${content.slice(0, PREVIEW)}…` : content}{' '}
+          <Link to={`/boards/${board.boardId}`} state={{ list }} className={`whitespace-nowrap ${linkClass}`}>
+            글 보기
+          </Link>
+        </p>
+      )}
+    </li>
   )
 }
 
-function emptyText({ category, model, keyword }: BoardFilter) {
-  if (keyword) return '찾는 글이 없습니다. 다른 말로 검색해 보세요.'
-  if (category) return '이 말머리의 글이 아직 없습니다.'
-  return model ? '아직 이 모델의 글이 없습니다.' : '아직 게시글이 없습니다.'
+function BoardRowPlaceholders() {
+  return Array.from({ length: 10 }, (_, i) => (
+    <li key={i} className="h-28 sm:h-19">
+      {i === 0 && <span className="sr-only">불러오는 중…</span>}
+    </li>
+  ))
+}
+
+/** 글이 없을 때. 조건이 있으면 모두 풀 수 있게 한다 */
+function Empty({ filter: { category, model, keyword }, onAll }: { filter: BoardFilter; onAll: () => void }) {
+  const title = keyword ? '찾는 글이 없어요' : category ? '이 말머리의 글이 아직 없어요' : model ? '이 모델의 글이 아직 없어요' : '아직 글이 없어요'
+  return (
+    <Guide
+      heading="h2"
+      expression="find"
+      title={title}
+      description={keyword ? '다른 말로 검색해 보세요.' : '첫 글을 써 보세요.'}
+      action={
+        (keyword || category || model) && (
+          <button type="button" onClick={onAll} className={outlineButtonClass}>
+            전체 글 보기
+          </button>
+        )
+      }
+    />
+  )
 }
 
 function ModelFilter({ slug, onClear }: { slug: string; onClear: () => void }) {

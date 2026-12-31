@@ -13,6 +13,8 @@ import org.example.stockradar.feature.auth.service.MemberService;
 import org.example.stockradar.feature.auth.service.MemberWithdrawalService;
 import org.example.stockradar.feature.auth.service.PhoneVerificationService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
+import org.example.stockradar.feature.auth.service.SocialSignupService;
+import org.example.stockradar.feature.auth.service.WithdrawalIdentityService;
 import org.example.stockradar.feature.board.image.BoardImageService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
@@ -59,7 +61,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "springdoc.writer-with-order-by-keys=true",    // 실행마다 같은 순서로 써서 diff가 생기지 않게
         "springdoc.writer-with-default-pretty-printer=true",
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
-        "spring.security.oauth2.client.registration.naver.client-id=test",
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.discord.client-id=test",
 })
@@ -90,6 +91,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         MemberRepository.class,
         MemberService.class,
         MemberWithdrawalService.class,
+        WithdrawalIdentityService.class,
         NewsService.class,
         NotificationSettingService.class,
         PhoneVerificationService.class,
@@ -97,6 +99,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         ReportService.class,
         LoginSessionService.class,
         SocialLinkIntentStore.class,
+        SocialSignupService.class,
 })
 class OpenApiSpecTest {
 

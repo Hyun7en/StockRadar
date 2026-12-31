@@ -68,6 +68,13 @@ public class BoardImageController {
         return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).body(new FileSystemResource(imageService.findFile(imageId)));
     }
 
+    /** 캐시 금지 헤더는 원본과 같다 */
+    @Operation(summary = "작은 사진 보기 (글 목록용, 긴 쪽 240px까지)", description = "볼 수 있는 때는 원본과 같다")
+    @GetMapping(value = "/{imageId}/small", produces = MediaType.IMAGE_JPEG_VALUE)
+    public ResponseEntity<Resource> getSmallImage(@PathVariable UUID imageId) {
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).body(new FileSystemResource(imageService.findSmallFile(imageId)));
+    }
+
     /** API 문서용 */
     record UploadForm(@Schema(type = "string", format = "binary") String file) {
     }

@@ -57,13 +57,20 @@ public interface CommentRepository extends JpaRepository<Comments, Long> {
 
     /** 이미 지운 댓글이면 0. 같은 댓글을 동시에 지워도 한 번만 1을 돌려준다 (#205). 글 행을 잠근 뒤에 부른다 (#107) */
     @Modifying(clearAutomatically = true)
-    @Query("UPDATE Comments c SET c.deletedAt = :now WHERE c.commentId = :commentId AND c.deletedAt IS NULL")
-    int softDelete(@Param("commentId") Long commentId, @Param("now") LocalDateTime now);
+    @Query("UPDATE Comments c SET c.deletedAt = :now, c.deletedByAdmin = :byAdmin WHERE c.commentId = :commentId AND c.deletedAt IS NULL")
+    int softDelete(@Param("commentId") Long commentId, @Param("now") LocalDateTime now, @Param("byAdmin") boolean byAdmin);
 
-    /**
-     * 작성 3개월이 지난 비회원 댓글의 IP를 지운다 (#215, ADR 0023). 지운 댓글도 포함한다.
-     * 쿼리로 바꿔 @PreUpdate(수정 시각)를 거치지 않는다
-     */
+    /** 관리자가 지운 댓글을 되살린다 (#353). 쓴 사람이 지웠거나 이미 되살렸으면 0. 글 행을 잠근 뒤에 부른다 (#107) */
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Comments c SET c.deletedAt = NULL, c.deletedByAdmin = FALSE WHERE c.commentId = :commentId AND c.deletedByAdmin = TRUE")
+    int restore(@Param("commentId") Long commentId);
+
+    /** 내용을 고치고 수정 시각을 찍는다 (#344). 그사이 지운 댓글이면 0이고 아무것도 바꾸지 않는다. 댓글 행만 잠근다 */
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Comments c SET c.content = :content, c.updatedAt = :now WHERE c.commentId = :commentId AND c.deletedAt IS NULL")
+    int edit(@Param("commentId") Long commentId, @Param("content") String content, @Param("now") LocalDateTime now);
+
+    /** 작성 3개월이 지난 비회원 댓글의 IP를 지운다 (#215, ADR 0023). 지운 댓글도 포함한다 */
     @Modifying(clearAutomatically = true)
     @Query("UPDATE Comments c SET c.guestIp = NULL WHERE c.guestIp IS NOT NULL AND c.createdAt < :before")
     int clearGuestIpBefore(@Param("before") LocalDateTime before);

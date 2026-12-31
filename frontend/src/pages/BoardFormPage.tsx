@@ -2,20 +2,22 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
-import { CATEGORIES, CATEGORY_NAMES, useBoard, useCreateBoard, usePasswordCheck, useUpdateBoard, type BoardImage, type BoardInput } from '../api/boards'
+import { CATEGORIES, CATEGORY_NAMES, useBoard, useCreateBoard, usePasswordCheck, useUpdateBoard, type Board, type BoardImage, type BoardInput } from '../api/boards'
 import { useProfile } from '../api/members'
 import { useProductModels } from '../api/products'
 import { buttonClass, chipClass, Field, hintClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass, selectedChipClass } from '../components/form'
+import Guide, { LoadError } from '../components/Guide'
 import { GuestFields, type GuestInfo } from '../components/guest'
 import { useNotify } from '../components/notify'
 import PhotoField from '../components/PhotoField'
 import { usePhotos } from '../components/usePhotos'
 import { PasswordForm } from '../components/WriteConfirm'
-import { dropGuestPassword, heldGuestPassword } from '../guestPassword'
+import { ASK, type PasswordKind } from '../components/writePassword'
+import { dropPassword, heldPassword } from '../heldPassword'
 import NotFoundPage from './NotFoundPage'
 
 /**
- * 글쓰기 (/boards/new, 모델을 골라 두려면 ?model=rtx5070). 로그인하지 않았으면 닉네임·비밀번호로 쓴다 (#230).
+ * 글쓰기 (/boards/new, 말머리와 모델을 골라 두려면 ?category=RESTOCK&model=rtx5070). 로그인하지 않았으면 닉네임·비밀번호로 쓴다 (#230).
  * 회원인지는 화면을 열 때(WaitForMe가 me를 받은 뒤) 한 번 정한다. 쓰는 동안 로그인이 풀려도 비회원 칸으로 바꾸지 않는다:
  * 저장이 401이면 로그인 안내(#226)를 보고 새 탭에서 로그인한 뒤 회원으로 저장한다.
  */
@@ -32,7 +34,7 @@ export function BoardWritePage() {
       submit="올리기"
       nickname={asGuest ? undefined : (profile?.nickname ?? '')}
       guest={asGuest ? 'write' : undefined}
-      initial={{ category: 'FREE', model: params.get('model'), boardTitle: '', content: '' }}
+      initial={{ category: CATEGORIES.find((c) => c === params.get('category')) ?? 'FREE', model: params.get('model'), boardTitle: '', content: '' }}
       images={asGuest ? undefined : []}
       pending={create.isPending}
       error={create.error?.message}
@@ -44,7 +46,7 @@ export function BoardWritePage() {
   )
 }
 
-/** 글 수정 (/boards/:boardId/edit). 회원 글은 작성자만, 비회원 글은 누구나 글 비밀번호로. 비밀번호 없이 들어왔으면(새로고침) 먼저 묻는다 (#261) */
+/** 글 수정 (/boards/:boardId/edit). 회원 글은 작성자만, 비회원 글은 누구나 글 비밀번호로. 비밀번호를 물어야 하는데 없이 들어왔으면(새로고침) 먼저 묻는다 (#261) */
 export function BoardEditPage() {
   const { boardId } = useParams()
   if (!boardId || !/^\d+$/.test(boardId)) return <NotFoundPage />
@@ -55,6 +57,37 @@ function BoardEdit({ boardId }: { boardId: number }) {
   const { data: me } = useMe()
   const { pathname, state } = useLocation()
   const { data: board, isPending, error } = useBoard(boardId, { keepFresh: true })
+  const { data: profile, isPending: profilePending } = useProfile({ enabled: !!board?.mine })
+
+  if (isPending) return <p className="text-dim">불러오는 중…</p>
+  if (error) return <LoadError error={error} />
+  if (!board.guest) {
+    // 회원 글은 로그인해야 고친다. 로그인 뒤 이 화면으로 돌아온다
+    if (!isLoggedIn(me)) return <Navigate to="/login" state={{ from: pathname }} replace />
+    if (!board.mine) {
+      return (
+        <Guide
+          role="alert"
+          expression="block"
+          title="이 글은 쓴 사람만 고칠 수 있어요"
+          action={
+            <Link to={`/boards/${boardId}`} state={state} className={buttonClass}>
+              글로 돌아가기
+            </Link>
+          }
+        />
+      )
+    }
+    if (profilePending) return <p className="text-dim">불러오는 중…</p>
+  }
+  return <BoardEditing board={board} confirmWrites={!!profile?.confirmWrites} />
+}
+
+function BoardEditing({ board, confirmWrites }: { board: Board; confirmWrites: boolean }) {
+  const { boardId } = board
+  const { state } = useLocation()
+  // 화면을 열 때 한 번 정한다. 고치는 동안 다른 탭에서 설정을 켜도 쓰던 글을 비밀번호 칸으로 바꾸지 않는다 (서버가 거절하며 안내한다)
+  const [ask] = useState<PasswordKind | null>(() => (board.guest ? 'guest' : confirmWrites ? 'account' : null))
   const update = useUpdateBoard(boardId)
   const check = usePasswordCheck('boards', boardId)
   const client = useQueryClient()
@@ -64,26 +97,20 @@ function BoardEdit({ boardId }: { boardId: number }) {
   const returnTo = (state as { returnTo?: string } | null)?.returnTo
   const [backTo, backState] = returnTo ? [returnTo, undefined] : [`/boards/${boardId}`, state]
   // 이 화면을 떠나면 함께 사라진다
-  const [password, setPassword] = useState(() => heldGuestPassword(boardId))
-  useEffect(dropGuestPassword, [])
+  const [password, setPassword] = useState(() => heldPassword(boardId))
+  useEffect(dropPassword, [])
 
-  if (isPending) return <p className="text-dim">불러오는 중…</p>
-  if (error) return <Notice kind="error">{error.message}</Notice>
-  if (!board.guest) {
-    // 회원 글은 로그인해야 고친다. 로그인 뒤 이 화면으로 돌아온다
-    if (!isLoggedIn(me)) return <Navigate to="/login" state={{ from: pathname }} replace />
-    if (!board.mine) return <Notice kind="error">작성자만 수정할 수 있습니다.</Notice>
-  } else if (password === null) {
+  if (ask && password === null) {
     return (
       <section className="mx-auto max-w-100 space-y-2">
         <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">글 수정</h1>
-        <p className="break-keep text-dim">쓸 때 정한 비밀번호를 넣으면 고칠 수 있습니다.</p>
+        <p className="break-keep text-dim">{ASK[ask]}를 넣으면 고칠 수 있습니다.</p>
         <PasswordForm
           check={check}
-          ask="guest"
+          ask={ask}
           submitLabel="수정하기"
           onChecked={setPassword}
-          onCancel={() => navigate(`/boards/${boardId}`, { replace: true, state })}
+          onCancel={() => navigate(backTo, { replace: true, state: backState })}
           onGone={() => {
             client.invalidateQueries({ queryKey: ['boards'] })
             notify('이미 지워진 글입니다.')
@@ -106,7 +133,7 @@ function BoardEdit({ boardId }: { boardId: number }) {
       cancelTo={backTo}
       cancelState={backState}
       onSubmit={(input) =>
-        update.mutate(password === null ? input : { ...input, guestPassword: password }, {
+        update.mutate({ ...input, ...(password !== null && { [ask === 'guest' ? 'guestPassword' : 'accountPassword']: password }) }, {
           onSuccess: () => {
             if (returnTo) notify('글을 저장했습니다.')
             navigate(backTo, { replace: true, state: backState })

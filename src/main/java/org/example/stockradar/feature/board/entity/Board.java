@@ -60,6 +60,10 @@ public class Board {
     @Column
     private LocalDateTime deletedAt;
 
+    /** 관리자가 지웠다 (#353). 이것만 되살릴 수 있다. BoardRepository.softDelete와 restore만 바꾼다 */
+    @Column(nullable = false)
+    private boolean deletedByAdmin;
+
     // 비회원이 쓴 글 (#215, ADR 0023). 닉네임이 있으면 비회원 글이고 member는 비어 있다
     @Column(length = 20)
     private String guestNickname;
@@ -116,13 +120,5 @@ public class Board {
 
     public boolean isGuest() {
         return this.guestNickname != null;
-    }
-
-    public void softDelete() {
-        this.deletedAt = LocalDateTime.now();  //현재 시간으로 삭제 처리
-    }
-
-    public boolean isDeleted() {
-        return this.deletedAt != null;
     }
 }

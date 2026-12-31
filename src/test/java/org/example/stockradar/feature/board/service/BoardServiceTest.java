@@ -3,21 +3,27 @@ package org.example.stockradar.feature.board.service;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.board.dto.TalkedModelDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.repository.BoardImageRepository;
 import org.example.stockradar.feature.board.repository.BoardRepository;
+import org.example.stockradar.feature.board.repository.BoardRepository.ModelCount;
+import org.example.stockradar.feature.product.TrackedModel;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
@@ -52,6 +58,20 @@ class BoardServiceTest {
     }
 
     @Test
+    void 많이_이야기하는_모델은_지금_추적하는_모델만_네_개다() {
+        List<ModelCount> counts = new ArrayList<>(List.of(new ModelCount("gone-model", 9)));
+        TrackedModel[] models = TrackedModel.values();
+        for (int i = 0; i < 5; i++) {
+            counts.add(new ModelCount(models[i].getSlug(), 5 - i));
+        }
+        given(boardRepository.countByModel(any())).willReturn(counts);
+
+        assertThat(boardService.findTalkedModels()).extracting(TalkedModelDto::model)
+                .containsExactly(models[0].getSlug(), models[1].getSlug(), models[2].getSlug(), models[3].getSlug());
+        assertThat(boardService.findTalkedModels().get(0)).isEqualTo(new TalkedModelDto(models[0].getSlug(), models[0].getDisplayName(), 5));
+    }
+
+    @Test
     void 비밀번호가_틀리면_false() {
         given(boardRepository.findByBoardIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(boardWrittenBy("me@test.com")));
         given(passwordEncoder.matches(any(), any())).willReturn(false);
@@ -76,7 +96,7 @@ class BoardServiceTest {
 
         assertThatThrownBy(() -> boardService.deleteBoard(1L, null, "other@test.com"))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
+        given(boardRepository.softDelete(eq(1L), any(), eq(false))).willReturn(1);
         assertThat(boardService.deleteBoard(1L, null, "me@test.com")).isTrue();
-        assertThat(board.isDeleted()).isTrue();
     }
 }

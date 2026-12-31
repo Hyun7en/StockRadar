@@ -15,6 +15,7 @@ import org.example.stockradar.feature.product.dto.ProductModelDto;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.example.stockradar.feature.product.dto.RestockBoardDto;
 import org.example.stockradar.feature.product.dto.StockChange;
+import org.example.stockradar.feature.product.service.PriceTimelineService.PriceSummary;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -47,8 +49,8 @@ public class ProductQueryService {
     private static final int BOARD_SIZE = 10;
     private static final int AVAILABLE_SIZE = 4;
 
-    /** 상세에 보여 줄 같은 모델의 다른 상품 수 */
-    private static final int OTHERS_SIZE = 3;
+    /** 상세에 보여 줄 같은 모델의 다른 카드 수 */
+    private static final int OTHER_CARDS_SIZE = 3;
 
     /** 재고 있는 상품 먼저(확인 안 된 상품은 뒤로), 그 안에서 가격 낮은 순. 가격 없는(품절) 상품은 뒤로 */
     private static final Comparator<ProductResponseDto> DISPLAY_ORDER = Comparator
@@ -128,23 +130,24 @@ public class ProductQueryService {
                 .sorted(latestRestock)
                 .limit(AVAILABLE_SIZE).toList();
         // 가격 기록은 90일을 읽으므로 화면에 나가는 상품만 본다
-        Set<Long> lowest = priceTimelineService.findLowest(Stream.concat(restocks.stream(), available.stream()).toList(), now);
-        return new RestockBoardDto(toItems(restocks, changes, lowest, now), toItems(available, changes, lowest, now));
+        Map<Long, PriceSummary> summaries = priceTimelineService.summarize(Stream.concat(restocks.stream(), available.stream()).toList(), now);
+        return new RestockBoardDto(toItems(restocks, changes, summaries, now), toItems(available, changes, summaries, now));
     }
 
     private static List<ProductItemDto> toItems(List<ProductResponseDto> products, Map<Long, List<StockChange>> changes,
-                                                Set<Long> lowest, LocalDateTime now) {
+                                                Map<Long, PriceSummary> summaries, LocalDateTime now) {
         return products.stream().map(p -> {
             List<StockChange> own = changes.getOrDefault(p.getProductStoreId(), List.of());
+            PriceSummary summary = summaries.getOrDefault(p.getProductStoreId(), new PriceSummary(false, null));
             return new ProductItemDto(p, StockTimelineService.lastRestock(own).orElse(null),
-                    StockTimelineService.dailyStock(own, now), lowest.contains(p.getProductStoreId()));
+                    StockTimelineService.dailyStock(own, now), summary.lowest(), summary.monthAgo());
         }).toList();
     }
 
     private List<ProductItemDto> toItems(List<ProductResponseDto> products) {
         LocalDateTime now = LocalDateTime.now();
         List<Long> ids = products.stream().map(ProductResponseDto::getProductStoreId).toList();
-        return toItems(products, stockTimelineService.findChanges(ids, now), priceTimelineService.findLowest(products, now), now);
+        return toItems(products, stockTimelineService.findChanges(ids, now), priceTimelineService.summarize(products, now), now);
     }
 
     @Transactional(readOnly = true)
@@ -155,18 +158,27 @@ public class ProductQueryService {
                 .toList());
     }
 
-    /** 상품 하나와 같은 모델의 다른 상품 (#249). 체험 상품은 다른 상품에 넣지 않는다 */
+    /** 상품 하나와 같은 카드의 다른 판매처, 같은 모델의 다른 카드 (#249, #356). 체험 상품은 둘 다 넣지 않는다 */
     @Transactional(readOnly = true)
     public ProductDetailDto findDetail(Long productStoreId) {
         ProductResponseDto product = productStoreRepository.findDtoById(productStoreId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
         ProductItemDto item = toItems(List.of(product)).get(0);
+        List<ProductResponseDto> products = findRealProducts().stream().sorted(DISPLAY_ORDER).toList();
+        List<ProductResponseDto> sellers = products.stream()
+                .filter(p -> p.getProductId().equals(product.getProductId()) && !p.getProductStoreId().equals(productStoreId))
+                .toList();
         return TrackedModel.fromProductName(product.getProductName())
-                .map(model -> new ProductDetailDto(item, model.getSlug(), model.getDisplayName(), findRealProducts().stream()
-                        .filter(p -> model.matches(p.getProductName()) && !p.getProductStoreId().equals(productStoreId))
-                        .sorted(DISPLAY_ORDER)
-                        .limit(OTHERS_SIZE).toList()))
-                .orElseGet(() -> new ProductDetailDto(item, null, null, List.of()));
+                .map(model -> new ProductDetailDto(item, model.getSlug(), model.getDisplayName(), sellers, findOtherCards(products, model, product.getProductId())))
+                .orElseGet(() -> new ProductDetailDto(item, null, null, sellers, List.of()));
+    }
+
+    /** products가 DISPLAY_ORDER로 정렬돼 있어, 카드마다 처음 나온 판매처가 그 카드의 값이다 */
+    private static List<ProductResponseDto> findOtherCards(List<ProductResponseDto> products, TrackedModel model, Long productId) {
+        Set<Long> seen = new HashSet<>(Set.of(productId));
+        return products.stream()
+                .filter(p -> model.matches(p.getProductName()) && seen.add(p.getProductId()))
+                .limit(OTHER_CARDS_SIZE).toList();
     }
 
     /** 최근 days일의 가격·재고 변화. 이력이 없으면(1년 넘게 그대로) 현재 값이 기간 내내 이어진 것으로 본다 */

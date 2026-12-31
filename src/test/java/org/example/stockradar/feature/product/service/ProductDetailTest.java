@@ -28,7 +28,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -56,7 +58,10 @@ class ProductDetailTest {
     }
 
     private ProductStore product(String name, String url, Long price, int availability) {
-        Product product = em.persist(Product.builder().productName(name).modelName(name + url).build());
+        return sell(em.persist(Product.builder().productName(name).modelName(name + url).build()), store, url, price, availability);
+    }
+
+    private ProductStore sell(Product product, Store store, String url, Long price, int availability) {
         return em.persist(ProductStore.builder().product(product).store(store).productUrl(url)
                 .availability(availability).currentPrice(price).lastUpdated(now).build());
     }
@@ -152,6 +157,33 @@ class ProductDetailTest {
     }
 
     @Test
+    void 지금_살_수_있는_상품의_30일_전_가격을_준다() {
+        Long dropped = priced("RTX 5070 내려감", 1, of(900_000, 840_000), 100, 10);
+        Long changedOften = priced("RTX 5070 30일 안에 여러 번 바뀜", 1, of(950_000, 900_000, 800_000, 870_000), 200, 40, 20, 10);
+        Long startedLater = priced("RTX 5070 기록이 그 뒤에 시작", 1, of(900_000, 850_000), 29, 10);
+        Long soldOut = priced("RTX 5070 지금 품절", 0, of(900_000, 850_000), 100, 10);
+        Long erased = product("RTX 5070 이력이 지워짐", "https://x/none", 850_000L, 1).getProductStoreId();
+        em.flush();
+        em.clear();
+
+        Map<Long, Long> monthAgo = new HashMap<>();
+        service.findByModel(TrackedModel.RTX_5070).forEach(item -> monthAgo.put(item.product().getProductStoreId(), item.priceMonthAgo()));
+
+        assertThat(monthAgo).containsEntry(dropped, 900_000L).containsEntry(changedOften, 900_000L)
+                .containsEntry(startedLater, null).containsEntry(soldOut, null).containsEntry(erased, null).hasSize(5);
+    }
+
+    @Test
+    void 정확히_30일_전에_바뀐_가격은_30일_전_가격이다() {
+        LocalDateTime at = now.minusDays(30);
+        PriceChange before = new PriceChange(1L, 900_000L, at.minusDays(1));
+
+        assertThat(PriceTimelineService.priceAt(at, List.of(before, new PriceChange(1L, 850_000L, at)))).isEqualTo(850_000L);
+        assertThat(PriceTimelineService.priceAt(at, List.of(before, new PriceChange(1L, 850_000L, at.plusSeconds(1))))).isEqualTo(900_000L);
+        assertThat(PriceTimelineService.priceAt(at, List.of(new PriceChange(1L, 850_000L, at.plusSeconds(1))))).isNull();
+    }
+
+    @Test
     void 정확히_90일_전부터_기록이_있으면_알_수_있다() {
         LocalDateTime from = now.minusDays(90);
         PriceChange drop = new PriceChange(1L, 850_000L, now.minusDays(10));
@@ -181,7 +213,7 @@ class ProductDetailTest {
     }
 
     @Test
-    void 상세는_같은_모델의_다른_상품을_재고_있는_것부터_싼_순서로_세_개_준다() {
+    void 상세는_같은_모델의_다른_카드를_재고_있는_것부터_싼_순서로_세_개_준다() {
         Long id = product("지포스 RTX 5060 이 상품", "https://x/1", 400_000L, 1).getProductStoreId();
         Long soldOut = product("지포스 RTX 5060 품절", "https://x/2", 410_000L, 0).getProductStoreId();
         product("지포스 RTX 5060 품절 비쌈", "https://x/3", 490_000L, 0);
@@ -200,6 +232,29 @@ class ProductDetailTest {
         assertThat(detail.modelSlug()).isEqualTo("rtx5060");
         assertThat(detail.modelName()).isEqualTo("RTX 5060");
         assertThat(detail.others()).extracting(ProductResponseDto::getProductStoreId).containsExactly(cheap, expensive, soldOut);
+        assertThat(detail.sellers()).isEmpty();
+    }
+
+    @Test
+    void 상세는_같은_카드의_다른_판매처와_다른_카드를_나눠_준다() {
+        Store b = em.persist(Store.builder().name("예시몰 B").build());
+        Store c = em.persist(Store.builder().name("예시몰 C").build());
+        ProductStore mine = product("지포스 RTX 5060 이 카드", "https://x/1", 400_000L, 1);
+        Long soldOutSeller = sell(mine.getProduct(), b, "https://b/1", 390_000L, 0).getProductStoreId();
+        Long seller = sell(mine.getProduct(), c, "https://c/1", 420_000L, 1).getProductStoreId();
+        ProductStore other = product("지포스 RTX 5060 다른 카드", "https://x/2", 480_000L, 1);
+        Long otherCheaper = sell(other.getProduct(), b, "https://b/2", 450_000L, 1).getProductStoreId();
+        ProductStore trial = product("지포스 RTX 5060 체험", "https://x/about?item=rtx5060-fast", 380_000L, 1);
+        em.flush();
+        em.clear();
+
+        ProductDetailDto detail = service.findDetail(mine.getProductStoreId());
+        assertThat(detail.sellers()).extracting(ProductResponseDto::getProductStoreId).containsExactly(seller, soldOutSeller);
+        assertThat(detail.others()).extracting(ProductResponseDto::getProductStoreId).containsExactly(otherCheaper);
+
+        ProductDetailDto trialDetail = service.findDetail(trial.getProductStoreId());
+        assertThat(trialDetail.sellers()).isEmpty();
+        assertThat(trialDetail.others()).extracting(ProductResponseDto::getProductStoreId).containsExactly(mine.getProductStoreId(), otherCheaper);
     }
 
     @Test

@@ -89,6 +89,8 @@ springdoc:
 discord:
   bot:
     token: ${DISCORD_BOT_TOKEN:}
+  # 탈퇴할 때 회원이 고르면 내보낼 StockRadar 디스코드 서버. 비우면 이 기능을 끈다 (#368)
+  server-id: ${DISCORD_SERVER_ID:}
 
 coolsms:
   api-key: ${COOLSMS_API_KEY:}

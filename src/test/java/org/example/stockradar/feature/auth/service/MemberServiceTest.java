@@ -4,15 +4,19 @@ import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
+import org.example.stockradar.feature.auth.service.EmailVerificationService.MemberCodePurpose;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.auth.repository.NicknameHoldRepository;
 import org.example.stockradar.feature.notification.repository.NotificationSettingRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,9 +37,13 @@ class MemberServiceTest {
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final LoginSessionService sessions = mock(LoginSessionService.class);
     private final RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
-    private final MemberService service = new MemberService(memberRepository, encoder, settings, phone, email, sessions, rateLimiter);
+    private final NicknameHoldRepository holds = mock(NicknameHoldRepository.class);
+    private final WithdrawnAccountService withdrawnAccounts = mock(WithdrawnAccountService.class);
+    private final DiscordServerLeaver discordServer = mock(DiscordServerLeaver.class);
+    private final MemberService service = new MemberService(memberRepository, encoder, settings, phone, email, sessions, rateLimiter,
+            new NicknameService(memberRepository, holds), withdrawnAccounts, discordServer);
 
-    private final MemberSignupDto dto = new MemberSignupDto("new@test.com", "pw", "새회원", "01012345678");
+    private final MemberSignupDto dto = new MemberSignupDto("new@test.com", "pw", "새회원", "01012345678", true);
 
     @Test
     void 인증한_번호면_가입하고_기본_알림_설정을_만든다() {
@@ -50,13 +58,15 @@ class MemberServiceTest {
     }
 
     @Test
-    void 공개_서버에서는_가입을_받지_않는다() {
-        // 화면은 가입을 숨겼지만 API는 열려 있었다 (#209)
-        ReflectionTestUtils.setField(service, "demo", true);
+    void 휴대폰_번호_없이도_이메일_인증만으로_가입한다() {
+        // 공개 서버는 문자를 보내지 않아 번호를 받지 않는다 (#361). 화면이 빈 글자를 보내도 번호가 없는 것으로 저장한다
+        given(memberRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
 
-        assertThatThrownBy(() -> service.signUp(dto))
-                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.SIGNUP_CLOSED);
-        verifyNoInteractions(memberRepository, email, phone);
+        service.signUp(new MemberSignupDto("new@test.com", "pw", "새회원", " ", true));
+
+        verify(email).consumeVerified("new@test.com");
+        verifyNoInteractions(phone);
+        verify(memberRepository).save(argThat((Member member) -> member.getMemberPhone() == null));
     }
 
     @Test
@@ -75,6 +85,15 @@ class MemberServiceTest {
         assertThatThrownBy(() -> service.signUp(dto))
                 .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.EMAIL_NOT_VERIFIED);
         verify(memberRepository, never()).save(any());
+        verifyNoInteractions(withdrawnAccounts); // 인증하지 않은 사람에게는 최근에 탈퇴한 이메일인지 알려 주지 않는다 (#367)
+    }
+
+    @Test
+    void 탈퇴한_지_30일이_안_된_이메일이면_저장하지_않는다() {
+        willThrow(new BusinessException(ErrorCode.REJOIN_BLOCKED)).given(withdrawnAccounts).requireAllowed("new@test.com");
+
+        assertThatThrownBy(() -> service.signUp(dto)).extracting("errorCode").isEqualTo(ErrorCode.REJOIN_BLOCKED);
+        verify(memberRepository, never()).save(any());
     }
 
     @Test
@@ -86,9 +105,23 @@ class MemberServiceTest {
         verifyNoInteractions(phone, email);
     }
 
+    @Test
+    void 디스코드를_연결했고_봇이_서버에_있을_때만_디스코드_서버에서_나갈_수_있다() {
+        Member member = existing();
+        given(discordServer.isAvailable()).willReturn(true);
+        assertThat(service.getProfile("me@test.com").canLeaveDiscordServer()).isFalse();
+
+        member.linkSocial("discord", "d-1");
+        assertThat(service.getProfile("me@test.com").canLeaveDiscordServer()).isTrue();
+
+        given(discordServer.isAvailable()).willReturn(false);
+        assertThat(service.getProfile("me@test.com").canLeaveDiscordServer()).isFalse();
+    }
+
     private Member existing() {
         Member member = new Member("me@test.com", "hashed", "나", "01011112222", Role.MEMBER);
         given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
+        given(memberRepository.findForUpdateByMemberId("me@test.com")).willReturn(Optional.of(member));
         return member;
     }
 
@@ -131,6 +164,33 @@ class MemberServiceTest {
         service.updateProfile("me@test.com", new ProfileUpdateRequest("Radar", "01011112222"));
 
         assertThat(member.getNickname()).isEqualTo("Radar");
+        assertThat(member.getNicknameChangedAt()).isNotNull(); // 대소문자만 바꿔도 바꾼 것으로 센다
+        verifyNoInteractions(holds); // 같은 닉네임이라 막아 둘 것은 없다
+    }
+
+    @Test
+    void 닉네임을_바꾼_지_30일이_안_되면_거절하고_번호_인증도_그대로_남는다() {
+        Member member = existing();
+        member.setNicknameChangedAt(LocalDateTime.now().minusDays(29));
+
+        assertThatThrownBy(() -> service.updateProfile("me@test.com", new ProfileUpdateRequest("새이름", "01033334444")))
+                .hasMessageMatching(".* \\d{4}년 \\d{1,2}월 \\d{1,2}일부터 다시 바꿀 수 있습니다\\.")
+                .extracting("errorCode").isEqualTo(ErrorCode.NICKNAME_CHANGED_RECENTLY);
+        assertThat(member.getNickname()).isEqualTo("나");
+        verifyNoInteractions(phone, holds);
+    }
+
+    @Test
+    void 닉네임을_바꾼_지_30일이_안_돼도_번호만_고치는_것은_된다() {
+        Member member = existing();
+        LocalDateTime changedAt = LocalDateTime.now().minusDays(1);
+        member.setNicknameChangedAt(changedAt);
+
+        service.updateProfile("me@test.com", new ProfileUpdateRequest("나", null));
+
+        assertThat(member.getMemberPhone()).isNull();
+        assertThat(member.getNicknameChangedAt()).isEqualTo(changedAt); // 바꾼 것으로 세지 않는다
+        verifyNoInteractions(holds);
     }
 
     @Test
@@ -211,19 +271,85 @@ class MemberServiceTest {
     @Test
     void 비밀번호가_있으면_소셜_계정을_모두_해제할_수_있다() {
         Member member = existing();
-        member.linkSocial("naver", "naver-id");
+        member.linkSocial("google", "google-id");
 
-        assertThat(service.unlinkSocial("me@test.com", "naver").linkedProviders()).isEmpty();
-        assertThat(member.getNaverId()).isNull();
+        assertThat(service.unlinkSocial("me@test.com", "google").linkedProviders()).isEmpty();
+        assertThat(member.getGoogleId()).isNull();
     }
 
     @Test
     void 비밀번호가_없으면_마지막_소셜_계정은_해제할_수_없다() {
-        Member member = socialOnly("naver", "google");
+        Member member = socialOnly("discord", "google");
 
-        assertThat(service.unlinkSocial("social@test.com", "naver").linkedProviders()).containsExactly("google");
+        assertThat(service.unlinkSocial("social@test.com", "discord").linkedProviders()).containsExactly("google");
         assertThatThrownBy(() -> service.unlinkSocial("social@test.com", "google"))
                 .extracting("errorCode").isEqualTo(ErrorCode.LAST_LOGIN_METHOD);
         assertThat(member.getGoogleId()).isEqualTo("google-id");
+    }
+
+    // --- 비밀번호 만들기와 고칠 때도 비밀번호 확인 (#364) ---
+
+    @Test
+    void 비밀번호가_없는_회원은_메일_인증번호로_비밀번호를_만들고_지금_기기만_남긴다() {
+        Member member = socialOnly("google");
+        given(encoder.encode("new-pw1")).willReturn("new-hashed");
+
+        service.sendPasswordCode("social@test.com");
+        service.createPassword("social@test.com", "123456", "new-pw1", "this-session");
+
+        verify(email).sendMemberCode(MemberCodePurpose.CREATE_PASSWORD, "social@test.com");
+        verify(email).useMemberCode(MemberCodePurpose.CREATE_PASSWORD, "social@test.com", "123456");
+        assertThat(member.getMemberPw()).isEqualTo("new-hashed");
+        verify(sessions).deleteOtherSessions("social@test.com", "this-session");
+    }
+
+    @Test
+    void 인증번호가_틀리면_비밀번호를_만들지_않는다() {
+        Member member = socialOnly("google");
+        willThrow(new BusinessException(ErrorCode.VERIFY_CODE_MISMATCH)).given(email).useMemberCode(any(), any(), any());
+
+        assertThatThrownBy(() -> service.createPassword("social@test.com", "000000", "new-pw1", "this-session"))
+                .extracting("errorCode").isEqualTo(ErrorCode.VERIFY_CODE_MISMATCH);
+        assertThat(member.hasPassword()).isFalse();
+        verifyNoInteractions(sessions);
+    }
+
+    @Test
+    void 이미_비밀번호가_있으면_인증번호로_새로_만들_수_없다() {
+        // 로그인된 채로 둔 컴퓨터에서 지금 비밀번호를 모르는 사람이 바꾸는 길이 되지 않게 한다
+        Member member = existing();
+
+        assertThatThrownBy(() -> service.sendPasswordCode("me@test.com"))
+                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_ALREADY_SET);
+        assertThatThrownBy(() -> service.createPassword("me@test.com", "123456", "new-pw1", "this-session"))
+                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_ALREADY_SET);
+        assertThat(member.getMemberPw()).isEqualTo("hashed");
+        verifyNoInteractions(email, sessions);
+    }
+
+    @Test
+    void 켜는_것은_바로_되고_끄려면_비밀번호가_맞아야_한다() {
+        Member member = existing();
+        given(encoder.matches("my-pw1", "hashed")).willReturn(true);
+
+        assertThat(service.setConfirmWrites("me@test.com", true, null).confirmWrites()).isTrue();
+
+        for (String wrong : new String[]{null, "", "wrong"}) {
+            assertThatThrownBy(() -> service.setConfirmWrites("me@test.com", false, wrong))
+                    .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+        }
+        assertThat(member.isConfirmWrites()).isTrue();
+        verify(rateLimiter, times(3)).tryAcquire(eq("PW_CONFIRM_FAIL:me@test.com"), anyInt(), any());
+
+        assertThat(service.setConfirmWrites("me@test.com", false, "my-pw1").confirmWrites()).isFalse();
+    }
+
+    @Test
+    void 비밀번호가_없으면_켤_수_없다() {
+        Member member = socialOnly("google");
+
+        assertThatThrownBy(() -> service.setConfirmWrites("social@test.com", true, null))
+                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_NOT_SET);
+        assertThat(member.isConfirmWrites()).isFalse();
     }
 }

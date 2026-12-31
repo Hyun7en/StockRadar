@@ -1,5 +1,6 @@
 package org.example.stockradar.feature.auth.controller;
 
+import org.example.stockradar.feature.auth.dto.MemberCountsDto;
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
@@ -20,6 +21,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -37,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class MemberApiControllerTest {
 
-    private static final String BODY = "{\"memberId\":\"new@test.com\",\"memberPw\":\"pw123456\",\"nickname\":\"새회원\",\"memberPhone\":\"01012345678\"}";
+    private static final String BODY = "{\"memberId\":\"new@test.com\",\"memberPw\":\"pw123456\",\"nickname\":\"새회원\",\"memberPhone\":\"01012345678\",\"agreed\":true}";
 
     private final MemberService memberService = mock(MemberService.class);
     private final MemberWithdrawalService withdrawalService = mock(MemberWithdrawalService.class);
@@ -56,7 +58,7 @@ class MemberApiControllerTest {
         mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true));
-        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678"));
+        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678", true));
     }
 
     @Test
@@ -64,7 +66,7 @@ class MemberApiControllerTest {
         mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("new@test.com", "New@Test.com")))
                 .andExpect(status().isCreated());
-        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678"));
+        verify(memberService).signUp(new MemberSignupDto("new@test.com", "pw123456", "새회원", "01012345678", true));
     }
 
     @Test
@@ -73,6 +75,16 @@ class MemberApiControllerTest {
                         .content(BODY.replace("new@test.com", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@test.com")))  // 51자
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
+        verifyNoInteractions(memberService);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"", ",\"agreed\":null", ",\"agreed\":false"})
+    void 약관에_동의하지_않으면_400이고_가입하지_않는다(String agreed) throws Exception {
+        mockMvc.perform(post("/api/v1/members").contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace(",\"agreed\":true", agreed)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("이용약관에 동의")));
         verifyNoInteractions(memberService);
     }
 
@@ -109,7 +121,7 @@ class MemberApiControllerTest {
 
     @Test
     void 내_정보_조회() throws Exception {
-        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678", List.of("discord"), true));
+        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678", List.of("discord"), true, null, false, false));
 
         mockMvc.perform(get("/api/v1/members/me").principal(me))
                 .andExpect(status().isOk())
@@ -120,8 +132,21 @@ class MemberApiControllerTest {
     }
 
     @Test
+    void 헤더에_보일_숫자를_준다() throws Exception {
+        given(memberService.getCounts("me@test.com")).willReturn(new MemberCountsDto(4, 2, 3, 1));
+
+        mockMvc.perform(get("/api/v1/members/me/counts").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tracked").value(4))
+                .andExpect(jsonPath("$.data.inStock").value(2))
+                .andExpect(jsonPath("$.data.boards").value(3))
+                .andExpect(jsonPath("$.data.comments").value(1));
+        mockMvc.perform(get("/api/v1/members/me/counts")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void 내_정보_수정은_수정된_정보를_돌려준다() throws Exception {
-        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of(), true));
+        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of(), true, null, false, false));
 
         mockMvc.perform(patch("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nickname\":\"새이름\",\"memberPhone\":\"\"}").principal(me))
@@ -189,9 +214,9 @@ class MemberApiControllerTest {
 
     @Test
     void 소셜_연결을_해제하면_남은_연결을_돌려준다() throws Exception {
-        given(memberService.unlinkSocial("me@test.com", "naver")).willReturn(new ProfileResponse("me@test.com", "나", null, List.of("google"), false));
+        given(memberService.unlinkSocial("me@test.com", "discord")).willReturn(new ProfileResponse("me@test.com", "나", null, List.of("google"), false, null, false, false));
 
-        mockMvc.perform(delete("/api/v1/members/me/social-links/naver").principal(me))
+        mockMvc.perform(delete("/api/v1/members/me/social-links/discord").principal(me))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.linkedProviders[0]").value("google"));
         mockMvc.perform(delete("/api/v1/members/me/social-links/kakao").principal(me))
@@ -203,17 +228,52 @@ class MemberApiControllerTest {
         mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"my-pw12\"}").principal(me))
                 .andExpect(status().isOk())
                 .andExpect(cookie().maxAge("SESSION_ID", 0));
-        verify(withdrawalService).withdraw("me@test.com", "my-pw12");
+        verify(withdrawalService).withdraw("me@test.com", "my-pw12", false); // 값을 보내지 않으면 디스코드 서버에는 남는다 (#368)
+
+        mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":null,\"leaveDiscordServer\":true}").principal(me))
+                .andExpect(status().isOk());
+        verify(withdrawalService).withdraw("me@test.com", null, true);
     }
 
     @Test
     void 비밀번호가_틀려_탈퇴하지_못하면_로그인은_그대로다() throws Exception {
-        willThrow(new BusinessException(ErrorCode.PASSWORD_MISMATCH)).given(withdrawalService).withdraw(any(), any());
+        willThrow(new BusinessException(ErrorCode.PASSWORD_MISMATCH)).given(withdrawalService).withdraw(any(), any(), anyBoolean());
 
         mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":null}").principal(me))
                 .andExpect(status().isBadRequest())
                 .andExpect(cookie().doesNotExist("SESSION_ID"));
         mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":null}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 비밀번호_만들기와_고칠_때_확인은_로그인한_본인에게만_적용한다() throws Exception {
+        String create = "{\"code\":\"123456\",\"newPassword\":\"new-pw12\"}";
+        given(memberService.setConfirmWrites("me@test.com", true, null))
+                .willReturn(new ProfileResponse("me@test.com", "나", null, List.of(), true, null, true, false));
+
+        mockMvc.perform(post("/api/v1/members/me/password-codes").principal(me)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/members/me/password").contentType(MediaType.APPLICATION_JSON).content(create)
+                        .cookie(new Cookie("SESSION_ID", "this-session")).principal(me))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/v1/members/me/write-confirm").contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.confirmWrites").value(true));
+
+        verify(memberService).sendPasswordCode("me@test.com");
+        verify(memberService).createPassword("me@test.com", "123456", "new-pw12", "this-session");
+        verify(memberService).setConfirmWrites("me@test.com", true, null);
+        verifyNoMoreInteractions(memberService);
+
+        mockMvc.perform(post("/api/v1/members/me/password-codes")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/members/me/password").contentType(MediaType.APPLICATION_JSON).content(create)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/v1/members/me/write-confirm").contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                .andExpect(status().isUnauthorized());
+        // 규칙에 맞지 않는 새 비밀번호와 켤지 끌지 없는 요청
+        mockMvc.perform(post("/api/v1/members/me/password").contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"123456\",\"newPassword\":\"short\"}").principal(me))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/v1/members/me/write-confirm").contentType(MediaType.APPLICATION_JSON).content("{}").principal(me))
+                .andExpect(status().isBadRequest());
+        verifyNoMoreInteractions(memberService);
     }
 }

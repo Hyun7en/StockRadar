@@ -69,6 +69,15 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
             "ORDER BY b.likeCount DESC, b.createdAt DESC")
     List<BoardResponseDto> findPopular(@Param("since") LocalDateTime since, Limit limit);
 
+    /** since 뒤에 쓴 글이 많은 모델부터 (#338). 수가 같으면 최근에 쓴 것부터. 추적을 그만둔 모델도 들어 있다 */
+    @Query("SELECT new org.example.stockradar.feature.board.repository.BoardRepository$ModelCount(b.model, COUNT(b)) " +
+            "FROM Board b WHERE b.deletedAt IS NULL AND b.createdAt >= :since AND b.model IS NOT NULL " +
+            "GROUP BY b.model ORDER BY COUNT(b) DESC, MAX(b.createdAt) DESC, b.model")
+    List<ModelCount> countByModel(@Param("since") LocalDateTime since);
+
+    record ModelCount(String model, long boardCount) {
+    }
+
     /** 내가 쓴 글 (#263) */
     @Query("SELECT new org.example.stockradar.feature.board.dto.MyBoardDto(" +
             "b.boardId, b.boardTitle, b.category, b.createdAt, b.likeCount, b.commentCount) " +
@@ -106,6 +115,19 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     @Query(value = "SELECT board_id FROM board WHERE board_id = :boardId FOR UPDATE", nativeQuery = true)
     Long lockRow(@Param("boardId") Long boardId);
 
+    /**
+     * 이미 지운 글이면 0 (#353). 동시에 지워도 먼저 지운 쪽만 1을 받아, 누가 지웠는지가 뒤에 온 요청으로 바뀌지 않는다.
+     * 글 행을 잠그므로 이 뒤로는 신고와 댓글이 들어오지 못한다
+     */
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Board b SET b.deletedAt = :now, b.deletedByAdmin = :byAdmin WHERE b.boardId = :boardId AND b.deletedAt IS NULL")
+    int softDelete(@Param("boardId") Long boardId, @Param("now") LocalDateTime now, @Param("byAdmin") boolean byAdmin);
+
+    /** 관리자가 지운 글을 되살린다 (#353). 쓴 사람이 지웠거나 이미 되살렸으면 0. 수정 시각은 바뀌지 않는다 */
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Board b SET b.deletedAt = NULL, b.deletedByAdmin = FALSE WHERE b.boardId = :boardId AND b.deletedByAdmin = TRUE")
+    int restore(@Param("boardId") Long boardId);
+
     /** 이미 추천했으면 넣지 않고 0을 돌려준다. 추천 수는 이 줄 수만큼만 바꾼다 (#257) */
     @Modifying
     @Query(value = "INSERT IGNORE INTO board_like (board_id, member_code, created_at) VALUES (:boardId, :memberCode, :now)", nativeQuery = true)
@@ -141,7 +163,8 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
     @Query(value = "DELETE FROM board_like WHERE member_code = :memberCode", nativeQuery = true)
     void deleteLikes(@Param("memberCode") Long memberCode);
 
-    // 3개월마다 삭제할 게시물 찾기
+    /** 3개월마다 삭제할 게시물 찾기. 잠그고 읽어, 지우는 사이에 되살린 글이 지워지지 않는다 (#353) */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM Board b WHERE b.deletedAt IS NOT NULL AND b.deletedAt <= :threeMonthsAgo")
     List<Board> findAllByDeletedAtBefore(LocalDateTime threeMonthsAgo);
 

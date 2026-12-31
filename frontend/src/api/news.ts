@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Page, type Schemas } from './client'
 
-/** 다른 매체의 기사를 소개하는 뉴스 하나 (#271). createdAt은 기사가 나온 때가 아니라 올린 때다 */
+/** 다른 매체의 기사를 소개하는 뉴스 하나 (#271). publishedOn은 기사가 나온 날짜, createdAt은 올린 때다 */
 export type News = Schemas['NewsDto']
 
 export type NewsCategory = News['category']
@@ -16,10 +16,11 @@ export const NEWS_CATEGORY_NAMES: Record<NewsCategory, string> = { NEWS: '소식
 
 export const NEWS_CATEGORIES = Object.keys(NEWS_CATEGORY_NAMES) as NewsCategory[]
 
-/** 분류와 쪽으로 받는 뉴스. 크게 보이는 뉴스는 분류나 쪽과 관계없이 같고 목록에는 없다 */
-function newsQuery(category: NewsCategory | undefined, page: number) {
+/** 분류와 쪽, 모델로 받는 뉴스. 크게 보이는 뉴스는 분류나 쪽과 관계없이 같고 목록에는 없다. 모델로 찾으면 목록에 들어 있다 */
+function newsQuery(category: NewsCategory | undefined, page: number, model?: string) {
   const query = new URLSearchParams({ page: String(page) })
   if (category) query.set('category', category)
+  if (model) query.set('model', model)
   return {
     queryKey: ['news', query.toString()],
     queryFn: () => api<NewsList>(`/api/v1/news?${query}`),
@@ -39,6 +40,11 @@ export function useLatestNews() {
   })
 }
 
+/** 상품 상세에 보일 그 모델의 최신 뉴스 2개. 없어도 되는 칸이라 다시 시도하지 않는다 (#360) */
+export function useModelNews(slug: string) {
+  return useQuery({ ...newsQuery(undefined, 0, slug), retry: false, select: ({ news }) => news.content.slice(0, 2) })
+}
+
 /** 관리자가 보는 모든 뉴스 */
 export function useAdminNews(page: number) {
   return useQuery({
@@ -48,7 +54,7 @@ export function useAdminNews(page: number) {
   })
 }
 
-/** 올리거나 지우면 홈, 뉴스 화면, 관리자 목록을 모두 다시 받는다. 실패해도 다른 창에서 바뀌었을 수 있어 다시 받는다 */
+/** 올리거나 고치거나 지우면 홈, 뉴스 화면, 관리자 목록을 모두 다시 받는다. 실패해도 다른 창에서 바뀌었을 수 있어 다시 받는다 */
 function useNewsMutation<T>(mutationFn: (input: T) => Promise<unknown>) {
   const client = useQueryClient()
   return useMutation({ mutationFn, onSettled: () => void client.invalidateQueries({ queryKey: ['news'] }) })
@@ -56,5 +62,11 @@ function useNewsMutation<T>(mutationFn: (input: T) => Promise<unknown>) {
 
 export const useAddNews = () =>
   useNewsMutation((input: NewsInput) => api<News>('/api/v1/admin/news', { method: 'POST', body: JSON.stringify(input) }))
+
+export const useEditNews = (newsId: number) =>
+  useNewsMutation((input: NewsInput) => api<null>(`/api/v1/admin/news/${newsId}`, { method: 'PUT', body: JSON.stringify(input) }))
+
+export const useFeatureNews = (newsId: number) =>
+  useNewsMutation((featured: boolean) => api<null>(`/api/v1/admin/news/${newsId}/featured`, { method: 'PUT', body: JSON.stringify({ featured }) }))
 
 export const useDeleteNews = () => useNewsMutation((newsId: number) => api<null>(`/api/v1/admin/news/${newsId}`, { method: 'DELETE' }))

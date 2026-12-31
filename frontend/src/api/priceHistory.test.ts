@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { priceTicks, recordTime, soldOutSpans, stockRecords, toTimeline } from './priceHistory'
+import { priceTicks, recordTime, soldOutSpans, stockRecords, stockSummary, toTimeline } from './priceHistory'
 
 const at = (day: number) => `2026-12-${String(day).padStart(2, '0')}T09:00:00`
 const time = (day: number) => Date.parse(at(day))
@@ -63,5 +63,37 @@ describe('재고 기록', () => {
     expect(recordTime('2027-01-01T09:20:13', now)).toBe('오늘 09:20')
     expect(recordTime('2026-12-31T14:05:00', now)).toBe('어제 14:05')
     expect(recordTime('2026-12-20T23:40:00', now)).toBe('12-20 23:40')
+  })
+})
+
+describe('stockSummary (#356)', () => {
+  /** 12월 1일~31일의 기록. 값은 [시각, 재고 있음] */
+  const summary = (...changes: [string, boolean][]) =>
+    stockSummary({ from: at(1), to: at(31), prices: [], stocks: changes.map(([time, inStock]) => ({ at: time, inStock })) }, 30)
+
+  it.each<[string, string | null, [string, boolean][]]>([
+    ['여러 번 들어오고 여러 번 품절', '최근 30일 동안 3번 들어왔고, 보통 2일 안에 품절됐습니다.', [
+      [at(1), false], [at(2), true], [at(3), false], [at(5), true], [at(7), false], [at(10), true], [at(20), false],
+    ]],
+    ['들어온 뒤 한 번 품절', '최근 30일 동안 1번 들어왔고, 3일 만에 품절됐습니다.', [[at(1), false], [at(5), true], [at(8), false]]],
+    ['두 번 들어와 한 번만 품절되고 지금은 있음', '최근 30일 동안 2번 들어왔고, 한 번은 10일 만에 품절됐습니다.', [
+      [at(1), false], [at(5), true], [at(15), false], [at(20), true],
+    ]],
+    ['처음부터 있던 재고의 품절은 걸린 시간에 넣지 않는다', '최근 30일 동안 2번 들어왔고, 한 번은 3일 만에 품절됐습니다.', [
+      [at(1), true], [at(20), false], [at(21), true], [at(24), false], [at(26), true],
+    ]],
+    ['들어왔고 아직 있음', '최근 30일 동안 1번 들어왔고, 아직 재고가 있습니다.', [[at(1), true], [at(4), false], [at(5), true]]],
+    ['품절만 됨', '최근 30일 동안 다시 들어온 적이 없습니다.', [[at(1), true], [at(5), false]]],
+    ['내내 재고 있음', '최근 30일 동안 계속 재고가 있었습니다.', [[at(1), true]]],
+    ['내내 품절', '최근 30일 동안 들어온 적이 없습니다.', [[at(1), false]]],
+    ['기록이 늦게 시작', '기록을 시작한 12일 동안 계속 재고가 있었습니다.', [[at(19), true]]],
+    ['기록이 늦게 시작하면 처음 수집된 것은 들어온 것이 아니다', '기록을 시작한 11일 동안 다시 들어온 적이 없습니다.', [['2026-12-20T10:00:00', true], [at(22), false]]],
+    ['체험 상품처럼 몇 분 만에', '최근 30일 동안 2번 들어왔고, 보통 5분 안에 품절됐습니다.', [
+      [at(1), false], ['2026-12-02T09:00:00', true], ['2026-12-02T09:05:00', false], ['2026-12-02T09:10:00', true], ['2026-12-02T09:14:20', false],
+    ]],
+    ['하루가 안 됨', '최근 30일 동안 1번 들어왔고, 6시간 만에 품절됐습니다.', [[at(1), false], ['2026-12-02T09:00:00', true], ['2026-12-02T14:20:00', false]]],
+    ['기록 없음', null, []],
+  ])('%s', (_, text, changes) => {
+    expect(summary(...changes)).toBe(text)
   })
 })

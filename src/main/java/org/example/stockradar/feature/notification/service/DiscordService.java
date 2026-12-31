@@ -32,6 +32,7 @@ public class DiscordService {
         String messageContent = switch (notificationType) {
             case STOCK_CHANGE -> stockChangeMessage(productName, productUrl, stockStatus);
             case TARGET_PRICE -> targetPriceMessage(productName, productUrl, stockStatus);
+            case RESTOCK_AT_TARGET -> restockAtTargetMessage(productName, productUrl, stockStatus);
             case REGISTRATION -> registrationMessage(productName, productUrl);
         };
         sendDirectMessage(userId, messageContent);
@@ -51,6 +52,12 @@ public class DiscordService {
     /** 목표가 도달 DM 내용 (priceText 예: '850,000원 (목표가 860,000원)') */
     static String targetPriceMessage(String productName, String productUrl, String priceText) {
         return String.format("**목표가 도달 알림**\n상품: **%s**\nURL: <%s>\n현재 가격: **%s**",
+                productName, productUrl, priceText);
+    }
+
+    /** 목표가 이하로 다시 들어온 상품의 DM 내용 (priceText는 목표가 도달과 같다) */
+    static String restockAtTargetMessage(String productName, String productUrl, String priceText) {
+        return String.format("**목표가 이하로 다시 들어왔습니다**\n상품: **%s**\nURL: <%s>\n현재 가격: **%s**",
                 productName, productUrl, priceText);
     }
 

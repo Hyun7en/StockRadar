@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { boardPage, homeRoutes, item, model, product, trend } from '../test/home'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  localStorage.clear() // 안내 배너의 차례 (#365)
+})
 
 const open = (extra: Routes = {}) => renderApp('/', { ...homeRoutes, ...extra })
 const restocks = (restocked: unknown[], available: unknown[] = []) => ({ 'GET /api/v1/restocks': ok({ restocks: restocked, available }) })
@@ -227,7 +230,8 @@ it('비로그인이 알림 받기를 누르면 로그인하고 홈으로 돌아�
 
 describe('테크 뉴스 (#271)', () => {
   const news = (newsId: number, featured = false) => ({
-    newsId, url: `https://example.com/${newsId}`, title: `기사${newsId}`, source: '예시 매체 A', category: 'GUIDE', summary: `소개${newsId}`, featured, createdAt: minutesAgo(30),
+    newsId, url: `https://example.com/${newsId}`, title: `기사${newsId}`, source: '예시 매체 A', category: 'GUIDE', summary: `소개${newsId}`,
+    model: null, modelName: null, publishedOn: '2025-12-24', points: [], featured, createdAt: minutesAgo(30),
   })
 
   it('크게 보이는 것까지 최신 3개를 커뮤니티 옆에 보여 준다', async () => {

@@ -68,7 +68,7 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
     renderApp('/privacy', asGuest)
     expect(await screen.findByText(/동의를 따로 받지 않습니다\(개인정보 보호법 제15조 제1항 제4호, 계약 이행\): 회원 정보/)).toBeInTheDocument()
     expect(screen.getByText(/같은 항 제6호, 정당한 이익\): 비회원의 작성 IP, 횟수를 세는 접속 IP와 이메일/)).toBeInTheDocument()
-    expect(screen.getByText(/^횟수를 세는 접속 IP와 이메일: 로그인 실패, 비밀번호 확인과 재설정/)).toBeInTheDocument()
+    expect(screen.getByText(/^횟수를 세는 접속 IP와 이메일: 로그인 실패, 인증번호 요청, 비밀번호 확인과 재설정/)).toBeInTheDocument()
     expect(screen.getByText(/^횟수를 세는 접속 IP와 이메일: 길어야 하루 쓰고, 서버 파일에서도 이틀 안에/)).toBeInTheDocument()
   })
 
@@ -87,6 +87,12 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
     expect(screen.getByText(/^보내는 항목: 주고받는 사람의 이메일/)).toBeInTheDocument()
     expect(screen.getByText(/^이메일로 보낸 요청: 처리가 끝난 것을 매달 지우므로, 끝난 뒤 길어도 두 달 안에/)).toBeInTheDocument()
     expect(screen.getByText('보낸 메일의 사본과 처리가 끝난 받은 메일은 운영자가 매달 직접 지우고 휴지통도 비웁니다.')).toBeInTheDocument()
+  })
+
+  it('가입을 마치기 전의 정보와 쿠키를 적는다 (#320, #361)', async () => {
+    renderApp('/privacy', asGuest)
+    expect(await screen.findByText(/^가입을 마치지 않은 이메일과 소셜 계정 고유 ID: 길어도 20분만/)).toBeInTheDocument()
+    expect(screen.getByText(/^SOCIAL_SIGNUP: .*길어야 10분/)).toBeInTheDocument()
   })
 
   it('외국 회사마다 연락처, 보내는 항목, 나라, 목적, 보관 기간, 거부하는 방법을 적는다', async () => {
@@ -141,7 +147,11 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
     vi.stubEnv('PROD', true)
     renderApp('/privacy', asGuest)
     expect(await screen.findByText(/^소셜 로그인\(구글·Discord\)/)).toBeInTheDocument()
-    expect(screen.getByRole('main')).not.toHaveTextContent(/SMS|문자|휴대폰|네이버|인증번호|회원가입/)
+    expect(screen.getByRole('main')).not.toHaveTextContent(/SMS|문자|휴대폰|네이버/)
+    // 공개 사이트에서도 이메일로 가입한다 (#361)
+    expect(screen.getByText('이메일로 가입: 이메일(아이디), 비밀번호(암호화해 저장), 닉네임')).toBeInTheDocument()
+    expect(screen.getByText(/^횟수를 세는 접속 IP와 이메일: 로그인 실패, 인증번호 요청/)).toBeInTheDocument()
+    expect(screen.getByText(/^Google\(Gmail\): 가입 인증/)).toBeInTheDocument()
   })
 
   it('배포된 사이트의 이용약관은 모두 예시라는 것을 맨 먼저 알린다', async () => {

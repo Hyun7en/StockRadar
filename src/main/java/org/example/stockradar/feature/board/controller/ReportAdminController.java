@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.config.OpenApiConfig;
+import org.example.stockradar.feature.board.dto.HandledReportDto;
 import org.example.stockradar.feature.board.dto.ReportResolveRequestDto;
 import org.example.stockradar.feature.board.dto.ReportedPostDto;
 import org.example.stockradar.feature.board.entity.ReportTarget;
@@ -38,6 +39,12 @@ public class ReportAdminController {
     @GetMapping("/reports")
     public ResponseEntity<ApiResponse<PageResponse<ReportedPostDto>>> getReports(@RequestParam(defaultValue = "0") int page) {
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(reportService.findOpenReports(PageRequest.of(Math.max(page, 0), PAGE_SIZE)))));
+    }
+
+    @Operation(summary = "처리한 신고와 관리자가 지운 글과 댓글 (최근에 처리한 순)", description = "같은 글이나 댓글은 한 줄이고 마지막 결과를 준다. 신고 없이 지운 것은 result가 null이다")
+    @GetMapping("/reports/done")
+    public ResponseEntity<ApiResponse<PageResponse<HandledReportDto>>> getHandledReports(@RequestParam(defaultValue = "0") int page) {
+        return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(reportService.findHandledReports(PageRequest.of(Math.max(page, 0), PAGE_SIZE)))));
     }
 
     @Operation(summary = "글 신고 처리", description = "DELETED는 글을 지우고 KEPT는 그대로 둔다. 이미 처리했으면 409, 글이 지워졌으면 404")

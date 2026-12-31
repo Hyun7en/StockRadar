@@ -42,6 +42,16 @@ export function isAlreadyDone(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 409)
 }
 
+/** 답변을 쓰는 사이 문의한 사람이 문의를 고쳤다 (INQUIRY_CHANGED). 고친 문의를 보고 다시 답할 수 있다 */
+export function isInquiryChanged(error: unknown): boolean {
+  return error instanceof ApiError && error.errorCode === 'ERR-053'
+}
+
+/** 비밀번호가 없는 회원의 본인 확인을 하지 않았거나 10분이 지났을 때 (#366) */
+export function isIdentityNeeded(error: unknown): boolean {
+  return error instanceof ApiError && error.errorCode === 'ERR-059'
+}
+
 /** 비밀번호가 틀렸다 (PASSWORD_MISMATCH) */
 export function isPasswordMismatch(error: unknown): boolean {
   return error instanceof ApiError && error.errorCode === 'ERR-017'
@@ -50,6 +60,11 @@ export function isPasswordMismatch(error: unknown): boolean {
 /** 비밀번호 재설정 링크가 만료됐거나 이미 썼다 (INVALID_RESET_TOKEN) */
 export function isResetLinkExpired(error: unknown): boolean {
   return error instanceof ApiError && error.errorCode === 'ERR-030'
+}
+
+/** 소셜 가입을 마칠 시간이 지났거나 이미 마쳤다 (SOCIAL_SIGNUP_EXPIRED) */
+export function isSocialSignupExpired(error: unknown): boolean {
+  return error instanceof ApiError && error.errorCode === 'ERR-051'
 }
 
 /**
@@ -77,6 +92,11 @@ async function unwrap<T>(res: Response): Promise<T> {
     throw new ApiError(res.status, body?.message ?? fallback, body?.errorCode ?? null)
   }
   return body.data
+}
+
+/** 서버에 닿지 못했다 (#326). fetch는 연결하지 못하면 TypeError를 던지고, 서버가 꺼져 있으면 앞의 프록시가 502~504로 답한다 */
+export function isServerDown(error: unknown): boolean {
+  return error instanceof TypeError || (error instanceof ApiError && error.status >= 502 && error.status <= 504)
 }
 
 /** 조회를 다시 시도할지. 배포처럼 잠깐 끊긴 것은 두 번까지 다시 보내고, 4xx는 다시 보내도 같은 결과라 바로 포기한다 (#178) */

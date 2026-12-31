@@ -1,9 +1,11 @@
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { NEWS_CATEGORIES, NEWS_CATEGORY_NAMES, useNews, type News, type NewsCategory } from '../api/news'
-import { PostTime } from '../components/board'
-import { CardTile } from '../components/CardArt'
-import { buttonClass, chipClass, Notice, selectedChipClass } from '../components/form'
-import { NewsLink } from '../components/news'
+import { formatWon, useProductModels } from '../api/products'
+import { buttonClass, chipClass, selectedChipClass } from '../components/form'
+import { LoadError } from '../components/Guide'
+import { ModelStock } from '../components/ModelSummary'
+import { NewsLink, NewsSource } from '../components/news'
+import { NewsArt } from '../components/NewsArt'
 import { usePageParam } from '../components/pageParam'
 import Pagination from '../components/Pagination'
 
@@ -54,7 +56,7 @@ export default function NewsPage() {
         ))}
       </div>
       {error ? (
-        <Notice kind="error">{error.message}</Notice>
+        <LoadError error={error} />
       ) : data?.news.totalElements === 0 ? (
         // 분류를 바꾼 직후에는 앞 분류의 결과가 잠시 남아 있으므로, 새 결과를 받은 뒤에 없다고 말한다
         !isPlaceholderData && (
@@ -63,9 +65,9 @@ export default function NewsPage() {
       ) : (
         data && (
           <>
-            <ul aria-label="뉴스" className="divide-y border-y">
+            <ul aria-label="뉴스" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {data.news.content.map((news) => (
-                <NewsRow key={news.newsId} news={news} />
+                <NewsCard key={news.newsId} news={news} />
               ))}
             </ul>
             <Pagination
@@ -78,7 +80,7 @@ export default function NewsPage() {
           </>
         )
       )}
-      <p className="text-sm break-keep text-dim">제목을 누르면 기사를 쓴 매체로 이동합니다. 소개 글은 StockRadar가 직접 씁니다.</p>
+      <p className="text-sm break-keep text-dim">제목을 누르면 기사를 쓴 매체로 이동합니다. 소개 글과 그림은 StockRadar가 직접 만듭니다.</p>
     </section>
   )
 }
@@ -89,43 +91,75 @@ function Title() {
 
 function Featured({ news }: { news: News }) {
   return (
-    <article className="grid items-center gap-x-8 gap-y-2 rounded-xl bg-panel p-6 sm:p-8 md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
-      <div className="space-y-3 break-keep wrap-anywhere">
-        <p className="text-[15px] text-dim">{NEWS_CATEGORY_NAMES[news.category]}</p>
-        <h2 className="text-[28px] leading-[1.35] font-semibold tracking-tight">{news.title}</h2>
-        <p className="text-[17px] text-dim">{news.summary}</p>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-2">
+    <article className="grid items-center overflow-hidden rounded-xl bg-panel md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+      <div className="space-y-3.5 p-5 pb-6 break-keep wrap-anywhere md:p-8">
+        <p className="text-sm font-semibold text-dim">{NEWS_CATEGORY_NAMES[news.category]}</p>
+        <h2 className="text-[28px] leading-[1.3] font-semibold tracking-tight md:text-[32px]">{news.title}</h2>
+        {news.points.length > 0 ? (
+          <div className="space-y-1">
+            <h3 className="text-sm font-semibold text-dim">이 기사에서 볼 수 있는 것</h3>
+            <ul className="list-disc pl-4.5">
+              {news.points.map((point, i) => (
+                <li key={i}>{point}</li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p>{news.summary}</p>
+        )}
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-1.5">
           <NewsLink news={news} className={buttonClass}>
             원문 보기
           </NewsLink>
-          <span className="flex min-w-0 flex-wrap gap-x-2.5 text-sm text-dim">
-            <span>{news.source}</span>
-            <PostTime value={news.createdAt} />
+          <span className="min-w-0 text-sm text-dim">
+            <NewsSource news={news} />
           </span>
         </div>
       </div>
-      <CardTile kind="mini" />
+      {/* 휴대폰에서는 그림이 위에 온다. 장식이라 읽는 순서와 상관없다 */}
+      <div className="max-md:order-first">
+        <NewsArt news={news} />
+      </div>
     </article>
   )
 }
 
-/** 분류, 제목과 소개, 매체와 올린 시간. 좁은 화면은 위아래로 쌓는다 */
-function NewsRow({ news }: { news: News }) {
+function NewsCard({ news }: { news: News }) {
   return (
-    <li className="grid gap-x-6 gap-y-1 py-5 md:grid-cols-[64px_minmax(0,1fr)_220px] md:items-baseline">
-      <span className="text-sm text-dim">{NEWS_CATEGORY_NAMES[news.category]}</span>
-      <div className="min-w-0 space-y-1 break-keep wrap-anywhere">
-        <NewsLink news={news} className="text-lg font-semibold underline-offset-4 hover:underline">
-          {news.title}
-        </NewsLink>
-        <p className="text-dim">{news.summary}</p>
+    <li className="flex flex-col overflow-hidden rounded-xl border">
+      <NewsArt news={news} />
+      <div className="flex flex-1 flex-col gap-2 px-5 py-4.5 break-keep wrap-anywhere">
+        <p className="text-sm font-semibold text-dim">{NEWS_CATEGORY_NAMES[news.category]}</p>
+        <h2 className="text-lg leading-snug font-semibold">
+          <NewsLink news={news} className="underline-offset-4 hover:underline">
+            {news.title}
+          </NewsLink>
+        </h2>
+        <p className="text-[15px] text-dim">{news.summary}</p>
+        <p className="text-sm text-dim">
+          <NewsSource news={news} />
+        </p>
+        {news.model && news.modelName && <ModelRow slug={news.model} name={news.modelName} />}
       </div>
-      <span className="flex min-w-0 gap-3.5 text-sm text-dim md:justify-end">
-        <span className="min-w-0 wrap-anywhere">{news.source}</span>
-        <span className="shrink-0 text-right md:w-16.5">
-          <PostTime value={news.createdAt} />
-        </span>
-      </span>
     </li>
+  )
+}
+
+/** 관련 모델의 지금 최저가와 재고. 홈, 상품 목록과 같은 값을 쓴다 */
+function ModelRow({ slug, name }: { slug: string; name: string }) {
+  const { data: models } = useProductModels()
+  const model = models?.find((m) => m.slug === slug)
+  return (
+    <Link to={`/products/${slug}`} className="mt-auto -mb-2 flex min-h-11 flex-wrap items-center justify-between gap-x-2 border-t pt-1 text-sm underline-offset-4 hover:underline">
+      <span className="flex flex-wrap gap-x-2">
+        <span className="font-semibold">{name}</span>
+        {model && model.inStockCount > 0 && model.lowestPrice && <span className="tabular-nums">{formatWon(model.lowestPrice)}부터</span>}
+      </span>
+      {model && (
+        <span className="font-semibold">
+          <ModelStock model={model} />
+        </span>
+      )}
+    </Link>
   )
 }

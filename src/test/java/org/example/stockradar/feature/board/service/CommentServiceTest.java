@@ -24,6 +24,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
@@ -95,7 +96,7 @@ class CommentServiceTest {
 
         assertThatThrownBy(() -> commentService.softDeleteComment(request, "other@test.com"))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
-        given(commentRepository.softDelete(eq(1L), any())).willReturn(1);
+        given(commentRepository.softDelete(eq(1L), any(), eq(false))).willReturn(1);
         assertThat(commentService.softDeleteComment(request, "me@test.com")).isTrue();
     }
 
@@ -106,6 +107,6 @@ class CommentServiceTest {
         given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(comment));
 
         assertThat(commentService.softDeleteComment(deleteRequest(1L), "me@test.com")).isFalse();
-        verify(commentRepository, never()).softDelete(any(), any());
+        verify(commentRepository, never()).softDelete(any(), any(), anyBoolean());
     }
 }

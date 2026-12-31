@@ -5,6 +5,7 @@ import org.example.stockradar.feature.auth.accesslog.AdminAccessLog;
 import org.example.stockradar.feature.auth.accesslog.AdminAccessLogRepository;
 import org.example.stockradar.feature.auth.controller.AuthApiController;
 import org.example.stockradar.feature.auth.controller.MemberApiController;
+import org.example.stockradar.feature.auth.controller.WithdrawalIdentityController;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
@@ -21,6 +22,7 @@ import org.example.stockradar.feature.auth.service.PhoneVerificationService;
 import org.example.stockradar.feature.auth.service.RememberLoginRequestResolver;
 import org.example.stockradar.feature.auth.service.RoutingOAuth2UserService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
+import org.example.stockradar.feature.auth.service.WithdrawalIdentityService;
 import org.example.stockradar.feature.board.controller.BoardAdminController;
 import org.example.stockradar.feature.board.controller.BoardApiController;
 import org.example.stockradar.feature.board.controller.BoardImageController;
@@ -29,6 +31,7 @@ import org.example.stockradar.feature.board.controller.MyPostController;
 import org.example.stockradar.feature.board.controller.ReportAdminController;
 import org.example.stockradar.feature.board.controller.ReportController;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.ReportRequestDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.ReportReason;
@@ -38,6 +41,11 @@ import org.example.stockradar.feature.board.image.BoardImageService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.ReportService;
+import org.example.stockradar.feature.inquiry.controller.CustomerInquiryProcessingController;
+import org.example.stockradar.feature.inquiry.controller.MyInquiryController;
+import org.example.stockradar.feature.inquiry.dto.MyInquiryEditDto;
+import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.inquiry.service.CustomerInquiryService;
 import org.example.stockradar.feature.news.controller.NewsAdminController;
 import org.example.stockradar.feature.news.controller.NewsController;
 import org.example.stockradar.feature.news.dto.NewsRequestDto;
@@ -59,12 +67,15 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -72,6 +83,7 @@ import static org.assertj.core.api.Assertions.within;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -90,9 +102,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, WithdrawalIdentityController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class, CustomerInquiryProcessingController.class, MyInquiryController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
-        "spring.security.oauth2.client.registration.naver.client-id=test",
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.discord.client-id=test",
 })
@@ -107,6 +118,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         PhoneVerificationService.class,
         RoutingOAuth2UserService.class,
         SocialLinkIntentStore.class,
+        WithdrawalIdentityService.class,
 })
 class SecurityConfigTest {
 
@@ -114,6 +126,10 @@ class SecurityConfigTest {
 
     @Autowired
     MockMvc mockMvc;
+    @Autowired
+    AuthService authService;
+    @Autowired
+    WithdrawalIdentityService identityService;
     @MockitoBean
     LoginSessionService sessions;
     @MockitoBean
@@ -130,6 +146,10 @@ class SecurityConfigTest {
     ReportService reportService;
     @MockitoBean
     NewsService newsService;
+    @MockitoBean
+    CustomerInquiryProcessingService inquiryService;
+    @MockitoBean
+    CustomerInquiryService myInquiryService;
 
     @BeforeEach
     void setUp() {
@@ -166,6 +186,47 @@ class SecurityConfigTest {
     }
 
     @Test
+    void 모든_기기에서_로그아웃은_로그인한_본인의_세션만_끊고_쿠키를_지운다() throws Exception {
+        // 공개인 /api/v1/auth/** 아래에 있지만 로그인이 필요하다 (#363)
+        mockMvc.perform(post("/api/v1/auth/logout-all")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(authService);
+
+        mockMvc.perform(post("/api/v1/auth/logout-all?memberId=other@test.com").cookie(SESSION))
+                .andExpect(status().isOk())
+                .andExpect(cookie().maxAge("SESSION_ID", 0));
+        verify(authService).logoutAll("me@test.com");
+        verifyNoMoreInteractions(authService);
+    }
+
+    @Test
+    void 탈퇴_본인_확인은_로그인한_본인만_시작하고_확인한다() throws Exception {
+        String code = "{\"code\":\"123456\"}";
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/code")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/code/verify").contentType(MediaType.APPLICATION_JSON).content(code)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/social/google")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(identityService);
+
+        given(identityService.startSocial("me@test.com", "google")).willReturn("t-1");
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/code").cookie(SESSION)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/code/verify").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(code)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/social/google").cookie(SESSION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authorizationUrl").value("/oauth2/authorization/google?for=withdraw"))
+                .andExpect(cookie().value("OAUTH_WITHDRAW", "t-1"))
+                .andExpect(cookie().httpOnly("OAUTH_WITHDRAW", true));
+        verify(identityService).sendCode("me@test.com");
+        verify(identityService).confirmCode("me@test.com", "123456");
+    }
+
+    @Test
+    void 세션을_확인하지_못하면_모든_기기에서_로그아웃도_503이다() throws Exception {
+        given(sessions.getMemberId("s1")).willThrow(new RedisConnectionFailureException("연결 실패"));
+
+        mockMvc.perform(post("/api/v1/auth/logout-all").cookie(SESSION)).andExpect(status().isServiceUnavailable());
+        verifyNoInteractions(authService);
+    }
+
+    @Test
     void 내가_쓴_글과_댓글은_로그인한_본인_것만_찾고_비로그인은_401이다() throws Exception {
         given(boardService.findMyBoards(any(), any())).willReturn(Page.empty());
         given(commentService.findMyComments(any(), any())).willReturn(Page.empty());
@@ -179,6 +240,32 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/members/me/boards")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/members/me/comments")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/members/me/interests")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 내_문의는_세션의_회원으로만_찾고_비로그인은_401이다() throws Exception {
+        given(myInquiryService.getMyInquiries(any(), any(), any())).willReturn(Page.empty());
+        String edit = "{\"title\":\"제목\",\"content\":\"내용\"}";
+        String url = "/api/v1/members/me/inquiries";
+
+        for (RequestBuilder request : List.of(get(url), get(url + "/summary"), post(url + "/7/read"), delete(url + "/7"),
+                put(url + "/7").contentType(MediaType.APPLICATION_JSON).content(edit))) {
+            mockMvc.perform(request).andExpect(status().isUnauthorized());
+        }
+        verifyNoInteractions(myInquiryService);
+
+        mockMvc.perform(get(url + "?memberId=other@test.com&category=2&page=-1").cookie(SESSION)).andExpect(status().isOk());
+        mockMvc.perform(get(url + "/summary").cookie(SESSION)).andExpect(status().isOk());
+        mockMvc.perform(post(url + "/7/read").cookie(SESSION)).andExpect(status().isOk());
+        mockMvc.perform(put(url + "/7").contentType(MediaType.APPLICATION_JSON).content(edit).cookie(SESSION)).andExpect(status().isOk());
+        mockMvc.perform(put(url + "/7").contentType(MediaType.APPLICATION_JSON).content("{\"title\":\" \",\"content\":\"내용\"}").cookie(SESSION))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(delete(url + "/7").cookie(SESSION)).andExpect(status().isOk());
+        verify(myInquiryService).getMyInquiries("me@test.com", 2, PageRequest.of(0, 10));
+        verify(myInquiryService).getMySummary("me@test.com");
+        verify(myInquiryService).readAnswer(7L, "me@test.com");
+        verify(myInquiryService).editInquiry(7L, new MyInquiryEditDto("제목", "내용"), "me@test.com");
+        verify(myInquiryService).cancelInquiry(7L, "me@test.com");
     }
 
     private static final String GUEST_POST = "{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}";
@@ -208,6 +295,8 @@ class SecurityConfigTest {
                 .andExpect(status().isServiceUnavailable());
         mockMvc.perform(post("/api/v1/boards/1/comments").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(GUEST_COMMENT))
                 .andExpect(status().isServiceUnavailable());
+        mockMvc.perform(put("/api/v1/comments/2").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(GUEST_COMMENT))
+                .andExpect(status().isServiceUnavailable());
         mockMvc.perform(delete("/api/v1/comments/2").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(PASSWORD))
                 .andExpect(status().isServiceUnavailable());
         for (String path : new String[]{"/api/v1/boards/1/password-check", "/api/v1/comments/2/password-check"}) {
@@ -215,6 +304,26 @@ class SecurityConfigTest {
                     .andExpect(status().isServiceUnavailable());
         }
         verifyNoInteractions(boardService, commentService);
+    }
+
+    @Test
+    void 댓글_고치기는_로그인하지_않아도_부르고_로그인했으면_누구인지_넘긴다() throws Exception {
+        String edit = "{\"content\":\"고침\",\"guestPassword\":\"1234\"}";
+        mockMvc.perform(put("/api/v1/comments/2").contentType(MediaType.APPLICATION_JSON).content(edit))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("1234"))));
+        verify(commentService).editComment(2L, new CommentEditRequestDto("고침", "1234", null), null);
+
+        mockMvc.perform(put("/api/v1/comments/2").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"고침\"}"))
+                .andExpect(status().isOk());
+        verify(commentService).editComment(2L, new CommentEditRequestDto("고침", null, null), "me@test.com");
+
+        for (String content : new String[]{"  ", "가".repeat(226)}) {
+            mockMvc.perform(put("/api/v1/comments/3").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"" + content + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(commentService, never()).editComment(eq(3L), any(), any());
+        assertThat(new CommentEditRequestDto("고침", "1234", "my-pw1").toString()).doesNotContain("1234", "my-pw1"); // 로그에 남지 않게
     }
 
     @Test
@@ -234,6 +343,7 @@ class SecurityConfigTest {
         verifyNoInteractions(boardService);
 
         mockMvc.perform(get("/api/v1/boards/popular")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/boards/models")).andExpect(status().isOk());
         mockMvc.perform(put("/api/v1/boards/1/like").cookie(SESSION)).andExpect(status().isOk());
         verify(boardService).like(1L, "me@test.com");
         mockMvc.perform(delete("/api/v1/boards/1/like").cookie(SESSION)).andExpect(status().isOk());
@@ -275,6 +385,41 @@ class SecurityConfigTest {
         mockMvc.perform(delete("/api/v1/admin/comments/2").cookie(admin)).andExpect(status().isOk());
         verify(boardService).deleteBoardByAdmin(1L);
         verify(commentService).deleteCommentByAdmin(2L);
+    }
+
+    @Test
+    void 신고_목록은_관리자만_본다() throws Exception {
+        given(sessions.getMemberId("admin")).willReturn("admin@test.com");
+        given(sessions.extendIfRemembered("admin")).willReturn(null);
+        given(members.findByMemberId("admin@test.com")).willReturn(new Member("admin@test.com", "pw", "운영", null, Role.ADMIN));
+        given(reportService.findHandledReports(PageRequest.of(0, 10))).willReturn(Page.empty(PageRequest.of(0, 10)));
+
+        for (String path : List.of("/api/v1/admin/reports", "/api/v1/admin/reports/done")) {
+            mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+            mockMvc.perform(get(path).cookie(SESSION)).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(reportService);
+
+        mockMvc.perform(get("/api/v1/admin/reports/done?page=-1").cookie(new Cookie("SESSION_ID", "admin")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
+    }
+
+    @Test
+    void 지운_글과_댓글은_관리자만_되살린다() throws Exception {
+        given(sessions.getMemberId("admin")).willReturn("admin@test.com");
+        given(sessions.extendIfRemembered("admin")).willReturn(null);
+        given(members.findByMemberId("admin@test.com")).willReturn(new Member("admin@test.com", "pw", "운영", null, Role.ADMIN));
+
+        for (String path : List.of("/api/v1/admin/boards/1/restore", "/api/v1/admin/comments/2/restore")) {
+            mockMvc.perform(post(path)).andExpect(status().isUnauthorized());
+            mockMvc.perform(post(path).cookie(SESSION)).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(boardService, commentService);
+
+        mockMvc.perform(post("/api/v1/admin/boards/1/restore").cookie(new Cookie("SESSION_ID", "admin"))).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/admin/comments/2/restore").cookie(new Cookie("SESSION_ID", "admin"))).andExpect(status().isOk());
+        verify(boardService).restoreBoardByAdmin(1L);
+        verify(commentService).restoreCommentByAdmin(2L);
     }
 
     @Test
@@ -336,12 +481,14 @@ class SecurityConfigTest {
     }
 
     @Test
-    void 뉴스는_누구나_보고_올리기와_지우기는_관리자만_한다() throws Exception {
+    void 뉴스는_누구나_보고_올리기와_고치기와_지우기는_관리자만_한다() throws Exception {
         Cookie admin = loginAsAdmin();
         String news = news("https://example.com/a");
 
         mockMvc.perform(get("/api/v1/news?category=AI&page=2")).andExpect(status().isOk());
-        verify(newsService).findNews(NewsCategory.AI, PageRequest.of(2, 10));
+        verify(newsService).findNews(NewsCategory.AI, null, PageRequest.of(2, 9));
+        mockMvc.perform(get("/api/v1/news?model=rtx5070")).andExpect(status().isOk());
+        verify(newsService).findNews(null, "rtx5070", PageRequest.of(0, 9));
         mockMvc.perform(get("/api/v1/news?category=없는분류")).andExpect(status().isBadRequest());
         verifyNoMoreInteractions(newsService);
 
@@ -351,13 +498,25 @@ class SecurityConfigTest {
         mockMvc.perform(post("/api/v1/admin/news").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/v1/admin/news/1")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/v1/admin/news/1").cookie(SESSION)).andExpect(status().isForbidden());
+        String on = "{\"featured\":true}";
+        mockMvc.perform(put("/api/v1/admin/news/1").contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/v1/admin/news/1").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/v1/admin/news/1/featured").contentType(MediaType.APPLICATION_JSON).content(on)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/v1/admin/news/1/featured").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(on)).andExpect(status().isForbidden());
         verifyNoMoreInteractions(newsService);
 
         given(newsService.findAll(any())).willReturn(Page.empty());
         mockMvc.perform(get("/api/v1/admin/news?page=-1").cookie(admin)).andExpect(status().isOk());
         verify(newsService).findAll(PageRequest.of(0, 10));
         mockMvc.perform(post("/api/v1/admin/news").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isCreated());
-        verify(newsService).add(new NewsRequestDto("https://example.com/a", "제목", "예시 매체 A", NewsCategory.GUIDE, "소개", false));
+        NewsRequestDto written = new NewsRequestDto("https://example.com/a", "제목", "예시 매체 A", NewsCategory.GUIDE, "소개", "rtx5070",
+                LocalDate.of(2026, 12, 30), List.of("볼 것 하나"), false);
+        verify(newsService).add(written);
+        mockMvc.perform(put("/api/v1/admin/news/1").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isOk());
+        verify(newsService).edit(1L, written);
+        mockMvc.perform(put("/api/v1/admin/news/1/featured").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(on)).andExpect(status().isOk());
+        verify(newsService).setFeatured(1L, true);
+        mockMvc.perform(put("/api/v1/admin/news/1/featured").cookie(admin).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
         mockMvc.perform(delete("/api/v1/admin/news/1").cookie(admin)).andExpect(status().isOk());
         verify(newsService).delete(1L);
     }
@@ -373,21 +532,28 @@ class SecurityConfigTest {
                 news(url).replace("\"제목\"", "\"  \""), news(url).replace("제목", "가".repeat(101)),
                 news(url).replace("예시 매체 A", " "), news(url).replace("예시 매체 A", "가".repeat(51)),
                 news(url).replace("소개", ""), news(url).replace("소개", "가".repeat(201)),
-                news(url).replace("GUIDE", "없는분류"), news(url).replace("\"GUIDE\"", "null"), "{}"}) {
+                news(url).replace("GUIDE", "없는분류"), news(url).replace("\"GUIDE\"", "null"),
+                news(url).replace("\"2026-12-30\"", "null"), news(url).replace("2026-12-30", LocalDate.now().plusDays(1).toString()), news(url).replace("2026-12-30", "어제"),
+                news(url).replace("\"볼 것 하나\"", "\"1\",\"2\",\"3\",\"4\""), news(url).replace("볼 것 하나", "1\\n2\\n3\\n4"), news(url).replace("볼 것 하나", "가".repeat(61)), "{}"}) {
             mockMvc.perform(post("/api/v1/admin/news").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(put("/api/v1/admin/news/1").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
         verifyNoInteractions(newsService);
 
-        // 앞뒤 공백은 지우고 길이를 센다
+        // 앞뒤 공백은 지우고 길이를 센다. 오늘 나온 기사까지, 빈 줄을 뺀 세 줄까지 받는다
         String longest = "HTTP://example.com/" + "a".repeat(481);
         mockMvc.perform(post("/api/v1/admin/news").cookie(admin).contentType(MediaType.APPLICATION_JSON)
-                .content(news("  " + longest + " ").replace("제목", " " + "가".repeat(100) + " "))).andExpect(status().isCreated());
-        verify(newsService).add(new NewsRequestDto(longest, "가".repeat(100), "예시 매체 A", NewsCategory.GUIDE, "소개", false));
+                .content(news("  " + longest + " ").replace("제목", " " + "가".repeat(100) + " ")
+                        .replace("2026-12-30", LocalDate.now().toString()).replace("\"볼 것 하나\"", "\"1\",\" \",\"2\",\"" + "가".repeat(60) + "\""))).andExpect(status().isCreated());
+        verify(newsService).add(new NewsRequestDto(longest, "가".repeat(100), "예시 매체 A", NewsCategory.GUIDE, "소개", "rtx5070",
+                LocalDate.now(), List.of("1", "2", "가".repeat(60)), false));
     }
 
     private static String news(String url) {
-        return "{\"url\":\"" + url + "\",\"title\":\"제목\",\"source\":\"예시 매체 A\",\"category\":\"GUIDE\",\"summary\":\"소개\",\"featured\":false}";
+        return "{\"url\":\"" + url + "\",\"title\":\"제목\",\"source\":\"예시 매체 A\",\"category\":\"GUIDE\",\"summary\":\"소개\","
+                + "\"model\":\"rtx5070\",\"publishedOn\":\"2026-12-30\",\"points\":[\"볼 것 하나\"],\"featured\":false}";
     }
 
     private Cookie loginAsAdmin() {
@@ -421,6 +587,29 @@ class SecurityConfigTest {
         assertThat(saved.getAllValues()).extracting(log -> log.getMethod() + " " + log.getPath()).startsWith(
                 "GET /api/v1/admin/boards/1/ip", "DELETE /api/v1/admin/comments/2", "GET /api/v1/admin/news?page=3");
         assertThat(saved.getAllValues().get(3).getPath()).hasSize(500).startsWith("/api/v1/admin/news?page=3&q=aaa");
+    }
+
+    @Test
+    void 처리한_문의를_보거나_답변_메일을_다시_보낼_때도_관리자만_되고_접속기록이_남는다() throws Exception {
+        String base = "/api/v1/admin/inquiries";
+        for (var request : List.of(get(base + "/answered"), get(base + "/counts"), post(base + "/3/answer/mail"))) {
+            mockMvc.perform(request).andExpect(status().isUnauthorized());
+        }
+        for (var request : List.of(get(base + "/answered"), get(base + "/counts"), post(base + "/3/answer/mail"))) {
+            mockMvc.perform(request.cookie(SESSION)).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(accessLogs, inquiryService);
+
+        Cookie admin = loginAsAdmin();
+        given(inquiryService.getAnsweredInquiries(any())).willReturn(Page.empty());
+        mockMvc.perform(get(base + "/answered?page=1").cookie(admin)).andExpect(status().isOk());
+        mockMvc.perform(get(base + "/counts").cookie(admin)).andExpect(status().isOk());
+        mockMvc.perform(post(base + "/3/answer/mail").cookie(admin)).andExpect(status().isOk());
+
+        ArgumentCaptor<AdminAccessLog> saved = ArgumentCaptor.forClass(AdminAccessLog.class);
+        verify(accessLogs, times(3)).save(saved.capture());
+        assertThat(saved.getAllValues()).extracting(log -> log.getMethod() + " " + log.getPath())
+                .containsExactly("GET " + base + "/answered?page=1", "GET " + base + "/counts", "POST " + base + "/3/answer/mail");
     }
 
     @Test
@@ -465,16 +654,21 @@ class SecurityConfigTest {
     void 사진_보기는_공개이고_형식을_고정하고_저장하지_못하게_한다(@TempDir Path directory) throws Exception {
         UUID imageId = UUID.randomUUID();
         // 파일 내용이 HTML이어도 image/jpeg로만 나간다
-        given(imageService.findFile(imageId)).willReturn(Files.writeString(directory.resolve("a.html"), "<script>1</script>"));
+        Path html = Files.writeString(directory.resolve("a.html"), "<script>1</script>");
+        given(imageService.findFile(imageId)).willReturn(html);
+        given(imageService.findSmallFile(imageId)).willReturn(html);
 
-        mockMvc.perform(get("/api/v1/images/" + imageId).accept(MediaType.TEXT_HTML, MediaType.ALL))
-                .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.IMAGE_JPEG))
-                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
-                .andExpect(header().string("Cache-Control", containsString("no-store")));
+        for (String path : List.of("/api/v1/images/" + imageId, "/api/v1/images/" + imageId + "/small")) {
+            mockMvc.perform(get(path).accept(MediaType.TEXT_HTML, MediaType.ALL))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType(MediaType.IMAGE_JPEG))
+                    .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                    .andExpect(header().string("Cache-Control", containsString("no-store")));
+        }
 
         mockMvc.perform(get("/api/v1/images/..%2Fa")).andExpect(status().is4xxClientError());
         mockMvc.perform(get("/api/v1/images/a.html")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/images/a.html/small")).andExpect(status().isBadRequest());
         mockMvc.perform(delete("/api/v1/images/" + imageId)).andExpect(status().isUnauthorized());
     }
 

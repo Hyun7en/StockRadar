@@ -54,6 +54,12 @@ public class BoardRequestDto {
     @ToString.Exclude
     private String guestPassword;
 
+    /** 회원이 자기 글을 고칠 때. 고칠 때도 확인하도록 켜 두었으면 필요하다 (#364). 응답·로그에 나오지 않는다 */
+    @Schema(nullable = true, description = "회원 글을 고칠 때의 계정 비밀번호. 고칠 때도 확인하도록 켠 회원만 필요하다")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @ToString.Exclude
+    private String accountPassword;
+
     /** 말머리가 자유인 글 (테스트에서 쓴다) */
     public BoardRequestDto(String boardTitle, String content) {
         this.boardTitle = boardTitle;

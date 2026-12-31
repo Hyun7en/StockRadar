@@ -2,6 +2,7 @@ package org.example.stockradar.feature.board.controller;
 
 import org.example.stockradar.feature.board.dto.BoardLikeDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.dto.TalkedModelDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.service.BoardService;
@@ -141,6 +142,17 @@ class BoardApiControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].boardTitle").value("제목"))
                 .andExpect(jsonPath("$.data[0].memberId").doesNotExist());
+    }
+
+    @Test
+    void 많이_이야기하는_모델도_글_번호로_읽히지_않는다() throws Exception {
+        given(boardService.findTalkedModels()).willReturn(List.of(new TalkedModelDto("rtx5070ti", "RTX 5070 Ti", 6)));
+
+        mockMvc.perform(get("/api/v1/boards/models"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].model").value("rtx5070ti"))
+                .andExpect(jsonPath("$.data[0].displayName").value("RTX 5070 Ti"))
+                .andExpect(jsonPath("$.data[0].boardCount").value(6));
     }
 
     @Test

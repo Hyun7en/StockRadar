@@ -43,8 +43,10 @@ it('카드를 바꾸면 주소에 남고, 다른 칸에 있는 카드는 고를 
 
   const second = await screen.findByRole('combobox', { name: '2번째 카드' })
   expect(picked()).toEqual(['RTX 5060', 'RTX 5070', 'RTX 5060 Ti 16GB'])
-  expect(within(second).getByRole('option', { name: 'RTX 5060' })).toBeDisabled()
+  expect(within(second).getByRole('option', { name: 'RTX 5060 (이미 고름)' })).toBeDisabled()
   expect(within(second).getByRole('option', { name: 'RTX 5060 Ti 8GB' })).toBeEnabled()
+  // 품절인 카드도 사양을 비교할 수 있다
+  expect(within(second).getByRole('option', { name: 'RTX 5090 (품절)' })).toBeEnabled()
 
   await userEvent.selectOptions(second, 'RX 9070')
   expect(picked()).toEqual(['RTX 5060', 'RX 9070', 'RTX 5060 Ti 16GB'])
@@ -68,8 +70,9 @@ it('셋이 모두 같으면 가장 커요를 붙이지 않는다', async () => {
   expect(await values('그래픽 메모리')).toEqual(['16GB', '16GB', '16GB'])
 })
 
-it('불러오지 못하면 이유를 알린다', async () => {
+it('서버가 응답하지 않으면 안내와 다시 시도 버튼을 보여 준다', async () => {
   renderApp('/compare', { ...routes(), 'GET /api/v1/product-models/cards': fail(503, 'ERR-033', '잠시 후 다시 시도해 주세요.') })
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('잠시 후 다시 시도해 주세요.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('서버에 연결하지 못했어요')
+  expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument()
 })

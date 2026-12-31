@@ -7,7 +7,7 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
     <div className="space-y-1">
       <label className="block space-y-1">
         <span className={labelClass}>{label}</span>
-        <input aria-describedby={hint && hintId} {...input} className={`${inputClass} w-full`} />
+        <input aria-describedby={hint && hintId} {...input} className={`${inputClass} w-full ${input.readOnly ? 'bg-panel text-dim' : ''}`} />
       </label>
       {hint && (
         <p id={hintId} className={`break-keep ${hintClass}`}>
@@ -21,11 +21,18 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
 const nicknameHint = '한글·영문·숫자·밑줄 2~12자'
 
 /** 닉네임 입력 (가입·내 정보, #199). 규칙은 서버 NicknamePolicy와 같고, '관리자'처럼 쓸 수 없는 말은 서버가 알려 준다 */
-export function NicknameField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function NicknameField({ value, onChange, hint, readOnly }: {
+  value: string
+  onChange: (value: string) => void
+  /** 규칙 앞에 붙일 안내. 바꿀 수 없을 때는 규칙 없이 이것만 보인다 */
+  hint?: string
+  readOnly?: boolean
+}) {
   return (
     <Field
       label="닉네임"
-      hint={`게시판에 보이는 이름입니다. ${nicknameHint}`}
+      hint={readOnly ? hint : `${hint ?? '커뮤니티에 보이는 이름입니다.'} ${nicknameHint}`}
+      readOnly={readOnly}
       autoComplete="off"
       required
       minLength={2}
@@ -74,6 +81,8 @@ const solidHover = 'hover:brightness-95 dark:hover:brightness-110'
 export const buttonClass = `${button} ${solidHover} border-accent bg-accent text-on-accent`
 /** 주요 동작 옆의 취소 */
 export const outlineButtonClass = `${button} border-mute hover:border-ink`
+/** 켜져 있는 알림 버튼. 크기는 outlineButtonClass와 같다 (#355) */
+export const trackedButtonClass = `${button} bg-panel hover:border-mute`
 /** 목록, 수정, 새로고침 같은 보조 동작 */
 export const smallOutlineButtonClass = `${smallButton} border-mute hover:border-ink`
 /** 글과 댓글의 수정, 삭제처럼 내용보다 눈에 띄면 안 되는 동작. 누르는 높이는 44px이고 줄 높이는 늘리지 않는다 */
@@ -85,6 +94,11 @@ const chip = 'inline-flex min-h-10 items-center whitespace-nowrap rounded-full b
 /** 여럿 중 하나 고르기 (모델, 말머리, 그래프 기간). 고른 것은 색만이 아니라 aria-pressed나 aria-current로도 알린다 */
 export const chipClass = `${chip} text-dim hover:border-mute hover:text-ink`
 export const selectedChipClass = `${chip} border-ink bg-ink text-page`
+
+const cell = 'flex flex-col rounded-lg border px-3.5 py-2.5 text-[15px] whitespace-nowrap'
+/** 이름과 값 두 줄짜리 고르기 칸 (상품 목록의 모델, #354) */
+export const cellClass = `${cell} bg-page hover:border-mute`
+export const selectedCellClass = `${cell} border-ink bg-ink text-page`
 
 /** 글 안의 링크와 글자처럼 보이는 버튼 (다시 시도, 가격 추이 등) */
 export const linkClass = 'underline decoration-mute underline-offset-4 hover:decoration-ink'

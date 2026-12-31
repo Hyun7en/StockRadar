@@ -3,6 +3,7 @@ package org.example.stockradar.feature.board.repository;
 import jakarta.persistence.LockModeType;
 import org.example.stockradar.feature.board.entity.Report;
 import org.example.stockradar.feature.board.entity.ReportReason;
+import org.example.stockradar.feature.board.entity.ReportResult;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -44,37 +45,59 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
     /** 처리하지 않은 신고를 대상마다 묶은 것. 최근에 신고된 대상부터 */
     @Query(value = "SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Group(" +
-            "r.boardId, r.commentId, MIN(r.createdAt), MAX(r.createdAt), COUNT(DISTINCT r.email)) " +
+            "r.boardId, r.commentId, COUNT(DISTINCT r.email)) " +
             "FROM Report r WHERE r.resolvedAt IS NULL GROUP BY r.boardId, r.commentId ORDER BY MAX(r.createdAt) DESC, MAX(r.reportId) DESC",
             countQuery = "SELECT COUNT(DISTINCT r.boardId) + COUNT(DISTINCT r.commentId) FROM Report r WHERE r.resolvedAt IS NULL")
     Page<Group> findOpenGroups(Pageable pageable);
 
-    record Group(Long boardId, Long commentId, LocalDateTime firstAt, LocalDateTime lastAt, long recipientCount) {
+    /** 처리한 신고(#352)와 관리자가 지워 둔 글과 댓글(#353). 신고하지 않고 지운 것도 나온다 */
+    String HANDLED = "FROM (SELECT board_id, comment_id, resolved_at AS handled_at FROM report WHERE resolved_at IS NOT NULL " +
+            "UNION ALL SELECT board_id, NULL, deleted_at FROM board WHERE deleted_at IS NOT NULL AND deleted_by_admin " +
+            "UNION ALL SELECT NULL, comment_id, deleted_at FROM comments WHERE deleted_by_admin) h";
+
+    /** 위를 대상마다 한 줄로 묶은 것. 마지막으로 처리했거나 지운 때가 최근인 대상부터 */
+    @Query(nativeQuery = true,
+            value = "SELECT board_id AS boardId, comment_id AS commentId " + HANDLED +
+                    " GROUP BY board_id, comment_id ORDER BY MAX(handled_at) DESC, board_id DESC, comment_id DESC",
+            countQuery = "SELECT COUNT(DISTINCT board_id) + COUNT(DISTINCT comment_id) " + HANDLED)
+    Page<HandledTarget> findHandledTargets(Pageable pageable);
+
+    /** 둘 중 하나만 있다 */
+    interface HandledTarget {
+        Long getBoardId();
+
+        Long getCommentId();
     }
 
-    /** 묶음에 든 신고. 이메일은 읽지 않는다 */
-    @Query("SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Line(r.boardId, r.commentId, r.reason, r.detail, r.createdAt) " +
-            "FROM Report r WHERE r.resolvedAt IS NULL AND (r.boardId IN :boardIds OR r.commentId IN :commentIds) " +
+    /** recipientCount: 처리하면 결과를 메일로 받을 사람 수 */
+    record Group(Long boardId, Long commentId, long recipientCount) {
+    }
+
+    /** 대상의 신고 모두. 처리한 것(resolvedAt이 있는 것)도 나온다. 이메일은 읽지 않는다 */
+    @Query("SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Line(" +
+            "r.boardId, r.commentId, r.reason, r.detail, r.createdAt, r.resolvedAt, r.result) " +
+            "FROM Report r WHERE r.boardId IN :boardIds OR r.commentId IN :commentIds " +
             "ORDER BY r.createdAt DESC, r.reportId DESC")
-    List<Line> findOpenLines(@Param("boardIds") Collection<Long> boardIds, @Param("commentIds") Collection<Long> commentIds);
+    List<Line> findLines(@Param("boardIds") Collection<Long> boardIds, @Param("commentIds") Collection<Long> commentIds);
 
-    record Line(Long boardId, Long commentId, ReportReason reason, String detail, LocalDateTime createdAt) {
+    record Line(Long boardId, Long commentId, ReportReason reason, String detail, LocalDateTime createdAt, LocalDateTime resolvedAt, ReportResult result) {
     }
 
-    /** 신고된 글 */
+    /** 신고된 글. 지운 것도 나온다 */
     @Query("SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Post(" +
             "b.boardId, CAST(NULL AS Long), b.boardTitle, bc.content, m.nickname, b.guestNickname, b.updatedAt, " +
-            "(SELECT COUNT(i) FROM BoardImage i WHERE i.board = b)) " +
+            "(SELECT COUNT(i) FROM BoardImage i WHERE i.board = b), b.deletedAt, b.deletedByAdmin, b.deletedAt) " +
             "FROM Board b JOIN b.boardContent bc LEFT JOIN b.member m WHERE b.boardId IN :boardIds")
     List<Post> findBoards(@Param("boardIds") Collection<Long> boardIds);
 
-    /** 신고된 댓글과 그 글의 제목. 댓글은 고칠 수 없어 수정 시각은 보지 않는다 */
+    /** 신고된 댓글과 그 글의 제목. 지운 것도 나온다 */
     @Query("SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Post(" +
-            "b.boardId, c.commentId, b.boardTitle, c.content, m.nickname, c.guestNickname, CAST(NULL AS LocalDateTime), 0L) " +
+            "b.boardId, c.commentId, b.boardTitle, c.content, m.nickname, c.guestNickname, c.updatedAt, 0L, c.deletedAt, c.deletedByAdmin, b.deletedAt) " +
             "FROM Comments c JOIN c.board b LEFT JOIN c.member m WHERE c.commentId IN :commentIds")
     List<Post> findComments(@Param("commentIds") Collection<Long> commentIds);
 
-    record Post(Long boardId, Long commentId, String boardTitle, String content, String nickname, String guestNickname, LocalDateTime updatedAt, long imageCount) {
+    record Post(Long boardId, Long commentId, String boardTitle, String content, String nickname, String guestNickname, LocalDateTime updatedAt, long imageCount,
+                LocalDateTime deletedAt, boolean deletedByAdmin, LocalDateTime boardDeletedAt) {
     }
 
     /** 탈퇴한 회원의 신고에서 회원과 이메일을 비운다 */

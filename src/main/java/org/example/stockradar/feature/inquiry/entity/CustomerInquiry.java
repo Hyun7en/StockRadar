@@ -32,6 +32,9 @@ public class CustomerInquiry {
     @Column(columnDefinition = "DATETIME DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime createdAt;
 
+    /** 문의를 고친 때. 고친 적이 없으면 null (#342) */
+    private LocalDateTime updatedAt;
+
     private String inquiryUrl;
 
 
