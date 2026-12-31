@@ -4973,19 +4973,6 @@
           }
         }
       },
-      "InquiryCategoryDto" : {
-        "type" : "object",
-        "properties" : {
-          "category" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "newAnswers" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        }
-      },
       "CommentCreatedDto" : {
         "type" : "object",
         "properties" : {
@@ -5288,6 +5275,19 @@
           }
         },
         "required" : [ "content" ]
+      },
+      "InquiryCategoryDto" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "newAnswers" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
       },
       "InquiryCountsDto" : {
         "type" : "object",
