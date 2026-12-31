@@ -2135,6 +2135,8 @@ export interface components {
             memberId: string;
             memberPhone: string | null;
             nickname: string;
+            /** Format: date-time */
+            nicknameChangeableAt: string | null;
         };
         ProfileUpdateRequest: {
             memberPhone?: string;
