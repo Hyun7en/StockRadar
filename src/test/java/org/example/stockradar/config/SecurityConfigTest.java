@@ -438,9 +438,9 @@ class SecurityConfigTest {
         String news = news("https://example.com/a");
 
         mockMvc.perform(get("/api/v1/news?category=AI&page=2")).andExpect(status().isOk());
-        verify(newsService).findNews(NewsCategory.AI, null, PageRequest.of(2, 10));
+        verify(newsService).findNews(NewsCategory.AI, null, PageRequest.of(2, 9));
         mockMvc.perform(get("/api/v1/news?model=rtx5070")).andExpect(status().isOk());
-        verify(newsService).findNews(null, "rtx5070", PageRequest.of(0, 10));
+        verify(newsService).findNews(null, "rtx5070", PageRequest.of(0, 9));
         mockMvc.perform(get("/api/v1/news?category=없는분류")).andExpect(status().isBadRequest());
         verifyNoMoreInteractions(newsService);
 

@@ -3,6 +3,7 @@ import { CATEGORY_NAMES, useBoards } from '../api/boards'
 import { useCards } from '../api/cards'
 import { ApiError, isServerDown, type Schemas } from '../api/client'
 import { useTracking, type Tracking } from '../api/interests'
+import { useModelNews } from '../api/news'
 import { PERIODS, recordTime, stockRecords, stockSummary, useProductHistory } from '../api/priceHistory'
 import { cardKind, formatWon, stockLabel, timeAgo, useProduct, type Product, type ProductItem } from '../api/products'
 import { PostTitle } from '../components/board'
@@ -10,6 +11,7 @@ import { sideClass } from '../components/BoardSide'
 import { CardTile } from '../components/CardArt'
 import { buttonClass, linkClass, Notice, textButtonClass } from '../components/form'
 import Guide, { LoadError, ServerDown } from '../components/Guide'
+import { NewsLink, NewsSource } from '../components/news'
 import { CategoryIcon } from '../components/PostIcons'
 import PriceHistoryPanel from '../components/PriceHistoryPanel'
 import StockStrip from '../components/StockStrip'
@@ -87,6 +89,7 @@ function Detail({ detail: { item, modelSlug, modelName, sellers, others } }: { d
             <PriceHistoryPanel productStoreId={product.productStoreId} />
           </section>
           <StockRecords item={item} />
+          {modelSlug && <ModelNews slug={modelSlug} name={modelName ?? modelSlug} />}
           {modelSlug && <ModelPosts slug={modelSlug} name={modelName ?? modelSlug} />}
           {others.length > 0 && <Others products={others} />}
         </div>
@@ -237,6 +240,29 @@ function StockRecords({ item: { product, dailyStock } }: { item: ProductItem }) 
           </ul>
         </div>
       )}
+    </section>
+  )
+}
+
+/** 이 모델의 최신 뉴스 (#360). 없거나 불러오지 못하면 그리지 않는다 */
+function ModelNews({ slug, name }: { slug: string; name: string }) {
+  const { data } = useModelNews(slug)
+  if (!data?.length) return null
+  return (
+    <section className="space-y-3">
+      <h2 className={headingClass}>{name} 관련 뉴스</h2>
+      <ul className={stackedList}>
+        {data.map((news) => (
+          <li key={news.newsId} className="py-3 break-keep wrap-anywhere">
+            <NewsLink news={news} className="font-semibold underline-offset-4 hover:underline">
+              {news.title}
+            </NewsLink>
+            <p className="text-sm text-dim">
+              <NewsSource news={news} />
+            </p>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

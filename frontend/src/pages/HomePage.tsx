@@ -23,7 +23,7 @@ import { CompactPostRow, PostRow, PostRowPlaceholders } from '../components/boar
 import { CardTile, HeroCard } from '../components/CardArt'
 import { buttonClass, outlineButtonClass } from '../components/form'
 import { LoadError, ServerDown } from '../components/Guide'
-import { NewsLink, NewsTime } from '../components/news'
+import { NewsLink, NewsSource } from '../components/news'
 import { ModelPrice, ModelStock, TrendLine } from '../components/ModelSummary'
 import StockStrip from '../components/StockStrip'
 import TrackButton from '../components/TrackButton'
@@ -375,9 +375,11 @@ function NewsItem({ news }: { news: News }) {
         {news.title}
       </NewsLink>
       <p className="text-[15px] text-dim">{news.summary}</p>
-      <p className="flex gap-3 text-[13px] text-dim">
+      <p className="flex flex-wrap gap-x-3 text-[13px] text-dim">
         <span>{NEWS_CATEGORY_NAMES[news.category]}</span>
-        <NewsTime value={news.createdAt} />
+        <span>
+          <NewsSource news={news} />
+        </span>
       </p>
     </li>
   )

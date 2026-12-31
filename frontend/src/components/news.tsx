@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
-import { formatDateTime } from '../api/boards'
+import { formatDay } from '../api/boards'
 import type { News } from '../api/news'
-import { timeAgo } from '../api/products'
 
 /** 기사를 쓴 매체로 가는 링크. 새 탭으로 연다 (#271) */
 export function NewsLink({ news, className, children }: { news: News; className: string; children: ReactNode }) {
@@ -13,16 +12,19 @@ export function NewsLink({ news, className, children }: { news: News; className:
   )
 }
 
-/** 올린 지 지난 시간. 정확한 시각은 마우스를 올리면 보인다 */
-export function NewsTime({ value }: { value: string }) {
+/** 매체와 기사가 나온 날짜. 예: 예시 매체, 12월 31일 */
+export function NewsSource({ news }: { news: News }) {
   return (
-    <time dateTime={value} title={formatDateTime(value)} className="whitespace-nowrap tabular-nums">
-      {timeAgo(value)}
-    </time>
+    <>
+      {news.source},{' '}
+      <time dateTime={news.publishedOn} className="whitespace-nowrap">
+        {formatDay(news.publishedOn)}
+      </time>
+    </>
   )
 }
 
-/** 기사가 나온 날짜. 예: 2026.12.31 */
+/** 관리자 화면의 날짜. 예: 2026.12.31 */
 export function NewsDate({ value }: { value: string }) {
   return (
     <time dateTime={value} className="whitespace-nowrap tabular-nums">
