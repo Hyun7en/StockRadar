@@ -396,6 +396,7 @@ describe('회원 탈퇴', () => {
     expect(screen.queryByLabelText('비밀번호')).not.toBeInTheDocument()
     expect(screen.getByText('비밀번호가 없는 계정이라 이메일로 확인합니다.')).toBeInTheDocument()
     expect(screen.getByText('탈퇴가 끝나면 가입한 이메일로 알려 드립니다.')).toBeInTheDocument()
+    expect(screen.getByText(/30일 동안은 같은 이메일이나 소셜 계정으로 다시 가입할 수 없습니다/)).toBeInTheDocument()
     expect(await withdrawButton()).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: '인증번호 받기' }))

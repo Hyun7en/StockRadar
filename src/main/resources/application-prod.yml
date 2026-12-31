@@ -101,5 +101,7 @@ discord:
     token: ${DISCORD_BOT_TOKEN}
 
 app:
+  # 탈퇴한 계정을 알아보는 값을 만드는 키 (#367). 없거나 32자보다 짧으면 앱이 뜨지 않는다
+  withdrawn-account-key: ${WITHDRAWN_ACCOUNT_KEY}
   cookie:
     secure: true

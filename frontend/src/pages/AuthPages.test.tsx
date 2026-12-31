@@ -354,6 +354,20 @@ describe('소셜 로그인', () => {
   })
 })
 
+describe('탈퇴한 지 30일이 안 된 소셜 계정 (#367)', () => {
+  it('다시 가입할 수 있는 날을 알려 주고 홈으로 갈 수 있다', async () => {
+    renderApp('/signup/blocked?until=2099-01-30', base)
+    expect(await screen.findByRole('heading', { name: '아직 다시 가입할 수 없어요' })).toBeInTheDocument()
+    expect(screen.getByText('탈퇴한 지 30일이 지나야 해요. 2099년 1월 30일부터 가입할 수 있어요.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '홈으로' })).toHaveAttribute('href', '/')
+  })
+
+  it('주소의 날짜가 날짜가 아니면 보여 주지 않는다', async () => {
+    renderApp('/signup/blocked?until=아무말', base)
+    expect(await screen.findByText('탈퇴한 지 30일이 지나야 해요.')).toBeInTheDocument()
+  })
+})
+
 describe('소셜 가입 (#320)', () => {
   const GET = 'GET /api/v1/auth/social-signup'
   const POST = 'POST /api/v1/auth/social-signup'

@@ -38,8 +38,9 @@ class MemberServiceTest {
     private final LoginSessionService sessions = mock(LoginSessionService.class);
     private final RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
     private final NicknameHoldRepository holds = mock(NicknameHoldRepository.class);
+    private final WithdrawnAccountService withdrawnAccounts = mock(WithdrawnAccountService.class);
     private final MemberService service = new MemberService(memberRepository, encoder, settings, phone, email, sessions, rateLimiter,
-            new NicknameService(memberRepository, holds));
+            new NicknameService(memberRepository, holds), withdrawnAccounts);
 
     private final MemberSignupDto dto = new MemberSignupDto("new@test.com", "pw", "새회원", "01012345678", true);
 
@@ -82,6 +83,15 @@ class MemberServiceTest {
 
         assertThatThrownBy(() -> service.signUp(dto))
                 .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.EMAIL_NOT_VERIFIED);
+        verify(memberRepository, never()).save(any());
+        verifyNoInteractions(withdrawnAccounts); // 인증하지 않은 사람에게는 최근에 탈퇴한 이메일인지 알려 주지 않는다 (#367)
+    }
+
+    @Test
+    void 탈퇴한_지_30일이_안_된_이메일이면_저장하지_않는다() {
+        willThrow(new BusinessException(ErrorCode.REJOIN_BLOCKED)).given(withdrawnAccounts).requireAllowed("new@test.com");
+
+        assertThatThrownBy(() -> service.signUp(dto)).extracting("errorCode").isEqualTo(ErrorCode.REJOIN_BLOCKED);
         verify(memberRepository, never()).save(any());
     }
 

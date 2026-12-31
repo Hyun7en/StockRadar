@@ -187,6 +187,23 @@ class OAuth2LoginHandlersTest {
     }
 
     @Test
+    void 탈퇴한_지_30일이_안_된_계정이면_다시_가입할_수_있는_날과_함께_안내_화면으로() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        failure.onAuthenticationFailure(new MockHttpServletRequest(), response,
+                new OAuth2AuthenticationException(new OAuth2Error(SocialLoginService.REJOIN_BLOCKED, "2027-01-30", null)));
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://front.test/signup/blocked?until=2027-01-30");
+    }
+
+    @Test
+    void 돌아오는_주소의_오류_설명이_날짜가_아니면_붙이지_않는다() throws Exception {
+        // 스프링은 돌아온 주소의 error와 error_description을 그대로 넣어 준다 (#367)
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        failure.onAuthenticationFailure(new MockHttpServletRequest(), response,
+                new OAuth2AuthenticationException(new OAuth2Error(SocialLoginService.REJOIN_BLOCKED, "2027-01-30&x=1", null)));
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://front.test/signup/blocked");
+    }
+
+    @Test
     void 연결_중_실패하면_내_정보로_돌아가_이유를_알린다() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(new jakarta.servlet.http.Cookie("OAUTH_LINK", "t"));

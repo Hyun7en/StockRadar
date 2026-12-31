@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({NicknameService.class, SocialLoginService.class})
+@Import({NicknameService.class, SocialLoginService.class, WithdrawnAccountService.class})
 class NicknameServiceTest {
 
     @Container

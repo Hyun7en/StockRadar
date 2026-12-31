@@ -18,7 +18,7 @@ class SocialLoginServiceTest {
     private final MemberRepository memberRepository = mock(MemberRepository.class);
     private final NicknameHoldRepository holds = mock(NicknameHoldRepository.class);
     private final SocialLoginService service = new SocialLoginService(memberRepository,
-            new NicknameService(memberRepository, holds));
+            new NicknameService(memberRepository, holds), mock(WithdrawnAccountService.class));
 
     private static SocialProfile discord(String email, boolean verified) {
         return new SocialProfile("discord", "d-1", email, verified);

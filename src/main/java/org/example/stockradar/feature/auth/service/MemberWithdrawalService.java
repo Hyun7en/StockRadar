@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 회원 탈퇴 (ADR 0017). 회원 행까지 실제로 지워 개인정보를 남기지 않는다.
+ * 회원 탈퇴 (ADR 0017). 회원 행까지 실제로 지워 개인정보를 남기지 않는다. 다시 가입을 막을 값만 30일 동안 남긴다 (#367).
  * 게시글과 댓글은 작성자만 비워 남기고, 화면에는 "탈퇴한 회원"으로 나온다. 추천은 지우고 그 글의 추천 수를 줄인다 (#257).
  * 신고는 회원과 이메일만 비워 남긴다 (#265). 글에 붙은 사진도 올린 회원만 비워 남기고, 붙지 않은 사진은 하루 뒤 지워진다 (#275).
  * 회원을 참조하는 테이블을 새로 만들면 여기에도 넣어야 한다 (안 넣으면 외래 키 때문에 탈퇴가 실패한다).
@@ -32,6 +32,7 @@ public class MemberWithdrawalService {
 
     private final MemberService memberService;
     private final WithdrawalIdentityService identityService;
+    private final WithdrawnAccountService withdrawnAccounts;
     private final MemberRepository memberRepository;
     private final BoardRepository boardRepository;
     private final BoardImageRepository boardImageRepository;
@@ -55,6 +56,7 @@ public class MemberWithdrawalService {
             identityService.consume(memberId);
         }
         Long memberCode = member.getMemberCode();
+        withdrawnAccounts.block(member);
 
         boardRepository.clearMember(memberCode);
         boardImageRepository.clearMember(memberCode);

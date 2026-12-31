@@ -43,6 +43,7 @@ public class MemberService {
     private final LoginSessionService loginSessionService;
     private final RedisRateLimiter rateLimiter;
     private final NicknameService nicknameService;
+    private final WithdrawnAccountService withdrawnAccounts;
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(String memberId) {
@@ -160,6 +161,7 @@ public class MemberService {
         nicknameService.requireFree(signupDto.nickname(), null);
         // 이 이메일과, 번호를 적었으면 그 번호로 인증을 마쳤는지 (중복 검사 뒤에 써야 중복 오류로 인증이 날아가지 않는다)
         emailVerificationService.consumeVerified(signupDto.memberId());
+        withdrawnAccounts.requireAllowed(signupDto.memberId()); // 인증한 뒤 다른 창에서 가입하고 탈퇴했을 수 있다
         if (signupDto.memberPhone() != null) {
             phoneVerificationService.consumeVerified(signupDto.memberPhone());
         }
