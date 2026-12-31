@@ -380,7 +380,7 @@ test('내 글과 댓글을 모아 보고, 고치고, 지운다 (#263)', async ({
   await page.goto('/profile/posts')
   const menu = page.getByRole('navigation', { name: '내 정보 메뉴' })
   const post = page.getByRole('listitem').filter({ hasText: title })
-  await expect(post).toContainText('추천 0, 댓글 1')
+  await expect(post).toContainText('댓글 1')
   await post.getByRole('link', { name: '수정' }).click()
   await page.getByLabel('제목', { exact: true }).fill(`${title} 고침`)
   await page.getByRole('button', { name: '저장' }).click()
@@ -399,7 +399,7 @@ test('내 글과 댓글을 모아 보고, 고치고, 지운다 (#263)', async ({
   await expect(page.getByRole('heading', { name: /^내 댓글 \d+개$/ })).toBeFocused()
 
   await menu.getByRole('link', { name: '내 글' }).click()
-  await expect(post).toContainText('추천 0, 댓글 0')
+  await expect(post).toContainText('댓글 0')
   await post.getByRole('button', { name: '삭제' }).click()
   await confirmDelete(page, '글', member.password)
   await expect(post).toHaveCount(0)

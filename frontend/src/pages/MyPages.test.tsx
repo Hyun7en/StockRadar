@@ -86,7 +86,8 @@ describe('내 글 (#263)', () => {
 
     const row = within((await screen.findByRole('link', { name: '내 글 2' })).closest('li')!)
     expect(row.getByText('질문')).toBeInTheDocument()
-    expect(row.getByText('추천 3, 댓글 2')).toBeInTheDocument()
+    expect(row.getByText('댓글 2')).toBeInTheDocument()
+    expect(row.getByTitle('추천')).toHaveTextContent('추천 3') // 커뮤니티 목록과 같은 웃는 얼굴 (#338)
     await userEvent.click(row.getByRole('link', { name: '내 글 2' }))
     await userEvent.click(await screen.findByRole('link', { name: '내 정보로 돌아가기' }))
     expect(await screen.findByRole('list', { name: '내 글 2개' })).toBeInTheDocument()

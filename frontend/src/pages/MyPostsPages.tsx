@@ -6,6 +6,7 @@ import { textButtonClass } from '../components/form'
 import MyList from '../components/MyList'
 import { useNotify } from '../components/notify'
 import { usePageParam } from '../components/pageParam'
+import { LikeCount } from '../components/PostIcons'
 import { DeleteButton } from '../components/WriteConfirm'
 
 /** 메뉴가 위에 있을 때는 그 밑줄에 목록의 윗줄을 겹쳐 바로 아래에서 시작한다 */
@@ -54,9 +55,8 @@ function PostItem({ item: board, removed }: { item: MyBoard; removed: () => void
         <p className={info}>
           <span>{CATEGORY_NAMES[board.category]}</span>
           <PostTime value={board.createdAt} />
-          <span className="tabular-nums">
-            추천 {board.likeCount}, 댓글 {board.commentCount}
-          </span>
+          <span className="tabular-nums">댓글 {board.commentCount}</span>
+          {board.likeCount > 0 && <LikeCount count={board.likeCount} />}
         </p>
       </div>
       <div className="flex shrink-0 gap-x-4.5">
