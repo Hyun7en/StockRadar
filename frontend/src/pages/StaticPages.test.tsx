@@ -68,7 +68,7 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
     renderApp('/privacy', asGuest)
     expect(await screen.findByText(/동의를 따로 받지 않습니다\(개인정보 보호법 제15조 제1항 제4호, 계약 이행\): 회원 정보/)).toBeInTheDocument()
     expect(screen.getByText(/같은 항 제6호, 정당한 이익\): 비회원의 작성 IP, 횟수를 세는 접속 IP와 이메일/)).toBeInTheDocument()
-    expect(screen.getByText(/^횟수를 세는 접속 IP와 이메일: 로그인 실패, 비밀번호 확인과 재설정/)).toBeInTheDocument()
+    expect(screen.getByText(/^횟수를 세는 접속 IP와 이메일: 로그인 실패, 인증번호 요청, 비밀번호 확인과 재설정/)).toBeInTheDocument()
     expect(screen.getByText(/^횟수를 세는 접속 IP와 이메일: 길어야 하루 쓰고, 서버 파일에서도 이틀 안에/)).toBeInTheDocument()
   })
 
@@ -89,9 +89,9 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
     expect(screen.getByText('보낸 메일의 사본과 처리가 끝난 받은 메일은 운영자가 매달 직접 지우고 휴지통도 비웁니다.')).toBeInTheDocument()
   })
 
-  it('소셜 가입을 기다리는 10분 동안의 정보와 쿠키를 적는다 (#320)', async () => {
+  it('가입을 마치기 전의 정보와 쿠키를 적는다 (#320, #361)', async () => {
     renderApp('/privacy', asGuest)
-    expect(await screen.findByText(/^소셜 로그인만 하고 가입을 마치지 않은 이메일과 계정 고유 ID: 10분만/)).toBeInTheDocument()
+    expect(await screen.findByText(/^가입을 마치지 않은 이메일과 소셜 계정 고유 ID: 길어도 20분만/)).toBeInTheDocument()
     expect(screen.getByText(/^SOCIAL_SIGNUP: .*길어야 10분/)).toBeInTheDocument()
   })
 
