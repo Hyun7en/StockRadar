@@ -43,22 +43,32 @@ public class NicknameService {
         }
     }
 
+    /** 회원이 이 닉네임으로 바꿀 수 있는지. 그대로 두는 것은 늘 된다 */
+    public void requireChangeable(Member member, String nickname) {
+        if (nickname.equals(member.getNickname())) {
+            return;
+        }
+        LocalDateTime changeableAt = member.nicknameChangeableAt(LocalDateTime.now());
+        if (changeableAt != null) {
+            throw new BusinessException(ErrorCode.NICKNAME_CHANGED_RECENTLY,
+                    "닉네임은 30일에 한 번 바꿀 수 있습니다. " + changeableAt.format(DAY) + "부터 다시 바꿀 수 있습니다.");
+        }
+        // 대소문자만 바꾸면 같은 닉네임이라 중복이 아니다
+        if (!nickname.equalsIgnoreCase(member.getNickname())) {
+            requireFree(nickname, member.getMemberCode());
+        }
+    }
+
     /** 바꾸고 예전 닉네임을 막아 둔다. 동시에 두 번 바꾸지 못하게 부르는 쪽이 회원 행을 잠근 채로 부른다 */
     @Transactional(propagation = Propagation.MANDATORY)
     public void change(Member member, String nickname) {
+        requireChangeable(member, nickname);
         String before = member.getNickname();
         if (nickname.equals(before)) {
             return;
         }
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime changeableAt = member.nicknameChangeableAt(now);
-        if (changeableAt != null) {
-            throw new BusinessException(ErrorCode.NICKNAME_CHANGED_RECENTLY,
-                    "닉네임은 30일에 한 번 바꿀 수 있습니다. " + changeableAt.format(DAY) + "부터 다시 바꿀 수 있습니다.");
-        }
-        // 대소문자만 바꾸면 같은 닉네임이라 중복을 보지 않고, 막아 둘 것도 없다
-        if (!nickname.equalsIgnoreCase(before)) {
-            requireFree(nickname, member.getMemberCode());
+        if (!nickname.equalsIgnoreCase(before)) { // 같은 닉네임이면 막아 둘 것이 없다
             holds.hold(before, member.getMemberCode(), now.plusDays(Member.NICKNAME_CHANGE_DAYS));
         }
         member.changeNickname(nickname, now);

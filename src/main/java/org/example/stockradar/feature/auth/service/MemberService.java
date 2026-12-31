@@ -60,11 +60,12 @@ public class MemberService {
         Member member = memberRepository.findForUpdateByMemberId(memberId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
         // 번호 인증을 쓰기 전에 봐야 닉네임 오류로 인증이 날아가지 않는다
-        nicknameService.change(member, request.nickname());
+        nicknameService.requireChangeable(member, request.nickname());
         String phone = StringUtils.hasText(request.memberPhone()) ? request.memberPhone().strip() : null;
         if (phone != null && !phone.equals(member.getMemberPhone())) {
             phoneVerificationService.consumeVerified(phone);
         }
+        nicknameService.change(member, request.nickname());
         member.setMemberPhone(phone);
         return ProfileResponse.from(member);
     }
