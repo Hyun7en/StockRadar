@@ -9,12 +9,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
-import org.example.stockradar.feature.inquiry.dto.InquiryAnswerResultDto;
+import org.example.stockradar.feature.inquiry.dto.InquiryCountsDto;
 import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingResponseDto;
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.response.ApiResponse;
+import org.example.stockradar.global.response.PageResponse;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -30,11 +32,29 @@ import java.util.List;
 public class CustomerInquiryProcessingController {
     private final CustomerInquiryProcessingService service;
     private final CustomUserDetailsService customUserDetailsService;
-    @Operation(summary = "문의 목록")
+
+    /** 신고 목록과 같다 */
+    private static final int PAGE_SIZE = 10;
+
+    @Operation(summary = "답변하지 않은 문의 목록")
     @GetMapping("/api/v1/admin/inquiries")
     public ResponseEntity<ApiResponse<List<CustomerInquiryProcessingResponseDto>>> getApiCustomerInquiryProcessing() {
         requireAdmin();
         return ResponseEntity.ok(ApiResponse.ok(service.getInquiryList()));
+    }
+
+    @Operation(summary = "답변한 문의 목록 (최근 답변순)")
+    @GetMapping("/api/v1/admin/inquiries/answered")
+    public ResponseEntity<ApiResponse<PageResponse<CustomerInquiryProcessingResponseDto>>> getAnsweredInquiries(@RequestParam(defaultValue = "0") int page) {
+        requireAdmin();
+        return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(service.getAnsweredInquiries(PageRequest.of(Math.max(page, 0), PAGE_SIZE)))));
+    }
+
+    @Operation(summary = "답변할 문의와 메일을 못 보낸 답변의 수")
+    @GetMapping("/api/v1/admin/inquiries/counts")
+    public ResponseEntity<ApiResponse<InquiryCountsDto>> getInquiryCounts() {
+        requireAdmin();
+        return ResponseEntity.ok(ApiResponse.ok(service.getCounts()));
     }
 
     @Operation(summary = "문의 상세")
@@ -44,14 +64,19 @@ public class CustomerInquiryProcessingController {
         return ResponseEntity.ok(ApiResponse.ok(service.getInquiryById(inquiryId)));
     }
 
-    @Operation(summary = "문의 답변 (답변 메일 발송)")
+    @Operation(summary = "문의 답변", description = "답변을 저장하고 바로 답한다. 메일은 뒤에서 보내고 결과는 문의 상세의 answer.mailStatus에 남는다")
     @PostMapping("/api/v1/admin/inquiries/{inquiryId}/answer")
-    public ResponseEntity<ApiResponse<InquiryAnswerResultDto>> answerInquiry(@PathVariable Long inquiryId,
+    public ResponseEntity<ApiResponse<CustomerInquiryProcessingResponseDto>> answerInquiry(@PathVariable Long inquiryId,
                                                            @Valid @RequestBody CustomerInquiryProcessingRequestDto requestDto) {
         requireAdmin();
-        boolean mailSent = service.processInquiry(inquiryId, requestDto);
-        return ResponseEntity.ok(ApiResponse.ok(new InquiryAnswerResultDto(mailSent),
-                mailSent ? "답변을 등록했습니다." : "답변은 등록했지만 문의자에게 메일을 보내지 못했습니다."));
+        return ResponseEntity.ok(ApiResponse.ok(service.processInquiry(inquiryId, requestDto), "답변을 등록했습니다."));
+    }
+
+    @Operation(summary = "답변 메일 다시 보내기", description = "못 보낸 메일(mailStatus가 FAILED)만 다시 보낸다. 아니면 409")
+    @PostMapping("/api/v1/admin/inquiries/{inquiryId}/answer/mail")
+    public ResponseEntity<ApiResponse<CustomerInquiryProcessingResponseDto>> resendAnswerMail(@PathVariable Long inquiryId) {
+        requireAdmin();
+        return ResponseEntity.ok(ApiResponse.ok(service.resendMail(inquiryId), "메일을 다시 보냅니다."));
     }
 
     private void requireAdmin() {

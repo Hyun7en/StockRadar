@@ -56,6 +56,7 @@ public enum ErrorCode {
     DUPLICATE_NICKNAME(409, "ERR-034", "중복 닉네임", "이미 쓰고 있는 닉네임입니다. 다른 닉네임을 써 주세요."),
     DUPLICATE_INTEREST_PRODUCT(409, "ERR-023", "중복 관심 상품", "이미 관심 상품으로 등록되어 있습니다."),
     INQUIRY_ALREADY_ANSWERED(409, "ERR-029", "답변 완료 문의", "이미 답변한 문의입니다."),
+    INQUIRY_MAIL_NOT_FAILED(409, "ERR-052", "다시 보낼 수 없는 메일", "보내지 못한 답변 메일만 다시 보낼 수 있습니다."),
     ALREADY_REPORTED(409, "ERR-042", "중복 신고", "이미 신고했습니다."),
     REPORT_ALREADY_RESOLVED(409, "ERR-043", "처리한 신고", "이미 처리한 신고입니다."),
     DUPLICATE_NEWS(409, "ERR-045", "중복 뉴스", "이미 올린 기사 주소입니다."),

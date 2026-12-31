@@ -596,10 +596,16 @@ test('관리자가 문의에 답변하고, 신고된 글을 지운다 (#267)', a
   await page.getByLabel('답변 내용').fill('확인했습니다')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: '답변 보내기' }).click()
-  await expect(page.getByText('답변을 이메일로 보냈습니다.')).toBeVisible()
+  // 답변은 메일을 기다리지 않고 바로 완료로 보이고, 메일 결과는 뒤에 나온다 (#336)
+  await expect(page.getByText('답변을 등록했습니다.')).toBeVisible()
+  await expect(page.getByText('문의한 사람에게 메일을 보냈습니다.')).toBeVisible({ timeout: 10_000 })
   await page.getByRole('link', { name: '목록으로' }).click()
   await expect(inquiry).toContainText('답변 완료')
   await expect(inquiry).toBeFocused()
+  await page.getByRole('link', { name: '처리 완료' }).click()
+  await page.getByRole('list', { name: '처리한 문의' }).getByRole('link', { name: `E2E 문의 ${at}` }).click()
+  await page.reload()
+  await expect(page.getByRole('region', { name: '보낸 답변' })).toContainText('확인했습니다')
 
   // 넓은 폭: 목록 옆에 내용이 나온다. 새로고침해도 고른 신고가 그대로다
   await page.setViewportSize({ width: 1280, height: 800 })

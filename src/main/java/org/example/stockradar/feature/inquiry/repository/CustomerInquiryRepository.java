@@ -17,6 +17,8 @@ public interface CustomerInquiryRepository extends JpaRepository<CustomerInquiry
     @EntityGraph(attributePaths = "member")
     List<CustomerInquiry> findByInquiryStatus(int inquiryStatus);
 
+    long countByInquiryStatus(int inquiryStatus);
+
     /** 탈퇴 (#167) */
     @Modifying
     @Query("DELETE FROM CustomerInquiry e WHERE e.member.memberCode = :memberCode")

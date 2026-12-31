@@ -1,5 +1,6 @@
-import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, isAlreadyDone, type Schemas } from './client'
+import { keepPreviousData, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
+import { api, isAlreadyDone, type Page, type Schemas } from './client'
 
 /** 문의 카테고리 (CustomerInquiryUserRequestDto.category) */
 export const INQUIRY_CATEGORIES: Record<number, string> = {
@@ -14,8 +15,11 @@ export const categoryLabel = (category: number) => INQUIRY_CATEGORIES[category] 
 
 export type InquiryInput = Schemas['CustomerInquiryUserRequestDto']
 
-/** 관리자용 문의. inquiryStatus: 0 미처리, 1 답변 완료 */
-export type AdminInquiry = Schemas['CustomerInquiryProcessingResponseDto']
+/** 보낸 답변. mailStatus가 null이면 상태를 남기기 전에 보낸 답변이라 메일이 갔는지 모른다 (#336) */
+export type InquiryAnswer = Schemas['InquiryAnswerDto']
+
+/** 관리자용 문의. inquiryStatus: 0 미처리, 1 답변 완료. 객체 필드는 null이 올 수 있어도 타입에 나오지 않아 여기서 밝힌다 */
+export type AdminInquiry = Omit<Schemas['CustomerInquiryProcessingResponseDto'], 'answer'> & { answer: InquiryAnswer | null }
 
 export type AnswerInput = Schemas['CustomerInquiryProcessingRequestDto']
 
@@ -26,16 +30,59 @@ export function useSubmitInquiry() {
   })
 }
 
+/** 목록과 탭의 개수. 답변하거나 메일 상태가 바뀌면 이 아래를 모두 다시 받는다 */
+const LISTS = ['admin-inquiries']
+const detailKey = (inquiryId?: number) => ['admin-inquiry', inquiryId]
+
 /** 답변하지 않은 문의 목록 */
-export function useAdminInquiries() {
-  return useQuery({ queryKey: ['admin-inquiries'], queryFn: () => api<AdminInquiry[]>('/api/v1/admin/inquiries') })
+export function useAdminInquiries(enabled: boolean) {
+  return useQuery({ queryKey: [...LISTS, 'waiting'], queryFn: () => api<AdminInquiry[]>('/api/v1/admin/inquiries'), enabled })
 }
 
-export function useAdminInquiry(inquiryId: number) {
+/** 답변한 문의. 최근에 답변한 것부터 */
+export function useAnsweredInquiries(page: number, enabled: boolean) {
   return useQuery({
-    queryKey: ['admin-inquiry', inquiryId],
-    queryFn: () => api<AdminInquiry>(`/api/v1/admin/inquiries/${inquiryId}`),
+    queryKey: [...LISTS, 'answered', page],
+    queryFn: () => api<Page<AdminInquiry>>(`/api/v1/admin/inquiries/answered?page=${page}`),
+    placeholderData: keepPreviousData,
+    enabled,
   })
+}
+
+/** 답변할 문의와 메일을 못 보낸 답변의 수 */
+export function useInquiryCounts() {
+  return useQuery({ queryKey: [...LISTS, 'counts'], queryFn: () => api<Schemas['InquiryCountsDto']>('/api/v1/admin/inquiries/counts') })
+}
+
+const MAIL_POLL_MS = 3000
+/** 볼 때마다 접속 기록이 남으므로(ADR 0030) 끝없이 다시 읽지 않는다 */
+const MAIL_POLL_LIMIT_MS = 60_000
+
+/** 문의 하나. 답변 메일을 보내는 중이면 결과가 나올 때까지 1분 동안 다시 읽는다 */
+export function useAdminInquiry(inquiryId?: number) {
+  const client = useQueryClient()
+  const sendingSince = useRef<number>(undefined)
+  const query = useQuery({
+    queryKey: detailKey(inquiryId),
+    queryFn: () => api<AdminInquiry>(`/api/v1/admin/inquiries/${inquiryId}`),
+    enabled: inquiryId !== undefined,
+    refetchInterval: ({ state }) => {
+      if (state.data?.answer?.mailStatus !== 'SENDING') {
+        sendingSince.current = undefined
+        return false
+      }
+      sendingSince.current ??= Date.now()
+      return Date.now() - sendingSince.current < MAIL_POLL_LIMIT_MS && MAIL_POLL_MS
+    },
+  })
+  // 보내던 메일이 실패하면 목록과 탭에도 알린다
+  const status = query.data?.answer?.mailStatus
+  const before = useRef({ inquiryId, status })
+  useEffect(() => {
+    if (before.current.inquiryId === inquiryId && before.current.status === 'SENDING' && status === 'FAILED') client.invalidateQueries({ queryKey: LISTS })
+    before.current = { inquiryId, status }
+  }, [client, inquiryId, status])
+  return query
 }
 
 const answerKey = (inquiryId: number) => ['answer-inquiry', inquiryId]
@@ -44,23 +91,34 @@ const answerKey = (inquiryId: number) => ['answer-inquiry', inquiryId]
 export const useAnswering = (inquiryId: number) => useIsMutating({ mutationKey: answerKey(inquiryId) }) > 0
 
 export function useAnswerInquiry(inquiryId: number) {
-  const client = useQueryClient()
   return useMutation({
     mutationKey: answerKey(inquiryId),
     mutationFn: (input: AnswerInput) =>
-      api<Schemas['InquiryAnswerResultDto']>(`/api/v1/admin/inquiries/${inquiryId}/answer`, {
-        method: 'POST',
-        body: JSON.stringify(input),
-      }),
-    onSuccess: () => {
-      client.setQueryData<AdminInquiry>(['admin-inquiry', inquiryId], (inquiry) => inquiry && { ...inquiry, inquiryStatus: 1 })
-      client.invalidateQueries({ queryKey: ['admin-inquiries'] })
-    },
-    // 다른 창에서 먼저 답변했으면 목록과 내용을 다시 받는다
-    onError: (e) => {
-      if (!isAlreadyDone(e)) return
-      client.invalidateQueries({ queryKey: ['admin-inquiries'] })
-      client.invalidateQueries({ queryKey: ['admin-inquiry', inquiryId] })
-    },
+      api<AdminInquiry>(`/api/v1/admin/inquiries/${inquiryId}/answer`, { method: 'POST', body: JSON.stringify(input) }),
+    ...useInquiryUpdate(inquiryId),
   })
+}
+
+/** 못 보낸 답변 메일을 다시 보낸다 */
+export function useResendAnswerMail(inquiryId: number) {
+  return useMutation({
+    mutationFn: () => api<AdminInquiry>(`/api/v1/admin/inquiries/${inquiryId}/answer/mail`, { method: 'POST' }),
+    ...useInquiryUpdate(inquiryId),
+  })
+}
+
+/** 서버가 준 문의로 화면을 바꾼다. 다른 창에서 먼저 했으면 목록과 내용을 다시 받는다 */
+function useInquiryUpdate(inquiryId: number) {
+  const client = useQueryClient()
+  return {
+    onSuccess: (inquiry: AdminInquiry) => {
+      client.setQueryData(detailKey(inquiryId), inquiry)
+      client.invalidateQueries({ queryKey: LISTS })
+    },
+    onError: (e: Error) => {
+      if (!isAlreadyDone(e)) return
+      client.invalidateQueries({ queryKey: LISTS })
+      client.invalidateQueries({ queryKey: detailKey(inquiryId) })
+    },
+  }
 }

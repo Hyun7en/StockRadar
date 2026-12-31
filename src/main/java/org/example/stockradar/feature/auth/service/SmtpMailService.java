@@ -3,12 +3,11 @@ package org.example.stockradar.feature.auth.service;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SmtpMailService {
@@ -30,7 +29,7 @@ public class SmtpMailService {
             mailSender.send(mimeMessage);
 
         } catch (MessagingException e) {
-            log.warn("메일 작성 실패: {}", e.getClass().getSimpleName()); // 메시지에 주소가 들어갈 수 있어 남기지 않는다
+            throw new MailPreparationException(e); // 보낸 것으로 알지 않게 한다 (#336)
         }
     }
 }

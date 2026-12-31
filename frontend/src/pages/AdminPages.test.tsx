@@ -15,6 +15,8 @@ const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key)
 const bodies = (fetchMock: ReturnType<typeof renderApp>, key: string) => calls(fetchMock, key).map(([, init]) => JSON.parse(init!.body as string))
 
+const counts = (waiting: number, mailFailed = 0) => ok({ waiting, mailFailed })
+
 /** 조건에 맞는 요청의 답을 풀어 줄 때까지 붙잡는다 */
 function hold(fetchMock: ReturnType<typeof renderApp>, part: string) {
   const reply = fetchMock.getMockImplementation()!
@@ -44,6 +46,7 @@ describe('관리자 메뉴와 권한 (#267)', () => {
     renderApp('/admin/inquiries/5', {
       ...asAdmin,
       'GET /api/v1/admin/inquiries': ok([]),
+      'GET /api/v1/admin/inquiries/counts': counts(0),
       'GET /api/v1/admin/inquiries/5': fail(404, 'ERR-021', '문의를 찾을 수 없습니다.'),
       'GET /api/v1/admin/reports?page=0': ok(page([])),
     })
@@ -60,7 +63,7 @@ describe('관리자 메뉴와 권한 (#267)', () => {
   })
 
   it.each(['/admin/inquiries/abc', '/admin/reports/boards', '/admin/reports/other/1'])('잘못된 주소 %s', async (path) => {
-    renderApp(path, { ...asAdmin, 'GET /api/v1/admin/inquiries': ok([]), 'GET /api/v1/admin/reports?page=0': ok(page([])) })
+    renderApp(path, { ...asAdmin, 'GET /api/v1/admin/inquiries': ok([]), 'GET /api/v1/admin/inquiries/counts': counts(0), 'GET /api/v1/admin/reports?page=0': ok(page([])) })
     expect(await screen.findByRole('heading', { name: '여기에는 아무것도 없어요' })).toBeInTheDocument()
   })
 })
@@ -78,16 +81,20 @@ describe('관리자 문의', () => {
     inquiryStatus: 0,
     createdAt: '2026-12-03T09:30:00',
     memberEmail: `user${inquiryId}@test.com`,
+    answer: null,
     ...extra,
   })
+  const sent = (mailStatus: string | null, extra: object = {}) => ({ title: '답변드립니다', content: '내일 도착합니다', answeredAt: '2026-12-31T09:00:00', mailStatus, ...extra })
+  const closed = (inquiryId: number, mailStatus: string | null) => inquiry(inquiryId, { inquiryStatus: 1, answer: sent(mailStatus) })
   const ANSWER = 'POST /api/v1/admin/inquiries/5/answer'
-  /** 답변한 문의는 서버처럼 목록에서 빠진다 */
-  const open = (path: string, answer: Routes[string] = ok({ mailSent: true })) => {
+  /** 답변한 문의는 서버처럼 목록에서 빠지고, 다시 열면 답변이 있다. mail은 다시 열 때의 메일 상태 */
+  const open = (path: string, answer: Routes[string] = ok(closed(5, 'SENDING')), mail = 'SENT') => {
     let waiting = [4, 5, 6]
     return renderApp(path, {
       ...asAdmin,
       'GET /api/v1/admin/inquiries': () => ok(waiting.map((id) => inquiry(id, { inquiryContent: null }))),
-      ...Object.fromEntries([4, 5, 6].map((id) => [`GET /api/v1/admin/inquiries/${id}`, ok(inquiry(id))])),
+      'GET /api/v1/admin/inquiries/counts': () => counts(waiting.length, waiting.length < 3 && mail === 'FAILED' ? 1 : 0),
+      ...Object.fromEntries([4, 5, 6].map((id) => [`GET /api/v1/admin/inquiries/${id}`, () => ok(waiting.includes(id) ? inquiry(id) : closed(id, mail))])),
       [ANSWER]: (init) => {
         const reply = typeof answer === 'function' ? answer(init) : answer
         if (!reply.status) waiting = [4, 6]
@@ -96,6 +103,7 @@ describe('관리자 문의', () => {
       'GET /api/v1/admin/reports?page=0': ok(page([])),
     })
   }
+  const tab = (name: RegExp | string) => within(screen.getByRole('navigation', { name: '처리 상태' })).getByRole('link', { name })
   const row = (id: number) => screen.findByRole('link', { name: new RegExp(`^문의 ${id}`) })
   const write = async (title: string, content: string) => {
     const form = within(await screen.findByRole('form', { name: '답변' }))
@@ -111,7 +119,9 @@ describe('관리자 문의', () => {
       [6, 5, 4].map((id) => `/admin/inquiries/${id}`),
     )
     expect(link).toHaveTextContent('문의 5미처리기술 지원user5@test.com2026-12-03 09:30')
-    expect(screen.getByText('답변할 문의 3개')).toBeInTheDocument()
+    await waitFor(() => expect(tab('미처리 3')).toHaveAttribute('aria-current', 'page'))
+    expect(tab('처리 완료')).not.toHaveAttribute('aria-current')
+    expect(screen.queryByText(/메일 못 보냄/)).not.toBeInTheDocument()
     expect(screen.getByText('문의를 고르면 여기에 내용이 나옵니다.')).toBeInTheDocument()
 
     link.focus()
@@ -128,9 +138,9 @@ describe('관리자 문의', () => {
   })
 
   it('답변할 문의가 없으면 알려 준다', async () => {
-    renderApp('/admin/inquiries', { ...asAdmin, 'GET /api/v1/admin/inquiries': ok([]) })
+    renderApp('/admin/inquiries', { ...asAdmin, 'GET /api/v1/admin/inquiries': ok([]), 'GET /api/v1/admin/inquiries/counts': counts(0) })
     expect(await screen.findByText('답변할 문의가 없습니다.')).toBeInTheDocument()
-    expect(screen.getByText('답변할 문의 0개')).toBeInTheDocument()
+    expect(tab('미처리 0')).toBeInTheDocument()
   })
 
   it('다른 문의나 다른 탭에 다녀와도 쓰던 답변이 남고, 쓴 글자 수가 보인다', async () => {
@@ -151,26 +161,55 @@ describe('관리자 문의', () => {
     expect(screen.getByLabelText('답변 내용')).toHaveValue('쓰던 내용')
   })
 
-  it('답변을 보내면 줄이 답변 완료로 남고 답변할 문의 수가 줄어든다', async () => {
+  it('답변을 보내면 메일을 기다리지 않고 완료로 보이고, 다음 문의로 갈 수 있다 (#336)', async () => {
     const fetchMock = open('/admin/inquiries/5')
     const form = await write('답변드립니다', '내일 도착합니다')
     await userEvent.click(form.getByRole('button', { name: '답변 보내기' }))
 
-    expect(await screen.findByText('답변을 이메일로 보냈습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('답변을 등록했습니다.')).toBeInTheDocument()
     expect(screen.queryByRole('form', { name: '답변' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: '문의 내용' })).toHaveFocus()
     expect(bodies(fetchMock, ANSWER)).toEqual([{ processingTitle: '답변드립니다', processingContent: '내일 도착합니다' }])
-    await waitFor(() => expect(calls(fetchMock, 'GET /api/v1/admin/inquiries')).toHaveLength(2))
+    const answer = within(screen.getByRole('region', { name: '보낸 답변' }))
+    expect(answer.getByText('내일 도착합니다')).toBeInTheDocument()
+    expect(answer.getByText('2026-12-31 09:00에 답변')).toBeInTheDocument()
+    expect(answer.getByRole('status')).toHaveTextContent('메일을 보내는 중…')
+    await waitFor(() => expect(tab('미처리 2')).toHaveAttribute('aria-current', 'page')) // 보던 탭에 그대로 있다
     expect(await row(5)).toHaveTextContent('답변 완료')
-    expect(screen.getByText('답변할 문의 2개')).toBeInTheDocument()
+    expect(calls(fetchMock, 'GET /api/v1/admin/inquiries')).toHaveLength(2)
+    expect(calls(fetchMock, 'GET /api/v1/admin/inquiries/answered?page=0')).toHaveLength(0)
     expect(answerDrafts.size).toBe(0)
 
-    await userEvent.click(await row(6))
+    await userEvent.click(screen.getByRole('link', { name: '다음 문의 보기' }))
+    expect(await screen.findByRole('heading', { name: '문의 4' })).toBeInTheDocument() // 바로 아래 줄
+    expect(screen.getByRole('region', { name: '문의 내용' })).toHaveFocus()
     await userEvent.click(await row(5))
-    expect(await screen.findByText('답변을 이메일로 보냈습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('답변을 등록했습니다.')).toBeInTheDocument()
   })
 
-  it('보내는 동안 다른 문의에 다녀와도 다시 보낼 수 없고, 끝나면 완료로 바뀐다', async () => {
+  it('맨 아래 문의까지 답변했으면 위의 문의로 가고, 남은 것이 없으면 다 처리했다고 알린다', async () => {
+    let waiting = [4, 6]
+    renderApp('/admin/inquiries/4', {
+      ...asAdmin,
+      'GET /api/v1/admin/inquiries': () => ok(waiting.map((id) => inquiry(id))),
+      'GET /api/v1/admin/inquiries/counts': () => counts(waiting.length),
+      ...Object.fromEntries(
+        [4, 6].flatMap((id) => [
+          [`GET /api/v1/admin/inquiries/${id}`, () => ok(waiting.includes(id) ? inquiry(id) : closed(id, 'SENT'))],
+          [`POST /api/v1/admin/inquiries/${id}/answer`, () => ((waiting = waiting.filter((w) => w !== id)), ok(closed(id, 'SENDING')))],
+        ]),
+      ),
+    })
+    await userEvent.click((await write('답변', '넷')).getByRole('button', { name: '답변 보내기' }))
+    await userEvent.click(await screen.findByRole('link', { name: '다음 문의 보기' }))
+    expect(await screen.findByRole('heading', { name: '문의 6' })).toBeInTheDocument()
+
+    await userEvent.click((await write('답변', '여섯')).getByRole('button', { name: '답변 보내기' }))
+    expect(await screen.findByText('답변할 문의를 모두 처리했습니다.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '다음 문의 보기' })).not.toBeInTheDocument()
+  })
+
+  it('보내는 동안 "보내는 중…"이고, 다른 문의에 다녀와도 다시 보낼 수 없으며, 끝나면 완료로 바뀐다', async () => {
     const fetchMock = open('/admin/inquiries/5')
     const form = await write('답변', '내용')
     const release = hold(fetchMock, '/answer')
@@ -178,10 +217,10 @@ describe('관리자 문의', () => {
     await userEvent.click(await row(6))
     await screen.findByRole('heading', { name: '문의 6' })
     await userEvent.click(await row(5))
-    expect(await screen.findByRole('button', { name: '답변 보내기' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: '보내는 중…' })).toBeDisabled()
 
     await act(async () => release())
-    expect(await screen.findByText('답변을 이메일로 보냈습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('답변을 등록했습니다.')).toBeInTheDocument()
     expect(calls(fetchMock, ANSWER)).toHaveLength(1)
   })
 
@@ -195,19 +234,45 @@ describe('관리자 문의', () => {
     await userEvent.type(await screen.findByLabelText('답변 내용'), '여섯')
 
     await act(async () => release())
-    await waitFor(() => expect(screen.getByText('답변할 문의 2개')).toBeInTheDocument())
+    await waitFor(() => expect(tab('미처리 2')).toBeInTheDocument())
     await userEvent.keyboard(' 번째')
     expect(screen.getByLabelText('답변 내용')).toHaveValue('여섯 번째')
   })
 
-  it('메일이 실패해도 답변은 등록되고, 메일이 가지 않았다고 알린다 (#110)', async () => {
-    open('/admin/inquiries/5', ok({ mailSent: false }))
-    const form = await write('답변', '내용')
-    await userEvent.click(form.getByRole('button', { name: '답변 보내기' }))
+  describe('메일 결과 (#336)', () => {
+    const DETAIL = 'GET /api/v1/admin/inquiries/5'
+    const tick = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms))
+    afterEach(() => vi.useRealTimers())
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('답변은 등록했지만 문의자에게 메일을 보내지 못했습니다.')
-    expect(screen.queryByRole('form', { name: '답변' })).not.toBeInTheDocument()
-    expect(await row(5)).toHaveTextContent('답변 완료')
+    it('보내는 중이면 다시 읽어 결과를 보여 주고, 실패하면 탭 옆에도 알린다', async () => {
+      const fetchMock = open('/admin/inquiries/5', undefined, 'FAILED')
+      const form = await write('답변', '내용')
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(form.getByRole('button', { name: '답변 보내기' }))
+      await screen.findByText('메일을 보내는 중…')
+
+      await tick(3100)
+      expect(within(screen.getByRole('region', { name: '보낸 답변' })).getByRole('status')).toHaveTextContent('메일 못 보냄')
+      expect(screen.getByRole('button', { name: '메일 다시 보내기' })).toBeInTheDocument()
+      expect(await screen.findByText('메일 못 보냄 1')).toBeInTheDocument()
+      const read = calls(fetchMock, DETAIL).length
+      await tick(30_000)
+      expect(calls(fetchMock, DETAIL)).toHaveLength(read) // 결과가 나왔으면 그만 읽는다
+    })
+
+    it('1분이 지나도 보내는 중이면 더 읽지 않는다', async () => {
+      const fetchMock = open('/admin/inquiries/5', undefined, 'SENDING')
+      const form = await write('답변', '내용')
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(form.getByRole('button', { name: '답변 보내기' }))
+      await screen.findByText('메일을 보내는 중…')
+      await tick(70_000)
+      const read = calls(fetchMock, DETAIL).length
+      expect(read).toBeGreaterThan(10)
+      expect(read).toBeLessThanOrEqual(22) // 3초마다 1분
+      await tick(120_000)
+      expect(calls(fetchMock, DETAIL)).toHaveLength(read)
+    })
   })
 
   it('실패하면 이유를 보여 주고 쓰던 답변을 남긴다', async () => {
@@ -219,22 +284,118 @@ describe('관리자 문의', () => {
     expect(answerDrafts.size).toBe(1)
   })
 
-  it('이미 답변한 문의는 서버 오류 메시지를 보여 주고 목록을 다시 받는다', async () => {
-    const fetchMock = open('/admin/inquiries/5', fail(409, 'ERR-029', '이미 답변한 문의입니다.'))
-    const form = await write('답변', '내용')
+  it('다른 창에서 먼저 답변했으면 쓴 답변은 보내지 않았다고 알리고 목록을 다시 받는다', async () => {
+    let done = false
+    const fetchMock = renderApp('/admin/inquiries/5', {
+      ...asAdmin,
+      'GET /api/v1/admin/inquiries': () => ok(done ? [inquiry(4)] : [inquiry(4), inquiry(5)]),
+      'GET /api/v1/admin/inquiries/counts': () => counts(done ? 1 : 2),
+      'GET /api/v1/admin/inquiries/5': () => ok(done ? closed(5, 'SENT') : inquiry(5)),
+      [ANSWER]: () => ((done = true), fail(409, 'ERR-029', '이미 답변한 문의입니다.')),
+    })
+    const form = await write('답변', '내 답변')
     await userEvent.click(form.getByRole('button', { name: '답변 보내기' }))
-    expect(await form.findByRole('alert')).toHaveTextContent('이미 답변한 문의입니다.')
-    await waitFor(() => expect(calls(fetchMock, 'GET /api/v1/admin/inquiries')).toHaveLength(2))
+    expect(await screen.findByText('이미 답변한 문의입니다. 방금 쓴 답변은 보내지 않았습니다.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '보낸 답변' })).getByText('내일 도착합니다')).toBeInTheDocument()
+    expect(calls(fetchMock, 'GET /api/v1/admin/inquiries')).toHaveLength(2)
+    expect(answerDrafts.size).toBe(0)
   })
 
-  it('답변한 문의를 주소로 열면 답변 칸이 없고, 메일이 갔다고 하지 않는다', async () => {
-    renderApp('/admin/inquiries/9', {
-      ...asAdmin,
-      'GET /api/v1/admin/inquiries': ok([]),
-      'GET /api/v1/admin/inquiries/9': ok(inquiry(9, { inquiryStatus: 1 })),
+  describe('처리 완료 (#336)', () => {
+    const LIST = 'GET /api/v1/admin/inquiries/answered?page=0'
+    const RESEND = 'POST /api/v1/admin/inquiries/9/answer/mail'
+    const answered = (path: string, extra: Routes = {}) =>
+      renderApp(path, {
+        ...asAdmin,
+        'GET /api/v1/admin/inquiries': ok([inquiry(4)]),
+        'GET /api/v1/admin/inquiries/counts': counts(1, 1),
+        [LIST]: ok(page([closed(9, 'FAILED'), closed(7, 'SENT'), closed(8, null)], 0, 2, 13)),
+        'GET /api/v1/admin/inquiries/answered?page=1': ok(page([closed(3, 'SENT')], 1, 2, 13)),
+        ...Object.fromEntries([[9, 'FAILED'], [7, 'SENT'], [8, null], [3, 'SENT']].map(([id, mail]) => [`GET /api/v1/admin/inquiries/${id}`, ok(closed(id as number, mail as string))])),
+        ...extra,
+      })
+    const rows = async () => within(await screen.findByRole('list', { name: '처리한 문의' })).getAllByRole('link')
+
+    it('탭을 누르면 서버가 준 순서로 보이고, 메일을 못 보낸 것을 표시한다. 답변과 답변한 때를 다시 본다', async () => {
+      answered('/admin/inquiries')
+      await userEvent.click(await screen.findByRole('link', { name: '처리 완료' }))
+      expect((await rows()).map((a) => a.getAttribute('href'))).toEqual([9, 7, 8].map((id) => `/admin/inquiries/${id}?tab=done`))
+      expect((await rows()).map((a) => a.textContent)).toEqual([
+        expect.stringMatching(/^문의 9메일 못 보냄/), expect.stringMatching(/^문의 7답변 완료/), expect.stringMatching(/^문의 8답변 완료/),
+      ])
+      expect(tab('처리 완료')).toHaveAttribute('aria-current', 'page')
+      expect(screen.getByText('메일 못 보냄 1')).toBeInTheDocument()
+
+      await userEvent.click((await rows())[1])
+      const answer = within(await screen.findByRole('region', { name: '보낸 답변' }))
+      expect(screen.getByText(/내용 7/)).toBeInTheDocument()
+      expect(answer.getByText('답변드립니다')).toBeInTheDocument()
+      expect(answer.getByText('2026-12-31 09:00에 답변')).toBeInTheDocument()
+      expect(answer.getByRole('status')).toHaveTextContent('문의한 사람에게 메일을 보냈습니다.')
+      expect(answer.queryByRole('button')).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: '다음 문의 보기' })).not.toBeInTheDocument()
     })
-    expect(await screen.findByText('이미 답변한 문의입니다.')).toBeInTheDocument()
-    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+
+    it('쪽과 고른 문의가 주소에 남고, 목록으로 돌아가도 그 쪽이다', async () => {
+      answered('/admin/inquiries/3?tab=done&page=1')
+      expect(await screen.findByRole('heading', { name: '문의 3' })).toBeInTheDocument()
+      expect((await rows())[0]).toHaveAttribute('aria-current', 'true')
+      expect(screen.getByRole('link', { name: '목록으로' })).toHaveAttribute('href', '/admin/inquiries?tab=done&page=1')
+      await userEvent.click(screen.getByRole('button', { name: '1' }))
+      expect(await rows()).toHaveLength(3)
+      expect(screen.queryByRole('region', { name: '문의 내용' })).not.toBeInTheDocument()
+    })
+
+    it('탭이 없는 주소로 처리한 문의를 열어도 처리 완료 탭이다. 전에 보낸 답변은 메일이 갔는지 말하지 않는다', async () => {
+      answered('/admin/inquiries/8')
+      const answer = within(await screen.findByRole('region', { name: '보낸 답변' }))
+      expect(answer.getByRole('status')).toBeEmptyDOMElement()
+      expect(answer.queryByRole('button')).not.toBeInTheDocument()
+      expect(tab('처리 완료')).toHaveAttribute('aria-current', 'page')
+      expect((await rows())[2]).toHaveAttribute('aria-current', 'true')
+      expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    })
+
+    it('처리한 문의가 없으면 알려 주고, 없는 쪽이면 마지막 쪽으로 간다', async () => {
+      answered('/admin/inquiries?tab=done&page=7', {
+        'GET /api/v1/admin/inquiries/answered?page=7': ok(page([], 7, 0, 0)),
+        [LIST]: ok(page([], 0, 0)),
+      })
+      expect(await screen.findByText('처리한 문의가 없습니다.')).toBeInTheDocument()
+    })
+
+    it('못 보낸 메일을 다시 보내면 누르는 동안과 보내는 중을 보여 주고, 표시가 사라진다', async () => {
+      let mail = 'FAILED'
+      const fetchMock = answered('/admin/inquiries/9?tab=done', {
+        'GET /api/v1/admin/inquiries/counts': () => counts(1, mail === 'FAILED' ? 1 : 0),
+        [LIST]: () => ok(page([closed(9, mail)])),
+        [RESEND]: () => ((mail = 'SENDING'), ok(closed(9, mail))),
+      })
+      const answer = within(await screen.findByRole('region', { name: '보낸 답변' }))
+      const release = hold(fetchMock, '/answer/mail')
+      await userEvent.dblClick(answer.getByRole('button', { name: '메일 다시 보내기' }))
+      expect(answer.getByRole('button', { name: '보내는 중…' })).toBeDisabled()
+
+      await act(async () => release())
+      expect(await answer.findByText('메일을 보내는 중…')).toBeInTheDocument()
+      expect(answer.queryByRole('button')).not.toBeInTheDocument()
+      expect(screen.getByRole('region', { name: '문의 내용' })).toHaveFocus()
+      await waitFor(() => expect(screen.queryByText('메일 못 보냄 1')).not.toBeInTheDocument())
+      expect((await rows())[0]).toHaveTextContent('답변 완료')
+      expect(calls(fetchMock, RESEND)).toHaveLength(1)
+    })
+
+    it('다른 창에서 먼저 다시 보냈으면 이유를 알리고 상태를 다시 읽는다', async () => {
+      let mail = 'FAILED'
+      answered('/admin/inquiries/9?tab=done', {
+        'GET /api/v1/admin/inquiries/9': () => ok(closed(9, mail)),
+        [RESEND]: () => ((mail = 'SENT'), fail(409, 'ERR-052', '보내지 못한 답변 메일만 다시 보낼 수 있습니다.')),
+      })
+      await userEvent.click(await screen.findByRole('button', { name: '메일 다시 보내기' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('보내지 못한 답변 메일만 다시 보낼 수 있습니다.')
+      expect(await screen.findByText('문의한 사람에게 메일을 보냈습니다.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '메일 다시 보내기' })).not.toBeInTheDocument()
+    })
   })
 })
 
