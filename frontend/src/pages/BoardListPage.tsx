@@ -7,6 +7,7 @@ import { PopularBox, RestockBox, sideClass, TalkedModelsBox } from '../component
 import { buttonClass, chipClass, inputClass, linkClass, outlineButtonClass, selectedChipClass } from '../components/form'
 import { WriterName } from '../components/guest'
 import Guide, { LoadError } from '../components/Guide'
+import InfoBand from '../components/InfoBand'
 import Pagination from '../components/Pagination'
 import { CategoryIcon, LikeCount } from '../components/PostIcons'
 
@@ -148,6 +149,7 @@ export default function BoardListPage() {
                   }}
                 />
               )}
+              {data && <InfoBand />}
             </div>
           )}
         </div>
