@@ -71,6 +71,7 @@ DB 데이터는 `mysql-data`, 로그인 세션은 `redis-data`, 글에 붙인 �
 - [ ] 소셜 계정으로 로그인해 "5분마다 재고 변경" 상품을 등록하면 메일이 온다. 재고가 들어왔다는 메일이 오면 1분 안에 내 정보의 내 상품에서 사라진다.
 - [ ] 로그인 실패를 몇 번 낸 뒤 VM에서 `docker compose -f docker-compose.prod.yml exec redis redis-cli --scan --pattern 'RATE:LOGIN_FAIL_IP:*'`의 IP가 내 공인 IP다. Vercel IP가 보이면 IP 기준 제한이 모든 사용자를 하나로 센다.
 - [ ] 브라우저 개발자 도구에서 `/api` 응답 헤더의 `x-vercel-cache`가 `HIT`가 아니다.
+- [ ] 홈과 `/products`의 응답 헤더에 `X-Robots-Tag: noindex`가 있고, `/robots.txt`가 글자로 열린다 (검색에 나오지 않게, #325).
 
 ### 관리자 계정과 글 정리
 
