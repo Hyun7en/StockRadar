@@ -92,6 +92,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      TZ: Asia/Seoul # 운영 서버(Dockerfile), 테스트 브라우저와 같게. 다르면 0~9시에 쓴 글이 어제 글이 된다 (#370)
       DB_USERNAME: stockradar
       DB_PASSWORD: stockradar
       GOOGLE_CLIENT_ID: x
