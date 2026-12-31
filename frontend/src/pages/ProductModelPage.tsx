@@ -398,7 +398,7 @@ function Seller({ item, sort, tracking }: { item: ProductItem; sort: ListSort; t
         {reason && <p>{reason}</p>}
         <StockStrip days={dailyStock} now={stock.text} />
       </div>
-      <TrackButton product={product} tracking={tracking} seller={product.storeName} className={`${outlineButtonClass} w-32.5 shrink-0`} />
+      <TrackButton product={product} tracking={tracking} seller={product.storeName} className="w-33 shrink-0 px-1!" />
     </li>
   )
 }

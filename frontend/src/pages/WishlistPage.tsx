@@ -196,7 +196,7 @@ function TargetPrice({ item, removed }: { item: Interest; removed: () => void })
       busy.current = false
     }
     targetDrafts.delete(productStoreId)
-    notify('알림을 껐습니다.')
+    notify('알림을 껐어요. 다시 잘게요', { expression: 'sleep' })
     removed()
   }
 
@@ -252,9 +252,9 @@ function TargetPrice({ item, removed }: { item: Interest; removed: () => void })
       )}
       {confirming && (
         <ConfirmDialog
-          title="알림을 그만 받을까요?"
+          title="알림을 끌까요?"
           message={targetPrice ? `정해 둔 목표가 ${formatWon(targetPrice)}도 함께 지워집니다.` : '저장하지 않은 목표가도 함께 지워집니다.'}
-          confirmLabel="그만 받기"
+          confirmLabel="알림 끄기"
           onConfirm={onRemove}
           onClose={() => setConfirming(false)}
         />

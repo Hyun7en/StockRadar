@@ -118,7 +118,7 @@ function Overview({ item: { product, dailyStock, lowestIn90Days } }: { item: Pro
           <a href={product.productUrl} target="_blank" rel="noopener" className={buttonClass}>
             판매처에서 보기
           </a>
-          <TrackButton product={product} tracking={tracking} className={outlineButtonClass} />
+          <TrackButton product={product} tracking={tracking} />
         </div>
         <TargetPriceForm product={product} tracking={tracking} />
       </div>

@@ -111,7 +111,7 @@ test('알림 받기를 누르면 내 상품에 나오고, 목표가를 정하고
   }
 
   await row.getByRole('button', { name: /알림 끄기$/ }).click()
-  await page.getByRole('dialog', { name: '알림을 그만 받을까요?' }).getByRole('button', { name: '그만 받기' }).click()
+  await page.getByRole('dialog', { name: '알림을 끌까요?' }).getByRole('button', { name: '알림 끄기' }).click()
   await expect(row).toHaveCount(0)
   await expect(page.getByRole('heading', { name: /^알림 받는 상품 \d+개$/ })).toBeFocused()
 })

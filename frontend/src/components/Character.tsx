@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
+import { Face } from './Logo'
 
-export type Expression = 'find' | 'dizzy' | 'block' | 'laugh'
+export type Expression = 'find' | 'dizzy' | 'block' | 'laugh' | 'awake' | 'sleep'
 
 const card = (
   <>
@@ -49,6 +50,16 @@ const faces: Record<Expression, ReactNode> = {
       <circle className="fill-logo-eye" cx="10.7" cy="7" r="2" />
       <path className="fill-logo-body" d="M2 3.2H6.6V5.9H2ZM6.8 3H14.6V5H6.8Z" />
       <path className="fill-none" stroke="#fff" strokeWidth=".9" d="M6.3 11.7H8.5" />
+    </>
+  ),
+  // 눈 뜬 얼굴: 로고 그대로. 알림을 켰을 때
+  awake: <Face />,
+  // 졸기: 알림을 껐을 때
+  sleep: (
+    <>
+      {card}
+      <path className="fill-none" stroke="#fff" strokeWidth="1.2" d="M2.6 7.2Q4.2 9 5.8 7.2M8 7Q10.8 10.2 13.6 7" />
+      <path className="fill-none stroke-dim" strokeWidth=".8" d="M15.6 -.2H17.6L15.6 2.2H17.6M18.7 -4.3H21.4L18.7 -1.2H21.4" />
     </>
   ),
   // 활짝 웃음: 추천 버튼과 같은 얼굴

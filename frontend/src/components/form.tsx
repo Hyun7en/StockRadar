@@ -74,6 +74,8 @@ const solidHover = 'hover:brightness-95 dark:hover:brightness-110'
 export const buttonClass = `${button} ${solidHover} border-accent bg-accent text-on-accent`
 /** 주요 동작 옆의 취소 */
 export const outlineButtonClass = `${button} border-mute hover:border-ink`
+/** 켜져 있는 알림 버튼. 크기는 outlineButtonClass와 같다 (#355) */
+export const trackedButtonClass = `${button} bg-panel hover:border-mute`
 /** 목록, 수정, 새로고침 같은 보조 동작 */
 export const smallOutlineButtonClass = `${smallButton} border-mute hover:border-ink`
 /** 글과 댓글의 수정, 삭제처럼 내용보다 눈에 띄면 안 되는 동작. 누르는 높이는 44px이고 줄 높이는 늘리지 않는다 */

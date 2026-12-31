@@ -552,7 +552,7 @@ describe('모델별 상품 화면', () => {
     expect(screen.getByRole('button', { name: '레이더' })).toBeInTheDocument()
   })
 
-  it('회원은 내 상품에 넣는다', async () => {
+  it('회원은 내 상품에 넣고, 캐릭터가 알려 준다 (#355)', async () => {
     let sent: unknown
     renderApp('/products/rtx5060', routes(member, {
       'POST /api/v1/members/me/interests': (init) => {
@@ -563,7 +563,9 @@ describe('모델별 상품 화면', () => {
 
     await clickFirstTrackButton()
 
-    expect(await screen.findByText(/^내 상품에 넣었습니다\./)).toHaveClass('sr-only') // 버튼 글자로 이미 보이므로 화면 읽기 프로그램에만 알린다
+    expect(await screen.findByText('재고가 바뀌면 알려 드릴게요')).toBeVisible()
+    expect(document.querySelector('[data-notice] svg')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '닫기' })).not.toBeInTheDocument()
     expect(sent).toEqual({ productStoreId: 11 })
   })
 
@@ -578,11 +580,12 @@ describe('모델별 상품 화면', () => {
     const [normal, trial] = (await rows()).map((row) => within(row).getByRole('button', { name: '예시몰 A 알림 받기' }))
     await waitFor(() => expect(trial).toBeEnabled())
     await userEvent.click(trial)
-    expect(await screen.findByText(/재고가 들어오면 한 번 알리고 자동으로 해제합니다\./)).not.toHaveClass('sr-only')
+    expect(await screen.findByText('재고가 들어오면 한 번 알려 드리고 자동으로 해제돼요')).toBeVisible()
 
     await waitFor(() => expect(normal).toBeEnabled())
     await userEvent.click(normal)
-    expect(await screen.findByText(/^내 상품에 넣었습니다\./)).not.toHaveTextContent('해제')
+    await waitFor(() => expect(screen.queryByText(/자동으로 해제돼요/)).not.toBeInTheDocument())
+    expect(screen.getByText('재고가 바뀌면 알려 드릴게요')).toBeVisible()
   })
 
   it('이미 등록한 상품은 서버 메시지를 보여 준다', async () => {
@@ -608,7 +611,7 @@ describe('모델별 상품 화면', () => {
     await userEvent.click(await screen.findByRole('button', { name: '예시몰 A 알림 받는 중' }))
 
     expect(await screen.findAllByRole('button', { name: '예시몰 A 알림 받기' })).toHaveLength(2)
-    expect(screen.getByText('알림을 해제했습니다.')).toBeInTheDocument()
+    expect(screen.getByText('알림을 껐어요. 다시 잘게요')).toBeVisible()
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1)
   })
 
@@ -624,14 +627,14 @@ describe('모델별 상품 화면', () => {
     const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')
 
     await userEvent.click(await screen.findByRole('button', { name: '예시몰 A 알림 받는 중' }))
-    const dialog = screen.getByRole('dialog', { name: '알림을 그만 받을까요?' })
+    const dialog = screen.getByRole('dialog', { name: '알림을 끌까요?' })
     expect(dialog).toHaveTextContent('정해 둔 목표가 ₩430,000도 함께 지워집니다.')
     await userEvent.click(within(dialog).getByRole('button', { name: '취소' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(deletes()).toHaveLength(0)
 
     await userEvent.click(screen.getByRole('button', { name: '예시몰 A 알림 받는 중' }))
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '그만 받기' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '알림 끄기' }))
     expect(await screen.findAllByRole('button', { name: '예시몰 A 알림 받기' })).toHaveLength(2)
     expect(deletes()).toHaveLength(1)
   })
@@ -650,6 +653,7 @@ describe('모델별 상품 화면', () => {
     await userEvent.click(await screen.findByRole('button', { name: '예시몰 A 알림 받는 중' }))
 
     expect(await screen.findByText('관심 상품을 찾을 수 없습니다.')).not.toHaveClass('sr-only')
+    expect(document.querySelector('[data-notice] svg')).not.toBeInTheDocument() // 오류는 캐릭터가 말하지 않는다 (#355)
     expect(await screen.findAllByRole('button', { name: '예시몰 A 알림 받기' })).toHaveLength(2)
   })
 })

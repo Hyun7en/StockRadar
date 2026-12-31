@@ -119,7 +119,7 @@ function HeroProduct({ item: { product, restockedAt }, tracking }: { item: Produ
         <a href={product.productUrl} target="_blank" rel="noopener" className={buttonClass}>
           판매처에서 보기
         </a>
-        <TrackButton product={product} tracking={tracking} className={outlineButtonClass} />
+        <TrackButton product={product} tracking={tracking} />
       </div>
     </>
   )
@@ -320,7 +320,7 @@ function AvailableCard({ item: { product, lowestIn90Days }, tracking }: { item: 
           {lowestIn90Days && <span className="text-sm text-accent">90일 최저가</span>}
         </p>
       </div>
-      <TrackButton product={product} tracking={tracking} className={`${outlineButtonClass} w-full`} />
+      <TrackButton product={product} tracking={tracking} className="w-full" />
     </li>
   )
 }
