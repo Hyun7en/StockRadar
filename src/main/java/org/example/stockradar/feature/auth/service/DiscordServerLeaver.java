@@ -2,6 +2,7 @@ package org.example.stockradar.feature.auth.service;
 
 import lombok.extern.slf4j.Slf4j;
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.UserSnowflake;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
@@ -38,9 +39,10 @@ public class DiscordServerLeaver {
         }
     }
 
-    /** 봇과 서버 번호가 설정돼 있고 봇이 그 서버에 있는지 */
+    /** 봇과 서버 번호가 설정돼 있고, 봇이 그 서버에서 회원을 내보낼 수 있는지 */
     public boolean isAvailable() {
-        return findServer() != null;
+        Guild server = findServer();
+        return server != null && server.getSelfMember().hasPermission(Permission.KICK_MEMBERS);
     }
 
     @Async

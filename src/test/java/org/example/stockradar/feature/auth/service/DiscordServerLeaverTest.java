@@ -3,6 +3,7 @@ package org.example.stockradar.feature.auth.service;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.SelfMember;
 import net.dv8tion.jda.api.entities.UserSnowflake;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.exceptions.HierarchyException;
@@ -34,6 +35,7 @@ class DiscordServerLeaverTest {
 
     private final JDA jda = mock(JDA.class);
     private final Guild server = mock(Guild.class);
+    private final SelfMember bot = mock(SelfMember.class);
     @SuppressWarnings("unchecked")
     private final AuditableRestAction<Void> kick = mock(AuditableRestAction.class);
 
@@ -44,6 +46,8 @@ class DiscordServerLeaverTest {
     @Test
     void 설정한_서버에서만_그_계정을_내보낸다() {
         given(jda.getGuildById(SERVER)).willReturn(server);
+        given(server.getSelfMember()).willReturn(bot);
+        given(bot.hasPermission(Permission.KICK_MEMBERS)).willReturn(true);
         given(server.kick(UserSnowflake.fromId(USER))).willReturn(kick);
 
         assertThat(leaver(SERVER).isAvailable()).isTrue();
@@ -60,6 +64,14 @@ class DiscordServerLeaverTest {
 
         assertThat(leaver(SERVER).isAvailable()).isFalse();
         leaver(SERVER).leave(new Leaving(USER)); // 화면을 본 뒤 봇이 서버에서 빠졌어도 조용히 끝난다
+    }
+
+    @Test
+    void 봇에_내보낼_권한이_없으면_쓸_수_없다() {
+        given(jda.getGuildById(SERVER)).willReturn(server);
+        given(server.getSelfMember()).willReturn(bot);
+
+        assertThat(leaver(SERVER).isAvailable()).isFalse();
     }
 
     @Test
