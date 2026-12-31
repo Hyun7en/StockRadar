@@ -1804,7 +1804,7 @@ export interface components {
             agreed: boolean;
             /** Format: email */
             memberId: string;
-            memberPhone: string;
+            memberPhone?: string | null;
             memberPw: string;
             nickname: string;
         };
