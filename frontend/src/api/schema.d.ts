@@ -2060,6 +2060,8 @@ export interface components {
         ProductItemDto: {
             dailyStock: (number | null)[];
             lowestIn90Days: boolean;
+            /** Format: int64 */
+            priceMonthAgo: number | null;
             product: components["schemas"]["ProductResponseDto"];
             /** Format: date-time */
             restockedAt: string | null;
