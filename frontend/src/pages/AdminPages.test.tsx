@@ -754,12 +754,14 @@ describe('관리자 신고 (#267)', () => {
 
   describe('처리 완료 탭 (#352)', () => {
     const DONE = 'GET /api/v1/admin/reports/done?page='
-    const closed = (report: object, extra: object = {}) => ({ post: { ...report, recipientCount: 0 }, result: 'DELETED', handledAt: '2026-12-29T21:05:00', deleted: true, boardDeleted: true, ...extra })
+    const closed = (report: object, extra: object = {}) => ({ post: { ...report, recipientCount: 0 }, result: 'DELETED', handledAt: '2026-12-29T21:05:00', deleted: true, deletedByAdmin: true, boardDeleted: true, ...extra })
+    /** 지금 커뮤니티에 보이는 것 */
+    const shownNow = { deleted: false, deletedByAdmin: false, boardDeleted: false }
     const doneRow = async (name: RegExp) => within(await screen.findByRole('list', { name: '처리한 신고' })).findByRole('link', { name })
     const openDone = (reports: unknown[], path = '/admin/reports?tab=done') =>
       renderApp(path, { ...asAdmin, [LIST]: ok(page([post(1)])), [`${DONE}0`]: ok(page(reports)) })
 
-    it('탭을 누르면 결과와 처리한 때를 다시 볼 수 있고, 다시 처리하는 버튼은 없다', async () => {
+    it('탭을 누르면 결과와 처리한 때를 다시 볼 수 있고, 다시 처리하는 버튼은 없다. 관리자가 지운 것은 되살릴 수 있다', async () => {
       renderApp('/admin/reports', { ...asAdmin, [LIST]: ok(page([post(1)])), [`${DONE}0`]: ok(page([closed(spam)])) })
       await userEvent.click(await screen.findByRole('link', { name: '처리 완료' }))
       expect(screen.getByRole('link', { name: '처리 완료' })).toHaveAttribute('aria-current', 'page')
@@ -771,25 +773,106 @@ describe('관리자 신고 (#267)', () => {
 
       const shown = await detail()
       expect(shown.getByText('<b>싸게</b> 팝니다')).toBeInTheDocument()
-      expect(shown.getByText('글이 지워졌습니다.')).toBeInTheDocument()
+      expect(shown.getByText('글을 지웠습니다.')).toBeInTheDocument()
       expect(shown.getByText('2026-12-29 21:05에 처리')).toBeInTheDocument()
       expect(shown.getByText('사진 2장')).toBeInTheDocument()
       expect(shown.queryByRole('link', { name: /원래 글 보기/ })).not.toBeInTheDocument()
-      expect(shown.queryByRole('button')).not.toBeInTheDocument()
+      expect(shown.getAllByRole('button').map((button) => button.textContent)).toEqual(['되살리기'])
       expect(shown.getByRole('link', { name: '목록으로' })).toHaveAttribute('href', '/admin/reports?tab=done')
     })
 
     it.each([
-      ['문제없음', closed(spam, { result: 'KEPT', deleted: false, boardDeleted: false }), 'boards/3', '문제없음', '문제없음으로 처리했습니다.', true],
-      ['문제없음 뒤에 지워진 글', closed(spam, { result: 'KEPT' }), 'boards/3', '문제없음', '문제없음으로 처리했습니다. 그 뒤에 글이 지워졌습니다.', false],
-      ['지운 댓글', closed(rude, { boardDeleted: false }), 'comments/12', '지움', '댓글이 지워졌습니다.', true],
-      ['글이 지워진 댓글', closed(rude, { deleted: false }), 'comments/12', '지움', '글이 지워져 댓글도 함께 보이지 않습니다.', false],
-    ])('%s의 결과와 원래 글 링크', async (_, report, path, status, message, original) => {
+      ['문제없음', closed(spam, { ...shownNow, result: 'KEPT' }), 'boards/3', '문제없음', '문제없음으로 처리했습니다.', true, false],
+      ['문제없음 뒤에 쓴 사람이 지운 글', closed(spam, { result: 'KEPT', deletedByAdmin: false }), 'boards/3', '문제없음', '문제없음으로 처리했습니다. 그 뒤에 쓴 사람이 글을 지웠습니다.', false, false],
+      ['문제없음 뒤에 관리자가 지운 글', closed(spam, { result: 'KEPT' }), 'boards/3', '지움', '글을 지웠습니다.', false, true],
+      ['쓴 사람이 지운 글', closed(spam, { deletedByAdmin: false }), 'boards/3', '지움', '쓴 사람이 글을 지웠습니다.', false, false],
+      ['지운 댓글', closed(rude, { boardDeleted: false }), 'comments/12', '지움', '댓글을 지웠습니다.', true, true],
+      ['글도 지워진 댓글', closed(rude), 'comments/12', '지움', '댓글을 지웠습니다. 글도 지워져 있어, 글이 다시 보여야 되살릴 수 있습니다.', false, false],
+      ['글이 지워진 댓글', closed(rude, { deleted: false, deletedByAdmin: false }), 'comments/12', '지움', '글이 지워져 댓글도 함께 보이지 않습니다.', false, false],
+      ['전에 되살린 댓글', closed(rude, shownNow), 'comments/12', '되살림', '지웠다가 되살린 댓글입니다. 지금 커뮤니티에 보입니다.', true, false],
+    ])('%s의 결과와 원래 글 링크, 되살리기', async (_, report, path, status, message, original, restorable) => {
       openDone([report], `/admin/reports/${path}?tab=done`)
       const shown = await detail()
       expect(shown.getByText(message)).toBeInTheDocument()
       expect(await doneRow(/^글/)).toHaveTextContent(status)
       expect(shown.queryAllByRole('link', { name: /원래 글 보기/ })).toHaveLength(original ? 1 : 0)
+      expect(shown.queryAllByRole('button', { name: '되살리기' })).toHaveLength(restorable ? 1 : 0)
+    })
+
+    describe('되살리기 (#353)', () => {
+      const RESTORE = 'POST /api/v1/admin/boards/3/restore'
+      const direct = closed({ ...spam, reportCount: 0, reasons: [], details: [], lastReportedAt: '2026-12-29T21:05:00', editedAfterReport: false }, { result: null })
+      const restore = async () => {
+        await userEvent.click((await detail()).getByRole('button', { name: '되살리기' }))
+        const dialog = within(await screen.findByRole('dialog', { name: '다시 보이게 할까요?' }))
+        await userEvent.click(dialog.getByRole('button', { name: '되살리기' }))
+      }
+
+      it('신고 없이 지운 글은 그렇게 표시하고, 되살려도 화면을 떠날 때까지 제자리에 남는다', async () => {
+        let restored = false
+        const later = closed(post(5), { handledAt: '2026-12-30T10:00:00' })
+        const earlier = closed(rude, { boardDeleted: false, handledAt: '2026-12-28T10:00:00' })
+        const fetchMock = renderApp('/admin/reports?tab=done', {
+          ...asAdmin,
+          [LIST]: ok(page([])),
+          [`${DONE}0`]: () => ok(page(restored ? [later, earlier] : [later, direct, earlier])),
+          [RESTORE]: () => ((restored = true), ok(null)),
+        })
+        const line = await doneRow(/^글 3/)
+        expect(line).toHaveTextContent('글 3지움글신고 없이 지움2026-12-29 21:05')
+        await userEvent.click(line)
+        const shown = await detail()
+        expect(shown.getByText('관리자가 지운 글')).toBeInTheDocument()
+        expect(shown.getByRole('heading', { name: '신고 없이 지움' })).toBeInTheDocument()
+
+        await restore()
+
+        expect(await shown.findByRole('status')).toHaveTextContent('글을 되살렸습니다. 다시 커뮤니티에 보입니다.')
+        expect(calls(fetchMock, RESTORE)).toHaveLength(1)
+        await waitFor(() => expect(calls(fetchMock, `${DONE}0`)).toHaveLength(2))
+        const rows = within(screen.getByRole('list', { name: '처리한 신고' })).getAllByRole('link')
+        expect(rows.map((row) => row.textContent!.slice(0, 6))).toEqual(['글 5지움글', '글 3되살림', '글 2지움댓'])
+        expect(shown.getByRole('link', { name: /원래 글 보기/ })).toHaveAttribute('href', '/boards/3')
+        expect(shown.queryByRole('button', { name: '되살리기' })).not.toBeInTheDocument()
+        expect(screen.getByRole('region', { name: '신고 내용' })).toHaveFocus()
+      })
+
+      it('취소하면 되살리지 않는다. 신고가 있던 것은 기록이 남는다고 알린다', async () => {
+        const fetchMock = openDone([closed(spam)], '/admin/reports/boards/3?tab=done')
+        await userEvent.click((await detail()).getByRole('button', { name: '되살리기' }))
+        const dialog = await screen.findByRole('dialog', { name: '다시 보이게 할까요?' })
+        expect(dialog).toHaveTextContent('지운 글이 커뮤니티에 다시 보입니다. 신고 기록은 남습니다.')
+        await userEvent.click(within(dialog).getByRole('button', { name: '취소' }))
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(calls(fetchMock, RESTORE)).toHaveLength(0)
+      })
+
+      it('되살린 뒤 다시 지운 것은 지움으로 보인다', async () => {
+        let again = false
+        renderApp('/admin/reports/boards/3?tab=done', {
+          ...asAdmin,
+          [LIST]: ok(page([])),
+          [`${DONE}0`]: () => ok(page([again ? closed(spam, { handledAt: '2026-12-31T09:00:00' }) : closed(spam)])),
+          [RESTORE]: () => ((again = true), ok(null)),
+        })
+        await restore()
+        expect(await doneRow(/^글 3/)).toHaveTextContent('지움')
+        expect(await (await detail()).findByText('2026-12-31 09:00에 처리')).toBeInTheDocument()
+      })
+
+      it('다른 창에서 먼저 되살렸으면 이유를 알리고 지금 상태를 보여 준다', async () => {
+        let tried = false
+        renderApp('/admin/reports/boards/3?tab=done', {
+          ...asAdmin,
+          [LIST]: ok(page([])),
+          [`${DONE}0`]: () => ok(page([closed(spam, tried ? shownNow : {})])),
+          [RESTORE]: () => ((tried = true), fail(409, 'ERR-054', '이미 되살렸거나 쓴 사람이 지운 것입니다.')),
+        })
+        await restore()
+        const shown = await detail()
+        expect(await shown.findByText('이미 되살렸거나 쓴 사람이 지운 것입니다.')).toBeInTheDocument()
+        expect(await shown.findByText('지웠다가 되살린 글입니다. 지금 커뮤니티에 보입니다.')).toBeInTheDocument()
+      })
     })
 
     it('처리한 신고는 처리 완료 탭에 바로 나온다', async () => {
@@ -823,9 +906,9 @@ describe('관리자 신고 (#267)', () => {
       expect(await doneRow(/^글 3/)).toHaveAttribute('href', '/admin/reports/boards/3?tab=done')
     })
 
-    it('이 쪽에 없는 신고의 주소로 열면 알려 준다', async () => {
+    it('이 쪽에 없는 것의 주소로 열면 알려 준다', async () => {
       openDone([closed(spam)], '/admin/reports/boards/99?tab=done')
-      expect(await screen.findByText('이 쪽에 없는 신고입니다.')).toBeInTheDocument()
+      expect(await screen.findByText('이 쪽에 없거나 이미 되살린 것입니다.')).toBeInTheDocument()
     })
   })
 })

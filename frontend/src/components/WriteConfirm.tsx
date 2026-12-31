@@ -149,6 +149,8 @@ export function GuestEditButton({ kind, id, what, buttonRef, onGone, onChecked }
 
 type DeleteProps = {
   what: What
+  /** 관리자가 지우면 신고 관리에서 되살릴 수 있다 (#353) */
+  restorable?: boolean
   onGone: () => void
   remove: (password: string | null) => Promise<unknown>
   /** 지우고 창을 닫은 뒤의 알림과 화면 이동 */
@@ -165,6 +167,7 @@ export function DeleteButton({ kind, id, ask, ...props }: Target & DeleteProps &
   return (
     <ConfirmedDeleteButton
       {...props}
+      restorable={ask === null}
       check={check}
       ask={ask === 'account' && profile?.hasPassword === false ? null : ask}
       ready={ask !== 'account' || !isPending}
@@ -196,7 +199,7 @@ function ConfirmedDeleteButton({ label = '삭제', className = textButtonClass, 
 /** 비밀번호를 물을지(password), 정말 지울지 물을지(sure). 틀린 비밀번호로 삭제가 거절되면 다시 앞으로 간다 */
 type Step = { at: 'password'; ask: PasswordKind; error?: string } | { at: 'sure'; password: string | null }
 
-function DeleteDialog({ what, ask, check, onGone, remove, onRemoved, onClose }: DeleteProps & {
+function DeleteDialog({ what, restorable, ask, check, onGone, remove, onRemoved, onClose }: DeleteProps & {
   ask: PasswordKind | null
   check: PasswordCheck
   onClose: () => void
@@ -229,7 +232,7 @@ function DeleteDialog({ what, ask, check, onGone, remove, onRemoved, onClose }: 
     step.at === 'password'
       ? [`${what} 삭제`, step.ask === 'guest' ? '쓸 때 정한 비밀번호를 넣어 주세요.' : '로그인할 때 쓰는 비밀번호를 넣어 주세요.']
       : step.password === null
-        ? [`${what} 삭제`, `이 ${what}${what === '뉴스' ? '를' : '을'} 지울까요? 되돌릴 수 없습니다.`]
+        ? [`${what} 삭제`, `이 ${what}${what === '뉴스' ? '를' : '을'} 지울까요? ${restorable ? '신고 관리의 처리 완료에서 되살릴 수 있습니다.' : '되돌릴 수 없습니다.'}`]
         : ['정말 지울까요?', `지운 ${what}은 되돌릴 수 없습니다.`]
   return (
     <Dialog ref={dialog} title={title} message={message} locked={removing} onClose={onClose}>

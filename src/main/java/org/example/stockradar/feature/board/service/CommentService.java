@@ -178,7 +178,7 @@ public class CommentService {
             return false;
         }
 
-        softDelete(comment);
+        softDelete(comment, false);
         return true;
     }
 
@@ -227,8 +227,24 @@ public class CommentService {
     public void deleteCommentByAdmin(Long commentId) {
         Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
-        softDelete(comment);
+        softDelete(comment, true);
         log.info("관리자가 댓글 삭제: commentId={}", commentId);
+    }
+
+    /** 관리자가 지운 댓글을 되살린다 (#353). 지울 때와 같이 글 행을 먼저 잠근다 (#107). 신고 기록은 그대로 둔다 */
+    @Transactional(rollbackFor = Exception.class)
+    public void restoreCommentByAdmin(Long commentId) {
+        Long boardId = commentRepository.findById(commentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND))
+                .getBoard().getBoardId();
+        if (boardRepository.findForLike(boardId).isEmpty()) {
+            throw new BusinessException(ErrorCode.NOT_RESTORABLE, "댓글이 달린 글이 지워져 있습니다. 글을 먼저 되살려 주세요.");
+        }
+        if (commentRepository.restore(commentId) == 0) {
+            throw new BusinessException(ErrorCode.NOT_RESTORABLE);
+        }
+        boardRepository.incrementCommentCount(boardId);
+        log.info("관리자가 댓글 되살림: commentId={}", commentId);
     }
 
     /** 관리자용 작성 IP (#215). 지운 댓글도 본다. 회원 댓글이거나 3개월이 지나 지웠으면 null */
@@ -243,9 +259,9 @@ public class CommentService {
      * 글 행을 먼저 잠그고(댓글 수를 줄이고) 댓글을 지운다. 답글 쓰기와 순서가 같아야 서로 기다리다 멈추지 않는다 (#259).
      * 그사이 다른 요청이 먼저 지웠으면 예외로 되돌려 댓글 수가 두 번 줄지 않는다 (#205)
      */
-    private void softDelete(Comments comment) {
+    private void softDelete(Comments comment, boolean byAdmin) {
         boardRepository.decrementCommentCount(comment.getBoard().getBoardId());
-        if (commentRepository.softDelete(comment.getCommentId(), LocalDateTime.now()) == 0) {
+        if (commentRepository.softDelete(comment.getCommentId(), LocalDateTime.now(), byAdmin) == 0) {
             throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
         }
         reportCloser.commentDeleted(comment.getCommentId());

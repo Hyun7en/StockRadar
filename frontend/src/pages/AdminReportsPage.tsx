@@ -2,8 +2,9 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { formatDateTime, type WriteKind } from '../api/boards'
 import { isAlreadyDone, type ApiError } from '../api/client'
-import { REASON_NAMES, useAdminReports, useHandledReports, useResolveReport, useResolving, type HandledReport, type ReportedPost, type ReportResult } from '../api/reports'
+import { REASON_NAMES, useAdminReports, useHandledReports, useResolveReport, useResolving, useRestore, type HandledReport, type ReportedPost, type ReportResult } from '../api/reports'
 import AdminSplit, { AdminRow } from '../components/AdminSplit'
+import ConfirmDialog from '../components/ConfirmDialog'
 import { focusDetail } from '../components/focusDetail'
 import { chipClass, linkClass, Notice, outlineButtonClass, selectedChipClass, solidDangerButtonClass } from '../components/form'
 import { LoadError } from '../components/Guide'
@@ -19,20 +20,28 @@ const targetOf = (post: ReportedPost): { kind: WriteKind; id: number; what: '글
 /** 주소의 뒷부분이자 목록에서 하나를 가리키는 값. 예: comments/12 */
 const keyOf = (post: ReportedPost) => `${targetOf(post).kind}/${targetOf(post).id}`
 
+type Status = '지움' | '문제없음' | '처리됨' | '되살림'
 /** 처리한 결과. gone이면 원래 글이 없다 */
-type Outcome = { status: '지움' | '문제없음' | '처리됨'; message: string; gone: boolean }
+type Outcome = { status: Status; message: string; gone: boolean }
 type Handled = Outcome & { post: ReportedPost; page: number }
+/** 처리 완료 탭에서 방금 되살린 것 (#353) */
+type Restored = { report: HandledReport; page: number }
 
 /** 처리한 뒤 새로 신고되면 다시 처리할 것으로 본다 */
 const sameReports = (a: ReportedPost, b: ReportedPost) => keyOf(a) === keyOf(b) && a.lastReportedAt === b.lastReportedAt
 
-const RESULT_NAMES: Record<ReportResult, Outcome['status']> = { DELETED: '지움', KEPT: '문제없음' }
+/** 처리 완료 탭의 줄. 마지막 처리 뒤에 관리자가 바로 지웠거나 되살렸으면 지금 상태를 쓴다 */
+function statusOf({ result, deleted, deletedByAdmin, boardDeleted }: HandledReport): Status {
+  if (deletedByAdmin) return '지움'
+  if (result === 'KEPT') return '문제없음'
+  return deleted || boardDeleted ? '지움' : '되살림'
+}
 
 const doneSearch = (page: number) => `?tab=done${page ? `&page=${page}` : ''}`
 
 /**
  * 관리자: 신고된 글과 댓글 (/admin/reports, /admin/reports/boards/:id, /admin/reports/comments/:id, #267).
- * 처리한 신고는 ?tab=done&page= (#352)
+ * 처리한 신고와 관리자가 지운 것은 ?tab=done&page= (#352, #353)
  */
 export default function AdminReportsPage() {
   const { kind, id } = useParams()
@@ -43,6 +52,8 @@ export default function AdminReportsPage() {
   const closed = useHandledReports(page, done)
   // 처리한 신고는 미처리 목록에서 빠지지만, 화면을 떠날 때까지 처리한 쪽에 줄을 남긴다
   const [handled, setHandled] = useState<Handled[]>([])
+  // 신고 없이 지운 것은 되살리면 목록에서 빠지므로 같은 방식으로 남긴다
+  const [restored, setRestored] = useState<Restored[]>([])
   const detailRef = useRef<HTMLElement>(null)
 
   if (kind && !(/^(boards|comments)$/.test(kind) && /^\d+$/.test(id ?? ''))) return <NotFoundPage />
@@ -54,8 +65,14 @@ export default function AdminReportsPage() {
   const waiting = open.data?.content.filter((post) => !handled.some((h) => sameReports(h.post, post))) ?? []
   const left = open.data && open.data.totalElements - (open.data.content.length - waiting.length)
   const kept = handled.filter((h) => h.page === open.data?.number && !waiting.some((post) => keyOf(post) === keyOf(h.post)))
+  const keptRestored = restored.filter(
+    ({ report, page }) => page === closed.data?.number && !closed.data.content.some((r) => keyOf(r.post) === keyOf(report.post) && r.handledAt > report.handledAt),
+  )
   const rows: { post: ReportedPost; outcome?: Outcome; closed?: HandledReport }[] = done
-    ? (closed.data?.content ?? []).map((report) => ({ post: report.post, closed: report }))
+    ? [
+        ...(closed.data?.content ?? []).filter((r) => !keptRestored.some(({ report }) => keyOf(report.post) === keyOf(r.post))).map((report) => ({ post: report.post, closed: report })),
+        ...keptRestored.map(({ report }) => ({ post: report.post, closed: report, outcome: restoredOutcome(report.post) })),
+      ].sort((a, b) => b.closed.handledAt.localeCompare(a.closed.handledAt))
     : [...waiting.map((post) => ({ post })), ...kept.map((h) => ({ post: h.post, outcome: h }))].sort((a, b) =>
         b.post.lastReportedAt.localeCompare(a.post.lastReportedAt),
       )
@@ -100,11 +117,11 @@ export default function AdminReportsPage() {
                   rowKey={keyOf(post)}
                   selected={keyOf(post) === selected}
                   title={post.boardTitle}
-                  status={closed ? RESULT_NAMES[closed.result] : (outcome?.status ?? `신고 ${post.reportCount}건`)}
+                  status={outcome?.status ?? (closed ? statusOf(closed) : `신고 ${post.reportCount}건`)}
                   done={!!(closed ?? outcome)}
                 >
                   <span>{targetOf(post).what}</span>
-                  <span>{REASON_NAMES[post.reasons[0].reason]}</span>
+                  <span>{post.reasons.length ? REASON_NAMES[post.reasons[0].reason] : '신고 없이 지움'}</span>
                   <span>{formatDateTime(post.lastReportedAt)}</span>
                 </AdminRow>
               ))}
@@ -124,9 +141,22 @@ export default function AdminReportsPage() {
       }
     >
       {current ? (
-        <ReportDetail key={selected} post={current.post} boardGone={current.closed?.boardDeleted ?? (current.outcome?.gone === true && current.post.commentId === null)}>
+        <ReportDetail key={selected} post={current.post} boardGone={current.outcome ? current.outcome.gone && current.post.commentId === null : current.closed?.boardDeleted === true}>
           {current.closed ? (
-            <ClosedResult report={current.closed} />
+            current.outcome ? (
+              <p role="status" className="font-semibold">
+                {current.outcome.message}
+              </p>
+            ) : (
+              <ClosedResult
+                report={current.closed}
+                onRestored={() => {
+                  const saved = { report: current.closed!, page: closed.data!.number }
+                  setRestored((all) => [...all.filter(({ report }) => keyOf(report.post) !== keyOf(saved.report.post)), saved])
+                  focusDetail(detailRef, keyOf(current.post))
+                }}
+              />
+            )
           ) : current.outcome ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p role="status" className="font-semibold">
@@ -159,13 +189,14 @@ export default function AdminReportsPage() {
       ) : (
         !error && (
           <p className="text-dim">
-            {!data || isPlaceholderData ? '불러오는 중…' : done ? '이 쪽에 없는 신고입니다.' : '이미 처리했거나 이 쪽에 없는 신고입니다.'}
+            {!data || isPlaceholderData ? '불러오는 중…' : done ? '이 쪽에 없거나 이미 되살린 것입니다.' : '이미 처리했거나 이 쪽에 없는 신고입니다.'}
           </p>
         )
       )}
     </AdminSplit>
   )
 }
+
 /** boardGone이면 원래 글이 지워져 볼 수 없다. children은 처리하는 버튼이나 처리한 결과 */
 function ReportDetail({ post, boardGone, children }: { post: ReportedPost; boardGone: boolean; children: ReactNode }) {
   const { what } = targetOf(post)
@@ -174,7 +205,9 @@ function ReportDetail({ post, boardGone, children }: { post: ReportedPost; board
       <header className="space-y-1.5">
         <h2 className="text-2xl font-semibold tracking-tight wrap-anywhere">{post.boardTitle}</h2>
         <p className="flex flex-wrap gap-x-3.5 text-sm text-dim">
-          <span>신고된 {what}</span>
+          <span>
+            {post.reportCount ? '신고된' : '관리자가 지운'} {what}
+          </span>
           <span className="wrap-anywhere">
             쓴 사람 {post.nickname}
             {post.guest && ' (비회원)'}
@@ -199,9 +232,9 @@ function ReportDetail({ post, boardGone, children }: { post: ReportedPost; board
       </div>
       <section aria-labelledby="report-reasons">
         <h3 id="report-reasons" className="pb-2.5 font-semibold">
-          신고 {post.reportCount}건
+          {post.reportCount ? `신고 ${post.reportCount}건` : '신고 없이 지움'}
         </h3>
-        <dl className="divide-y border-y">
+        <dl className="divide-y border-y empty:border-b-0">
           {post.reasons.map(({ reason, count }) => {
             const details = post.details.filter((detail) => detail.reason === reason)
             return (
@@ -227,13 +260,57 @@ function ReportDetail({ post, boardGone, children }: { post: ReportedPost; board
   )
 }
 
-/** 처리 완료 탭의 결과와 때. 누가 지웠는지는 모르므로 "지워졌습니다"라고만 적는다 (ADR 0027) */
-function ClosedResult({ report: { post, result, handledAt, deleted, boardDeleted } }: { report: HandledReport }) {
-  const gone = deleted ? `${targetOf(post).what}이 지워졌습니다.` : boardDeleted && '글이 지워져 댓글도 함께 보이지 않습니다.'
+const restoredOutcome = (post: ReportedPost): Outcome => ({ status: '되살림', gone: false, message: `${targetOf(post).what}을 되살렸습니다. 다시 커뮤니티에 보입니다.` })
+
+/** 처리 완료 탭의 결과와 때. 관리자가 지운 것만 되살릴 수 있다 (#353) */
+function ClosedResult({ report, onRestored }: { report: HandledReport; onRestored: () => void }) {
+  const { post, result, handledAt, deleted, deletedByAdmin, boardDeleted } = report
+  const { kind, id, what } = targetOf(post)
+  const restore = useRestore(kind, id)
+  const restoring = useResolving(kind, id)
+  const [asking, setAsking] = useState(false)
+  const [error, setError] = useState<string>()
+
+  const gone = deleted ? `쓴 사람이 ${what}을 지웠습니다.` : boardDeleted && '글이 지워져 댓글도 함께 보이지 않습니다.'
+  const message = deletedByAdmin
+    ? `${what}을 지웠습니다.${boardDeleted && kind === 'comments' ? ' 글도 지워져 있어, 글이 다시 보여야 되살릴 수 있습니다.' : ''}`
+    : result === 'KEPT'
+      ? `문제없음으로 처리했습니다.${gone ? ` 그 뒤에 ${gone}` : ''}`
+      : gone || `지웠다가 되살린 ${what}입니다. 지금 커뮤니티에 보입니다.`
+
+  const onConfirm = async () => {
+    setError(undefined)
+    try {
+      await restore.mutateAsync()
+    } catch (e) {
+      return setError((e as Error).message)
+    }
+    onRestored()
+  }
+
   return (
-    <div>
-      <p className="font-semibold">{result === 'KEPT' ? `문제없음으로 처리했습니다.${gone ? ` 그 뒤에 ${gone}` : ''}` : gone}</p>
-      <p className="text-sm text-dim tabular-nums">{formatDateTime(handledAt)}에 처리</p>
+    <div className="space-y-3">
+      {error && <Notice kind="error">{error}</Notice>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold">{message}</p>
+          <p className="text-sm text-dim tabular-nums">{formatDateTime(handledAt)}에 처리</p>
+        </div>
+        {deletedByAdmin && (kind === 'boards' || !boardDeleted) && (
+          <button type="button" aria-haspopup="dialog" disabled={restoring} className={outlineButtonClass} onClick={() => setAsking(true)}>
+            되살리기
+          </button>
+        )}
+      </div>
+      {asking && (
+        <ConfirmDialog
+          title="다시 보이게 할까요?"
+          message={`지운 ${what}이 커뮤니티에 다시 보입니다.${post.reportCount ? ' 신고 기록은 남습니다.' : ''}`}
+          confirmLabel="되살리기"
+          onConfirm={onConfirm}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </div>
   )
 }

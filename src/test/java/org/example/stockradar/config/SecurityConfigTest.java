@@ -356,6 +356,24 @@ class SecurityConfigTest {
     }
 
     @Test
+    void 지운_글과_댓글은_관리자만_되살린다() throws Exception {
+        given(sessions.getMemberId("admin")).willReturn("admin@test.com");
+        given(sessions.extendIfRemembered("admin")).willReturn(null);
+        given(members.findByMemberId("admin@test.com")).willReturn(new Member("admin@test.com", "pw", "운영", null, Role.ADMIN));
+
+        for (String path : List.of("/api/v1/admin/boards/1/restore", "/api/v1/admin/comments/2/restore")) {
+            mockMvc.perform(post(path)).andExpect(status().isUnauthorized());
+            mockMvc.perform(post(path).cookie(SESSION)).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(boardService, commentService);
+
+        mockMvc.perform(post("/api/v1/admin/boards/1/restore").cookie(new Cookie("SESSION_ID", "admin"))).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/admin/comments/2/restore").cookie(new Cookie("SESSION_ID", "admin"))).andExpect(status().isOk());
+        verify(boardService).restoreBoardByAdmin(1L);
+        verify(commentService).restoreCommentByAdmin(2L);
+    }
+
+    @Test
     void 신고는_누구나_하고_세션을_확인하지_못하면_503이다() throws Exception {
         String report = "{\"reason\":\"SPAM\"}";
         ReportRequestDto spam = new ReportRequestDto(ReportReason.SPAM, null, null);

@@ -251,11 +251,7 @@ public class BoardService {
             return false;
         }
 
-        // 실제 삭제 대신 `deletedAt` 업데이트 (소프트 딜리트)
-        board.softDelete();
-        boardRepository.save(board); // 변경 사항 저장
-        reportCloser.boardDeleted(boardId);
-
+        softDelete(boardId, false);
         return true;
     }
 
@@ -282,11 +278,25 @@ public class BoardService {
     /** 관리자 삭제 (#205): 작성자와 비밀번호를 보지 않고 지운다. 작성자가 지운 글과 같이 3개월 뒤 완전히 지워진다 */
     @Transactional(rollbackFor = Exception.class)
     public void deleteBoardByAdmin(Long boardId) {
-        Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
-        board.softDelete();
-        reportCloser.boardDeleted(boardId);
+        softDelete(boardId, true);
         log.info("관리자가 게시글 삭제: boardId={}", boardId);
+    }
+
+    /** 실제로 지우지 않고 지운 때만 적는다. 그사이 다른 요청이 먼저 지웠으면 예외 */
+    private void softDelete(Long boardId, boolean byAdmin) {
+        if (boardRepository.softDelete(boardId, LocalDateTime.now(), byAdmin) == 0) {
+            throw new BusinessException(ErrorCode.BOARD_NOT_FOUND);
+        }
+        reportCloser.boardDeleted(boardId);
+    }
+
+    /** 관리자가 지운 글을 되살린다 (#353). 글과 함께 안 보이던 댓글과 사진도 다시 보인다. 신고 기록은 그대로 둔다 */
+    @Transactional(rollbackFor = Exception.class)
+    public void restoreBoardByAdmin(Long boardId) {
+        if (boardRepository.restore(boardId) == 0) {
+            throw new BusinessException(boardRepository.existsById(boardId) ? ErrorCode.NOT_RESTORABLE : ErrorCode.BOARD_NOT_FOUND);
+        }
+        log.info("관리자가 게시글 되살림: boardId={}", boardId);
     }
 
     /** 관리자용 작성 IP (#215). 지운 글도 본다. 회원 글이거나 3개월이 지나 지웠으면 null */

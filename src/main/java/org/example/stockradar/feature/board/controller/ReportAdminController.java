@@ -41,7 +41,7 @@ public class ReportAdminController {
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(reportService.findOpenReports(PageRequest.of(Math.max(page, 0), PAGE_SIZE)))));
     }
 
-    @Operation(summary = "처리한 신고 목록 (최근에 처리한 순)", description = "같은 글이나 댓글은 한 줄이고 마지막 결과를 준다. 지운 글과 댓글도 나온다")
+    @Operation(summary = "처리한 신고와 관리자가 지운 글과 댓글 (최근에 처리한 순)", description = "같은 글이나 댓글은 한 줄이고 마지막 결과를 준다. 신고 없이 지운 것은 result가 null이다")
     @GetMapping("/reports/done")
     public ResponseEntity<ApiResponse<PageResponse<HandledReportDto>>> getHandledReports(@RequestParam(defaultValue = "0") int page) {
         return ResponseEntity.ok(ApiResponse.ok(PageResponse.of(reportService.findHandledReports(PageRequest.of(Math.max(page, 0), PAGE_SIZE)))));

@@ -28,12 +28,12 @@ import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -139,13 +139,17 @@ public class ReportService {
         return toDtos(reportRepository.findOpenGroups(pageable), line -> line.resolvedAt() == null, ReportService::toDto);
     }
 
-    /** 처리한 신고를 대상마다 묶은 목록 (#352). 최근에 처리한 것부터. 지운 글과 댓글도 나온다 */
+    /** 처리한 신고(#352)와 관리자가 신고 없이 지운 글과 댓글(#353)을 대상마다 묶은 목록. 최근에 처리하거나 지운 것부터 */
     @Transactional(readOnly = true)
     public Page<HandledReportDto> findHandledReports(Pageable pageable) {
-        return toDtos(reportRepository.findHandledGroups(pageable), line -> line.resolvedAt() != null, (target, group, post, lines) -> {
-            ReportRepository.Line last = Collections.max(lines, Comparator.comparing(ReportRepository.Line::resolvedAt));
-            return new HandledReportDto(toDto(target, group, post, lines), last.result(), last.resolvedAt(),
-                    post.deletedAt() != null, post.boardDeletedAt() != null);
+        Page<ReportRepository.Group> groups = reportRepository.findHandledTargets(pageable)
+                .map(target -> new ReportRepository.Group(target.getBoardId(), target.getCommentId(), 0)); // 처리한 신고는 이메일을 지웠다
+        return toDtos(groups, line -> line.resolvedAt() != null, (target, group, post, lines) -> {
+            Optional<ReportRepository.Line> last = lines.stream().max(Comparator.comparing(ReportRepository.Line::resolvedAt));
+            LocalDateTime handledAt = Stream.of(last.map(ReportRepository.Line::resolvedAt).orElse(null), post.deletedByAdmin() ? post.deletedAt() : null)
+                    .filter(Objects::nonNull).max(Comparator.naturalOrder()).orElseThrow();
+            return new HandledReportDto(toDto(target, group, post, lines), last.map(ReportRepository.Line::result).orElse(null), handledAt,
+                    post.deletedAt() != null, post.deletedByAdmin(), post.boardDeletedAt() != null);
         });
     }
 
@@ -163,7 +167,7 @@ public class ReportService {
                 .collect(Collectors.groupingBy(line -> target(line.boardId(), line.commentId())));
         return groups.map(group -> {
             ReportTarget target = target(group.boardId(), group.commentId());
-            return mapper.map(target, group, posts.get(target), lines.get(target));
+            return mapper.map(target, group, posts.get(target), lines.getOrDefault(target, List.of()));
         });
     }
 
@@ -178,10 +182,13 @@ public class ReportService {
                 .map(count -> new ReportedPostDto.ReasonCount(count.getKey(), count.getValue())).toList();
         List<ReportedPostDto.Detail> details = lines.stream().filter(line -> line.detail() != null)
                 .map(line -> new ReportedPostDto.Detail(line.reason(), line.detail(), line.createdAt())).toList();
+        // 신고 없이 지운 것은 신고가 없으므로 지운 때를 쓴다 (#353)
+        LocalDateTime firstAt = lines.isEmpty() ? post.deletedAt() : lines.get(lines.size() - 1).createdAt();
+        LocalDateTime lastAt = lines.isEmpty() ? post.deletedAt() : lines.get(0).createdAt();
         return new ReportedPostDto(target.type(), post.boardId(), post.commentId(), post.boardTitle(), post.content(), post.imageCount(),
                 Stream.of(post.nickname(), post.guestNickname()).filter(Objects::nonNull).findFirst().orElse(Member.WITHDRAWN_NAME),
-                post.guestNickname() != null, post.updatedAt() != null && post.updatedAt().isAfter(lines.get(lines.size() - 1).createdAt()),
-                lines.get(0).createdAt(), lines.size(), reasons, details, group.recipientCount());
+                post.guestNickname() != null, post.updatedAt() != null && post.updatedAt().isAfter(firstAt),
+                lastAt, lines.size(), reasons, details, group.recipientCount());
     }
 
     /**
