@@ -141,6 +141,7 @@ class NotificationTypeMessageTest {
     @CsvSource(delimiter = '|', value = {
             "stockChange  | STOCK_CHANGE | [StockRadar] 재고 변경: RTX 5060 · 재고 있음 | 관심 상품 재고 상태 변경 알림",
             "targetPrice  | TARGET_PRICE | [StockRadar] 목표가 도달: RTX 5060 · 재고 있음 | 관심 상품 목표가 도달 알림",
+            "restockAtTarget | RESTOCK_AT_TARGET | [StockRadar] 목표가 이하로 재입고: RTX 5060 · 재고 있음 | 목표가 이하로 다시 들어왔습니다",
             "registration | REGISTRATION | [StockRadar] 관심 상품 등록: RTX 5060 | 관심 상품 등록 완료"})
     void 전에_쌓인_메시지를_읽어_유형에_맞게_보내고_기록한다(String type, NotificationType logged, String subject, String header) throws Exception {
         sendRaw("notification-email", MESSAGE.formatted(1, '"' + type + '"'));
@@ -157,7 +158,8 @@ class NotificationTypeMessageTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"STOCK_CHANGE, stockChange, 11", "TARGET_PRICE, targetPrice, 12", "REGISTRATION, registration, 13"})
+    @CsvSource({"STOCK_CHANGE, stockChange, 11", "TARGET_PRICE, targetPrice, 12", "REGISTRATION, registration, 13",
+            "RESTOCK_AT_TARGET, restockAtTarget, 14"})
     void 새로_보내는_메시지의_형식은_eventId가_더해진_것_말고는_전과_같다(NotificationType type, String name, long id) {
         producer.sendNotification(NotificationEvent.builder()
                 .interestProductId(id).productStoreId(7L).channels(List.of(NotificationChannel.EMAIL)).memberId("user@test.com")

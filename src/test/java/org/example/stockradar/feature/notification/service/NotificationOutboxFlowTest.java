@@ -182,6 +182,21 @@ class NotificationOutboxFlowTest {
     }
 
     @Test
+    void 목표가_이하로_다시_들어오면_메일은_한_통이고_발송_기록에도_그_종류로_남는다() {
+        Member member = interestedMember(950_000L);
+
+        checkAndPublish();
+        targetPriceService.checkAndNotify(productStoreId);
+        publish(outboxRepository);
+        awaitDelivered();
+
+        verifyOneEmail(member);
+        verify(email).sendEmailNotification(eq(member.getMemberId()), eq(NotificationType.RESTOCK_AT_TARGET), any(), any(), eq("900,000원 (목표가 950,000원)"));
+        assertThat(em.createQuery("SELECT l.type FROM NotificationLog l WHERE l.member.memberCode = :code", NotificationType.class)
+                .setParameter("code", member.getMemberCode()).getResultList()).containsExactly(NotificationType.RESTOCK_AT_TARGET);
+    }
+
+    @Test
     void 채널_하나만_발행에_실패해도_채널마다_한_번만_받는다() {
         Member member = interestedMember(null);
         tx.executeWithoutResult(status -> List.of(NotificationChannel.EMAIL, NotificationChannel.DISCORD).forEach(channel ->
@@ -213,8 +228,10 @@ class NotificationOutboxFlowTest {
 
     @Test
     void 트랜잭션_안에서는_Kafka를_부르지_않는다() {
-        interestedMember(950_000L);
+        // 목표가보다 비싸게 들어온 뒤 내려와야 재고 알림과 목표가 알림이 따로 나간다 (#324)
+        interestedMember(850_000L);
         checkAndPublish();
+        tx.executeWithoutResult(status -> em.find(ProductStore.class, productStoreId).setCurrentPrice(850_000L));
         targetPriceService.checkAndNotify(productStoreId);
         InterestProductRequestDto request = new InterestProductRequestDto();
         request.setProductStoreId(productStoreId);

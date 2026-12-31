@@ -48,6 +48,12 @@ public class InterestProduct {
         this.targetNotifiedAt = null;
     }
 
+    /** 지금 재고가 있고 가격이 목표가 이하인지 */
+    public boolean isBuyableAtTarget() {
+        Long price = productStore.getCurrentPrice();
+        return productStore.getAvailability() == 1 && targetPrice != null && price != null && price <= targetPrice;
+    }
+
     public void markTargetNotified() {
         this.targetNotifiedAt = LocalDateTime.now();
     }
