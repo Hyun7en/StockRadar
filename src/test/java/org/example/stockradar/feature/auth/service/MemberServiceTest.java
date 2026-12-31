@@ -4,6 +4,7 @@ import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
+import org.example.stockradar.feature.auth.service.EmailVerificationService.MemberCodePurpose;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.repository.NicknameHoldRepository;
@@ -260,5 +261,71 @@ class MemberServiceTest {
         assertThatThrownBy(() -> service.unlinkSocial("social@test.com", "google"))
                 .extracting("errorCode").isEqualTo(ErrorCode.LAST_LOGIN_METHOD);
         assertThat(member.getGoogleId()).isEqualTo("google-id");
+    }
+
+    // --- 비밀번호 만들기와 고칠 때도 비밀번호 확인 (#364) ---
+
+    @Test
+    void 비밀번호가_없는_회원은_메일_인증번호로_비밀번호를_만들고_지금_기기만_남긴다() {
+        Member member = socialOnly("google");
+        given(encoder.encode("new-pw1")).willReturn("new-hashed");
+
+        service.sendPasswordCode("social@test.com");
+        service.createPassword("social@test.com", "123456", "new-pw1", "this-session");
+
+        verify(email).sendMemberCode(MemberCodePurpose.CREATE_PASSWORD, "social@test.com");
+        verify(email).useMemberCode(MemberCodePurpose.CREATE_PASSWORD, "social@test.com", "123456");
+        assertThat(member.getMemberPw()).isEqualTo("new-hashed");
+        verify(sessions).deleteOtherSessions("social@test.com", "this-session");
+    }
+
+    @Test
+    void 인증번호가_틀리면_비밀번호를_만들지_않는다() {
+        Member member = socialOnly("google");
+        willThrow(new BusinessException(ErrorCode.VERIFY_CODE_MISMATCH)).given(email).useMemberCode(any(), any(), any());
+
+        assertThatThrownBy(() -> service.createPassword("social@test.com", "000000", "new-pw1", "this-session"))
+                .extracting("errorCode").isEqualTo(ErrorCode.VERIFY_CODE_MISMATCH);
+        assertThat(member.hasPassword()).isFalse();
+        verifyNoInteractions(sessions);
+    }
+
+    @Test
+    void 이미_비밀번호가_있으면_인증번호로_새로_만들_수_없다() {
+        // 로그인된 채로 둔 컴퓨터에서 지금 비밀번호를 모르는 사람이 바꾸는 길이 되지 않게 한다
+        Member member = existing();
+
+        assertThatThrownBy(() -> service.sendPasswordCode("me@test.com"))
+                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_ALREADY_SET);
+        assertThatThrownBy(() -> service.createPassword("me@test.com", "123456", "new-pw1", "this-session"))
+                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_ALREADY_SET);
+        assertThat(member.getMemberPw()).isEqualTo("hashed");
+        verifyNoInteractions(email, sessions);
+    }
+
+    @Test
+    void 켜는_것은_바로_되고_끄려면_비밀번호가_맞아야_한다() {
+        Member member = existing();
+        given(encoder.matches("my-pw1", "hashed")).willReturn(true);
+
+        assertThat(service.setConfirmWrites("me@test.com", true, null).confirmWrites()).isTrue();
+
+        for (String wrong : new String[]{null, "", "wrong"}) {
+            assertThatThrownBy(() -> service.setConfirmWrites("me@test.com", false, wrong))
+                    .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+        }
+        assertThat(member.isConfirmWrites()).isTrue();
+        verify(rateLimiter, times(3)).tryAcquire(eq("PW_CONFIRM_FAIL:me@test.com"), anyInt(), any());
+
+        assertThat(service.setConfirmWrites("me@test.com", false, "my-pw1").confirmWrites()).isFalse();
+    }
+
+    @Test
+    void 비밀번호가_없으면_켤_수_없다() {
+        Member member = socialOnly("google");
+
+        assertThatThrownBy(() -> service.setConfirmWrites("social@test.com", true, null))
+                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_NOT_SET);
+        assertThat(member.isConfirmWrites()).isFalse();
     }
 }

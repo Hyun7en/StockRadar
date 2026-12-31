@@ -26,7 +26,7 @@ import { useProductModels } from '../api/products'
 import { PostTime, PostTitle, WrittenTime } from '../components/board'
 import { PopularBox, SameModelBox, sideClass } from '../components/BoardSide'
 import { CardTile } from '../components/CardArt'
-import CommentEditForm, { type CommentDraft } from '../components/CommentEditForm'
+import CommentEditForm, { startDraft, type CommentDraft } from '../components/CommentEditForm'
 import { useFocusOnce } from '../components/focusOnce'
 import { buttonClass, chipClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass, selectedChipClass, textButtonClass } from '../components/form'
 import { LoadError, ServerDown } from '../components/Guide'
@@ -38,8 +38,7 @@ import { CategoryIcon, LikeCount, LikeFace } from '../components/PostIcons'
 import { PostPhotos } from '../components/PostPhotos'
 import ReportButton from '../components/ReportButton'
 import { isTyping } from '../components/typing'
-import { DeleteButton, GuestEditButton } from '../components/WriteConfirm'
-import { holdGuestPassword } from '../guestPassword'
+import { DeleteButton, EditBoard, EditButton } from '../components/WriteConfirm'
 import { ro } from '../josa'
 import NotFoundPage from './NotFoundPage'
 
@@ -338,26 +337,11 @@ function useLeavePost() {
 function OwnerActions({ board }: { board: Board }) {
   const remove = useDeleteBoard(board.boardId)
   const leave = useLeavePost()
-  const navigate = useNavigate()
   const { state } = useLocation()
   const target = { kind: 'boards', id: board.boardId, onGone: () => leave('이미 지워진 글입니다.') } as const
-  const editPath = `/boards/${board.boardId}/edit`
   return (
     <>
-      {board.guest ? (
-        <GuestEditButton
-          {...target}
-          what="글"
-          onChecked={(password) => {
-            holdGuestPassword(board.boardId, password)
-            navigate(editPath, { state })
-          }}
-        />
-      ) : (
-        <Link to={editPath} state={state} className={textButtonClass}>
-          수정
-        </Link>
-      )}
+      <EditBoard boardId={board.boardId} guest={board.guest} state={state} onGone={target.onGone} />
       <DeleteButton
         {...target}
         what="글"
@@ -448,14 +432,14 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
   }
 
   /** 고치기 칸을 여닫는 것 (#344). 칸이 열리면 수정 버튼은 사라지고, 닫으면 다시 나타나 초점을 받는다 */
-  const editOf = ({ commentId: id, content }: Comment): CommentEdit => {
+  const editOf = ({ commentId: id, content, guest }: Comment): CommentEdit => {
     const set = (draft?: CommentDraft) => setEdits((old) => ({ ...old, [id]: draft }))
     const draft = edits[id]
     return {
       draft,
-      open: (guestPassword) => {
+      open: (password) => {
         focus.aim(`field-${id}`)
-        set({ content, guestPassword })
+        set(startDraft(content, guest, password))
       },
       change: (text) => set({ ...draft, content: text }),
       close: () => {
@@ -580,7 +564,7 @@ const MENTION = /^@[가-힣\w]+/
 /** 댓글 하나의 고치기. draft가 있으면 고치는 중이다 */
 type CommentEdit = {
   draft?: CommentDraft
-  open: (guestPassword?: string) => void
+  open: (password: string | null) => void
   change: (content: string) => void
   close: () => void
   fieldRef: (element: HTMLElement | null) => void
@@ -620,14 +604,7 @@ function CommentBody({ boardId, comment, what, edit }: { boardId: number; commen
           {comment.mine || (comment.guest && me?.role !== 'ADMIN') ? (
             // 내 댓글, 또는 누구에게나 보이는 비회원 댓글의 수정과 삭제 (댓글 비밀번호, #230)
             <>
-              {!edit.draft &&
-                (comment.guest ? (
-                  <GuestEditButton {...target} buttonRef={edit.buttonRef} onChecked={edit.open} />
-                ) : (
-                  <button ref={edit.buttonRef} type="button" className={textButtonClass} onClick={() => edit.open()}>
-                    수정
-                  </button>
-                ))}
+              {!edit.draft && <EditButton {...target} guest={comment.guest} buttonRef={edit.buttonRef} onChecked={edit.open} />}
               <DeleteButton
                 {...target}
                 ask={comment.guest ? 'guest' : 'account'}

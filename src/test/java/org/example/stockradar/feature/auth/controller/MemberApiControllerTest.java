@@ -120,7 +120,7 @@ class MemberApiControllerTest {
 
     @Test
     void 내_정보_조회() throws Exception {
-        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678", List.of("discord"), true, null));
+        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678", List.of("discord"), true, null, false));
 
         mockMvc.perform(get("/api/v1/members/me").principal(me))
                 .andExpect(status().isOk())
@@ -145,7 +145,7 @@ class MemberApiControllerTest {
 
     @Test
     void 내_정보_수정은_수정된_정보를_돌려준다() throws Exception {
-        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of(), true, null));
+        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of(), true, null, false));
 
         mockMvc.perform(patch("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nickname\":\"새이름\",\"memberPhone\":\"\"}").principal(me))
@@ -213,7 +213,7 @@ class MemberApiControllerTest {
 
     @Test
     void 소셜_연결을_해제하면_남은_연결을_돌려준다() throws Exception {
-        given(memberService.unlinkSocial("me@test.com", "discord")).willReturn(new ProfileResponse("me@test.com", "나", null, List.of("google"), false, null));
+        given(memberService.unlinkSocial("me@test.com", "discord")).willReturn(new ProfileResponse("me@test.com", "나", null, List.of("google"), false, null, false));
 
         mockMvc.perform(delete("/api/v1/members/me/social-links/discord").principal(me))
                 .andExpect(status().isOk())
@@ -239,5 +239,36 @@ class MemberApiControllerTest {
                 .andExpect(cookie().doesNotExist("SESSION_ID"));
         mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":null}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 비밀번호_만들기와_고칠_때_확인은_로그인한_본인에게만_적용한다() throws Exception {
+        String create = "{\"code\":\"123456\",\"newPassword\":\"new-pw12\"}";
+        given(memberService.setConfirmWrites("me@test.com", true, null))
+                .willReturn(new ProfileResponse("me@test.com", "나", null, List.of(), true, null, true));
+
+        mockMvc.perform(post("/api/v1/members/me/password-codes").principal(me)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/members/me/password").contentType(MediaType.APPLICATION_JSON).content(create)
+                        .cookie(new Cookie("SESSION_ID", "this-session")).principal(me))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/v1/members/me/write-confirm").contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.confirmWrites").value(true));
+
+        verify(memberService).sendPasswordCode("me@test.com");
+        verify(memberService).createPassword("me@test.com", "123456", "new-pw12", "this-session");
+        verify(memberService).setConfirmWrites("me@test.com", true, null);
+        verifyNoMoreInteractions(memberService);
+
+        mockMvc.perform(post("/api/v1/members/me/password-codes")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/members/me/password").contentType(MediaType.APPLICATION_JSON).content(create)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/v1/members/me/write-confirm").contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                .andExpect(status().isUnauthorized());
+        // 규칙에 맞지 않는 새 비밀번호와 켤지 끌지 없는 요청
+        mockMvc.perform(post("/api/v1/members/me/password").contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"123456\",\"newPassword\":\"short\"}").principal(me))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/v1/members/me/write-confirm").contentType(MediaType.APPLICATION_JSON).content("{}").principal(me))
+                .andExpect(status().isBadRequest());
+        verifyNoMoreInteractions(memberService);
     }
 }

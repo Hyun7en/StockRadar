@@ -3,14 +3,13 @@ import { useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { CATEGORY_NAMES, useCommentChanged, useDeleteBoard, useDeleteComment, useMyBoards, useMyComments, type MyBoard, type MyComment } from '../api/boards'
 import { PostTime } from '../components/board'
-import CommentEditForm from '../components/CommentEditForm'
+import CommentEditForm, { startDraft, type CommentDraft } from '../components/CommentEditForm'
 import { useFocusOnce } from '../components/focusOnce'
-import { textButtonClass } from '../components/form'
 import MyList from '../components/MyList'
 import { useNotify } from '../components/notify'
 import { usePageParam } from '../components/pageParam'
 import { LikeCount } from '../components/PostIcons'
-import { DeleteButton } from '../components/WriteConfirm'
+import { DeleteButton, EditBoard, EditButton } from '../components/WriteConfirm'
 
 /** 메뉴가 위에 있을 때는 그 밑줄에 목록의 윗줄을 겹쳐 바로 아래에서 시작한다 */
 const list = 'max-lg:-mt-7.25'
@@ -49,6 +48,7 @@ function PostItem({ item: board, removed }: { item: MyBoard; removed: () => void
     notify(message)
     removed()
   }
+  const gone = () => client.invalidateQueries({ queryKey: ['boards'] }).then(() => done('이미 지워진 글입니다.'))
   return (
     <li className={row}>
       <div className="min-w-0">
@@ -63,9 +63,7 @@ function PostItem({ item: board, removed }: { item: MyBoard; removed: () => void
         </p>
       </div>
       <div className="flex shrink-0 gap-x-4.5">
-        <Link to={`/boards/${boardId}/edit`} state={{ returnTo: here }} className={textButtonClass}>
-          수정
-        </Link>
+        <EditBoard boardId={boardId} guest={false} state={{ returnTo: here }} onGone={gone} />
         <DeleteButton
           kind="boards"
           id={boardId}
@@ -73,7 +71,7 @@ function PostItem({ item: board, removed }: { item: MyBoard; removed: () => void
           ask="account"
           remove={remove.mutateAsync}
           onRemoved={() => done('글을 지웠습니다.')}
-          onGone={() => client.invalidateQueries({ queryKey: ['boards'] }).then(() => done('이미 지워진 글입니다.'))}
+          onGone={gone}
         />
       </div>
     </li>
@@ -102,7 +100,7 @@ function CommentItem({ item: comment, removed }: { item: MyComment; removed: () 
   const notify = useNotify()
   const here = useHere()
   /** 고치던 글. 있으면 고치는 중이다 (#344) */
-  const [draft, setDraft] = useState<string>()
+  const [draft, setDraft] = useState<CommentDraft>()
   const focus = useFocusOnce()
   const line = useRef<HTMLLIElement>(null)
   /** 닫으면 수정 버튼이 다시 나타나 초점을 받는다. 저장하는 동안 다른 댓글로 옮겨 갔으면 그대로 둔다 */
@@ -129,9 +127,9 @@ function CommentItem({ item: comment, removed }: { item: MyComment; removed: () 
             commentId={commentId}
             what="댓글"
             saved={comment.content}
-            draft={{ content: draft }}
+            draft={draft}
             fieldRef={focus.take('field')}
-            onContent={setDraft}
+            onContent={(content) => setDraft({ ...draft, content })}
             onSaved={() => {
               close()
               notify('댓글을 고쳤습니다.', { quiet: true })
@@ -147,17 +145,18 @@ function CommentItem({ item: comment, removed }: { item: MyComment; removed: () 
       </div>
       <div className="flex shrink-0 gap-x-4.5">
         {draft === undefined && (
-          <button
-            ref={focus.take('button')}
-            type="button"
-            className={textButtonClass}
-            onClick={() => {
+          <EditButton
+            kind="comments"
+            id={commentId}
+            guest={false}
+            what="댓글"
+            buttonRef={focus.take('button')}
+            onGone={gone}
+            onChecked={(password) => {
               focus.aim('field')
-              setDraft(comment.content)
+              setDraft(startDraft(comment.content, false, password))
             }}
-          >
-            수정
-          </button>
+          />
         )}
         <DeleteButton
           kind="comments"

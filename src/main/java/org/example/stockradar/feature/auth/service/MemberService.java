@@ -6,6 +6,7 @@ import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.dto.ProfileUpdateRequest;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
+import org.example.stockradar.feature.auth.service.EmailVerificationService.MemberCodePurpose;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
@@ -77,6 +78,46 @@ public class MemberService {
         confirmPassword(member, currentPassword);
         member.setMemberPw(passwordEncoder.encode(newPassword));
         loginSessionService.deleteOtherSessions(memberId, currentSessionId);
+    }
+
+    /** 비밀번호를 만들 때 쓸 인증번호를 내 이메일로 보낸다 (#364) */
+    @Transactional(readOnly = true)
+    public void sendPasswordCode(String memberId) {
+        emailVerificationService.sendMemberCode(MemberCodePurpose.CREATE_PASSWORD, findWithoutPassword(memberId).getMemberId());
+    }
+
+    /** 비밀번호가 없는 소셜 회원이 비밀번호를 만든다. 비밀번호를 바꿀 때처럼 지금 쓰는 기기만 남긴다 (#364) */
+    @Transactional
+    public void createPassword(String memberId, String code, String newPassword, String currentSessionId) {
+        Member member = findWithoutPassword(memberId);
+        emailVerificationService.useMemberCode(MemberCodePurpose.CREATE_PASSWORD, member.getMemberId(), code);
+        member.setMemberPw(passwordEncoder.encode(newPassword));
+        loginSessionService.deleteOtherSessions(memberId, currentSessionId);
+    }
+
+    private Member findWithoutPassword(String memberId) {
+        Member member = findMember(memberId);
+        if (member.hasPassword()) {
+            throw new BusinessException(ErrorCode.PASSWORD_ALREADY_SET);
+        }
+        return member;
+    }
+
+    /**
+     * 내 글과 댓글을 고칠 때도 비밀번호를 확인할지 (#364). 켜는 것은 바로 되고, 끄려면 비밀번호가 맞아야 한다:
+     * 로그인된 채로 둔 컴퓨터에서 남이 끄고 고치면 켜 둔 뜻이 없다
+     */
+    @Transactional
+    public ProfileResponse setConfirmWrites(String memberId, boolean enabled, String password) {
+        Member member = findMember(memberId);
+        if (!member.hasPassword()) {
+            throw new BusinessException(ErrorCode.PASSWORD_NOT_SET);
+        }
+        if (!enabled && member.isConfirmWrites()) {
+            confirmPassword(member, password == null ? "" : password);
+        }
+        member.setConfirmWrites(enabled);
+        return ProfileResponse.from(member);
     }
 
     /** 비밀번호가 없는 회원의 마지막 소셜 계정은 끊지 않는다. 끊으면 다시 로그인할 방법이 없다 (#166) */

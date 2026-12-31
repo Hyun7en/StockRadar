@@ -141,6 +141,7 @@ erDiagram
         varchar nickname UK
         datetime nickname_changed_at "바꾼 적이 없으면 NULL"
         varchar member_phone
+        boolean confirm_writes "고칠 때도 비밀번호 확인"
         varchar discord_user_id UK
         varchar google_id UK
         enum role "ADMIN, MEMBER"

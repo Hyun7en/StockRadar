@@ -42,6 +42,9 @@ public class Member {
     @Column(name = "member_phone")
     private String memberPhone; // 연락처(선택)
 
+    @Column(name = "confirm_writes", nullable = false)
+    private boolean confirmWrites; // 내 글과 댓글을 고칠 때도 비밀번호를 확인할지. 비밀번호가 있어야 켤 수 있다 (#364)
+
     @Column(name = "discord_user_id", unique = true, length = 32)
     private String discordUserId; // 연결한 Discord 계정 ID. 소셜 로그인 식별 + DM 알림용 (#35, #80)
 

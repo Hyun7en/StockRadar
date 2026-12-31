@@ -348,10 +348,10 @@ class ReportServiceTest {
     void 신고된_뒤에_고친_댓글도_구분한다() {
         Long before = comment(null, "신고 전에 고침");
         Long after = comment(null, "신고 뒤에 고침");
-        commentService.editComment(before, new CommentEditRequestDto("고친 댓글", null), author);
+        commentService.editComment(before, new CommentEditRequestDto("고친 댓글", null, null), author);
         reportService.reportAsMember(ReportTarget.comment(before), spam(), me);
         reportService.reportAsMember(ReportTarget.comment(after), spam(), me);
-        commentService.editComment(after, new CommentEditRequestDto("고친 댓글", null), author);
+        commentService.editComment(after, new CommentEditRequestDto("고친 댓글", null, null), author);
 
         assertThat(reports().getContent()).extracting(ReportedPostDto::commentId, ReportedPostDto::content, ReportedPostDto::editedAfterReport)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(after, "고친 댓글", true), org.assertj.core.groups.Tuple.tuple(before, "고친 댓글", false));

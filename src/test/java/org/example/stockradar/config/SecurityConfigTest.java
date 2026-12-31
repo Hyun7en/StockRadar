@@ -287,18 +287,18 @@ class SecurityConfigTest {
         mockMvc.perform(put("/api/v1/comments/2").contentType(MediaType.APPLICATION_JSON).content(edit))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("1234"))));
-        verify(commentService).editComment(2L, new CommentEditRequestDto("고침", "1234"), null);
+        verify(commentService).editComment(2L, new CommentEditRequestDto("고침", "1234", null), null);
 
         mockMvc.perform(put("/api/v1/comments/2").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"고침\"}"))
                 .andExpect(status().isOk());
-        verify(commentService).editComment(2L, new CommentEditRequestDto("고침", null), "me@test.com");
+        verify(commentService).editComment(2L, new CommentEditRequestDto("고침", null, null), "me@test.com");
 
         for (String content : new String[]{"  ", "가".repeat(226)}) {
             mockMvc.perform(put("/api/v1/comments/3").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"" + content + "\"}"))
                     .andExpect(status().isBadRequest());
         }
         verify(commentService, never()).editComment(eq(3L), any(), any());
-        assertThat(new CommentEditRequestDto("고침", "1234").toString()).doesNotContain("1234"); // 로그에 남지 않게
+        assertThat(new CommentEditRequestDto("고침", "1234", "my-pw1").toString()).doesNotContain("1234", "my-pw1"); // 로그에 남지 않게
     }
 
     @Test

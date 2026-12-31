@@ -3,6 +3,7 @@ package org.example.stockradar.feature.auth.service;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.auth.service.EmailVerificationService.MemberCodePurpose;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
@@ -94,6 +95,7 @@ class EmailVerificationServiceTest {
     @Test
     void 코드가_맞으면_코드를_지우고_인증_표시를_남긴다() {
         given(values.get("EMAIL_VERIFY_CODE:" + EMAIL)).willReturn("123456");
+        given(redis.delete("EMAIL_VERIFY_CODE:" + EMAIL)).willReturn(true);
 
         service.verify(EMAIL, "123456");
 
@@ -126,5 +128,55 @@ class EmailVerificationServiceTest {
         assertThatCode(() -> service.consumeVerified(EMAIL)).doesNotThrowAnyException();
         assertThatThrownBy(() -> service.consumeVerified(EMAIL))
                 .extracting(EmailVerificationServiceTest::code).isEqualTo(ErrorCode.EMAIL_NOT_VERIFIED);
+    }
+
+    // --- 로그인한 회원의 인증번호 (#364) ---
+
+    private static final String MEMBER_CODE = "MEMBER_CODE:CREATE_PASSWORD:" + EMAIL;
+
+    @Test
+    void 회원_인증번호는_내_이메일로만_보내고_가입_한도에_세지_않는다() {
+        service.sendMemberCode(MemberCodePurpose.CREATE_PASSWORD, EMAIL);
+
+        verify(values).set(eq(MEMBER_CODE), matches("\\d{6}"), eq(EmailVerificationService.CODE_TTL));
+        verify(mail).sendMail(eq(EMAIL), contains("인증번호"), matches("(?s)비밀번호 만들기 인증번호: \\d{6}.*"));
+        verify(rateLimiter, never()).tryAcquire(eq("EMAIL_CODE_ALL"), anyInt(), any());
+    }
+
+    @Test
+    void 회원_인증번호는_하루에_10번까지_보내고_이메일이_없는_계정에는_보내지_않는다() {
+        given(rateLimiter.tryAcquire("MEMBER_CODE_SEND:" + EMAIL, 10, Duration.ofDays(1))).willReturn(false);
+
+        assertThatThrownBy(() -> service.sendMemberCode(MemberCodePurpose.CREATE_PASSWORD, EMAIL))
+                .extracting(EmailVerificationServiceTest::code).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        assertThatThrownBy(() -> service.sendMemberCode(MemberCodePurpose.CREATE_PASSWORD, "discord_12345"))
+                .extracting(EmailVerificationServiceTest::code).isEqualTo(ErrorCode.EMAIL_NOT_SET);
+        verifyNoInteractions(mail);
+    }
+
+    @Test
+    void 회원_인증번호는_한_번만_쓸_수_있고_틀리거나_끝났으면_거절한다() {
+        given(values.get(MEMBER_CODE)).willReturn("123456", "123456", "123456", null);
+        given(redis.delete(MEMBER_CODE)).willReturn(true, false); // 두 번째는 같은 번호를 동시에 낸 요청이다
+
+        assertThatCode(() -> use("123456")).doesNotThrowAnyException();
+        for (String wrong : new String[]{"123456", "000000", "123456"}) { // 이미 쓴 번호, 틀린 번호, 끝난 번호
+            assertThatThrownBy(() -> use(wrong))
+                    .extracting(EmailVerificationServiceTest::code).isEqualTo(ErrorCode.VERIFY_CODE_MISMATCH);
+        }
+        verify(values, never()).set(startsWith("EMAIL_VERIFIED:"), anyString(), any(Duration.class)); // 가입 인증으로 쓸 수 없다
+    }
+
+    @Test
+    void 회원_인증번호를_5번_넘게_틀리면_그_번호를_버린다() {
+        given(rateLimiter.tryAcquire("MEMBER_CODE_TRY:CREATE_PASSWORD:" + EMAIL, 5, EmailVerificationService.CODE_TTL)).willReturn(false);
+
+        assertThatThrownBy(() -> use("123456"))
+                .extracting(EmailVerificationServiceTest::code).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        verify(redis).delete(MEMBER_CODE);
+    }
+
+    private void use(String code) {
+        service.useMemberCode(MemberCodePurpose.CREATE_PASSWORD, EMAIL, code);
     }
 }

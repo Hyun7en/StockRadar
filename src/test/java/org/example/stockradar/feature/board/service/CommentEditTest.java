@@ -8,6 +8,7 @@ import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
+import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.entity.Comments;
 import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.repository.BoardRepository;
@@ -47,7 +48,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 /** 댓글과 답글 고치기 (#344). 겹치는 삭제까지 보도록 실제 MySQL에서 커밋한다 */
 @Testcontainers
@@ -100,7 +105,7 @@ class CommentEditTest {
     }
 
     private void edit(Long commentId, String content, String guestPassword, String memberId) {
-        commentService.editComment(commentId, new CommentEditRequestDto(content, guestPassword), memberId);
+        commentService.editComment(commentId, new CommentEditRequestDto(content, guestPassword, null), memberId);
     }
 
     private void assertRejected(ErrorCode code, Long commentId, String content, String guestPassword, String memberId) {
@@ -265,5 +270,58 @@ class CommentEditTest {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    // --- 고칠 때도 계정 비밀번호 확인 (#364) ---
+
+    private void editMine(Long commentId, String accountPassword) {
+        commentService.editComment(commentId, new CommentEditRequestDto("고침", null, accountPassword), me);
+    }
+
+    private void editMyPost(String accountPassword) {
+        boardService.updateBoard(boardId, BoardRequestDto.builder().boardTitle("고친 제목").content("내용").category(BoardCategory.FREE).accountPassword(accountPassword).build(), me);
+    }
+
+    @Test
+    void 켜_두면_글_댓글_답글을_고칠_때_계정_비밀번호가_맞아야_한다() {
+        jdbc.update("UPDATE member SET confirm_writes = TRUE WHERE member_id = ?", me);
+        given(passwordEncoder.matches("my-pw1", "hash")).willReturn(true);
+        Long comment = mine(null);
+        Long reply = mine(comment);
+
+        for (String wrong : new String[]{null, "", "wrong"}) {
+            assertThatThrownBy(() -> editMyPost(wrong)).extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+            for (Long id : new Long[]{comment, reply}) {
+                assertThatThrownBy(() -> editMine(id, wrong)).extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+                assertUntouched(id);
+            }
+        }
+        assertThat(boardRepository.findById(boardId).orElseThrow().getBoardTitle()).isEqualTo("제목");
+        // 보내지 않은 것은 틀린 횟수에 세지 않는다: 글, 댓글, 답글에 "wrong"을 한 번씩만
+        verify(rateLimiter, times(3)).tryAcquire(startsWith("PW_CONFIRM_FAIL:"), anyInt(), any());
+
+        editMyPost("my-pw1");
+        editMine(comment, "my-pw1");
+        editMine(reply, "my-pw1");
+
+        assertThat(boardRepository.findById(boardId).orElseThrow().getBoardTitle()).isEqualTo("고친 제목");
+        assertThat(comment(comment).getContent()).isEqualTo("고침");
+        assertThat(comment(reply).getContent()).isEqualTo("고침");
+    }
+
+    @Test
+    void 켜지_않았으면_묻지_않고_남의_글은_비밀번호를_보내도_고칠_수_없다() {
+        Long comment = mine(null);
+
+        editMyPost(null);
+        editMine(comment, null);
+
+        assertThat(comment(comment).getContent()).isEqualTo("고침");
+        verify(passwordEncoder, never()).matches(any(), any());
+
+        String other = newMember();
+        jdbc.update("UPDATE member SET confirm_writes = TRUE WHERE member_id = ?", me);
+        assertThatThrownBy(() -> commentService.editComment(comment, new CommentEditRequestDto("남이 고침", null, "1234"), other))
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
     }
 }

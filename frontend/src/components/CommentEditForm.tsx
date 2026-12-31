@@ -3,8 +3,14 @@ import { useEditComment } from '../api/boards'
 import { isAlreadyDone } from '../api/client'
 import { inputClass, Notice, outlineButtonClass } from './form'
 
-/** 고치던 댓글. guestPassword는 비회원 댓글일 때 확인 창에서 맞은 비밀번호이고, 화면의 메모리에만 둔다 */
-export type CommentDraft = { content: string; guestPassword?: string }
+/** 고치던 댓글. 확인 창에서 맞은 비밀번호(비회원 댓글이면 댓글 비밀번호, 내 댓글이면 계정 비밀번호 #364)는 화면의 메모리에만 둔다 */
+export type CommentDraft = { content: string; guestPassword?: string; accountPassword?: string }
+
+/** 고치기를 연 때의 내용. password는 묻지 않았으면 null */
+export function startDraft(content: string, guest: boolean, password: string | null): CommentDraft {
+  if (password === null) return { content }
+  return guest ? { content, guestPassword: password } : { content, accountPassword: password }
+}
 
 /** 댓글이나 답글을 그 자리에서 고치는 칸 (#344). 고치던 글은 부른 쪽이 들고 있어, 저장하지 못하거나 목록을 다시 받아도 남는다 */
 export default function CommentEditForm({ boardId, commentId, what, saved, draft, fieldRef, onContent, onSaved, onGone, onCancel }: {
@@ -29,7 +35,7 @@ export default function CommentEditForm({ boardId, commentId, what, saved, draft
       onSubmit={(e) => {
         e.preventDefault()
         // mutate의 onSuccess는 저장하는 동안 쪽을 넘기면 불리지 않는다. 다른 실패는 edit.error로 보여 준다
-        edit.mutateAsync({ content, guestPassword: draft.guestPassword }).then(onSaved, (error) => isAlreadyDone(error) && onGone())
+        edit.mutateAsync({ ...draft, content }).then(onSaved, (error) => isAlreadyDone(error) && onGone())
       }}
       className="space-y-3 pt-1"
     >
