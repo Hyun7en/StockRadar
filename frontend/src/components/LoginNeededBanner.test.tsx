@@ -102,11 +102,11 @@ describe('폼을 쓰다 로그인이 끝났을 때 (#226)', () => {
       <Back />,
     )
 
-    await userEvent.click(await screen.findByRole('button', { name: '알림 받기' }))
+    await userEvent.click(await screen.findByRole('button', { name: '컴퓨존 알림 받기' }))
     expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: '뒤로 가기' }))
-    expect(await screen.findByRole('button', { name: '알림 받기' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '컴퓨존 알림 받기' })).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: '로그인 필요' })).not.toBeInTheDocument()
   })
 
