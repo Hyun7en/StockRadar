@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { WriteKind } from '../api/boards'
 import { ApiError } from '../api/client'
 import { REASON_NAMES, REASONS, sendReport, type ReportReason } from '../api/reports'
+import { EmailField } from './AccountFields'
 import { Dialog } from './ConfirmDialog'
 import { buttonClass, inputClass, labelClass, Notice, outlineButtonClass } from './form'
 
@@ -123,24 +124,19 @@ function ReportDialog({ kind, id, what, onGone, onClose }: Props & { onClose: ()
             <textarea rows={3} maxLength={500} value={detail} onChange={(e) => setDetail(e.target.value)} className={`${inputClass} block w-full`} />
           </label>
           <div className="space-y-1">
-            <label className="block space-y-1">
-              <span className={labelClass}>결과를 받을 이메일 (선택)</span>
-              <input
-                ref={emailInput}
-                type="email"
-                autoComplete="email"
-                maxLength={100}
-                aria-invalid={problem?.at === 'email'}
-                aria-describedby={problem?.at === 'email' ? `${errorId}-email ${hintId}` : hintId}
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value)
-                  setProblem(undefined)
-                }}
-                className={`${inputClass} w-full`}
-              />
-            </label>
-            {error('email')}
+            <EmailField
+              ref={emailInput}
+              label="결과를 받을 이메일 (선택)"
+              error={problem?.at === 'email' ? problem.message : undefined}
+              autoComplete="email"
+              maxLength={100}
+              aria-describedby={hintId}
+              value={email}
+              onChange={(next) => {
+                setEmail(next)
+                setProblem(undefined)
+              }}
+            />
             <p id={hintId} className="text-sm break-keep text-dim">
               결과를 알려 드리는 데만 쓰고, 보낸 뒤 지웁니다.
             </p>

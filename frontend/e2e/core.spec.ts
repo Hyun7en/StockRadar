@@ -6,7 +6,7 @@ const listRow = (page: Page) => page.getByRole('list', { name: '상품' }).getBy
 /** 삭제 버튼을 누른 뒤의 확인 창: 비밀번호 → "정말 지울까요?" → 지우기 (#261) */
 async function confirmDelete(page: Page, what: '글' | '댓글' | '답글', password: string) {
   const ask = page.getByRole('dialog', { name: `${what} 삭제`, exact: true })
-  await ask.getByLabel('비밀번호').fill(password)
+  await ask.getByLabel('비밀번호', { exact: true }).fill(password)
   await ask.getByRole('button', { name: '다음' }).click()
   const sure = page.getByRole('dialog', { name: '정말 지울까요?' })
   await expect(sure.getByRole('button', { name: '취소' })).toBeFocused()
@@ -526,12 +526,12 @@ test('비회원으로 글과 댓글을 쓰고, 고치고, 지운다 (#230)', asy
   await expect(edit).toBeFocused()
   await edit.click()
   const askEdit = page.getByRole('dialog', { name: '글 수정' })
-  await askEdit.getByLabel('비밀번호').fill('guest-pw1')
+  await askEdit.getByLabel('비밀번호', { exact: true }).fill('guest-pw1')
   await askEdit.getByRole('button', { name: '수정하기' }).click()
   await expect(page.getByLabel('제목', { exact: true })).toHaveValue(title)
   // 새로고침하면 비밀번호부터 다시 묻는다
   await page.reload()
-  await page.getByLabel('비밀번호').fill('guest-pw1')
+  await page.getByLabel('비밀번호', { exact: true }).fill('guest-pw1')
   await page.getByRole('button', { name: '수정하기' }).click()
   await page.getByLabel('제목', { exact: true }).fill(`${title} 고침`)
   await page.getByRole('button', { name: '저장' }).click()
