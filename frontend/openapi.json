@@ -1449,6 +1449,46 @@
         "tags" : [ "게시판" ]
       }
     },
+    "/api/v1/boards/models" : {
+      "get" : {
+        "description" : "최근 30일에 쓴 글이 많은 모델부터 4개까지. 글이 없으면 빈 목록",
+        "operationId" : "getTalkedModels",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListTalkedModelDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "많이 이야기하는 모델",
+        "tags" : [ "게시판" ]
+      }
+    },
     "/api/v1/boards/popular" : {
       "get" : {
         "description" : "최근 30일에 쓴 글 중 추천이 1개 이상인 것을 추천이 많은 순으로 5개까지. 추천 수가 같으면 최신순",
@@ -2278,6 +2318,56 @@
           }
         },
         "summary" : "사진 보기 (지우지 않은 글에 붙은 사진만)",
+        "tags" : [ "게시판 사진" ]
+      }
+    },
+    "/api/v1/images/{imageId}/small" : {
+      "get" : {
+        "description" : "볼 수 있는 때는 원본과 같다",
+        "operationId" : "getSmallImage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "imageId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "summary" : "작은 사진 보기 (글 목록용, 긴 쪽 240px까지)",
         "tags" : [ "게시판 사진" ]
       }
     },
@@ -3826,6 +3916,26 @@
           }
         }
       },
+      "ApiResponseListTalkedModelDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TalkedModelDto"
+            }
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseListTrackedProductDto" : {
         "type" : "object",
         "properties" : {
@@ -4306,6 +4416,11 @@
           "nickname" : {
             "type" : "string"
           },
+          "thumbnail" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "글에 붙은 첫 사진의 번호. 글 목록에만 있고, 사진이 없으면 필드가 없다"
+          },
           "updatedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
@@ -4400,6 +4515,9 @@
           },
           "nickname" : {
             "type" : "string"
+          },
+          "postWriter" : {
+            "type" : "boolean"
           },
           "replies" : {
             "type" : "array",
@@ -5550,6 +5668,21 @@
           },
           "inStock" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "TalkedModelDto" : {
+        "type" : "object",
+        "properties" : {
+          "boardCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
           }
         }
       },

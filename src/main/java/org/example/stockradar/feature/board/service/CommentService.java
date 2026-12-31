@@ -117,16 +117,18 @@ public class CommentService {
      */
     @Transactional(readOnly = true)
     public Page<CommentResponseDto> getComments(Long boardId, Pageable pageable, String viewerId) {
-        findBoard(boardId); // 지운 글의 댓글은 보이지 않는다 (#205)
+        Board board = findBoard(boardId); // 지운 글의 댓글은 보이지 않는다 (#205)
+        // 비회원이 썼거나 탈퇴한 회원의 글이면 null
+        Long postWriter = board.getMember() == null ? null : board.getMember().getMemberCode();
         Page<Comments> comments = commentRepository.findVisible(boardId, pageable);
         List<Long> ids = comments.map(Comments::getCommentId).getContent();
         Map<Long, List<CommentResponseDto>> replies = ids.isEmpty() ? Map.of()
                 : commentRepository.findReplies(ids).stream().collect(Collectors.groupingBy(Comments::getParentId,
-                        Collectors.mapping(reply -> toDto(reply, viewerId, List.of()), Collectors.toList())));
-        return comments.map(comment -> toDto(comment, viewerId, replies.getOrDefault(comment.getCommentId(), List.of())));
+                        Collectors.mapping(reply -> toDto(reply, viewerId, postWriter, List.of()), Collectors.toList())));
+        return comments.map(comment -> toDto(comment, viewerId, postWriter, replies.getOrDefault(comment.getCommentId(), List.of())));
     }
 
-    private static CommentResponseDto toDto(Comments comment, String viewerId, List<CommentResponseDto> replies) {
+    private static CommentResponseDto toDto(Comments comment, String viewerId, Long postWriter, List<CommentResponseDto> replies) {
         CommentResponseDto.CommentResponseDtoBuilder dto = CommentResponseDto.builder()
                 .commentId(comment.getCommentId())
                 .createdAt(comment.getCreatedAt())
@@ -138,6 +140,7 @@ public class CommentService {
         return dto.content(comment.getContent())
                 .nickname(member != null ? member.getNickname() : comment.isGuest() ? comment.getGuestNickname() : Member.WITHDRAWN_NAME)
                 .guest(comment.isGuest())
+                .postWriter(member != null && postWriter != null && postWriter.equals(member.getMemberCode()))
                 .mine(viewerId != null && member != null && viewerId.equals(member.getMemberId()))
                 .build();
     }

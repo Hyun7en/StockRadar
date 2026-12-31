@@ -436,6 +436,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/boards/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 많이 이야기하는 모델
+         * @description 최근 30일에 쓴 글이 많은 모델부터 4개까지. 글이 없으면 빈 목록
+         */
+        get: operations["getTalkedModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/boards/popular": {
         parameters: {
             query?: never;
@@ -634,6 +654,26 @@ export interface paths {
         };
         /** 사진 보기 (지우지 않은 글에 붙은 사진만) */
         get: operations["getImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/images/{imageId}/small": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 작은 사진 보기 (글 목록용, 긴 쪽 240px까지)
+         * @description 볼 수 있는 때는 원본과 같다
+         */
+        get: operations["getSmallImage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1116,6 +1156,12 @@ export interface components {
             message: string;
             success: boolean;
         };
+        ApiResponseListTalkedModelDto: {
+            data: components["schemas"]["TalkedModelDto"][];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponseListTrackedProductDto: {
             data: components["schemas"]["TrackedProductDto"][];
             errorCode: string;
@@ -1290,6 +1336,11 @@ export interface components {
             mine: boolean;
             model: string | null;
             nickname: string;
+            /**
+             * Format: uuid
+             * @description 글에 붙은 첫 사진의 번호. 글 목록에만 있고, 사진이 없으면 필드가 없다
+             */
+            thumbnail: string | null;
             /** Format: date-time */
             updatedAt: string | null;
             /** Format: int64 */
@@ -1335,6 +1386,7 @@ export interface components {
             guest: boolean;
             mine: boolean;
             nickname: string;
+            postWriter: boolean;
             replies: components["schemas"]["CommentResponseDto"][];
             /** Format: date-time */
             updatedAt: string | null;
@@ -1759,6 +1811,12 @@ export interface components {
             /** Format: date-time */
             at: string;
             inStock: boolean;
+        };
+        TalkedModelDto: {
+            /** Format: int64 */
+            boardCount: number;
+            displayName: string;
+            model: string;
         };
         TargetPriceRequestDto: {
             /** Format: int64 */
@@ -2907,6 +2965,44 @@ export interface operations {
             };
         };
     };
+    getTalkedModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListTalkedModelDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getPopularBoards: {
         parameters: {
             query?: never;
@@ -3502,6 +3598,46 @@ export interface operations {
         };
     };
     getImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getSmallImage: {
         parameters: {
             query?: never;
             header?: never;

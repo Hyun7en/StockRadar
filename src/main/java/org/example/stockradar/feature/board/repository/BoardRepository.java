@@ -69,6 +69,15 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
             "ORDER BY b.likeCount DESC, b.createdAt DESC")
     List<BoardResponseDto> findPopular(@Param("since") LocalDateTime since, Limit limit);
 
+    /** since 뒤에 쓴 글이 많은 모델부터 (#338). 수가 같으면 최근에 쓴 것부터. 추적을 그만둔 모델도 들어 있다 */
+    @Query("SELECT new org.example.stockradar.feature.board.repository.BoardRepository$ModelCount(b.model, COUNT(b)) " +
+            "FROM Board b WHERE b.deletedAt IS NULL AND b.createdAt >= :since AND b.model IS NOT NULL " +
+            "GROUP BY b.model ORDER BY COUNT(b) DESC, MAX(b.createdAt) DESC, b.model")
+    List<ModelCount> countByModel(@Param("since") LocalDateTime since);
+
+    record ModelCount(String model, long boardCount) {
+    }
+
     /** 내가 쓴 글 (#263) */
     @Query("SELECT new org.example.stockradar.feature.board.dto.MyBoardDto(" +
             "b.boardId, b.boardTitle, b.category, b.createdAt, b.likeCount, b.commentCount) " +

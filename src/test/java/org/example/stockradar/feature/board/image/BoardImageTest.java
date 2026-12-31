@@ -1,5 +1,6 @@
 package org.example.stockradar.feature.board.image;
 
+import jakarta.persistence.EntityManagerFactory;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
@@ -12,6 +13,8 @@ import org.example.stockradar.feature.board.service.ReportCloser;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -66,7 +69,7 @@ import static org.mockito.BDDMockito.willThrow;
 
 /** 글에 사진 붙이기 (#275). 잠금과 외래 키까지 보도록 실제 MySQL에서 커밋하고, 파일은 임시 폴더에 쓴다 */
 @Testcontainers
-@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
+@DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({BoardImageService.class, BoardImageLinker.class, JpegRewriter.class, ImageStorage.class,
@@ -93,6 +96,7 @@ class BoardImageTest {
     @Autowired MemberRepository memberRepository;
     @Autowired JdbcTemplate jdbc;
     @Autowired TransactionTemplate transactionTemplate;
+    @Autowired EntityManagerFactory emf;
 
     private String me;
     private String other;
@@ -148,7 +152,9 @@ class BoardImageTest {
     }
 
     private boolean fileExists(UUID imageId) {
-        return Files.exists(uploads.resolve(imageId + ".jpg"));
+        boolean exists = Files.exists(uploads.resolve(imageId + ".jpg"));
+        assertThat(Files.exists(uploads.resolve(imageId + "-small.jpg"))).as("작은 사진은 원본과 함께 있거나 없다").isEqualTo(exists);
+        return exists;
     }
 
     private static List<String> files() throws IOException {
@@ -163,6 +169,7 @@ class BoardImageTest {
 
     private void assertNotVisible(UUID imageId) {
         assertRejected(() -> imageService.findFile(imageId), ErrorCode.IMAGE_NOT_FOUND);
+        assertRejected(() -> imageService.findSmallFile(imageId), ErrorCode.IMAGE_NOT_FOUND);
     }
 
     // ---- 올리기
@@ -170,13 +177,15 @@ class BoardImageTest {
     @Test
     void 저장된_파일에는_위치_정보와_올린_내용이_없고_이름은_서버가_정한다() throws IOException {
         BoardImageDto uploaded = imageService.upload(me, new ByteArrayResource(
-                TestJpeg.withHiddenText(TestJpeg.jpeg(160, 120), "GPS 37.5665 126.9780")));
+                TestJpeg.withHiddenText(TestJpeg.jpeg(1600, 1200), "GPS 37.5665 126.9780")));
 
-        assertThat(uploaded.width()).isEqualTo(160);
-        assertThat(uploaded.height()).isEqualTo(120);
+        assertThat(uploaded.width()).isEqualTo(1600);
+        assertThat(uploaded.height()).isEqualTo(1200);
         byte[] saved = Files.readAllBytes(uploads.resolve(uploaded.imageId() + ".jpg"));
         assertThat(new String(saved, StandardCharsets.ISO_8859_1)).doesNotContain("Exif", "GPS", "37.5665");
-        assertThat(jdbc.queryForObject("SELECT size_bytes FROM board_image", Long.class)).isEqualTo(saved.length);
+        byte[] small = Files.readAllBytes(uploads.resolve(uploaded.imageId() + "-small.jpg"));
+        assertThat(new String(small, StandardCharsets.ISO_8859_1)).doesNotContain("Exif", "GPS", "37.5665");
+        assertThat(jdbc.queryForObject("SELECT size_bytes FROM board_image", Long.class)).isEqualTo((long) saved.length + small.length);
     }
 
     @Test
@@ -206,9 +215,9 @@ class BoardImageTest {
         // 파일을 쓰는 사이에 회원이 탈퇴해 외래 키에 걸린다
         willAnswer(call -> {
             call.callRealMethod();
-            assertThat(files()).hasSize(before.size() + 1);
+            assertThat(files()).hasSize(before.size() + 2);
             return jdbc.update("DELETE FROM member WHERE member_id = ?", me);
-        }).given(storage).write(any(), any());
+        }).given(storage).write(any(), any(), any());
 
         assertThatThrownBy(() -> upload(me)).isNotInstanceOf(AssertionError.class);
 
@@ -216,10 +225,27 @@ class BoardImageTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM board_image", Integer.class)).isZero();
     }
 
+    @Test
+    void 작은_사진을_쓰지_못하면_원본도_줄도_남기지_않는다() throws IOException {
+        List<String> before = files();
+        Path[] taken = new Path[1];
+        // 원본은 쓰고 작은 사진에서 실패하게 같은 이름의 폴더를 먼저 둔다
+        willAnswer(call -> {
+            taken[0] = Files.createDirectory(uploads.resolve(call.getArgument(0) + "-small.jpg"));
+            return call.callRealMethod();
+        }).given(storage).write(any(), any(), any());
+
+        assertThatThrownBy(() -> upload(me)).isInstanceOf(IOException.class);
+
+        assertThat(taken[0]).isNotNull();
+        assertThat(files()).isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM board_image", Integer.class)).isZero();
+    }
+
     // ---- 붙이기
 
     @Test
-    void 글_상세에_보낸_순서대로_나오고_목록에는_없다() throws IOException {
+    void 글_상세에_보낸_순서대로_나오고_목록에는_첫_사진의_번호만_있다() throws IOException {
         UUID first = upload(me);
         UUID second = upload(me);
         Long boardId = write(me, second, first);
@@ -229,6 +255,35 @@ class BoardImageTest {
         assertThat(boardService.findBoards(null, null, null, PageRequest.of(0, 10)).getContent())
                 .isNotEmpty().allSatisfy(board -> assertThat(board.getImages()).isNull());
         assertThat(boardService.findBoard(write(me)).getImages()).isEmpty();
+        assertThat(thumbnailOf(boardId)).isEqualTo(second);
+
+        boardService.updateBoard(boardId, request(List.of(first)), me); // 첫 사진을 빼면 다음 사진이 첫 사진이다
+        assertThat(thumbnailOf(boardId)).isEqualTo(first);
+        boardService.updateBoard(boardId, request(List.of()), me);
+        assertThat(thumbnailOf(boardId)).isNull();
+    }
+
+    private UUID thumbnailOf(Long boardId) {
+        return boardService.findBoards(null, null, null, PageRequest.of(0, 10)).getContent().stream()
+                .filter(board -> board.getBoardId().equals(boardId)).findFirst().orElseThrow().getThumbnail();
+    }
+
+    @Test
+    void 목록을_읽는_쿼리_수는_사진_있는_글이_늘어도_같다() throws IOException {
+        Statistics statistics = emf.unwrap(SessionFactory.class).getStatistics();
+        write(me, upload(me));
+        statistics.clear();
+        PageRequest page = PageRequest.of(0, 50);
+        boardService.findBoards(null, null, null, page);
+        long before = statistics.getPrepareStatementCount();
+
+        write(me, upload(me), upload(me));
+        write(other, upload(other));
+        statistics.clear();
+        assertThat(boardService.findBoards(null, null, null, page).getContent())
+                .filteredOn(board -> board.getThumbnail() != null).hasSizeGreaterThanOrEqualTo(3);
+
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(before);
     }
 
     @Test
@@ -368,6 +423,7 @@ class BoardImageTest {
 
         Long boardId = write(me, image);
         assertThat(imageService.findFile(image)).isEqualTo(uploads.resolve(image + ".jpg")).exists();
+        assertThat(imageService.findSmallFile(image)).isEqualTo(uploads.resolve(image + "-small.jpg")).exists();
 
         boardService.deleteBoard(boardId, "pw12", me);
         assertNotVisible(image);
@@ -380,6 +436,15 @@ class BoardImageTest {
         Files.delete(uploads.resolve(image + ".jpg"));
 
         assertNotVisible(image);
+    }
+
+    @Test
+    void 작은_사진을_만들기_전에_올린_사진은_원본을_준다() throws IOException {
+        UUID image = upload(me);
+        write(me, image);
+        Files.delete(uploads.resolve(image + "-small.jpg"));
+
+        assertThat(imageService.findSmallFile(image)).isEqualTo(uploads.resolve(image + ".jpg"));
     }
 
     // ---- 지우기
@@ -426,6 +491,7 @@ class BoardImageTest {
         List<UUID> images = List.of(upload(me), upload(me));
         images.forEach(this::makeOld);
         Files.delete(uploads.resolve(images.get(0) + ".jpg"));
+        Files.delete(uploads.resolve(images.get(0) + "-small.jpg"));
 
         imageService.deleteUnattached();
 
@@ -502,7 +568,7 @@ class BoardImageTest {
     void 목록_응답의_JSON에는_사진_필드가_없다() {
         tools.jackson.databind.json.JsonMapper mapper = tools.jackson.databind.json.JsonMapper.builder().build();
         BoardResponseDto dto = new BoardResponseDto(1L, "제목", "본문", 0L, 0L, LocalDateTime.now(), null, 1L, "a", "나");
-        assertThat(mapper.writeValueAsString(dto)).doesNotContain("images");
+        assertThat(mapper.writeValueAsString(dto)).doesNotContain("images", "thumbnail");
         dto.setImages(List.of());
         assertThat(mapper.writeValueAsString(dto)).contains("\"images\":[]");
     }
