@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 
 /**
- * 소셜 로그인 실패(사용자가 동의 취소, 제공자 오류, 이메일이 기존 회원과 겹침 등) → React 화면에서 안내.
+ * 소셜 로그인 실패(사용자가 동의 취소, 제공자 오류, 이메일이 기존 회원과 겹침, 탈퇴한 지 30일이 안 됨 등) → React 화면에서 안내.
  * 내 정보에서 연결을 요청한 경우는 내 정보 화면으로(#80), 탈퇴 전의 본인 확인은 탈퇴 화면으로(#366) 돌려보낸다
  */
 @Slf4j
@@ -46,6 +46,9 @@ public class OAuth2LoginFailureHandler implements AuthenticationFailureHandler {
             response.sendRedirect(frontendUrl + "/profile?link_error=" + reason);
         } else if (SocialLoginService.EMAIL_EXISTS.equals(code)) {
             response.sendRedirect(frontendUrl + "/login?error=" + SocialLoginService.EMAIL_EXISTS);
+        } else if (SocialLoginService.REJOIN_BLOCKED.equals(code)) {
+            String until = ((OAuth2AuthenticationException) exception).getError().getDescription();
+            response.sendRedirect(frontendUrl + "/signup/blocked?until=" + until);
         } else {
             response.sendRedirect(frontendUrl + LOGIN_ERROR_PATH);
         }

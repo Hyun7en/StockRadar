@@ -33,6 +33,7 @@ curl https://BACKEND_DOMAIN/api/v1/product-models        # {"success":true,...}
 - `DB_USERNAME`, `DB_PASSWORD`: MySQL 컨테이너가 처음 뜰 때 이 계정을 만든다 (`DB_URL`은 compose가 채운다).
 - `DOMAIN`, `BACKEND_DOMAIN`
 - OAuth `*_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`(Gmail 앱 비밀번호). `*_CLIENT_ID`가 하나라도 비면 앱이 뜨지 않는다.
+- `WITHDRAWN_ACCOUNT_KEY`: 탈퇴한 계정이 30일 동안 다시 가입하지 못하게 막는 값을 만드는 키. `openssl rand -hex 32`로 만들어 넣는다. 비었거나 32자보다 짧으면 앱이 뜨지 않는다. 키를 바꾸면 그때까지 막아 둔 계정이 모두 풀린다 ([ADR 0017](adr/0017-member-withdrawal.md)).
 - `COOLSMS_*`는 비워 둔다. 공개 사이트에서는 문자를 보내지 않는다 ([ADR 0021](adr/0021-public-site-login.md)).
 - `ADMIN_EMAIL`: Redis가 멈췄을 때 알림 메일을 받을 주소. 비워 두면 메일 없이 로그만 남는다.
 - `DISCORD_BOT_TOKEN`: 비워 두면 봇 없이 뜨고 디스코드 알림만 발송 실패로 기록된다.

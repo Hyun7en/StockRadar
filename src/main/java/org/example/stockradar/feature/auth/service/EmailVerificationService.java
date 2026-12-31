@@ -36,6 +36,7 @@ public class EmailVerificationService {
     private final RedisRateLimiter rateLimiter;
     private final SmtpMailService smtpMailService;
     private final MemberRepository memberRepository;
+    private final WithdrawnAccountService withdrawnAccounts;
 
     public void sendCode(String email, String clientIp) {
         // 메일 폭탄·발송 남용 방지: 이메일당 5회/시간, IP당 20회/시간
@@ -56,8 +57,10 @@ public class EmailVerificationService {
         issue(codeKey(email), "EMAIL_VERIFY:" + email, email, "회원가입");
     }
 
+    /** 최근에 탈퇴한 이메일이면 여기서 알린다. 번호를 맞힌 사람은 이메일의 주인이다 (#367) */
     public void verify(String email, String code) {
         use(codeKey(email), "EMAIL_VERIFY:" + email, code);
+        withdrawnAccounts.requireAllowed(email);
         redisTemplate.opsForValue().set(verifiedKey(email), "1", VERIFIED_TTL);
     }
 

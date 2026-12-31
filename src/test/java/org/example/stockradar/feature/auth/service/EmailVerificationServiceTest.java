@@ -32,7 +32,8 @@ class EmailVerificationServiceTest {
     private final RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
     private final SmtpMailService mail = mock(SmtpMailService.class);
     private final MemberRepository memberRepository = mock(MemberRepository.class);
-    private final EmailVerificationService service = new EmailVerificationService(redis, rateLimiter, mail, memberRepository);
+    private final WithdrawnAccountService withdrawnAccounts = mock(WithdrawnAccountService.class);
+    private final EmailVerificationService service = new EmailVerificationService(redis, rateLimiter, mail, memberRepository, withdrawnAccounts);
 
     @BeforeEach
     void setUp() {
@@ -101,6 +102,20 @@ class EmailVerificationServiceTest {
 
         verify(redis).delete("EMAIL_VERIFY_CODE:" + EMAIL);
         verify(values).set("EMAIL_VERIFIED:" + EMAIL, "1", EmailVerificationService.VERIFIED_TTL);
+    }
+
+    @Test
+    void 최근에_탈퇴한_이메일이면_번호를_맞힌_뒤에만_알려_주고_인증_표시를_남기지_않는다() {
+        willThrow(new BusinessException(ErrorCode.REJOIN_BLOCKED)).given(withdrawnAccounts).requireAllowed(EMAIL);
+        given(values.get("EMAIL_VERIFY_CODE:" + EMAIL)).willReturn("123456");
+        given(redis.delete("EMAIL_VERIFY_CODE:" + EMAIL)).willReturn(true);
+
+        service.sendCode(EMAIL, "1.1.1.1"); // 번호를 보낼 때는 다른 이메일과 똑같이 답한다
+        assertThatThrownBy(() -> service.verify(EMAIL, "000000")).extracting("errorCode").isEqualTo(ErrorCode.VERIFY_CODE_MISMATCH);
+        verifyNoInteractions(withdrawnAccounts);
+
+        assertThatThrownBy(() -> service.verify(EMAIL, "123456")).extracting("errorCode").isEqualTo(ErrorCode.REJOIN_BLOCKED);
+        verify(values, never()).set(eq("EMAIL_VERIFIED:" + EMAIL), anyString(), any(Duration.class));
     }
 
     @Test

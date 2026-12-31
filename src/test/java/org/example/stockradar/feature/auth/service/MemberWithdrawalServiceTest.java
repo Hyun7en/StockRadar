@@ -73,7 +73,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ExtendWith(OutputCaptureExtension.class)
-@Import({MemberWithdrawalService.class, WithdrawalMailer.class, CustomerInquiryProcessingService.class, InquiryAnswerMailer.class, MemberService.class, NicknameService.class, BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({MemberWithdrawalService.class, WithdrawalMailer.class, CustomerInquiryProcessingService.class, InquiryAnswerMailer.class, WithdrawnAccountService.class, MemberService.class, NicknameService.class, BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class MemberWithdrawalServiceTest {
 
     @Container
@@ -155,6 +155,7 @@ class MemberWithdrawalServiceTest {
     void 탈퇴하면_내_개인_데이터만_모두_지운다() {
         int answers = count("SELECT COUNT(*) FROM inquiry_processing");
         int pending = count("SELECT COUNT(*) FROM notification_outbox");
+        int blocked = count("SELECT COUNT(*) FROM withdrawn_account");
 
         withdrawalService.withdraw(me.getMemberId(), "my-pw");
 
@@ -164,6 +165,7 @@ class MemberWithdrawalServiceTest {
         });
         assertThat(count("SELECT COUNT(*) FROM inquiry_processing")).isEqualTo(answers - 1);
         assertThat(count("SELECT COUNT(*) FROM notification_outbox")).isEqualTo(pending - 1);  // 보낼 알림도 (#313)
+        assertThat(count("SELECT COUNT(*) FROM withdrawn_account")).isEqualTo(blocked + 1);  // 다시 가입을 막을 값만 남는다 (#367)
         verify(sessions).deleteAllSessions(me.getMemberId());
     }
 
@@ -286,7 +288,7 @@ class MemberWithdrawalServiceTest {
         assertThatThrownBy(() -> withdrawalService.withdraw(social.getMemberId(), "my-pw"))
                 .extracting("errorCode").isEqualTo(ErrorCode.IDENTITY_NOT_CONFIRMED);
         assertThat(PERSONAL.keySet()).allSatisfy(table -> assertThat(rows(table, social)).as(table).isOne());
-        verifyNoInteractions(mail);
+        verifyNoMail(me);
 
         withdrawalService.withdraw(social.getMemberId(), null);
         assertThat(List.of(rows("member", social), rows("member", me))).containsExactly(0, 1);
@@ -317,12 +319,14 @@ class MemberWithdrawalServiceTest {
     }
 
     @Test
-    void 탈퇴가_되돌려지면_메일을_보내지_않는다() {
+    void 탈퇴가_되돌려지면_메일을_보내지_않고_다시_가입도_막지_않는다() {
+        int blocked = count("SELECT COUNT(*) FROM withdrawn_account");
         willThrow(new RedisConnectionFailureException("연결 실패")).given(sessions).deleteAllSessions(me.getMemberId());
 
         assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), "my-pw")).isInstanceOf(RedisConnectionFailureException.class);
 
         assertThat(rows("member", me)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM withdrawn_account")).isEqualTo(blocked);
         verifyNoMail(me);
     }
 

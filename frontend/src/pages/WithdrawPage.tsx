@@ -26,7 +26,7 @@ export default function WithdrawPage() {
           <Character expression="sorry" className="w-21 shrink-0" />
           벌써 가시나요? 아쉬워요
         </p>
-        <p>탈퇴하면 바로 처리되고 되돌릴 수 없습니다.</p>
+        <p>탈퇴하면 바로 처리되고 되돌릴 수 없습니다. 탈퇴하고 30일 동안은 같은 이메일이나 소셜 계정으로 다시 가입할 수 없습니다.</p>
       </div>
 
       <div className="grid gap-x-8 gap-y-5 rounded-xl bg-panel p-6 sm:grid-cols-2">
@@ -43,6 +43,7 @@ export default function WithdrawPage() {
           <ul className="list-disc pl-5 text-[15px] text-dim">
             <li>커뮤니티에 쓴 글과 댓글, 글에 붙인 사진. 작성자 이름은 탈퇴한 회원으로 바뀝니다.</li>
             <li>탈퇴한 뒤에는 글과 사진을 직접 지울 수 없으니, 지울 글이 있으면 먼저 지워 주세요.</li>
+            <li>다시 가입하는 것을 막으려고 이메일과 소셜 계정을 알아볼 수 없게 바꾼 값. 30일 동안 둡니다.</li>
           </ul>
         </section>
       </div>

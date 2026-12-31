@@ -66,7 +66,7 @@ class WithdrawalIdentityServiceTest {
 
     @BeforeEach
     void setUp() {
-        codes = new EmailVerificationService(template, new RedisRateLimiter(template), mail, members);
+        codes = new EmailVerificationService(template, new RedisRateLimiter(template), mail, members, mock(WithdrawnAccountService.class));
         service = new WithdrawalIdentityService(memberService, codes, template);
         me = member(UUID.randomUUID() + "@test.com", "");
     }

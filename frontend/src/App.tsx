@@ -27,6 +27,7 @@ import PrivacyPage from './pages/PrivacyPage'
 import ProductDetailPage from './pages/ProductDetailPage'
 import ProductModelPage from './pages/ProductModelPage'
 import ProfilePage from './pages/ProfilePage'
+import RejoinBlockedPage from './pages/RejoinBlockedPage'
 import SignupPage from './pages/SignupPage'
 import SocialSignupPage from './pages/SocialSignupPage'
 import TermsPage from './pages/TermsPage'
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />
         <Route path="signup/social" element={<SocialSignupPage />} />
+        <Route path="signup/blocked" element={<RejoinBlockedPage />} />
         <Route path="logout" element={<LogoutPage />} />
         <Route path="find-id" element={<FindIdPage />} />
         <Route path="password-reset" element={<PasswordResetPage />} />

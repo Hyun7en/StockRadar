@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
@@ -27,11 +28,14 @@ public class SocialLoginService {
     public static final String EMAIL_EXISTS = "email_exists";
     /** 이 소셜 계정이 이미 다른 회원에 연결되어 있다 */
     public static final String ALREADY_LINKED = "already_linked";
+    /** 탈퇴한 지 30일이 안 된 계정이다. 오류 설명에 다시 가입할 수 있는 날(yyyy-MM-dd)을 넣는다 (#367) */
+    public static final String REJOIN_BLOCKED = "rejoin_blocked";
     /** 연결을 요청한 회원이 없다 */
     public static final String LINK_FAILED = "link_failed";
 
     private final MemberRepository memberRepository;
     private final NicknameService nicknameService;
+    private final WithdrawnAccountService withdrawnAccounts;
 
     /**
      * @param linkingMemberId 로그인한 회원이 내 정보에서 연결을 요청했으면 그 회원 아이디, 아니면 null
@@ -55,7 +59,12 @@ public class SocialLoginService {
             return me.getMemberId();
         }
 
-        return findOrLink(account, () -> error(EMAIL_EXISTS));
+        String memberId = findOrLink(account, () -> error(EMAIL_EXISTS));
+        LocalDate until = memberId == null ? withdrawnAccounts.blockedUntil(account) : null;
+        if (until != null) {
+            throw new OAuth2AuthenticationException(new OAuth2Error(REJOIN_BLOCKED, until.toString(), null));
+        }
+        return memberId;
     }
 
     /**
@@ -69,6 +78,7 @@ public class SocialLoginService {
         if (existing != null) {
             return existing;
         }
+        withdrawnAccounts.requireAllowed(account);
         nicknameService.requireFree(nickname, null);
         Member member = new Member(account.memberId(), "", nickname, "", Role.MEMBER);
         member.linkSocial(account.provider(), account.providerId());
