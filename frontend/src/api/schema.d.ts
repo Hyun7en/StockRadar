@@ -2048,6 +2048,7 @@ export interface components {
             modelName: string | null;
             modelSlug: string | null;
             others: components["schemas"]["ProductResponseDto"][];
+            sellers: components["schemas"]["ProductResponseDto"][];
         };
         ProductHistoryDto: {
             /** Format: date-time */
