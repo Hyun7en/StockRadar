@@ -229,7 +229,7 @@ describe('목표가 (#162, #263)', () => {
     await row(1)
     expect(await input()).toHaveValue('450,000')
 
-    await userEvent.click(screen.getByRole('link', { name: '내가 쓴 글' }))
+    await userEvent.click(screen.getByRole('link', { name: '내 글' }))
     await screen.findByText('아직 쓴 글이 없습니다.')
     await userEvent.click(screen.getByRole('link', { name: '내 상품' }))
     expect(await input()).toHaveValue('450,000')

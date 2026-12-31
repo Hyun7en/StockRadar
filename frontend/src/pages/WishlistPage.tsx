@@ -115,11 +115,12 @@ function ChannelForm() {
   )
 }
 
+/** 768px부터 윗줄에 이름, 재고, 가격이 있고 아랫줄에 목표가와 알림 끄기가 있다 (#340) */
 function InterestRow({ item, removed }: { item: Interest; removed: () => void }) {
   const stock = stockLabel(item)
   return (
-    <li className="grid grid-cols-[116px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 py-4.5 lg:grid-cols-[116px_minmax(0,1fr)_124px_110px_310px] lg:gap-x-6">
-      <div className="rounded-lg bg-panel px-1.5 py-2">
+    <li className="grid grid-cols-[116px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 py-4.5 md:grid-cols-[116px_minmax(0,1fr)_124px_110px] md:gap-x-6">
+      <div className="rounded-lg bg-panel px-1.5 py-2 md:row-span-2">
         <CardTile kind={cardKind(item.productName)} />
       </div>
       <div>
@@ -133,9 +134,9 @@ function InterestRow({ item, removed }: { item: Interest; removed: () => void })
         <p className={`text-sm font-semibold ${stock.className}`}>{stock.text}</p>
       </div>
       {item.currentPrice ? (
-        <p className="text-lg font-semibold tabular-nums">{formatWon(item.currentPrice)}</p>
+        <p className="text-lg font-semibold tabular-nums md:text-right">{formatWon(item.currentPrice)}</p>
       ) : (
-        <p className="text-sm text-dim">가격 정보 없음</p>
+        <p className="text-sm text-dim md:text-right">가격 정보 없음</p>
       )}
       <TargetPrice item={item} removed={removed} />
     </li>
@@ -200,8 +201,8 @@ function TargetPrice({ item, removed }: { item: Interest; removed: () => void })
   }
 
   return (
-    <div className="col-span-full lg:col-span-1">
-      <div className="flex items-end gap-4 lg:gap-6">
+    <div className="col-span-full md:col-start-2">
+      <div className="flex items-end justify-between gap-4 md:gap-6">
         <form
           ref={form}
           tabIndex={-1}
@@ -210,10 +211,10 @@ function TargetPrice({ item, removed }: { item: Interest; removed: () => void })
             e.preventDefault()
             onSave()
           }}
-          className="relative min-w-0 flex-1 outline-none"
+          className="relative min-w-0 flex-1 outline-none md:flex-none"
         >
-          <label className="block space-y-0.5">
-            <span className="block text-sm text-dim">목표가</span>
+          <label className="flex flex-col gap-x-3 gap-y-0.5 md:flex-row md:items-center">
+            <span className="text-sm text-dim">목표가</span>
             <PriceInput
               digits={digits}
               placeholder="정하지 않음"
@@ -223,7 +224,7 @@ function TargetPrice({ item, removed }: { item: Interest; removed: () => void })
                 save.reset()
                 edit(next === saved ? undefined : next)
               }}
-              className={`${inputClass} w-full pr-16 text-[15px] tabular-nums`}
+              className={`${inputClass} w-full pr-16 text-[15px] tabular-nums md:w-45`}
             />
           </label>
           <button

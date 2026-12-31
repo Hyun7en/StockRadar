@@ -6,7 +6,7 @@ import { LoadError } from './Guide'
 import Pagination from './Pagination'
 
 /**
- * 내 정보의 목록 (내 상품, 내가 쓴 글, 내가 쓴 댓글, #263): 불러오기, 비었을 때, 쪽 번호가 같다.
+ * 내 정보의 목록 (내 상품, 내 글, 내 댓글, #263): 불러오기, 비었을 때, 쪽 번호가 같다.
  * 쪽은 주소(?page=)에 있어 글을 보거나 고치고 돌아와도 그 쪽이다.
  */
 export default function MyList<T>({ title, query, empty, itemKey, Row }: {
@@ -47,7 +47,7 @@ export default function MyList<T>({ title, query, empty, itemKey, Row }: {
           </Link>
         </div>
       ) : (
-        <ul aria-labelledby={headingId} className="divide-y border-b">
+        <ul aria-labelledby={headingId} className="divide-y border-y">
           {data.content.map((item) => (
             <Row key={itemKey(item)} item={item} removed={removed} />
           ))}

@@ -1,29 +1,41 @@
-import { Link, Outlet } from 'react-router'
-import { outlineButtonClass } from './form'
-import Tabs from './Tabs'
+import { NavLink, Outlet } from 'react-router'
 
-const TABS = [
+const MENU = [
   { to: '/wishlist', label: '내 상품' },
-  { to: '/profile/posts', label: '내가 쓴 글' },
-  { to: '/profile/comments', label: '내가 쓴 댓글' },
+  { to: '/profile/posts', label: '내 글' },
+  { to: '/profile/comments', label: '내 댓글' },
   { to: '/profile', label: '회원 정보' },
 ]
 
-/** 내 정보의 네 화면이 함께 쓰는 머리 (#263). 탭을 옮겨도 다시 그리지 않아 제자리에 있다 */
+/**
+ * 내 정보의 화면들이 함께 쓰는 제목과 메뉴 (#263, #340). 메뉴를 옮겨도 다시 그리지 않아 제자리에 있다.
+ * 1024px부터 메뉴가 왼쪽에 서서 따라오고, 더 좁으면 위쪽의 한 줄이다. 로그아웃은 헤더에만 있다.
+ */
 export default function MyPageLayout() {
   return (
-    <div className="space-y-7">
-      <div className="space-y-3.5">
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">내 정보</h1>
-          {/* 여기서 바로 로그아웃하면 회원 전용 화면이 로그인 화면으로 먼저 넘어간다. 누구나 여는 /logout이 처리하고 홈으로 간다 */}
-          <Link to="/logout" className={outlineButtonClass}>
-            로그아웃
-          </Link>
-        </div>
-        <Tabs label="내 정보 메뉴" end tabs={TABS} />
+    <div className="grid gap-y-7 lg:grid-cols-[200px_minmax(0,1fr)] lg:items-start lg:gap-x-10">
+      <h1 className="-mb-3.5 text-[32px] leading-tight font-semibold tracking-[-0.03em] lg:col-span-full lg:mb-0">내 정보</h1>
+      {/* 메뉴 다섯이 360px에서 한 줄에 들어간다. 더 좁거나 글자를 키우면 이 줄만 옆으로 민다 */}
+      <nav
+        aria-label="내 정보 메뉴"
+        className="flex justify-between gap-x-3 overflow-x-auto border-b sm:justify-start sm:gap-x-7 lg:sticky lg:top-22 lg:flex-col lg:overflow-visible lg:border-b-0 lg:border-l"
+      >
+        {MENU.map(({ to, label }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end
+            className={({ isActive }) =>
+              `inline-flex min-h-12 shrink-0 items-center border-b-2 font-semibold whitespace-nowrap focus-visible:-outline-offset-2 lg:-ml-px lg:min-h-11 lg:border-b-0 lg:border-l-3 lg:pl-4.5 ${isActive ? 'border-accent' : 'border-transparent text-dim hover:text-ink lg:font-normal'}`
+            }
+          >
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="min-w-0">
+        <Outlet />
       </div>
-      <Outlet />
     </div>
   )
 }
