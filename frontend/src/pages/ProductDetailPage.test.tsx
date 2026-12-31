@@ -61,7 +61,7 @@ async function save(digits: string) {
   await userEvent.type(box.getByLabelText(/목표가/), digits)
   await userEvent.click(button)
 }
-const click = async (name: string) => userEvent.click((await target()).getByRole('button', { name }))
+const click = async (name: string) => userEvent.click(await (await target()).findByRole('button', { name }))
 
 it('상품의 지금 상태와 같은 모델의 다른 카드를 보여 준다', async () => {
   open(guest)
@@ -82,8 +82,8 @@ it('상품의 지금 상태와 같은 모델의 다른 카드를 보여 준다',
 it('메모리와 전력, 권장 파워를 보여 주고, 모르는 것은 뺀다 (#251, #356)', async () => {
   open(guest, { 'GET /api/v1/product-stores/7': ok(detail({ item: item({ ...white, memoryGb: 12 }) })) })
 
-  expect(await screen.findByText('250W')).toBeInTheDocument()
-  expect(screen.getAllByRole('term').map((t) => t.textContent + t.nextSibling!.textContent)).toEqual(['메모리12GB', '쓰는 전력250W', '권장 파워650W'])
+  const specs = within((await screen.findByText('250W')).closest('dl')!)
+  expect(specs.getAllByRole('term').map((t) => t.textContent + t.nextSibling!.textContent)).toEqual(['메모리12GB', '쓰는 전력250W', '권장 파워650W'])
 })
 
 it('같은 카드의 다른 판매처를 상자에 보여 주고, 그 판매처의 상세로 갈 수 있다 (#356)', async () => {
