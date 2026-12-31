@@ -239,7 +239,7 @@ describe('뉴스 관리 (#271)', () => {
       ]),
     ),
   })
-  const row = (text: string) => within(within(screen.getByRole('list', { name: '올린 뉴스' })).getByText(text).closest('li')!)
+  const row = (text: string) => within(within(screen.getByRole('list', { name: '올린 뉴스' })).getByRole('link', { name: new RegExp(`^${text}`) }).closest('li')!)
 
   it('고치기는 지금 값으로 펼치고, 저장하면 초점이 고치기로 돌아온다. 크게 보이는 것은 그대로다', async () => {
     const posted = [news(1, { featured: true, model: 'rtx5070', modelName: 'RTX 5070', points: ['하나', '둘'] })]
