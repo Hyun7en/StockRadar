@@ -64,6 +64,8 @@ public class SecurityConfig {
                 // CSRF 토큰은 사용하지 않음: 인증 쿠키를 SameSite=Lax로 발급해 교차 사이트 POST에 쿠키가 실리지 않도록 함
                 // 화면은 React(frontend/)가 맡고 백엔드는 JSON API와 OAuth2 로그인만 둔다 (ADR 0010)
                 .authorizeHttpRequests(auth -> auth
+                        // 아래의 /api/v1/auth/** 공개보다 먼저 본다: 누구의 로그인을 끊을지 알아야 한다 (#363)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout-all").authenticated()
                         .requestMatchers(
                                 "/error",
                                 // API 문서 (local에서만 켜짐, prod에서는 경로 자체가 없음)

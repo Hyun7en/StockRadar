@@ -123,6 +123,8 @@ class SecurityConfigTest {
 
     @Autowired
     MockMvc mockMvc;
+    @Autowired
+    AuthService authService;
     @MockitoBean
     LoginSessionService sessions;
     @MockitoBean
@@ -176,6 +178,27 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/auth/me").cookie(SESSION)).andExpect(status().isServiceUnavailable());
         // 세션 쿠키가 없는 사람은 Redis를 보지 않으므로 그대로 비로그인이다
         mockMvc.perform(get("/api/v1/auth/me")).andExpect(jsonPath("$.data.role").value("GUEST"));
+    }
+
+    @Test
+    void 모든_기기에서_로그아웃은_로그인한_본인의_세션만_끊고_쿠키를_지운다() throws Exception {
+        // 공개인 /api/v1/auth/** 아래에 있지만 로그인이 필요하다 (#363)
+        mockMvc.perform(post("/api/v1/auth/logout-all")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(authService);
+
+        mockMvc.perform(post("/api/v1/auth/logout-all?memberId=other@test.com").cookie(SESSION))
+                .andExpect(status().isOk())
+                .andExpect(cookie().maxAge("SESSION_ID", 0));
+        verify(authService).logoutAll("me@test.com");
+        verifyNoMoreInteractions(authService);
+    }
+
+    @Test
+    void 세션을_확인하지_못하면_모든_기기에서_로그아웃도_503이다() throws Exception {
+        given(sessions.getMemberId("s1")).willThrow(new RedisConnectionFailureException("연결 실패"));
+
+        mockMvc.perform(post("/api/v1/auth/logout-all").cookie(SESSION)).andExpect(status().isServiceUnavailable());
+        verifyNoInteractions(authService);
     }
 
     @Test

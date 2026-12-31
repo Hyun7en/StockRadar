@@ -160,6 +160,43 @@ describe('회원 정보', () => {
     expect(screen.queryByRole('button', { name: '인증번호 받기' })).not.toBeInTheDocument()
   })
 
+  describe('모든 기기에서 로그아웃 (#363)', () => {
+    const LOGOUT_ALL = 'POST /api/v1/auth/logout-all'
+    const open = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: '모든 기기에서 로그아웃' }))
+      return within(screen.getByRole('dialog', { name: '모든 기기에서 로그아웃할까요?' }))
+    }
+
+    it('묻고 나서 끊고, 로그아웃한 채로 홈으로 간다', async () => {
+      const fetchMock = renderApp('/profile', {
+        ...asMember,
+        'GET /api/v1/members/me': ok(profile),
+        [LOGOUT_ALL]: ok(null),
+        'POST /api/v1/auth/logout': ok(null),
+      })
+      const dialog = await open()
+      expect(dialog.getByText('지금 쓰는 기기도 함께 로그아웃됩니다.')).toBeInTheDocument()
+      await userEvent.click(dialog.getByRole('button', { name: '취소' }))
+      expect(calls(fetchMock, LOGOUT_ALL)).toHaveLength(0)
+
+      await userEvent.click((await open()).getByRole('button', { name: '모두 로그아웃' }))
+      expect(await screen.findByRole('heading', { name: /기다리던 그래픽카드/ })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: '로그인' })).toBeInTheDocument()
+      expect(calls(fetchMock, LOGOUT_ALL)).toHaveLength(1)
+    })
+
+    it('실패하면 이유를 보여 주고 로그인은 그대로다', async () => {
+      renderApp('/profile', {
+        ...asMember,
+        'GET /api/v1/members/me': ok(profile),
+        [LOGOUT_ALL]: fail(503, 'ERR-033', '서버가 잠시 응답하지 못합니다. 잠시 후 다시 시도해주세요.'),
+      })
+      await userEvent.click((await open()).getByRole('button', { name: '모두 로그아웃' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('서버가 잠시 응답하지 못합니다.')
+      expect(screen.getByRole('button', { name: '홍길동' })).toBeInTheDocument()
+    })
+  })
+
   it('연결한 소셜 계정을 보여 주고, 연결을 누르면 제공자 인증 화면으로 간다', async () => {
     const fetchMock = renderApp('/profile', {
       ...asMember,

@@ -75,6 +75,15 @@ public class AuthApiController {
         return ResponseEntity.ok(ApiResponse.ok(null, "로그아웃되었습니다."));
     }
 
+    /** 잃어버린 기기나 공용 PC의 로그인까지 끊는다. 비밀번호는 묻지 않는다: 남이 눌러도 다시 로그인하면 된다 (#363) */
+    @Operation(summary = "모든 기기에서 로그아웃 (로그인 필요)")
+    @PostMapping("/logout-all")
+    public ResponseEntity<ApiResponse<Void>> logoutAll(Authentication authentication, HttpServletResponse response) {
+        authService.logoutAll(authentication.getName());
+        authCookieManager.deleteCookie(response, AuthCookieManager.SESSION_ID);
+        return ResponseEntity.ok(ApiResponse.ok(null, "모든 기기에서 로그아웃되었습니다."));
+    }
+
     /** 회원가입용 인증번호 발송 (3분 유효) */
     @Operation(summary = "가입용 SMS 인증번호 발송 (3분 유효)")
     @PostMapping("/sms-codes")
