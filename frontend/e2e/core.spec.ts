@@ -260,7 +260,7 @@ test('상품 목록에서 비교로 가서 카드를 바꾸고, 휴대폰 폭에
   const table = page.getByRole('table', { name: '고른 카드의 가격과 사양' })
   await expect(page.getByLabel('1번째 카드')).toHaveValue('rtx5070-12')
   await expect(table).toContainText('890,000')
-  await page.getByLabel('2번째 카드').selectOption({ label: 'RTX 5090' })
+  await page.getByLabel('2번째 카드').selectOption({ label: 'RTX 5090 (품절)' })
   await expect(page).toHaveURL(/card=rtx5070-12&card=rtx5090-32&card=/)
   await page.reload()
   await expect(page.getByLabel('2번째 카드')).toHaveValue('rtx5090-32')
@@ -273,16 +273,18 @@ test('상품 목록에서 비교로 가서 카드를 바꾸고, 휴대폰 폭에
   await expect(listRow(page)).toBeVisible()
 })
 
-test('AI로 하고 싶은 것을 고르면 맞는 카드를 보여 주고, 상품 목록에 갔다가 돌아와도 그대로다 (#253)', async ({ page }) => {
+test('AI로 하고 싶은 것을 고르면 먼저 볼 카드를 보여 주고, 상품 목록에 갔다가 돌아와도 그대로다 (#253, #357)', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('navigation', { name: '메뉴' }).getByRole('link', { name: 'AI용 추천' }).click()
-  const cards = page.getByRole('list', { name: '맞는 카드' }).getByRole('listitem')
-  await expect(cards.filter({ hasText: 'RTX 5070' }).filter({ hasText: '돌아가지만 빠듯해요' })).toContainText('890,000')
+  // seed.sh의 상품 하나(RTX 5070 12GB)만 재고가 있다
+  await expect(page.getByRole('heading', { name: '이 카드를 먼저 보세요' })).toBeVisible()
+  await expect(page.getByText('지금 살 수 있는 카드 중에 가장 쌉니다. 메모리는 빠듯합니다')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'RTX 5070', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: '그림 만들기' }).click()
   await page.getByRole('button', { name: /선명하게/ }).click()
-  await expect(page.getByRole('heading', { name: '메모리 16GB 이상이면 됩니다' })).toBeVisible()
-  await cards.getByRole('link', { name: 'RTX 5060 Ti 16GB 상품 보기' }).click()
+  await expect(page.getByText('맞는 카드가 지금은 모두 품절입니다.')).toBeVisible()
+  await page.getByRole('list', { name: '맞는 카드' }).getByRole('link', { name: 'RTX 5060 Ti 16GB 상품 보기' }).click()
   await expect(page).toHaveURL(/\/products\/rtx5060ti\?memory=16$/)
   await expect(page.getByLabel('메모리')).toHaveValue('16')
 
