@@ -14,6 +14,7 @@ import BoardListPage from './pages/BoardListPage'
 import ComparePage from './pages/ComparePage'
 import FindIdPage from './pages/FindIdPage'
 import HomePage from './pages/HomePage'
+import InquiryFormPage from './pages/InquiryFormPage'
 import InquiryPage from './pages/InquiryPage'
 import LoginPage from './pages/LoginPage'
 import LogoutPage from './pages/LogoutPage'
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="about" element={<AboutPage />} />
         <Route path="terms" element={<TermsPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
+        <Route path="inquiry" element={<InquiryPage />} />
         <Route element={<WaitForMe />}>
           <Route path="boards/new" element={<BoardWritePage />} />
           <Route path="boards/:boardId/edit" element={<BoardEditPage />} />
@@ -65,7 +67,7 @@ export default function App() {
             <Route path="profile/comments" element={<MyCommentsPage />} />
           </Route>
           <Route path="profile/withdraw" element={<WithdrawPage />} />
-          <Route path="inquiry" element={<InquiryPage />} />
+          <Route path="inquiry/new" element={<InquiryFormPage />} />
         </Route>
         <Route element={<RequireLogin admin />}>
           <Route element={<AdminLayout />}>

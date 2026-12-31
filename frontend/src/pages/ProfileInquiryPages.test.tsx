@@ -239,8 +239,63 @@ describe('회원 탈퇴', () => {
 })
 
 describe('고객문의', () => {
-  it('분류·제목·내용을 보내고 접수 번호를 보여 준 뒤 폼을 비운다', async () => {
-    const fetchMock = renderApp('/inquiry', {
+  const guest: Routes = { 'GET /api/v1/auth/me': ok({ memberId: null, role: 'GUEST' }) }
+
+  it('로그인하지 않아도 자주 묻는 질문이 모두 접힌 채 보이고, 누르면 답이 펼쳐진다 (#327)', async () => {
+    renderApp('/inquiry', guest)
+
+    const list = within(await screen.findByRole('list', { name: '자주 묻는 질문' }))
+    expect(list.getAllByRole('listitem').length).toBeGreaterThan(3)
+    expect(list.getByText('StockRadar 봇과 같은 디스코드 서버에 있어야 받을 수 있습니다.')).not.toBeVisible()
+
+    await userEvent.click(list.getByText('디스코드 DM이 안 와요'))
+    expect(list.getByText('StockRadar 봇과 같은 디스코드 서버에 있어야 받을 수 있습니다.')).toBeVisible()
+    await userEvent.click(list.getByText('재입고 알림이 안 와요'))
+    expect(list.getByRole('link', { name: '내 상품' })).toHaveAttribute('href', '/wishlist')
+  })
+
+  it('분류를 고르면 그 분류의 질문만 보인다', async () => {
+    renderApp('/inquiry', guest)
+
+    await userEvent.click(await screen.findByRole('button', { name: '커뮤니티' }))
+    expect(screen.getByRole('button', { name: '커뮤니티' })).toHaveAttribute('aria-pressed', 'true')
+    const list = within(screen.getByRole('list', { name: '자주 묻는 질문' }))
+    expect(list.getAllByRole('listitem')).toHaveLength(1)
+    expect(list.getByText('비회원 글 비밀번호를 잊었어요')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '전체' }))
+    expect(list.getAllByRole('listitem').length).toBeGreaterThan(1)
+  })
+
+  it.each([true, false])('체험 상품과 예시 데이터 질문은 배포한 사이트에서만 나온다: %s', async (shown) => {
+    vi.stubEnv('PROD', shown)
+    renderApp('/inquiry', guest)
+
+    await screen.findByText('재입고 알림이 안 와요')
+    expect(!!screen.queryByText('알림이 한 번 오고 꺼졌어요')).toBe(shown)
+    expect(!!screen.queryByText('보이는 가격이 실제 가격인가요?')).toBe(shown)
+    expect(!!screen.queryByRole('button', { name: '상품과 가격' })).toBe(shown)
+  })
+
+  it('문의하기는 로그인해야 쓰고, 로그인하면 돌아온다', async () => {
+    let loggedIn = false
+    renderApp('/inquiry', {
+      'GET /api/v1/auth/me': () => ok(loggedIn ? member : { memberId: null, role: 'GUEST' }),
+      'POST /api/v1/auth/login': () => {
+        loggedIn = true
+        return ok(member)
+      },
+    })
+
+    await userEvent.click((await screen.findAllByRole('link', { name: '문의하기' }))[0])
+    await userEvent.type(await screen.findByLabelText('이메일'), 'user1@test.com')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'pass1234')
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+    expect(await screen.findByRole('heading', { name: '문의하기' })).toBeInTheDocument()
+  })
+
+  it('분류, 제목, 내용을 보내면 잘 받았다고 알리고 접수 번호를 보여 준다', async () => {
+    const fetchMock = renderApp('/inquiry/new', {
       ...asMember,
       'POST /api/v1/inquiries': { status: 201, body: { success: true, data: { inquiryId: 12 } } },
     })
@@ -251,18 +306,14 @@ describe('고객문의', () => {
     expect(screen.getByText('7/255')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '문의하기' }))
 
-    expect(await screen.findByText('문의가 접수되었습니다 (접수 번호 12).')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '문의를 잘 받았어요' })).toHaveFocus()
+    expect(screen.getByText(/접수 번호는 12번이에요/)).toBeInTheDocument()
     expect(bodies(fetchMock, 'POST /api/v1/inquiries')).toEqual([{ title: '환불', category: 3, content: '환불해 주세요' }])
-    expect(screen.getByLabelText('제목')).toHaveValue('')
-  })
-
-  it('보내기 전에 알림 받을 곳을 확인하러 갈 수 있다', async () => {
-    renderApp('/inquiry', asMember)
-    expect(await screen.findByRole('link', { name: '내 상품' })).toHaveAttribute('href', '/wishlist')
+    expect(screen.getByRole('link', { name: '고객문의로 돌아가기' })).toHaveAttribute('href', '/inquiry')
   })
 
   it('서버 검증 오류를 보여 준다', async () => {
-    renderApp('/inquiry', { ...asMember, 'POST /api/v1/inquiries': fail(400, 'ERR-001', '문의 내용을 입력하세요.') })
+    renderApp('/inquiry/new', { ...asMember, 'POST /api/v1/inquiries': fail(400, 'ERR-001', '문의 내용을 입력하세요.') })
 
     await userEvent.selectOptions(await screen.findByLabelText('분류'), '기타')
     await userEvent.type(screen.getByLabelText('제목'), '제목')
