@@ -4,7 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { boardPage, homeRoutes, item, model, product, trend } from '../test/home'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  localStorage.clear() // 안내 배너의 차례 (#365)
+})
 
 const open = (extra: Routes = {}) => renderApp('/', { ...homeRoutes, ...extra })
 const restocks = (restocked: unknown[], available: unknown[] = []) => ({ 'GET /api/v1/restocks': ok({ restocks: restocked, available }) })

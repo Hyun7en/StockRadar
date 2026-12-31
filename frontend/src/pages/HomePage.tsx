@@ -21,8 +21,9 @@ import {
 import { NEWS_CATEGORY_NAMES, useLatestNews, type News } from '../api/news'
 import { CompactPostRow, PostRow, PostRowPlaceholders } from '../components/board'
 import { CardTile, HeroCard } from '../components/CardArt'
-import { buttonClass, outlineButtonClass } from '../components/form'
+import { buttonClass } from '../components/form'
 import { LoadError, ServerDown } from '../components/Guide'
+import InfoBand from '../components/InfoBand'
 import { NewsLink, NewsSource } from '../components/news'
 import { ModelPrice, ModelStock, TrendLine } from '../components/ModelSummary'
 import StockStrip from '../components/StockStrip'
@@ -34,7 +35,7 @@ const POSTS = 5
 /** 인기글이 이보다 적으면 칸이 비어 보여 새 글을 보여 준다 (#257) */
 const MIN_POPULAR = 3
 
-/** 홈 (#247): 배너, 모델별 시세, 최근 다시 들어온 상품, 지금 살 수 있는 상품, AI용 추천 입구, 테크 뉴스, 커뮤니티 인기글이나 새 글. 칸마다 따로 불러와 하나가 실패해도 나머지는 보이고, 서버가 꺼졌으면 안내를 한 번만 보여 준다 (#326) */
+/** 홈 (#247): 배너, 모델별 시세, 최근 다시 들어온 상품, 지금 살 수 있는 상품, 안내 배너, 테크 뉴스, 커뮤니티 인기글이나 새 글. 칸마다 따로 불러와 하나가 실패해도 나머지는 보이고, 서버가 꺼졌으면 안내를 한 번만 보여 준다 (#326) */
 export default function HomePage() {
   const tracking = useTracking()
   const { error: modelsError } = useProductModels()
@@ -55,7 +56,7 @@ export default function HomePage() {
           <Restocks />
         </div>
         <Available tracking={tracking} />
-        <AiBand />
+        <InfoBand />
         <NewsAndPosts />
       </div>
     </>
@@ -322,21 +323,6 @@ function AvailableCard({ item: { product, lowestIn90Days }, tracking }: { item: 
       </div>
       <TrackButton product={product} tracking={tracking} className="w-full" />
     </li>
-  )
-}
-
-/** AI용 그래픽카드 고르기로 가는 입구 (#253) */
-function AiBand() {
-  return (
-    <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-xl bg-panel px-8 py-7">
-      <div className="space-y-1 break-keep">
-        <h2 className={heading}>내 PC에서 AI를 돌리고 싶다면</h2>
-        <p className="text-dim">글쓰기, 그림 만들기에 맞는 그래픽카드를 메모리로 골라 드려요.</p>
-      </div>
-      <Link to="/ai" className={outlineButtonClass}>
-        AI용 그래픽카드 고르기
-      </Link>
-    </section>
   )
 }
 
