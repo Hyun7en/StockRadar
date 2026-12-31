@@ -120,7 +120,7 @@ class MemberApiControllerTest {
 
     @Test
     void 내_정보_조회() throws Exception {
-        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678", List.of("discord"), true));
+        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678", List.of("discord"), true, null));
 
         mockMvc.perform(get("/api/v1/members/me").principal(me))
                 .andExpect(status().isOk())
@@ -145,7 +145,7 @@ class MemberApiControllerTest {
 
     @Test
     void 내_정보_수정은_수정된_정보를_돌려준다() throws Exception {
-        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of(), true));
+        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of(), true, null));
 
         mockMvc.perform(patch("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nickname\":\"새이름\",\"memberPhone\":\"\"}").principal(me))
@@ -213,7 +213,7 @@ class MemberApiControllerTest {
 
     @Test
     void 소셜_연결을_해제하면_남은_연결을_돌려준다() throws Exception {
-        given(memberService.unlinkSocial("me@test.com", "discord")).willReturn(new ProfileResponse("me@test.com", "나", null, List.of("google"), false));
+        given(memberService.unlinkSocial("me@test.com", "discord")).willReturn(new ProfileResponse("me@test.com", "나", null, List.of("google"), false, null));
 
         mockMvc.perform(delete("/api/v1/members/me/social-links/discord").principal(me))
                 .andExpect(status().isOk())

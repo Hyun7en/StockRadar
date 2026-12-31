@@ -3,6 +3,7 @@ package org.example.stockradar.feature.auth.service;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.auth.repository.NicknameHoldRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 
@@ -15,7 +16,9 @@ import static org.mockito.Mockito.*;
 class SocialLoginServiceTest {
 
     private final MemberRepository memberRepository = mock(MemberRepository.class);
-    private final SocialLoginService service = new SocialLoginService(memberRepository);
+    private final NicknameHoldRepository holds = mock(NicknameHoldRepository.class);
+    private final SocialLoginService service = new SocialLoginService(memberRepository,
+            new NicknameService(memberRepository, holds));
 
     private static SocialProfile discord(String email, boolean verified) {
         return new SocialProfile("discord", "d-1", email, verified);

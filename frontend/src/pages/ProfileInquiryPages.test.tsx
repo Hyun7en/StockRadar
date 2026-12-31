@@ -7,6 +7,7 @@ import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 vi.mock('../api/redirect', () => ({ redirectTo: vi.fn() }))
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
@@ -23,6 +24,11 @@ describe('회원 정보', () => {
   const profile = { memberId: 'user1@test.com', nickname: '홍길동', memberPhone: '01011112222', linkedProviders: ['discord'], hasPassword: true }
   const patch = (init?: RequestInit) => ok({ ...profile, ...JSON.parse(init!.body as string) })
 
+  const saveNickname = async (question: string) => {
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: question })).getByRole('button', { name: '바꾸기' }))
+  }
+
   it('비로그인은 로그인 화면으로 간다', async () => {
     renderApp('/profile', { 'GET /api/v1/auth/me': ok({ memberId: null, role: 'GUEST' }) })
     expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument()
@@ -37,11 +43,50 @@ describe('회원 정보', () => {
     expect(screen.queryByRole('button', { name: '인증번호 받기' })).not.toBeInTheDocument()
     await userEvent.clear(name)
     await userEvent.type(name, '새닉네임')
-    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    await saveNickname("닉네임을 '새닉네임'으로 바꿀까요?")
 
     expect(await screen.findByText('회원정보를 수정했습니다.')).toBeInTheDocument()
     expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ nickname: '새닉네임', memberPhone: '01011112222' }])
     expect(screen.getByRole('button', { name: '새닉네임' })).toBeInTheDocument() // 헤더도 바로 바뀐다 (#322)
+  })
+
+  it('닉네임을 바꾸기 전에 묻고, 취소하면 보내지 않는다 (#362)', async () => {
+    const fetchMock = renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok(profile), 'PATCH /api/v1/members/me': patch })
+    const name = await screen.findByLabelText('닉네임')
+    expect(name).toHaveAccessibleDescription(/^한 번 바꾸면 30일 뒤에 다시 바꿀 수 있습니다/)
+    await userEvent.type(name, '님')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    const dialog = within(screen.getByRole('dialog', { name: "닉네임을 '홍길동님'으로 바꿀까요?" }))
+    expect(dialog.getByText('30일 뒤에 다시 바꿀 수 있습니다.')).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: '취소' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(name).toHaveValue('홍길동님')
+    expect(calls(fetchMock, 'PATCH /api/v1/members/me')).toHaveLength(0)
+  })
+
+  const locked = { ...profile, nicknameChangeableAt: '2027-01-30T00:00:00' }
+  it.each([
+    ['오늘', new Date(2026, 11, 31, 15), '오늘 바꿨습니다. 2027년 1월 30일부터 다시 바꿀 수 있습니다.'],
+    ['해가 바뀐 뒤', new Date(2027, 0, 5), '2026년 12월 31일에 바꿨습니다. 1월 30일부터 다시 바꿀 수 있습니다.'],
+  ])('바꾼 지 30일이 안 됐으면 닉네임은 읽기만 되고, 번호는 고칠 수 있다: %s (#362)', async (_, today, note) => {
+    vi.useFakeTimers({ now: today, toFake: ['Date'] })
+    const fetchMock = renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok(locked), 'PATCH /api/v1/members/me': patch })
+    const name = await screen.findByLabelText('닉네임')
+    expect(name).toHaveAttribute('readonly')
+    expect(name).toHaveAccessibleDescription(note)
+
+    await userEvent.clear(screen.getByLabelText('휴대폰 번호'))
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByText('회원정보를 수정했습니다.')).toBeInTheDocument()
+    expect(bodies(fetchMock, 'PATCH /api/v1/members/me')).toEqual([{ nickname: '홍길동', memberPhone: '' }])
+  })
+
+  it('배포된 사이트에서 닉네임이 잠겨 있으면 저장할 것이 없어 저장 버튼도 없다 (#362)', async () => {
+    vi.stubEnv('PROD', true)
+    renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok(locked) })
+    expect(await screen.findByLabelText('닉네임')).toHaveAttribute('readonly')
+    expect(screen.queryByRole('button', { name: '저장' })).not.toBeInTheDocument()
   })
 
   it('배포된 사이트는 문자를 보내지 않아 휴대폰 번호 칸이 없고, 저장해도 번호는 그대로다 (#213)', async () => {
@@ -78,7 +123,7 @@ describe('회원 정보', () => {
 
     await userEvent.clear(name)
     await userEvent.type(name, '레이더')
-    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    await saveNickname("닉네임을 '레이더'로 바꿀까요?")
     expect(await screen.findByRole('alert')).toHaveTextContent('이미 쓰고 있는 닉네임입니다.')
     expect(name).toHaveValue('레이더')
   })

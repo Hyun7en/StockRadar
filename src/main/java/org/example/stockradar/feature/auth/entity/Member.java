@@ -19,6 +19,9 @@ public class Member {
     /** 탈퇴한 회원이 남긴 글의 작성자 이름 (#167). 공백이 있어 닉네임으로는 만들 수 없다 */
     public static final String WITHDRAWN_NAME = "탈퇴한 회원";
 
+    /** 닉네임을 바꾸고 다시 바꿀 수 있을 때까지. 예전 닉네임도 이만큼 막아 둔다 (#362) */
+    public static final int NICKNAME_CHANGE_DAYS = 30;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "member_code")
@@ -32,6 +35,9 @@ public class Member {
 
     @Column(name = "nickname", unique = true, nullable = false, length = 20)
     private String nickname;  // 게시판에 보이는 이름 (NicknamePolicy, #199)
+
+    @Column(name = "nickname_changed_at")
+    private LocalDateTime nicknameChangedAt; // 마지막으로 닉네임을 바꾼 때. 가입한 뒤 바꾼 적이 없으면 null (#362)
 
     @Column(name = "member_phone")
     private String memberPhone; // 연락처(선택)
@@ -64,6 +70,20 @@ public class Member {
     @PreUpdate
     protected void onUpdate() {
         this.lastModifiedAt = LocalDateTime.now();
+    }
+
+    /** 닉네임을 다시 바꿀 수 있는 때. 지금 바꿀 수 있으면 null. 화면에는 날짜만 보이므로 그날이 시작될 때부터 된다 (#362) */
+    public LocalDateTime nicknameChangeableAt(LocalDateTime now) {
+        if (nicknameChangedAt == null) {
+            return null;
+        }
+        LocalDateTime at = nicknameChangedAt.toLocalDate().plusDays(NICKNAME_CHANGE_DAYS).atStartOfDay();
+        return now.isBefore(at) ? at : null;
+    }
+
+    public void changeNickname(String nickname, LocalDateTime now) {
+        this.nickname = nickname;
+        this.nicknameChangedAt = now;
     }
 
     /** 소셜 계정(제공자 고유 ID)을 연결한다. provider: google, discord */

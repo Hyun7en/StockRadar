@@ -6693,6 +6693,10 @@
           },
           "nickname" : {
             "type" : "string"
+          },
+          "nicknameChangeableAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
           }
         }
       },

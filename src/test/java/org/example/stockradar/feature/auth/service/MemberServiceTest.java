@@ -6,12 +6,16 @@ import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.auth.repository.NicknameHoldRepository;
 import org.example.stockradar.feature.notification.repository.NotificationSettingRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,7 +36,9 @@ class MemberServiceTest {
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final LoginSessionService sessions = mock(LoginSessionService.class);
     private final RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
-    private final MemberService service = new MemberService(memberRepository, encoder, settings, phone, email, sessions, rateLimiter);
+    private final NicknameHoldRepository holds = mock(NicknameHoldRepository.class);
+    private final MemberService service = new MemberService(memberRepository, encoder, settings, phone, email, sessions, rateLimiter,
+            new NicknameService(memberRepository, holds));
 
     private final MemberSignupDto dto = new MemberSignupDto("new@test.com", "pw", "새회원", "01012345678", true);
 
@@ -90,6 +96,7 @@ class MemberServiceTest {
     private Member existing() {
         Member member = new Member("me@test.com", "hashed", "나", "01011112222", Role.MEMBER);
         given(memberRepository.findByMemberId("me@test.com")).willReturn(member);
+        given(memberRepository.findForUpdateByMemberId("me@test.com")).willReturn(Optional.of(member));
         return member;
     }
 
@@ -132,6 +139,33 @@ class MemberServiceTest {
         service.updateProfile("me@test.com", new ProfileUpdateRequest("Radar", "01011112222"));
 
         assertThat(member.getNickname()).isEqualTo("Radar");
+        assertThat(member.getNicknameChangedAt()).isNotNull(); // 대소문자만 바꿔도 바꾼 것으로 센다
+        verifyNoInteractions(holds); // 같은 닉네임이라 막아 둘 것은 없다
+    }
+
+    @Test
+    void 닉네임을_바꾼_지_30일이_안_되면_거절하고_번호_인증도_그대로_남는다() {
+        Member member = existing();
+        member.setNicknameChangedAt(LocalDateTime.now().minusDays(29));
+
+        assertThatThrownBy(() -> service.updateProfile("me@test.com", new ProfileUpdateRequest("새이름", "01033334444")))
+                .hasMessageMatching(".* \\d{4}년 \\d{1,2}월 \\d{1,2}일부터 다시 바꿀 수 있습니다\\.")
+                .extracting("errorCode").isEqualTo(ErrorCode.NICKNAME_CHANGED_RECENTLY);
+        assertThat(member.getNickname()).isEqualTo("나");
+        verifyNoInteractions(phone, holds);
+    }
+
+    @Test
+    void 닉네임을_바꾼_지_30일이_안_돼도_번호만_고치는_것은_된다() {
+        Member member = existing();
+        LocalDateTime changedAt = LocalDateTime.now().minusDays(1);
+        member.setNicknameChangedAt(changedAt);
+
+        service.updateProfile("me@test.com", new ProfileUpdateRequest("나", null));
+
+        assertThat(member.getMemberPhone()).isNull();
+        assertThat(member.getNicknameChangedAt()).isEqualTo(changedAt); // 바꾼 것으로 세지 않는다
+        verifyNoInteractions(holds);
     }
 
     @Test
