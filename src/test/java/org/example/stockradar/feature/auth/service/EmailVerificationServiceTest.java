@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.mail.MailSendException;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
 
@@ -53,13 +52,14 @@ class EmailVerificationServiceTest {
     }
 
     @Test
-    void 공개_서버에서는_가입_인증_메일을_보내지_않는다() {
-        // 화면은 가입을 숨겼지만 API로 아무 주소에나 메일을 보내 하루 발송 한도를 쓸 수 있었다 (#209)
-        ReflectionTestUtils.setField(service, "demo", true);
+    void 사이트_전체의_하루_한도를_넘으면_메일을_보내지_않고_소셜_로그인을_안내한다() {
+        given(rateLimiter.tryAcquire("EMAIL_CODE_ALL", 100, Duration.ofDays(1))).willReturn(false);
 
         assertThatThrownBy(() -> service.sendCode(EMAIL, "1.1.1.1"))
-                .extracting(EmailVerificationServiceTest::code).isEqualTo(ErrorCode.SIGNUP_CLOSED);
-        verifyNoInteractions(mail, rateLimiter);
+                .hasMessageContaining("구글이나 디스코드")
+                .extracting(EmailVerificationServiceTest::code).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
+        verifyNoInteractions(mail);
+        verify(values, never()).set(anyString(), anyString(), any(Duration.class));
     }
 
     @Test
@@ -69,6 +69,7 @@ class EmailVerificationServiceTest {
         assertThatThrownBy(() -> service.sendCode(EMAIL, "1.1.1.1"))
                 .extracting(EmailVerificationServiceTest::code).isEqualTo(ErrorCode.DUPLICATE_MEMBER);
         verifyNoInteractions(mail);
+        verify(rateLimiter, never()).tryAcquire(eq("EMAIL_CODE_ALL"), anyInt(), any()); // 보내지 않은 메일은 하루 한도에 세지 않는다
     }
 
     @Test
@@ -78,6 +79,7 @@ class EmailVerificationServiceTest {
         assertThatThrownBy(() -> service.sendCode(EMAIL, "1.1.1.1"))
                 .extracting(EmailVerificationServiceTest::code).isEqualTo(ErrorCode.TOO_MANY_REQUESTS);
         verifyNoInteractions(mail);
+        verify(rateLimiter, never()).tryAcquire(eq("EMAIL_CODE_ALL"), anyInt(), any());
     }
 
     @Test

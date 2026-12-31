@@ -12,7 +12,6 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -50,13 +49,15 @@ class MemberServiceTest {
     }
 
     @Test
-    void 공개_서버에서는_가입을_받지_않는다() {
-        // 화면은 가입을 숨겼지만 API는 열려 있었다 (#209)
-        ReflectionTestUtils.setField(service, "demo", true);
+    void 휴대폰_번호_없이도_이메일_인증만으로_가입한다() {
+        // 공개 서버는 문자를 보내지 않아 번호를 받지 않는다 (#361). 화면이 빈 글자를 보내도 번호가 없는 것으로 저장한다
+        given(memberRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
 
-        assertThatThrownBy(() -> service.signUp(dto))
-                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.SIGNUP_CLOSED);
-        verifyNoInteractions(memberRepository, email, phone);
+        service.signUp(new MemberSignupDto("new@test.com", "pw", "새회원", " ", true));
+
+        verify(email).consumeVerified("new@test.com");
+        verifyNoInteractions(phone);
+        verify(memberRepository).save(argThat((Member member) -> member.getMemberPhone() == null));
     }
 
     @Test
