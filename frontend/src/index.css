@@ -114,6 +114,11 @@ dialog::backdrop {
     scroll-padding-top: 5rem;
   }
 
+  /* 상품 목록에서 헤더 아래에 한 줄이 더 따라오는 동안 (components/FollowBar.tsx) */
+  html:has(.follow-bar) {
+    scroll-padding-top: 8.5rem;
+  }
+
   body {
     background-color: var(--color-page);
     color: var(--color-ink);

@@ -9,6 +9,12 @@ configure({ asyncUtilTimeout: 3000 })
 window.scrollTo = () => {}
 Element.prototype.scrollIntoView = () => {}
 
+// jsdom에는 화면에 보이는지 알려 주는 기능이 없다. 지나간 것으로 보려면 테스트에서 바꾼다 (ProductModelPage)
+globalThis.IntersectionObserver ??= class {
+  observe() {}
+  disconnect() {}
+} as unknown as typeof IntersectionObserver
+
 // jsdom에는 dialog를 열고 닫는 기능이 없다
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true

@@ -6424,6 +6424,10 @@
           "lowestIn90Days" : {
             "type" : "boolean"
           },
+          "priceMonthAgo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
           "product" : {
             "$ref" : "#/components/schemas/ProductResponseDto"
           },
