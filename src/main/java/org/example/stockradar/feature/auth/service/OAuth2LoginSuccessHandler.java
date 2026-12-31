@@ -3,6 +3,7 @@ package org.example.stockradar.feature.auth.service;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.*;
 import lombok.RequiredArgsConstructor;
+import org.example.stockradar.feature.auth.service.WithdrawalIdentityService.SocialCheck;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,12 +13,16 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
 public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
+
+    /** 탈퇴 화면(WithdrawPage)이 이 쿼리를 보고 확인됐는지 알린다: confirmed, not_linked, expired, failed */
+    static final String WITHDRAW_PATH = "/profile/withdraw?social=";
 
     private final LoginSessionService loginSessionService;
     private final AuthCookieManager authCookieManager;
@@ -35,6 +40,13 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         // 1) OAuth2User
         OAuth2User oAuth2User = (OAuth2User) authentication.getPrincipal();
         Map<String, Object> attributes = oAuth2User.getAttributes();
+
+        // 탈퇴 전의 본인 확인: 결과만 알리고 로그인은 그대로 둔다 (#366)
+        if (attributes.get("withdrawal") instanceof SocialCheck check) {
+            authCookieManager.deleteCookie(response, RoutingOAuth2UserService.WITHDRAWAL_COOKIE);
+            response.sendRedirect(frontendUrl + WITHDRAW_PATH + check.name().toLowerCase(Locale.ROOT));
+            return;
+        }
 
         // 처음 보는 계정이면 아직 회원이 없다. 가입 화면에서 가입한 뒤에 로그인시킨다 (ADR 0033)
         if (attributes.get("signup") instanceof SocialAccount account) {

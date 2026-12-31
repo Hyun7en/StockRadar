@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Face } from './Logo'
 
-export type Expression = 'find' | 'dizzy' | 'block' | 'laugh' | 'awake' | 'sleep'
+export type Expression = 'find' | 'dizzy' | 'block' | 'laugh' | 'awake' | 'sleep' | 'sorry'
 
 const card = (
   <>
@@ -60,6 +60,18 @@ const faces: Record<Expression, ReactNode> = {
       {card}
       <path className="fill-none" stroke="#fff" strokeWidth="1.2" d="M2.6 7.2Q4.2 9 5.8 7.2M8 7Q10.8 10.2 13.6 7" />
       <path className="fill-none stroke-dim" strokeWidth=".8" d="M15.6 -.2H17.6L15.6 2.2H17.6M18.7 -4.3H21.4L18.7 -1.2H21.4" />
+    </>
+  ),
+  // 아쉬움: 눈물 한 방울. 탈퇴 화면
+  sorry: (
+    <>
+      {card}
+      <circle fill="#fff" cx="4.3" cy="6" r="1.9" />
+      <circle fill="#fff" cx="10.7" cy="5.7" r="3.4" />
+      <circle className="fill-logo-eye" cx="10.4" cy="6.2" r="2.3" />
+      <circle fill="#fff" cx="9.6" cy="5.4" r=".75" />
+      <path fill="#fff" d="M12.2 9.5c-.8 1.2-1 1.7-1 2.2a1 1 0 0 0 2 0c0-.5-.2-1-1-2.2Z" />
+      <path className="fill-none" stroke="#fff" strokeWidth=".9" d="M6.6 11.2Q7.6 10.2 8.6 11.2" />
     </>
   ),
   // 활짝 웃음: 추천 버튼과 같은 얼굴

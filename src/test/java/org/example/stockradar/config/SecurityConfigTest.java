@@ -5,6 +5,7 @@ import org.example.stockradar.feature.auth.accesslog.AdminAccessLog;
 import org.example.stockradar.feature.auth.accesslog.AdminAccessLogRepository;
 import org.example.stockradar.feature.auth.controller.AuthApiController;
 import org.example.stockradar.feature.auth.controller.MemberApiController;
+import org.example.stockradar.feature.auth.controller.WithdrawalIdentityController;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
@@ -21,6 +22,7 @@ import org.example.stockradar.feature.auth.service.PhoneVerificationService;
 import org.example.stockradar.feature.auth.service.RememberLoginRequestResolver;
 import org.example.stockradar.feature.auth.service.RoutingOAuth2UserService;
 import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
+import org.example.stockradar.feature.auth.service.WithdrawalIdentityService;
 import org.example.stockradar.feature.board.controller.BoardAdminController;
 import org.example.stockradar.feature.board.controller.BoardApiController;
 import org.example.stockradar.feature.board.controller.BoardImageController;
@@ -100,7 +102,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class, CustomerInquiryProcessingController.class, MyInquiryController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, WithdrawalIdentityController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class, CustomerInquiryProcessingController.class, MyInquiryController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.discord.client-id=test",
@@ -116,6 +118,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         PhoneVerificationService.class,
         RoutingOAuth2UserService.class,
         SocialLinkIntentStore.class,
+        WithdrawalIdentityService.class,
 })
 class SecurityConfigTest {
 
@@ -125,6 +128,8 @@ class SecurityConfigTest {
     MockMvc mockMvc;
     @Autowired
     AuthService authService;
+    @Autowired
+    WithdrawalIdentityService identityService;
     @MockitoBean
     LoginSessionService sessions;
     @MockitoBean
@@ -191,6 +196,26 @@ class SecurityConfigTest {
                 .andExpect(cookie().maxAge("SESSION_ID", 0));
         verify(authService).logoutAll("me@test.com");
         verifyNoMoreInteractions(authService);
+    }
+
+    @Test
+    void 탈퇴_본인_확인은_로그인한_본인만_시작하고_확인한다() throws Exception {
+        String code = "{\"code\":\"123456\"}";
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/code")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/code/verify").contentType(MediaType.APPLICATION_JSON).content(code)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/social/google")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(identityService);
+
+        given(identityService.startSocial("me@test.com", "google")).willReturn("t-1");
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/code").cookie(SESSION)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/code/verify").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(code)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/members/me/withdrawal/social/google").cookie(SESSION))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authorizationUrl").value("/oauth2/authorization/google?for=withdraw"))
+                .andExpect(cookie().value("OAUTH_WITHDRAW", "t-1"))
+                .andExpect(cookie().httpOnly("OAUTH_WITHDRAW", true));
+        verify(identityService).sendCode("me@test.com");
+        verify(identityService).confirmCode("me@test.com", "123456");
     }
 
     @Test

@@ -377,17 +377,86 @@ describe('회원 탈퇴', () => {
     expect(bodies(fetchMock, 'DELETE /api/v1/members/me')).toEqual([{ password: 'wrong' }, { password: 'my-pw12' }])
   })
 
-  it('비밀번호가 없는 회원은 동의만 하고 탈퇴한다', async () => {
+  const DELETE = 'DELETE /api/v1/members/me'
+  const social = { ...profile, hasPassword: false }
+  const withoutEmail = { ...social, memberId: 'discord_12345', linkedProviders: ['google', 'discord'] }
+  const withdrawButton = () => screen.findByRole('button', { name: '탈퇴하기' })
+
+  it('비밀번호가 없는 회원은 이메일로 받은 번호를 확인해야 탈퇴할 수 있다 (#366)', async () => {
+    const answers = [fail(403, 'ERR-059', '본인 확인을 먼저 해 주세요.'), ok(null)]
     const fetchMock = renderApp('/profile/withdraw', {
       ...asMember,
-      'GET /api/v1/members/me': ok({ ...profile, hasPassword: false }),
-      'DELETE /api/v1/members/me': ok(null),
+      'GET /api/v1/members/me': ok(social),
+      'POST /api/v1/members/me/withdrawal/code': ok(null),
+      'POST /api/v1/members/me/withdrawal/code/verify': (init) =>
+        JSON.parse(init!.body as string).code === '123456' ? ok(null) : fail(400, 'ERR-018', '인증번호가 올바르지 않습니다.'),
+      [DELETE]: () => answers.shift()!,
     })
-
     await userEvent.click(await screen.findByRole('checkbox'))
     expect(screen.queryByLabelText('비밀번호')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: '탈퇴하기' }))
-    await vi.waitFor(() => expect(bodies(fetchMock, 'DELETE /api/v1/members/me')).toEqual([{ password: null }]))
+    expect(screen.getByText('비밀번호가 없는 계정이라 이메일로 확인합니다.')).toBeInTheDocument()
+    expect(screen.getByText('탈퇴가 끝나면 가입한 이메일로 알려 드립니다.')).toBeInTheDocument()
+    expect(await withdrawButton()).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('button', { name: '인증번호 받기' }))
+    await userEvent.type(await screen.findByLabelText('인증번호'), '000000')
+    await userEvent.click(screen.getByRole('button', { name: '확인' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('인증번호가 올바르지 않습니다.')
+    expect(await withdrawButton()).toBeDisabled()
+
+    const confirm = async () => {
+      await userEvent.clear(screen.getByLabelText('인증번호'))
+      await userEvent.type(screen.getByLabelText('인증번호'), '123456')
+      await userEvent.click(screen.getByRole('button', { name: '확인' }))
+      expect(await screen.findByText('본인 확인을 마쳤습니다.')).toBeInTheDocument()
+    }
+    await confirm()
+    expect(screen.queryByRole('button', { name: '다시 받기' })).not.toBeInTheDocument()
+    await userEvent.click(await withdrawButton())
+
+    // 확인한 지 10분이 지났으면 다시 확인한다
+    expect(await screen.findByText('본인 확인을 먼저 해 주세요.')).toBeInTheDocument()
+    expect(await withdrawButton()).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: '다시 받기' }))
+    await confirm()
+    expect(screen.queryByText('본인 확인을 먼저 해 주세요.')).not.toBeInTheDocument()
+    await userEvent.click(await withdrawButton())
+    await vi.waitFor(() => expect(bodies(fetchMock, DELETE)).toEqual([{ password: null }, { password: null }]))
+  })
+
+  it('이메일이 없는 소셜 계정은 연결한 계정으로 다시 로그인해서 확인한다 (#366)', async () => {
+    renderApp('/profile/withdraw', {
+      ...asMember,
+      'GET /api/v1/members/me': ok(withoutEmail),
+      'POST /api/v1/members/me/withdrawal/social/discord': ok({ authorizationUrl: '/oauth2/authorization/discord?for=withdraw' }),
+    })
+    expect(await screen.findByText('이메일이 없는 계정이라 다시 로그인해서 확인합니다.')).toBeInTheDocument()
+    expect(screen.queryByText(/가입한 이메일로 알려 드립니다/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox'))
+    expect(await withdrawButton()).toBeDisabled()
+    expect(screen.getByRole('button', { name: '구글로 확인' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '디스코드로 확인' }))
+    await vi.waitFor(() => expect(redirectTo).toHaveBeenCalledWith('/oauth2/authorization/discord?for=withdraw'))
+  })
+
+  it.each([
+    ['not_linked', '이 계정에 연결된 소셜 계정이 아닙니다.'],
+    ['failed', '본인 확인을 하지 못했습니다. 다시 시도해 주세요.'],
+    ['expired', '본인 확인을 하지 못했습니다. 다시 시도해 주세요.'],
+  ])('다녀온 결과가 %s이면 까닭을 알리고 다시 확인할 수 있다', async (result, message) => {
+    renderApp(`/profile/withdraw?social=${result}`, { ...asMember, 'GET /api/v1/members/me': ok(withoutEmail) })
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByRole('button', { name: '구글로 확인' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox'))
+    expect(await withdrawButton()).toBeDisabled()
+  })
+
+  it('소셜 계정으로 확인하고 돌아오면 탈퇴할 수 있다', async () => {
+    const fetchMock = renderApp('/profile/withdraw?social=confirmed', { ...asMember, 'GET /api/v1/members/me': ok(withoutEmail), [DELETE]: ok(null) })
+    expect(await screen.findByText('본인 확인을 마쳤습니다.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(await withdrawButton())
+    await vi.waitFor(() => expect(bodies(fetchMock, DELETE)).toEqual([{ password: null }]))
   })
 
   it('탈퇴하고 열린 로그인 화면에서 결과를 알린다', async () => {

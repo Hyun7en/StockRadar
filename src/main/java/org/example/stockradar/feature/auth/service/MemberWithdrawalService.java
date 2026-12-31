@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.auth.service.WithdrawalMailer.Withdrawn;
 import org.example.stockradar.feature.board.repository.BoardImageRepository;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
@@ -14,6 +15,7 @@ import org.example.stockradar.feature.inquiry.repository.CustomerInquiryReposito
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
 import org.example.stockradar.feature.notification.repository.NotificationLogRepository;
 import org.example.stockradar.feature.notification.repository.NotificationSettingRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberWithdrawalService {
 
     private final MemberService memberService;
+    private final WithdrawalIdentityService identityService;
     private final MemberRepository memberRepository;
     private final BoardRepository boardRepository;
     private final BoardImageRepository boardImageRepository;
@@ -40,13 +43,16 @@ public class MemberWithdrawalService {
     private final NotificationSettingRepository notificationSettingRepository;
     private final NotificationLogRepository notificationLogRepository;
     private final LoginSessionService loginSessionService;
+    private final ApplicationEventPublisher events;
 
-    /** @param password 소셜 로그인으로만 가입해 비밀번호가 없는 회원은 확인하지 않는다 */
+    /** @param password 비밀번호가 없는 소셜 회원은 보지 않는다. 대신 미리 본인 확인을 마쳐야 한다 (#366) */
     @Transactional
     public void withdraw(String memberId, String password) {
         Member member = memberService.findMember(memberId);
         if (member.hasPassword()) {
             memberService.confirmPassword(member, password);
+        } else {
+            identityService.consume(memberId);
         }
         Long memberCode = member.getMemberCode();
 
@@ -57,6 +63,8 @@ public class MemberWithdrawalService {
         boardRepository.deleteLikes(memberCode);
         commentRepository.clearMember(memberCode);
         reportRepository.clearMember(memberCode);
+        // 관리자의 답변도 문의를 먼저 잠근다. 답변이 먼저면 기다렸다가 함께 지우고, 탈퇴가 먼저면 답변은 없는 문의가 된다 (#366)
+        inquiryRepository.lockByMemberCode(memberCode);
         inquiryProcessingRepository.deleteByMemberCode(memberCode);
         inquiryRepository.deleteByMemberCode(memberCode);
         interestProductRepository.deleteByMemberCode(memberCode);
@@ -65,6 +73,9 @@ public class MemberWithdrawalService {
         memberRepository.deleteRowByMemberCode(memberCode);
 
         loginSessionService.deleteAllSessions(memberId);
+        if (member.hasEmail()) {
+            events.publishEvent(new Withdrawn(memberId));
+        }
         log.info("회원 탈퇴: memberCode={}", memberCode);
     }
 }

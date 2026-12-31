@@ -91,6 +91,11 @@ export const sendEmailCode = (email: string) => post<null>('/api/v1/auth/email-c
 
 export const verifyEmailCode = (email: string, code: string) => post<null>('/api/v1/auth/email-codes/verify', { email, code })
 
+/** 비밀번호가 없는 회원의 탈퇴 본인 확인. 번호는 가입한 이메일로 간다 (#366) */
+export const sendWithdrawalCode = () => post<null>('/api/v1/members/me/withdrawal/code', {})
+
+export const verifyWithdrawalCode = (code: string) => post<null>('/api/v1/members/me/withdrawal/code/verify', { code })
+
 export type SignupForm = Schemas['MemberSignupDto']
 
 export const signup = (form: SignupForm) => post<null>('/api/v1/members', form)
