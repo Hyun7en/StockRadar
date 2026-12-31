@@ -3,18 +3,25 @@ package org.example.stockradar.feature.inquiry.controller;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
 import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingResponseDto;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerDto;
+import org.example.stockradar.feature.inquiry.dto.InquiryCountsDto;
+import org.example.stockradar.feature.inquiry.entity.InquiryMailStatus;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.BDDMockito.given;
@@ -25,6 +32,7 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -102,27 +110,63 @@ class CustomerInquiryProcessingControllerTest {
 
     private static final String ANSWER = "{\"processingTitle\":\"답변\",\"processingContent\":\"내용\"}";
 
+    private static CustomerInquiryProcessingResponseDto answered(InquiryMailStatus mailStatus) {
+        return CustomerInquiryProcessingResponseDto.builder().inquiryId(3L).inquiryStatus(1)
+                .answer(new InquiryAnswerDto("답변", "내용", LocalDateTime.of(2026, 12, 31, 9, 0), mailStatus)).build();
+    }
+
     @Test
-    void 관리자가_답변을_등록한다() throws Exception {
+    void 관리자가_답변을_등록하면_메일을_보내는_중인_답변을_돌려준다() throws Exception {
         loginAs("admin", "ADMIN");
-        given(service.processInquiry(eq(3L), any())).willReturn(true);
+        given(service.processInquiry(eq(3L), any())).willReturn(answered(InquiryMailStatus.SENDING));
 
         mockMvc.perform(post("/api/v1/admin/inquiries/3/answer").contentType(MediaType.APPLICATION_JSON).content(ANSWER))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.mailSent").value(true))
+                .andExpect(jsonPath("$.data.answer.mailStatus").value("SENDING"))
+                .andExpect(jsonPath("$.data.answer.content").value("내용"))
                 .andExpect(jsonPath("$.message").value("답변을 등록했습니다."));
         verify(service).processInquiry(eq(3L), argThat(r -> "답변".equals(r.getProcessingTitle()) && "내용".equals(r.getProcessingContent())));
     }
 
     @Test
-    void 메일이_실패해도_답변은_등록되고_실패를_알린다() throws Exception {
+    void 처리한_문의_목록과_개수는_문의_번호로_읽히지_않고_쪽은_10개씩이다() throws Exception {
         loginAs("admin", "ADMIN");
-        given(service.processInquiry(eq(3L), any())).willReturn(false);
+        given(service.getAnsweredInquiries(any())).willReturn(new PageImpl<>(List.of(answered(null)), PageRequest.of(2, 10), 21));
+        given(service.getCounts()).willReturn(new InquiryCountsDto(5, 1));
 
-        mockMvc.perform(post("/api/v1/admin/inquiries/3/answer").contentType(MediaType.APPLICATION_JSON).content(ANSWER))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.mailSent").value(false))
-                .andExpect(jsonPath("$.message").value("답변은 등록했지만 문의자에게 메일을 보내지 못했습니다."));
+        mockMvc.perform(get("/api/v1/admin/inquiries/answered?page=2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].inquiryId").value(3))
+                .andExpect(jsonPath("$.data.totalPages").value(3));
+        mockMvc.perform(get("/api/v1/admin/inquiries/answered?page=-1")).andExpect(status().isOk());
+        verify(service).getAnsweredInquiries(PageRequest.of(2, 10));
+        verify(service).getAnsweredInquiries(PageRequest.of(0, 10));
+        mockMvc.perform(get("/api/v1/admin/inquiries/counts")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.waiting").value(5))
+                .andExpect(jsonPath("$.data.mailFailed").value(1));
+    }
+
+    @Test
+    void 못_보낸_메일을_다시_보내고_보낼_수_없으면_409() throws Exception {
+        loginAs("admin", "ADMIN");
+        given(service.resendMail(3L)).willReturn(answered(InquiryMailStatus.SENDING));
+        given(service.resendMail(4L)).willThrow(new BusinessException(ErrorCode.INQUIRY_MAIL_NOT_FAILED));
+
+        mockMvc.perform(post("/api/v1/admin/inquiries/3/answer/mail")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.answer.mailStatus").value("SENDING"));
+        mockMvc.perform(post("/api/v1/admin/inquiries/4/answer/mail")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.INQUIRY_MAIL_NOT_FAILED.getErrorCode()));
+    }
+
+    @Test
+    void 새_주소도_관리자만_쓴다() throws Exception {
+        for (RequestBuilder request : List.of(get("/api/v1/admin/inquiries/answered"), get("/api/v1/admin/inquiries/counts"),
+                post("/api/v1/admin/inquiries/3/answer/mail"))) {
+            SecurityContextHolder.clearContext();
+            mockMvc.perform(request).andExpect(status().isUnauthorized());
+            loginAs("user1", "MEMBER");
+            mockMvc.perform(request).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(service);
     }
 
     @Test
