@@ -562,7 +562,8 @@ describe('옆 칸 (#338)', () => {
     renderApp('/boards', { ...asGuest, 'GET /api/v1/boards?page=0': ok(page([board(1)])), 'GET /api/v1/boards/models': ok([]) })
 
     expect(await screen.findByRole('link', { name: '글 1' })).toBeInTheDocument()
-    await vi.waitFor(() => expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['커뮤니티']))
+    // 목록 아래의 안내 배너(#365)는 옆 칸이 아니다
+    await vi.waitFor(() => expect(within(screen.getByRole('complementary')).queryAllByRole('heading')).toEqual([]))
   })
 
   it('글 화면에는 보는 글을 뺀 인기글과 같은 모델의 다른 글이 있다. 추적하지 않는 모델이면 묻지 않는다', async () => {
