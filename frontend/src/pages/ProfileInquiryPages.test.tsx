@@ -312,6 +312,25 @@ describe('고객문의', () => {
     expect(screen.getByRole('link', { name: '고객문의로 돌아가기' })).toHaveAttribute('href', '/inquiry')
   })
 
+  it('보내는 동안 버튼이 "보내는 중…"이고 다시 누를 수 없다 (#336)', async () => {
+    let release = () => {}
+    const fetchMock = renderApp('/inquiry/new', asMember)
+    const reply = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (url, init) => {
+      if (init?.method !== 'POST') return reply(url, init)
+      await new Promise<void>((resolve) => (release = resolve))
+      return Response.json({ success: true, data: { inquiryId: 12 } })
+    })
+    await userEvent.selectOptions(await screen.findByLabelText('분류'), '기술 지원')
+    await userEvent.type(screen.getByLabelText('제목'), '제목')
+    await userEvent.type(screen.getByLabelText('내용'), '내용')
+    await userEvent.dblClick(screen.getByRole('button', { name: '문의하기' }))
+    expect(await screen.findByRole('button', { name: '보내는 중…' })).toBeDisabled()
+    release()
+    expect(await screen.findByText('접수 번호는 12번이에요.')).toBeInTheDocument()
+    expect(calls(fetchMock, 'POST /api/v1/inquiries')).toHaveLength(1)
+  })
+
   it('서버 검증 오류를 보여 준다', async () => {
     renderApp('/inquiry/new', { ...asMember, 'POST /api/v1/inquiries': fail(400, 'ERR-001', '문의 내용을 입력하세요.') })
 

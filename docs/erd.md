@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V21까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V22까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -222,6 +222,8 @@ erDiagram
         varchar processing_title
         varchar processing_content
         datetime finish_time
+        enum mail_status "SENDING, SENT, FAILED. 전에 보낸 답변은 NULL"
+        datetime mail_requested_at "메일을 보내기 시작한 때"
     }
     member |o--o{ board : ""
     board |o--o| board_content : ""

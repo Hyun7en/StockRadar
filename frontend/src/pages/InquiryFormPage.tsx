@@ -68,7 +68,7 @@ export default function InquiryFormPage() {
         <p className={`-mt-4 text-right tabular-nums ${hintClass}`}>{form.content.length}/255</p>
         {submit.error && <Notice kind="error">{submit.error.message}</Notice>}
         <button type="submit" disabled={submit.isPending} className={`${buttonClass} min-w-32 max-sm:w-full`}>
-          문의하기
+          {submit.isPending ? '보내는 중…' : '문의하기'}
         </button>
       </form>
     </section>

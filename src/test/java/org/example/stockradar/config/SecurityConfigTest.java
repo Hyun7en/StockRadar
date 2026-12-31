@@ -38,6 +38,8 @@ import org.example.stockradar.feature.board.image.BoardImageService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.ReportService;
+import org.example.stockradar.feature.inquiry.controller.CustomerInquiryProcessingController;
+import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
 import org.example.stockradar.feature.news.controller.NewsAdminController;
 import org.example.stockradar.feature.news.controller.NewsController;
 import org.example.stockradar.feature.news.dto.NewsRequestDto;
@@ -65,6 +67,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -90,7 +93,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class, CustomerInquiryProcessingController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.discord.client-id=test",
@@ -129,6 +132,8 @@ class SecurityConfigTest {
     ReportService reportService;
     @MockitoBean
     NewsService newsService;
+    @MockitoBean
+    CustomerInquiryProcessingService inquiryService;
 
     @BeforeEach
     void setUp() {
@@ -420,6 +425,29 @@ class SecurityConfigTest {
         assertThat(saved.getAllValues()).extracting(log -> log.getMethod() + " " + log.getPath()).startsWith(
                 "GET /api/v1/admin/boards/1/ip", "DELETE /api/v1/admin/comments/2", "GET /api/v1/admin/news?page=3");
         assertThat(saved.getAllValues().get(3).getPath()).hasSize(500).startsWith("/api/v1/admin/news?page=3&q=aaa");
+    }
+
+    @Test
+    void 처리한_문의를_보거나_답변_메일을_다시_보낼_때도_관리자만_되고_접속기록이_남는다() throws Exception {
+        String base = "/api/v1/admin/inquiries";
+        for (var request : List.of(get(base + "/answered"), get(base + "/counts"), post(base + "/3/answer/mail"))) {
+            mockMvc.perform(request).andExpect(status().isUnauthorized());
+        }
+        for (var request : List.of(get(base + "/answered"), get(base + "/counts"), post(base + "/3/answer/mail"))) {
+            mockMvc.perform(request.cookie(SESSION)).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(accessLogs, inquiryService);
+
+        Cookie admin = loginAsAdmin();
+        given(inquiryService.getAnsweredInquiries(any())).willReturn(Page.empty());
+        mockMvc.perform(get(base + "/answered?page=1").cookie(admin)).andExpect(status().isOk());
+        mockMvc.perform(get(base + "/counts").cookie(admin)).andExpect(status().isOk());
+        mockMvc.perform(post(base + "/3/answer/mail").cookie(admin)).andExpect(status().isOk());
+
+        ArgumentCaptor<AdminAccessLog> saved = ArgumentCaptor.forClass(AdminAccessLog.class);
+        verify(accessLogs, times(3)).save(saved.capture());
+        assertThat(saved.getAllValues()).extracting(log -> log.getMethod() + " " + log.getPath())
+                .containsExactly("GET " + base + "/answered?page=1", "GET " + base + "/counts", "POST " + base + "/3/answer/mail");
     }
 
     @Test

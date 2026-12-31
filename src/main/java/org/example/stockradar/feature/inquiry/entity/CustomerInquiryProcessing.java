@@ -26,6 +26,13 @@ public class CustomerInquiryProcessing {
     @Column(columnDefinition = "DATETIME DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime finishTime;
 
+    /** 답변 메일의 상태. null이면 상태를 남기기 전에 보낸 답변이라 갔는지 모른다 (#336) */
+    @Enumerated(EnumType.STRING)
+    private InquiryMailStatus mailStatus;
+
+    /** 메일을 보내기 시작한 때. 다시 보내면 바뀐다 */
+    private LocalDateTime mailRequestedAt;
+
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "inquiryId")
     @ToString.Exclude // 순환 참조 방지

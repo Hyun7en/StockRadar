@@ -21,5 +21,6 @@ public class CustomerInquiryProcessingResponseDto {
     private Integer inquiryStatus;
     private LocalDateTime createdAt;
     private String memberEmail; // 문의 작성자 이름
-
+    @Schema(nullable = true, description = "보낸 답변. 답변하지 않았으면 null. 미처리 문의 목록에는 없다")
+    private InquiryAnswerDto answer;
 }

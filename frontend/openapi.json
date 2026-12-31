@@ -422,7 +422,101 @@
         "security" : [ {
           "cookieAuth" : [ ]
         } ],
-        "summary" : "문의 목록",
+        "summary" : "답변하지 않은 문의 목록",
+        "tags" : [ "관리자 문의" ]
+      }
+    },
+    "/api/v1/admin/inquiries/answered" : {
+      "get" : {
+        "operationId" : "getAnsweredInquiries",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseCustomerInquiryProcessingResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "답변한 문의 목록 (최근 답변순)",
+        "tags" : [ "관리자 문의" ]
+      }
+    },
+    "/api/v1/admin/inquiries/counts" : {
+      "get" : {
+        "operationId" : "getInquiryCounts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInquiryCountsDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "답변할 문의와 메일을 못 보낸 답변의 수",
         "tags" : [ "관리자 문의" ]
       }
     },
@@ -479,6 +573,7 @@
     },
     "/api/v1/admin/inquiries/{inquiryId}/answer" : {
       "post" : {
+        "description" : "답변을 저장하고 바로 답한다. 메일은 뒤에서 보내고 결과는 문의 상세의 answer.mailStatus에 남는다",
         "operationId" : "answerInquiry",
         "parameters" : [ {
           "in" : "path",
@@ -504,7 +599,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseInquiryAnswerResultDto"
+                  "$ref" : "#/components/schemas/ApiResponseCustomerInquiryProcessingResponseDto"
                 }
               }
             },
@@ -534,7 +629,59 @@
         "security" : [ {
           "cookieAuth" : [ ]
         } ],
-        "summary" : "문의 답변 (답변 메일 발송)",
+        "summary" : "문의 답변",
+        "tags" : [ "관리자 문의" ]
+      }
+    },
+    "/api/v1/admin/inquiries/{inquiryId}/answer/mail" : {
+      "post" : {
+        "description" : "못 보낸 메일(mailStatus가 FAILED)만 다시 보낸다. 아니면 409",
+        "operationId" : "resendAnswerMail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "inquiryId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCustomerInquiryProcessingResponseDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "답변 메일 다시 보내기",
         "tags" : [ "관리자 문의" ]
       }
     },
@@ -3669,11 +3816,11 @@
           }
         }
       },
-      "ApiResponseInquiryAnswerResultDto" : {
+      "ApiResponseInquiryCountsDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
-            "$ref" : "#/components/schemas/InquiryAnswerResultDto"
+            "$ref" : "#/components/schemas/InquiryCountsDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -3940,6 +4087,23 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/PageResponseCommentResponseDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponsePageResponseCustomerInquiryProcessingResponseDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseCustomerInquiryProcessingResponseDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -4432,6 +4596,11 @@
       "CustomerInquiryProcessingResponseDto" : {
         "type" : "object",
         "properties" : {
+          "answer" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/InquiryAnswerDto",
+            "description" : "보낸 답변. 답변하지 않았으면 null. 미처리 문의 목록에는 없다"
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -4573,11 +4742,36 @@
           }
         }
       },
-      "InquiryAnswerResultDto" : {
+      "InquiryAnswerDto" : {
         "type" : "object",
         "properties" : {
-          "mailSent" : {
-            "type" : "boolean"
+          "answeredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "mailStatus" : {
+            "type" : [ "string", "null" ],
+            "description" : "답변 메일의 상태. 상태를 남기기 전에 보낸 답변이면 null",
+            "enum" : [ "SENDING", "SENT", "FAILED" ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "InquiryCountsDto" : {
+        "type" : "object",
+        "properties" : {
+          "mailFailed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "waiting" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -4948,6 +5142,39 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/CommentResponseDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseCustomerInquiryProcessingResponseDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CustomerInquiryProcessingResponseDto"
             }
           },
           "first" : {
