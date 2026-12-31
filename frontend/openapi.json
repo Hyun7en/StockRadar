@@ -3961,6 +3961,64 @@
       }
     },
     "/api/v1/members/me/password" : {
+      "post" : {
+        "operationId" : "createPassword",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "SESSION_ID",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "비밀번호 만들기 (비밀번호가 없는 소셜 회원, 메일 인증번호 확인, 다른 기기는 로그아웃)",
+        "tags" : [ "회원" ]
+      },
       "put" : {
         "operationId" : "changePassword",
         "parameters" : [ {
@@ -4017,6 +4075,48 @@
           "cookieAuth" : [ ]
         } ],
         "summary" : "비밀번호 변경 (현재 비밀번호 확인, 다른 기기는 로그아웃)",
+        "tags" : [ "회원" ]
+      }
+    },
+    "/api/v1/members/me/password-codes" : {
+      "post" : {
+        "operationId" : "sendPasswordCode",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "비밀번호를 만들 인증번호를 내 이메일로 발송 (비밀번호가 없는 소셜 회원, 10분 유효)",
         "tags" : [ "회원" ]
       }
     },
@@ -4115,6 +4215,58 @@
           "cookieAuth" : [ ]
         } ],
         "summary" : "소셜 계정 연결 시작 (연결 쿠키와 제공자 인증 주소)",
+        "tags" : [ "회원" ]
+      }
+    },
+    "/api/v1/members/me/write-confirm" : {
+      "put" : {
+        "operationId" : "setWriteConfirm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WriteConfirmRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내 글과 댓글을 고칠 때도 비밀번호 확인 켜고 끄기 (끌 때는 비밀번호 확인)",
         "tags" : [ "회원" ]
       }
     },
@@ -5268,6 +5420,11 @@
       "BoardRequestDto" : {
         "type" : "object",
         "properties" : {
+          "accountPassword" : {
+            "type" : [ "string", "null" ],
+            "description" : "회원 글을 고칠 때의 계정 비밀번호. 고칠 때도 확인하도록 켠 회원만 필요하다",
+            "writeOnly" : true
+          },
           "boardTitle" : {
             "type" : "string",
             "maxLength" : 100,
@@ -5403,6 +5560,10 @@
       "CommentEditRequestDto" : {
         "type" : "object",
         "properties" : {
+          "accountPassword" : {
+            "type" : [ "string", "null" ],
+            "description" : "회원 댓글을 고칠 때의 계정 비밀번호. 고칠 때도 확인하도록 켠 회원만 필요하다 (#364)"
+          },
           "content" : {
             "type" : "string",
             "maxLength" : 225,
@@ -6536,6 +6697,21 @@
         },
         "required" : [ "currentPassword", "newPassword" ]
       },
+      "PasswordCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "newPassword" : {
+            "type" : "string",
+            "minLength" : 1,
+            "pattern" : "^(?=.*[A-Za-z])(?=.*[0-9])[\\x21-\\x7E]{8,72}$"
+          }
+        },
+        "required" : [ "code", "newPassword" ]
+      },
       "PasswordResetMailRequest" : {
         "type" : "object",
         "properties" : {
@@ -6715,6 +6891,9 @@
       "ProfileResponse" : {
         "type" : "object",
         "properties" : {
+          "confirmWrites" : {
+            "type" : "boolean"
+          },
           "hasPassword" : {
             "type" : "boolean"
           },
@@ -7019,6 +7198,19 @@
             "type" : [ "string", "null" ]
           }
         }
+      },
+      "WriteConfirmRequest" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "password" : {
+            "type" : [ "string", "null" ],
+            "description" : "끌 때 확인할 계정 비밀번호. 켤 때는 보지 않는다"
+          }
+        },
+        "required" : [ "enabled" ]
       }
     },
     "securitySchemes" : {

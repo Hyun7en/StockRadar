@@ -163,6 +163,7 @@ public class CommentService {
             guard.rejectLinks(request.content());
         } else {
             checkOwner(comment, memberId, "작성자만 수정할 수 있습니다.");
+            guard.confirmEdit(comment.getMember(), request.accountPassword());
         }
         if (commentRepository.edit(commentId, request.content(), LocalDateTime.now()) == 0) {
             throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);

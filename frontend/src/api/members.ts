@@ -43,6 +43,38 @@ export function useChangePassword() {
   })
 }
 
+const confirmWrites = (enabled: boolean, password: string | null) =>
+  api<Profile>('/api/v1/members/me/write-confirm', { method: 'PUT', body: JSON.stringify({ enabled, password }) })
+
+/** 내 글과 댓글을 고칠 때도 비밀번호 확인 (#364). 끌 때는 계정 비밀번호를 함께 보내고, 그 비밀번호는 요청이 끝나면 잊는다 */
+export function useConfirmWrites() {
+  const client = useQueryClient()
+  return useMutation({
+    gcTime: 0,
+    mutationFn: ({ enabled, password = null }: { enabled: boolean; password?: string | null }) => confirmWrites(enabled, password),
+    onSuccess: (profile) => client.setQueryData(['profile'], profile),
+  })
+}
+
+/** 비밀번호를 만들 때 쓸 인증번호를 내 이메일로 받는다 (#364) */
+export function useSendPasswordCode() {
+  return useMutation({ mutationFn: () => api<null>('/api/v1/members/me/password-codes', { method: 'POST' }) })
+}
+
+/** 비밀번호가 없는 회원이 비밀번호를 만들고 이어서 켠다. 만들기만 되고 켜지 못했으면 바뀐 내 정보를 받아 다시 켤 수 있다 (#364) */
+export function useCreatePassword() {
+  const client = useQueryClient()
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async (input: Schemas['PasswordCreateRequest']) => {
+      await api<null>('/api/v1/members/me/password', { method: 'POST', body: JSON.stringify(input) })
+      return confirmWrites(true, null)
+    },
+    onSuccess: (profile) => client.setQueryData(['profile'], profile),
+    onError: () => client.invalidateQueries({ queryKey: ['profile'] }),
+  })
+}
+
 export function useUnlinkSocial() {
   const client = useQueryClient()
   return useMutation({

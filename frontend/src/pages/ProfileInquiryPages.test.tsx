@@ -275,6 +275,82 @@ describe('회원 정보', () => {
   })
 })
 
+describe('고칠 때도 비밀번호 확인 (#364)', () => {
+  const profile = { memberId: 'user1@test.com', nickname: '홍길동', memberPhone: null, linkedProviders: ['google'], hasPassword: true, confirmWrites: false }
+  const social = { ...profile, hasPassword: false }
+  const PUT = 'PUT /api/v1/members/me/write-confirm'
+  const CREATE = 'POST /api/v1/members/me/password'
+  const box = () => screen.findByRole('checkbox', { name: '내 글과 댓글을 고칠 때도 비밀번호 확인' })
+
+  it('켜는 것은 바로 되고, 끌 때는 비밀번호가 맞아야 한다', async () => {
+    const fetchMock = renderApp('/profile', {
+      ...asMember,
+      'GET /api/v1/members/me': ok(profile),
+      [PUT]: (init) => {
+        const { enabled, password } = JSON.parse(init!.body as string)
+        return enabled || password === 'my-pw12' ? ok({ ...profile, confirmWrites: enabled }) : fail(400, 'ERR-017', '현재 비밀번호가 올바르지 않습니다.')
+      },
+    })
+    expect(await box()).not.toBeChecked()
+    await userEvent.click(await box())
+    await vi.waitFor(async () => expect(await box()).toBeChecked())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(await box())
+    const dialog = within(await screen.findByRole('dialog', { name: '비밀번호 확인 끄기' }))
+    await userEvent.type(dialog.getByLabelText('비밀번호'), 'wrong{Enter}')
+    expect(await dialog.findByRole('alert')).toHaveTextContent('현재 비밀번호가 올바르지 않습니다.')
+    await userEvent.click(dialog.getByRole('button', { name: '취소' }))
+    expect(await box()).toBeChecked()
+
+    await userEvent.click(await box())
+    await userEvent.type(within(await screen.findByRole('dialog')).getByLabelText('비밀번호'), 'my-pw12{Enter}')
+    await vi.waitFor(async () => expect(await box()).not.toBeChecked())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(bodies(fetchMock, PUT)).toEqual([
+      { enabled: true, password: null },
+      { enabled: false, password: 'wrong' },
+      { enabled: false, password: 'my-pw12' },
+    ])
+  })
+
+  it('비밀번호가 없는 회원은 이메일 인증번호로 비밀번호를 만들고 켠다', async () => {
+    const fetchMock = renderApp('/profile', {
+      ...asMember,
+      'GET /api/v1/members/me': ok(social),
+      'POST /api/v1/members/me/password-codes': ok(null),
+      [CREATE]: (init) => (JSON.parse(init!.body as string).code === '123456' ? ok(null) : fail(400, 'ERR-018', '인증번호가 올바르지 않습니다.')),
+      [PUT]: ok({ ...profile, confirmWrites: true }),
+    })
+    await userEvent.click(await box())
+    expect(calls(fetchMock, PUT)).toHaveLength(0)
+    const form = within(screen.getByRole('form', { name: '비밀번호 만들기' }))
+    expect(form.getByText(/user1@test.com 주소로/)).toBeInTheDocument()
+    await userEvent.click(form.getByRole('button', { name: '인증번호 받기' }))
+    await userEvent.type(await form.findByLabelText('인증번호'), '000000')
+    await userEvent.type(form.getByLabelText('새 비밀번호'), 'new-pw12')
+    await userEvent.type(form.getByLabelText('새 비밀번호 확인'), 'new-pw12')
+    await userEvent.click(form.getByRole('button', { name: '만들고 켜기' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('인증번호가 올바르지 않습니다.')
+    expect(calls(fetchMock, PUT)).toHaveLength(0)
+
+    await userEvent.clear(form.getByLabelText('인증번호'))
+    await userEvent.type(form.getByLabelText('인증번호'), '123456')
+    await userEvent.click(form.getByRole('button', { name: '만들고 켜기' }))
+    await vi.waitFor(async () => expect(await box()).toBeChecked())
+    expect(await box()).toHaveFocus()
+    expect(screen.queryByRole('form', { name: '비밀번호 만들기' })).not.toBeInTheDocument()
+    expect(screen.getByText('비밀번호를 만들고 켰습니다. 다른 기기는 모두 로그아웃됐습니다.')).toBeInTheDocument()
+    expect(bodies(fetchMock, CREATE)[1]).toEqual({ code: '123456', newPassword: 'new-pw12' })
+  })
+
+  it('이메일이 없는 소셜 계정은 켤 수 없고 까닭이 보인다', async () => {
+    renderApp('/profile', { ...asMember, 'GET /api/v1/members/me': ok({ ...social, memberId: 'discord_12345' }) })
+    expect(await box()).toBeDisabled()
+    expect(await box()).toHaveAccessibleDescription('이메일이 없는 계정은 쓸 수 없습니다.')
+  })
+})
+
 describe('회원 탈퇴', () => {
   const profile = { memberId: 'user1@test.com', nickname: '홍길동', memberPhone: null, linkedProviders: ['google'], hasPassword: true }
 

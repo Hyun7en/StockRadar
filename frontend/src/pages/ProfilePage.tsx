@@ -1,10 +1,14 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useLogoutAll } from '../api/auth'
 import { formatDay } from '../api/boards'
+import { isLoginNeeded } from '../api/client'
 import {
   useChangePassword,
+  useConfirmWrites,
+  useCreatePassword,
   useProfile,
+  useSendPasswordCode,
   useStartSocialLink,
   useUnlinkSocial,
   useUpdateProfile,
@@ -14,15 +18,18 @@ import { PasswordConfirmField, PasswordField } from '../components/AccountFields
 import {
   buttonClass,
   Field,
+  hintClass,
   linkClass,
   NicknameField,
   Notice,
   outlineButtonClass,
   passwordHint,
 } from '../components/form'
-import ConfirmDialog from '../components/ConfirmDialog'
+import ConfirmDialog, { Dialog } from '../components/ConfirmDialog'
 import { LoadError } from '../components/Guide'
 import { PhoneVerification } from '../components/CodeVerification'
+import { PasswordForm as CheckPassword } from '../components/WriteConfirm'
+import { ASK } from '../components/writePassword'
 import { isDemo } from '../demo'
 import { ro } from '../josa'
 
@@ -42,6 +49,7 @@ export default function ProfilePage() {
         </Section>
       )}
       {profile && <PasswordSection profile={profile} />}
+      {profile && <WritesSection profile={profile} />}
       {profile && <DevicesSection />}
       {profile && <SocialLinks linked={profile.linkedProviders} hasPassword={profile.hasPassword} />}
       {!isPending && (
@@ -219,6 +227,136 @@ function PasswordForm({ change, onClose }: { change: ReturnType<typeof useChange
         <button type="submit" disabled={change.isPending} className={buttonClass}>
           바꾸기
         </button>
+        <button type="button" className={outlineButtonClass} onClick={onClose}>
+          취소
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/**
+ * 내 글과 댓글을 고칠 때도 비밀번호 확인 (#364). 지울 때는 켜지 않아도 묻는다 (#216).
+ * 켜는 것은 바로 되고 끌 때는 비밀번호를 묻는다. 비밀번호가 없는 소셜 회원은 켜면서 만든다
+ */
+function WritesSection({ profile }: { profile: Profile }) {
+  const change = useConfirmWrites()
+  const create = useCreatePassword()
+  const [turningOff, setTurningOff] = useState(false)
+  const [making, setMaking] = useState(false)
+  const box = useRef<HTMLInputElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const hintId = useId()
+  // 이메일을 받지 못한 소셜 계정은 인증번호를 받을 곳이 없다 (ADR 0011)
+  const usable = profile.hasPassword || profile.memberId.includes('@')
+  const error = change.error ?? create.error
+
+  const onToggle = (enabled: boolean) => {
+    change.reset()
+    create.reset()
+    if (!enabled) setTurningOff(true)
+    else if (profile.hasPassword) change.mutate({ enabled })
+    else setMaking(true)
+  }
+  // 비밀번호는 답을 받으면 바로 잊는다. 로그인이 끝난 것이면 화면 위의 안내(#226)가 이 요청을 보고 나오므로 남겨 둔다
+  const turnOff = async (password: string) => {
+    try {
+      await change.mutateAsync({ enabled: false, password })
+    } catch (e) {
+      if (!isLoginNeeded(e)) change.reset()
+      throw e
+    }
+    change.reset()
+  }
+
+  const stopMaking = () => {
+    setMaking(false)
+    box.current!.focus()
+  }
+
+  return (
+    <Section title="글을 지킬 때" hint="로그인해 둔 내 컴퓨터에서 다른 사람이 글을 건드리지 못하게 합니다.">
+      <div>
+        <label className="flex min-h-11 items-center gap-2.5 text-[15px]">
+          <input
+            ref={box}
+            type="checkbox"
+            className="size-5 shrink-0"
+            aria-describedby={hintId}
+            disabled={!usable}
+            checked={profile.confirmWrites || (change.isPending && change.variables.enabled)}
+            onChange={(e) => onToggle(e.target.checked)}
+          />
+          내 글과 댓글을 고칠 때도 비밀번호 확인
+        </label>
+        <p id={hintId} className={hintClass}>
+          {profile.hasPassword
+            ? '지울 때는 켜지 않아도 확인합니다. 끌 때도 비밀번호가 필요합니다.'
+            : usable
+              ? '비밀번호가 없는 계정입니다. 켜면 이메일 인증번호로 비밀번호를 먼저 만듭니다.'
+              : '이메일이 없는 계정은 쓸 수 없습니다.'}
+        </p>
+      </div>
+      {error && !turningOff && <Notice kind="error">{error.message}</Notice>}
+      {making && !profile.hasPassword && <CreatePasswordForm email={profile.memberId} create={create} onClose={stopMaking} />}
+      {create.isSuccess && <Notice kind="success">비밀번호를 만들고 켰습니다. 다른 기기는 모두 로그아웃됐습니다.</Notice>}
+      {turningOff && (
+        <Dialog ref={dialog} title="비밀번호 확인 끄기" message={`${ASK.account}를 넣어 주세요.`} onClose={() => setTurningOff(false)}>
+          <CheckPassword
+            check={turnOff}
+            ask="account"
+            submitLabel="끄기"
+            onChecked={() => dialog.current?.close()}
+            onCancel={() => dialog.current?.close()}
+            onGone={() => {}}
+          />
+        </Dialog>
+      )}
+    </Section>
+  )
+}
+
+/** 비밀번호가 없는 소셜 회원의 비밀번호 만들기 (#364). 내 이메일로 받은 인증번호로 본인인지 확인한다 */
+function CreatePasswordForm({ email, create, onClose }: { email: string; create: ReturnType<typeof useCreatePassword>; onClose: () => void }) {
+  const send = useSendPasswordCode()
+  const [sent, setSent] = useState(false)
+  const [code, setCode] = useState('')
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+
+  return (
+    <form
+      aria-label="비밀번호 만들기"
+      onSubmit={(e) => {
+        e.preventDefault()
+        create.mutate({ code, newPassword: next }, { onSuccess: onClose })
+      }}
+      className="space-y-4"
+    >
+      <div className="space-y-2">
+        <p className="text-sm wrap-anywhere text-dim">{email} 주소로 인증번호를 보냅니다.</p>
+        <button type="button" autoFocus disabled={send.isPending} className={outlineButtonClass} onClick={() => send.mutate(undefined, { onSuccess: () => setSent(true) })}>
+          {sent ? '다시 받기' : '인증번호 받기'}
+        </button>
+      </div>
+      {send.error && <Notice kind="error">{send.error.message}</Notice>}
+      {sent && (
+        <>
+          <p role="status" className="text-sm break-keep text-dim">
+            인증번호를 메일로 보냈습니다. 10분 안에 입력해 주세요.
+          </p>
+          <Field label="인증번호" placeholder="6자리" inputMode="numeric" autoComplete="one-time-code" required maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
+          <PasswordField label="새 비밀번호" hint={passwordHint} autoComplete="new-password" required maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} />
+          <PasswordConfirmField label="새 비밀번호 확인" password={next} value={confirm} onChange={setConfirm} />
+          <p className={`break-keep ${hintClass}`}>만들면 다른 기기는 모두 로그아웃됩니다.</p>
+        </>
+      )}
+      <div className="flex gap-2">
+        {sent && (
+          <button type="submit" disabled={create.isPending} className={buttonClass}>
+            만들고 켜기
+          </button>
+        )}
         <button type="button" className={outlineButtonClass} onClick={onClose}>
           취소
         </button>

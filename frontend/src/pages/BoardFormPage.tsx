@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
-import { CATEGORIES, CATEGORY_NAMES, useBoard, useCreateBoard, usePasswordCheck, useUpdateBoard, type BoardImage, type BoardInput } from '../api/boards'
+import { CATEGORIES, CATEGORY_NAMES, useBoard, useCreateBoard, usePasswordCheck, useUpdateBoard, type Board, type BoardImage, type BoardInput } from '../api/boards'
 import { useProfile } from '../api/members'
 import { useProductModels } from '../api/products'
 import { buttonClass, chipClass, Field, hintClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass, selectedChipClass } from '../components/form'
@@ -12,7 +12,8 @@ import { useNotify } from '../components/notify'
 import PhotoField from '../components/PhotoField'
 import { usePhotos } from '../components/usePhotos'
 import { PasswordForm } from '../components/WriteConfirm'
-import { dropGuestPassword, heldGuestPassword } from '../guestPassword'
+import { ASK, type PasswordKind } from '../components/writePassword'
+import { dropPassword, heldPassword } from '../heldPassword'
 import NotFoundPage from './NotFoundPage'
 
 /**
@@ -45,7 +46,7 @@ export function BoardWritePage() {
   )
 }
 
-/** 글 수정 (/boards/:boardId/edit). 회원 글은 작성자만, 비회원 글은 누구나 글 비밀번호로. 비밀번호 없이 들어왔으면(새로고침) 먼저 묻는다 (#261) */
+/** 글 수정 (/boards/:boardId/edit). 회원 글은 작성자만, 비회원 글은 누구나 글 비밀번호로. 비밀번호를 물어야 하는데 없이 들어왔으면(새로고침) 먼저 묻는다 (#261) */
 export function BoardEditPage() {
   const { boardId } = useParams()
   if (!boardId || !/^\d+$/.test(boardId)) return <NotFoundPage />
@@ -56,17 +57,7 @@ function BoardEdit({ boardId }: { boardId: number }) {
   const { data: me } = useMe()
   const { pathname, state } = useLocation()
   const { data: board, isPending, error } = useBoard(boardId, { keepFresh: true })
-  const update = useUpdateBoard(boardId)
-  const check = usePasswordCheck('boards', boardId)
-  const client = useQueryClient()
-  const navigate = useNavigate()
-  const notify = useNotify()
-  // 내가 쓴 글에서 왔으면 저장하든 취소하든 그 목록으로, 아니면 글로 돌아간다 (#263)
-  const returnTo = (state as { returnTo?: string } | null)?.returnTo
-  const [backTo, backState] = returnTo ? [returnTo, undefined] : [`/boards/${boardId}`, state]
-  // 이 화면을 떠나면 함께 사라진다
-  const [password, setPassword] = useState(() => heldGuestPassword(boardId))
-  useEffect(dropGuestPassword, [])
+  const { data: profile, isPending: profilePending } = useProfile({ enabled: !!board?.mine })
 
   if (isPending) return <p className="text-dim">불러오는 중…</p>
   if (error) return <LoadError error={error} />
@@ -87,17 +78,39 @@ function BoardEdit({ boardId }: { boardId: number }) {
         />
       )
     }
-  } else if (password === null) {
+    if (profilePending) return <p className="text-dim">불러오는 중…</p>
+  }
+  return <BoardEditing board={board} confirmWrites={!!profile?.confirmWrites} />
+}
+
+function BoardEditing({ board, confirmWrites }: { board: Board; confirmWrites: boolean }) {
+  const { boardId } = board
+  const { state } = useLocation()
+  // 화면을 열 때 한 번 정한다. 고치는 동안 다른 탭에서 설정을 켜도 쓰던 글을 비밀번호 칸으로 바꾸지 않는다 (서버가 거절하며 안내한다)
+  const [ask] = useState<PasswordKind | null>(() => (board.guest ? 'guest' : confirmWrites ? 'account' : null))
+  const update = useUpdateBoard(boardId)
+  const check = usePasswordCheck('boards', boardId)
+  const client = useQueryClient()
+  const navigate = useNavigate()
+  const notify = useNotify()
+  // 내가 쓴 글에서 왔으면 저장하든 취소하든 그 목록으로, 아니면 글로 돌아간다 (#263)
+  const returnTo = (state as { returnTo?: string } | null)?.returnTo
+  const [backTo, backState] = returnTo ? [returnTo, undefined] : [`/boards/${boardId}`, state]
+  // 이 화면을 떠나면 함께 사라진다
+  const [password, setPassword] = useState(() => heldPassword(boardId))
+  useEffect(dropPassword, [])
+
+  if (ask && password === null) {
     return (
       <section className="mx-auto max-w-100 space-y-2">
         <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">글 수정</h1>
-        <p className="break-keep text-dim">쓸 때 정한 비밀번호를 넣으면 고칠 수 있습니다.</p>
+        <p className="break-keep text-dim">{ASK[ask]}를 넣으면 고칠 수 있습니다.</p>
         <PasswordForm
           check={check}
-          ask="guest"
+          ask={ask}
           submitLabel="수정하기"
           onChecked={setPassword}
-          onCancel={() => navigate(`/boards/${boardId}`, { replace: true, state })}
+          onCancel={() => navigate(backTo, { replace: true, state: backState })}
           onGone={() => {
             client.invalidateQueries({ queryKey: ['boards'] })
             notify('이미 지워진 글입니다.')
@@ -120,7 +133,7 @@ function BoardEdit({ boardId }: { boardId: number }) {
       cancelTo={backTo}
       cancelState={backState}
       onSubmit={(input) =>
-        update.mutate(password === null ? input : { ...input, guestPassword: password }, {
+        update.mutate({ ...input, ...(password !== null && { [ask === 'guest' ? 'guestPassword' : 'accountPassword']: password }) }, {
           onSuccess: () => {
             if (returnTo) notify('글을 저장했습니다.')
             navigate(backTo, { replace: true, state: backState })

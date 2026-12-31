@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { useLocation, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { heldGuestPassword, holdGuestPassword } from '../guestPassword'
+import { heldPassword, holdPassword } from '../heldPassword'
 import { item, model, product } from '../test/home'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
@@ -1428,6 +1428,25 @@ describe('댓글과 답글 고치기 (#344)', () => {
     expect(bodyOf(fetchMock, EDIT)).toEqual({ content: '고친 댓글', guestPassword: 'right' })
   })
 
+  it('고칠 때도 확인하도록 켰으면 내 댓글도 계정 비밀번호가 맞아야 칸이 열리고, 저장할 때 보낸다 (#364)', async () => {
+    const { fetchMock } = open(mine, { [CHECK_COMMENT]: onlyRight, 'GET /api/v1/members/me': ok({ ...profile, confirmWrites: true }) })
+    await screen.findByText('댓글 내용 1')
+    await waitFor(async () => expect(await editButton()).toHaveAttribute('aria-haspopup', 'dialog'))
+    await userEvent.click(await editButton())
+    const dialog = await answer('댓글 수정', '수정하기', 'wrong')
+    expect(dialog).toHaveTextContent('로그인할 때 쓰는 비밀번호를 넣으면 고칠 수 있습니다.')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('비밀번호가 올바르지 않습니다.')
+    await userEvent.clear(within(dialog).getByLabelText('비밀번호'))
+    await answer('댓글 수정', '수정하기', 'right')
+
+    await screen.findByRole('form', { name: '댓글 수정' })
+    expect(field()).toHaveFocus()
+    await type('고친 댓글')
+    await save()
+    expect(await editButton()).toHaveFocus() // 칸이 닫힌 뒤
+    expect(bodyOf(fetchMock, EDIT)).toEqual({ content: '고친 댓글', accountPassword: 'right' })
+  })
+
   it('관리자에게는 비회원 댓글의 수정이 없고, 자기 댓글에는 있다', async () => {
     open(comment(1, { nickname: '손님', guest: true, replies: [comment(3, { mine: true })] }), {}, asAdmin)
     await screen.findByText('댓글 내용 1')
@@ -1925,11 +1944,59 @@ describe('비회원 글·댓글 (#230)', () => {
     expect(await screen.findByRole('heading', { name: '글 1' })).toBeInTheDocument()
   })
 
+  it('고칠 때도 확인하도록 켰으면 내 글도 계정 비밀번호가 맞아야 수정 화면으로 가고, 새로고침하면 다시 묻는다 (#364)', async () => {
+    const mine = board(1, { mine: true, content: '본문 1' })
+    const routes: Routes = {
+      ...asMember,
+      'GET /api/v1/members/me': ok({ ...profile, confirmWrites: true }),
+      'GET /api/v1/boards/1': ok(mine),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      [CHECK]: onlyRight,
+      'PUT /api/v1/boards/1': ok(mine),
+    }
+    const fetchMock = renderApp('/boards/1', routes)
+    await userEvent.click(await screen.findByRole('button', { name: '수정' }))
+    const dialog = await answer('글 수정', '수정하기', 'wrong')
+    expect(within(dialog).getByLabelText('비밀번호')).toHaveAttribute('autocomplete', 'current-password')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('비밀번호가 올바르지 않습니다.')
+    await userEvent.clear(within(dialog).getByLabelText('비밀번호'))
+    await answer('글 수정', '수정하기', 'right')
+    await screen.findByLabelText('제목')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByRole('button', { name: '수정' })).toBeInTheDocument()
+    expect(bodyOf(fetchMock, 'PUT /api/v1/boards/1')).toMatchObject({ accountPassword: 'right' })
+    expect(bodyOf(fetchMock, 'PUT /api/v1/boards/1')).not.toHaveProperty('guestPassword')
+
+    cleanup()
+    renderApp('/boards/1/edit', routes)
+    expect(await screen.findByText('로그인할 때 쓰는 비밀번호를 넣으면 고칠 수 있습니다.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('제목')).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'right{Enter}')
+    expect(await screen.findByLabelText('제목')).toBeInTheDocument()
+  })
+
+  it('고치는 동안 다른 탭에서 켜도 쓰던 글은 그대로이고, 저장하지 못한 까닭을 보여 준다 (#364)', async () => {
+    let on = false
+    renderApp('/boards/1/edit', {
+      ...asMember,
+      'GET /api/v1/members/me': () => ok({ ...profile, confirmWrites: on }),
+      'GET /api/v1/boards/1': ok(board(1, { mine: true })),
+      'PUT /api/v1/boards/1': fail(400, 'ERR-017', '고칠 때도 비밀번호를 확인하도록 켜 두었습니다.'),
+    })
+    const title = await screen.findByLabelText('제목')
+    await userEvent.type(title, ' 더')
+    on = true
+    fireEvent(window, new Event('visibilitychange')) // 다른 탭에서 돌아오면 내 정보를 다시 받는다
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('고칠 때도 비밀번호를 확인하도록 켜 두었습니다.')
+    expect(screen.getByLabelText('제목')).toHaveValue('글 1 더')
+  })
+
   it('다른 글에서 확인한 비밀번호는 쓰지 않는다', async () => {
-    holdGuestPassword(2, 'right')
+    holdPassword(2, 'right')
     renderApp('/boards/1/edit', { ...asGuest, 'GET /api/v1/boards/1': ok(guestBoard(1)) })
     expect(await screen.findByLabelText('비밀번호')).toBeInTheDocument()
-    expect(heldGuestPassword(2)).toBeNull()
+    expect(heldPassword(2)).toBeNull()
   })
 
   it('비밀번호가 없는 소셜 회원도 비회원 글은 글 비밀번호를 넣어 지운다 (회원 정보로 판단하지 않는다)', async () => {

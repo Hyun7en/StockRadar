@@ -224,6 +224,7 @@ public class BoardService {
             imageLinker.rejectForGuest(boardRequestDto.getImageIds());
         } else {
             checkOwner(board, memberId);
+            guard.confirmEdit(board.getMember(), boardRequestDto.getAccountPassword());
         }
 
         // Board 엔터티의 도메인 메서드를 통해 제목,말머리,모델 업데이트. 모델은 null이면 연결을 푼다

@@ -76,7 +76,7 @@ export default function PrivacyPage() {
               key="Google LLC (Gmail)"
               name="Google LLC (Gmail)"
               contact="googlekrsupport@google.com"
-              data="주고받는 사람의 이메일, 메일 내용(가입 인증번호, 상품 이름과 재고, 가격, 비밀번호 재설정 링크, 문의에 답변이 왔다는 안내, 신고 결과, 이메일로 보낸 요청)"
+              data="주고받는 사람의 이메일, 메일 내용(가입과 비밀번호 만들기 인증번호, 상품 이름과 재고, 가격, 비밀번호 재설정 링크, 문의에 답변이 왔다는 안내, 신고 결과, 이메일로 보낸 요청)"
               where="미국을 비롯해 Google이 서버를 둔 나라. 메일을 주고받을 때. 사이트에서 보내는 메일은 암호화된 통신으로"
               purpose="메일을 보내고 받기. 주고받은 메일은 매달 지웁니다"
               policy="https://policies.google.com/privacy?hl=ko"
