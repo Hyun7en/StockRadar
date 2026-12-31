@@ -204,6 +204,35 @@ describe('모델 이야기 (#255)', () => {
   })
 })
 
+describe('관련 뉴스 (#360)', () => {
+  const NEWS = 'GET /api/v1/news?page=0&model=rtx5070'
+  const newsList = (count: number) => ({
+    featured: null,
+    news: boardPage(Array.from({ length: count }, (_, i) => ({ newsId: count - i, title: `기사${count - i}`, url: `https://example.com/${count - i}`, source: '예시 매체 A', publishedOn: '2020-03-02' }))),
+  })
+
+  it('이 모델의 최신 뉴스 2개를 재고 기록과 이야기 사이에 보여 준다', async () => {
+    open(guest, { [NEWS]: ok(newsList(3)) })
+    const heading = await screen.findByRole('heading', { name: 'RTX 5070 관련 뉴스' })
+    const rows = within(heading.closest('section')!).getAllByRole('listitem')
+    expect(rows.map((row) => row.textContent)).toEqual(['기사3 (새 탭)예시 매체 A, 2020년 3월 2일', '기사2 (새 탭)예시 매체 A, 2020년 3월 2일'])
+    expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', 'https://example.com/3')
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(headings.slice(headings.indexOf('재고 기록')).slice(0, 3)).toEqual(['재고 기록', 'RTX 5070 관련 뉴스', 'RTX 5070 이야기'])
+  })
+
+  it.each([
+    ['없으면', ok(newsList(0))],
+    ['불러오지 못하면', fail(500, 'ERR-005', '뉴스를 불러오지 못했습니다.')],
+  ])('%s 칸을 그리지 않는다', async (_, reply) => {
+    const { fetchMock } = open(guest, { [NEWS]: reply })
+    expect(await screen.findByText(/아직 이 모델의 글이 없습니다/)).toBeInTheDocument()
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.endsWith('/news?page=0&model=rtx5070'))).toBe(true))
+    expect(screen.queryByText(/관련 뉴스/)).not.toBeInTheDocument()
+    expect(screen.queryByText('뉴스를 불러오지 못했습니다.')).not.toBeInTheDocument()
+  })
+})
+
 describe('재고 기록', () => {
   const records = async () => within((await screen.findByRole('heading', { name: '재고 기록' })).closest('section')!)
 

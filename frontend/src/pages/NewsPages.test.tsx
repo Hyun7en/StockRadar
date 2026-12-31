@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { formatDay } from '../api/boards'
 import type { News } from '../api/news'
 import { model } from '../test/home'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
@@ -20,6 +21,39 @@ const big = news(9, { title: '큰 기사', category: 'GUIDE', featured: true })
 const list = async () => within(await screen.findByRole('list', { name: '뉴스' }))
 
 describe('테크 뉴스 (#271)', () => {
+  it('기사가 나온 날짜는 올해면 월과 일, 아니면 연도까지 보여 준다', () => {
+    expect(formatDay('2026-12-31', 2026)).toBe('12월 31일')
+    expect(formatDay('2025-01-05', 2026)).toBe('2025년 1월 5일')
+  })
+
+  it.each([
+    [['성능 차이', '권장 파워'], '이 기사에서 볼 수 있는 것성능 차이권장 파워'],
+    [[], '소개9'],
+  ])('큰 칸은 볼 수 있는 것을 줄로 보여 주고, 적지 않았으면 소개를 보여 준다: %j', async (points, text) => {
+    renderApp('/news', { ...guest, 'GET /api/v1/news?page=0': ok({ featured: { ...big, points, publishedOn: '2020-03-02' }, news: page([news(1)]) }) })
+    expect(await screen.findByRole('article')).toHaveTextContent(`가이드큰 기사${text}원문 보기 (새 탭)예시 매체 A, 2020년 3월 2일`)
+  })
+
+  it('관련 모델의 지금 최저가와 재고를 보여 주고, 누르면 그 모델의 상품 목록으로 간다', async () => {
+    renderApp('/news', {
+      ...guest,
+      'GET /api/v1/news?page=0': ok({
+        featured: null,
+        news: page([
+          news(4, { model: 'rtx5070', modelName: 'RTX 5070' }), news(3, { model: 'rtx5080', modelName: 'RTX 5080' }),
+          // 추적 모델에서 빠졌으면 갈 곳이 없다
+          news(2, { model: 'gtx1080' }), news(1),
+        ]),
+      }),
+      'GET /api/v1/product-models': ok([model('rtx5070', 'RTX 5070', { lowestPrice: 841_000, inStockCount: 4 }), model('rtx5080', 'RTX 5080', { lowestPrice: null, inStockCount: 0 })]),
+    })
+    const cards = (await list()).getAllByRole('listitem')
+    await waitFor(() => expect(cards[0]).toHaveTextContent('RTX 5070₩841,000부터재고 4개'))
+    expect(within(cards[0]).getByRole('link', { name: /^RTX 5070/ })).toHaveAttribute('href', '/products/rtx5070')
+    expect(cards[1]).toHaveTextContent('RTX 5080품절')
+    for (const card of cards.slice(2)) expect(within(card).getAllByRole('link')).toHaveLength(1)
+  })
+
   it('큰 칸과 목록을 보여 주고, 링크는 기사로 새 탭에서 연다', async () => {
     renderApp('/news', { ...guest, 'GET /api/v1/news?page=0': ok({ featured: big, news: page([news(3), news(2)]) }) })
 

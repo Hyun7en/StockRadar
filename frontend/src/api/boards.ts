@@ -29,6 +29,12 @@ export type CommentInput = Pick<Schemas['CommentRequestDto'], 'content' | 'paren
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) })
 
+/** 날짜만. 예: 12월 31일. 올해가 아니면 연도까지. day는 2026-12-31처럼 온다 */
+export function formatDay(day: string, thisYear = new Date().getFullYear()): string {
+  const [year, month, date] = day.split('-').map(Number)
+  return `${year === thisYear ? '' : `${year}년 `}${month}월 ${date}일`
+}
+
 /** 서버 LocalDateTime(2026-12-02T10:15:30) → 2026-12-02 10:15 */
 export const formatDateTime = (value: string) => value.slice(0, 16).replace('T', ' ')
 

@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class NewsController {
 
-    private static final int PAGE_SIZE = 10;
+    private static final int PAGE_SIZE = 9; // 넓은 화면에서 세 칸씩 세 줄
 
     private final NewsService newsService;
 

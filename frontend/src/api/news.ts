@@ -16,10 +16,11 @@ export const NEWS_CATEGORY_NAMES: Record<NewsCategory, string> = { NEWS: '소식
 
 export const NEWS_CATEGORIES = Object.keys(NEWS_CATEGORY_NAMES) as NewsCategory[]
 
-/** 분류와 쪽으로 받는 뉴스. 크게 보이는 뉴스는 분류나 쪽과 관계없이 같고 목록에는 없다 */
-function newsQuery(category: NewsCategory | undefined, page: number) {
+/** 분류와 쪽, 모델로 받는 뉴스. 크게 보이는 뉴스는 분류나 쪽과 관계없이 같고 목록에는 없다. 모델로 찾으면 목록에 들어 있다 */
+function newsQuery(category: NewsCategory | undefined, page: number, model?: string) {
   const query = new URLSearchParams({ page: String(page) })
   if (category) query.set('category', category)
+  if (model) query.set('model', model)
   return {
     queryKey: ['news', query.toString()],
     queryFn: () => api<NewsList>(`/api/v1/news?${query}`),
@@ -37,6 +38,11 @@ export function useLatestNews() {
     retry: false,
     select: ({ featured, news }) => [...(featured ? [featured] : []), ...news.content].sort((a, b) => b.newsId - a.newsId).slice(0, 3),
   })
+}
+
+/** 상품 상세에 보일 그 모델의 최신 뉴스 2개. 없어도 되는 칸이라 다시 시도하지 않는다 (#360) */
+export function useModelNews(slug: string) {
+  return useQuery({ ...newsQuery(undefined, 0, slug), retry: false, select: ({ news }) => news.content.slice(0, 2) })
 }
 
 /** 관리자가 보는 모든 뉴스 */
