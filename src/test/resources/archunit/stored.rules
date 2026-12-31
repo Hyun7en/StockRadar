@@ -1,0 +1,6 @@
+#
+#Thu Dec 31 19:52:21 KST 2026
+no\ classes\ should\ access\ standard\ streams=9c59675c-c7e8-48ac-96a0-7b78560ff44e
+no\ classes\ that\ reside\ in\ a\ package\ '..controller..'\ should\ depend\ on\ classes\ that\ are\ annotated\ with\ @Entity\ or\ should\ call\ code\ unit\ where\ an\ entity\ is\ passed\ or\ returned=6969a0ea-f5dd-4af4-ba37-a4bf643c9497
+Layered\ architecture\ considering\ only\ dependencies\ in\ layers,\ consisting\ of\nlayer\ 'Controller'\ ('..controller..')\nlayer\ 'Service'\ ('..service..')\nlayer\ 'Repository'\ ('..repository..')\nwhere\ layer\ 'Controller'\ may\ not\ be\ accessed\ by\ any\ layer\nwhere\ layer\ 'Service'\ may\ only\ be\ accessed\ by\ layers\ ['Controller']\nwhere\ layer\ 'Repository'\ may\ only\ be\ accessed\ by\ layers\ ['Service']=5f558323-cbbf-46d8-8ded-40fb64649561
+slices\ matching\ 'org.example.stockradar.feature.(*)..'\ should\ be\ free\ of\ cycles=41c3b29c-a25b-4252-b4f1-9d2beac312a7
