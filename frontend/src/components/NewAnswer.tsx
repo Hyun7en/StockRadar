@@ -2,7 +2,7 @@
 export function NewAnswerDot({ className = 'bg-accent' }: { className?: string }) {
   return (
     <span className={`inline-block size-1.75 shrink-0 rounded-full ${className}`}>
-      <span className="sr-only"> 새 답변</span>
+      <span className="sr-only">새 답변</span>
     </span>
   )
 }

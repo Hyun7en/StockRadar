@@ -294,22 +294,21 @@ describe('고객문의', () => {
     expect(await screen.findByRole('heading', { name: '문의하기' })).toBeInTheDocument()
   })
 
-  it('분류, 제목, 내용을 보내면 잘 받았다고 알리고 접수 번호를 보여 준다', async () => {
+  it('분류, 제목, 내용을 보내면 잘 받았다고 알리고 내 문의로 이어 준다', async () => {
     const fetchMock = renderApp('/inquiry/new', {
       ...asMember,
       'POST /api/v1/inquiries': { status: 201, body: { success: true, data: { inquiryId: 12 } } },
     })
 
-    await userEvent.selectOptions(await screen.findByLabelText('분류'), '결제 관련')
+    await userEvent.selectOptions(await screen.findByLabelText('분류'), '계정')
     await userEvent.type(screen.getByLabelText('제목'), ' 환불 ')
     await userEvent.type(screen.getByLabelText('내용'), '환불해 주세요')
     expect(screen.getByText('7/255')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '문의하기' }))
 
     expect(await screen.findByRole('heading', { name: '문의를 잘 받았어요' })).toHaveFocus()
-    expect(screen.getByText(/접수 번호는 12번이에요/)).toBeInTheDocument()
     expect(bodies(fetchMock, 'POST /api/v1/inquiries')).toEqual([{ title: '환불', category: 3, content: '환불해 주세요' }])
-    expect(screen.getByRole('link', { name: '고객문의로 돌아가기' })).toHaveAttribute('href', '/inquiry')
+    expect(screen.getByRole('link', { name: '내 문의 보기' })).toHaveAttribute('href', '/profile/inquiries')
   })
 
   it('보내는 동안 버튼이 "보내는 중…"이고 다시 누를 수 없다 (#336)', async () => {
@@ -321,13 +320,13 @@ describe('고객문의', () => {
       await new Promise<void>((resolve) => (release = resolve))
       return Response.json({ success: true, data: { inquiryId: 12 } })
     })
-    await userEvent.selectOptions(await screen.findByLabelText('분류'), '기술 지원')
+    await userEvent.selectOptions(await screen.findByLabelText('분류'), '상품과 가격')
     await userEvent.type(screen.getByLabelText('제목'), '제목')
     await userEvent.type(screen.getByLabelText('내용'), '내용')
     await userEvent.dblClick(screen.getByRole('button', { name: '문의하기' }))
     expect(await screen.findByRole('button', { name: '보내는 중…' })).toBeDisabled()
     release()
-    expect(await screen.findByText('접수 번호는 12번이에요.')).toBeInTheDocument()
+    expect(await screen.findByText('문의를 잘 받았어요')).toBeInTheDocument()
     expect(calls(fetchMock, 'POST /api/v1/inquiries')).toHaveLength(1)
   })
 

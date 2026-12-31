@@ -574,6 +574,57 @@ test('비회원으로 글과 댓글을 쓰고, 고치고, 지운다 (#230)', asy
   await expect(page.getByRole('link', { name: `${title} 고침` })).toHaveCount(0)
 })
 
+test('문의를 고치고, 답변이 오면 헤더에서 알고 내 문의에서 읽는다 (#342)', async ({ page, playwright, baseURL }) => {
+  const title = `E2E 내 문의 ${Date.now()}`
+  await page.setViewportSize({ width: 360, height: 800 })
+  // 답변 메일의 링크처럼, 로그인하지 않고 열면 로그인한 뒤 돌아온다
+  await page.goto('/profile/inquiries')
+  await login(page, member)
+  await expect(page).toHaveURL(/\/profile\/inquiries$/)
+  await page.goto('/inquiry/new')
+  await page.getByLabel('분류').selectOption('알림')
+  await page.getByLabel('제목').fill(title)
+  await page.getByLabel('내용').fill('메일이 안 와요')
+  await page.getByRole('button', { name: '문의하기' }).click()
+  await page.getByRole('link', { name: '내 문의 보기' }).click()
+
+  const row = page.getByRole('button', { name: title })
+  await expect(row).toContainText('답변 대기')
+  await row.click()
+  await page.getByRole('button', { name: '고치기' }).click()
+  await page.getByRole('form', { name: '문의 고치기' }).getByLabel('내용').fill('스팸함에도 없어요')
+  await page.getByRole('button', { name: '저장' }).click()
+  await expect(page.getByText('스팸함에도 없어요')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+
+  const office = await playwright.request.newContext({ baseURL })
+  await office.post('/api/v1/auth/login', { data: { memberId: admin.id, memberPw: admin.password } })
+  const { data: waiting } = await (await office.get('/api/v1/admin/inquiries')).json()
+  const { inquiryId, updatedAt } = waiting.find((i: { inquiryTitle: string }) => i.inquiryTitle === title)
+  const answer = (inquiryUpdatedAt: string | null) =>
+    office.post(`/api/v1/admin/inquiries/${inquiryId}/answer`, { data: { processingContent: '메일을 다시 켰습니다', inquiryUpdatedAt } })
+  expect((await answer(null)).status()).toBe(409) // 고치기 전의 문의를 보고 쓴 답변
+  expect((await answer(updatedAt)).status()).toBe(200)
+
+  await page.goto('/')
+  await page.getByRole('button', { name: '전체 메뉴, 새 답변 있음' }).click()
+  await page.getByRole('link', { name: /내 문의 새 답변/ }).click()
+  await expect(row).toContainText('새 답변')
+  await row.click()
+  await expect(page.getByText('메일을 다시 켰습니다')).toBeVisible()
+  await expect(row).toContainText('답변 완료')
+  await page.reload()
+  await expect(row).toContainText('답변 완료')
+
+  expect((await office.put(`/api/v1/admin/inquiries/${inquiryId}/answer`, { data: { content: '고친 답변입니다' } })).status()).toBe(200)
+  await page.reload()
+  await expect(row).toContainText('새 답변')
+  await row.click()
+  await expect(page.getByText('고친 답변입니다')).toBeVisible()
+  await expect(page.getByText(/에 수정됨/).filter({ visible: true })).toHaveCount(1)
+  await office.dispose()
+})
+
 test('관리자가 문의에 답변하고, 신고된 글을 지운다 (#267)', async ({ page, request }) => {
   const at = Date.now()
   // 회원이 문의와 글을 남기고(request), 비회원이 그 글을 신고한다(page는 아직 로그인 전)
@@ -595,13 +646,12 @@ test('관리자가 문의에 답변하고, 신고된 글을 지운다 (#267)', a
   await expect(page.getByRole('heading', { name: `E2E 문의 ${at}` })).toBeVisible()
   await expect(page.getByRole('region', { name: '문의 내용' })).toBeFocused()
   await expect(inquiry).toBeHidden()
-  await page.getByLabel('답변 제목').fill('답변드립니다')
   await page.getByLabel('답변 내용').fill('확인했습니다')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: '답변 보내기' }).click()
   // 답변은 메일을 기다리지 않고 바로 완료로 보이고, 메일 결과는 뒤에 나온다 (#336)
   await expect(page.getByText('답변을 등록했습니다.')).toBeVisible()
-  await expect(page.getByText('문의한 사람에게 메일을 보냈습니다.')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('답변이 왔다는 메일을 보냈습니다.')).toBeVisible({ timeout: 10_000 })
   await page.getByRole('link', { name: '목록으로' }).click()
   await expect(inquiry).toContainText('답변 완료')
   await expect(inquiry).toBeFocused()

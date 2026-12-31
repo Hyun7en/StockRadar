@@ -37,6 +37,8 @@ const routes = (extra: Routes = {}): Routes => ({
   'GET /api/v1/members/me/interests?page=0': ok(page([])),
   'GET /api/v1/members/me/boards?page=0': ok(page([post(2), post(1)])),
   'GET /api/v1/members/me/comments?page=0': ok(page([comment(5), comment(4)])),
+  'GET /api/v1/members/me/inquiries?page=0': ok(page([])),
+  'GET /api/v1/members/me/inquiries/summary': ok({ newAnswers: 0, categories: [] }),
   'GET /api/v1/product-models': ok([]),
   ...extra,
 })
@@ -55,12 +57,13 @@ describe('내 정보의 메뉴', () => {
     ['/wishlist', '내 상품'],
     ['/profile/posts', '내 글'],
     ['/profile/comments', '내 댓글'],
+    ['/profile/inquiries', '내 문의'],
     ['/profile', '회원 정보'],
   ])('%s에서는 "%s" 메뉴 하나와 헤더의 닉네임이 지금 화면으로 표시된다', async (path, label) => {
     renderApp(path, routes())
     const tabs = within(await screen.findByRole('navigation', { name: '내 정보 메뉴' })).getAllByRole('link')
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['내 상품', '내 글', '내 댓글', '회원 정보'])
-    expect(tabs.filter((tab) => tab.getAttribute('aria-current') === 'page').map((tab) => tab.textContent)).toEqual([label])
+    expect(tabs.map((tab) => tab.textContent!.trim())).toEqual(['내 상품', '내 글', '내 댓글', '내 문의', '회원 정보'])
+    expect(tabs.filter((tab) => tab.getAttribute('aria-current') === 'page').map((tab) => tab.textContent!.trim())).toEqual([label])
     expect(screen.getByRole('button', { name: '홍길동' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { level: 1, name: '내 정보' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '로그아웃' })).not.toBeInTheDocument() // 헤더의 메뉴를 열어야 나온다 (#340)

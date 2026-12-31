@@ -35,7 +35,7 @@ export default function MyPageLayout() {
               `relative inline-flex min-h-12 shrink-0 items-center border-b-2 font-semibold whitespace-nowrap focus-visible:-outline-offset-2 lg:-ml-px lg:min-h-11 lg:border-b-0 lg:border-l-3 lg:pl-4.5 ${isActive ? 'border-accent' : 'border-transparent text-dim hover:text-ink lg:font-normal'}`
             }
           >
-            {label}
+            {label}{' '}
             {to === INQUIRIES && !!inquiries?.newAnswers && (
               <>
                 {/* 좁은 화면은 다섯이 한 줄에 들어가야 해서 점만 글자 위에 얹는다 */}

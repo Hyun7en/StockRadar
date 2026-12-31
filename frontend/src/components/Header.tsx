@@ -67,7 +67,7 @@ export default function Header() {
                 onClick={mine.toggle}
                 className={`flex min-h-11 w-full items-center gap-2 text-[15px] ${inMyPage ? 'font-semibold' : ''}`}
               >
-                <span className="truncate">{member.nickname}</span>
+                <span className="truncate">{member.nickname}</span>{' '}
                 {!!newAnswers && (
                   <span className="relative flex shrink-0">
                     <NewAnswerDot />
@@ -158,7 +158,7 @@ export default function Header() {
 function MyInquiriesLink({ newAnswers }: { newAnswers?: number }) {
   return (
     <Link to="/profile/inquiries" className={`${rowLink({ isActive: false })} justify-between gap-4`}>
-      내 문의
+      내 문의{' '}
       {!!newAnswers && <NewAnswer count={newAnswers} />}
     </Link>
   )

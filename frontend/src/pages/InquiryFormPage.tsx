@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { INQUIRY_CATEGORIES, useSubmitInquiry } from '../api/inquiries'
+import Character from '../components/Character'
 import { buttonClass, Field, hintClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass } from '../components/form'
 
 /** 보낸 뒤 칸이 사라지므로 키보드와 화면 읽기 프로그램의 위치를 결과로 옮긴다 */
@@ -17,15 +18,13 @@ export default function InquiryFormPage() {
 
   if (submit.data) {
     return (
-      <section className="space-y-4 py-12 text-center break-keep">
-        <div className="space-y-1.5">
-          <h1 ref={focus} tabIndex={-1} className="text-xl font-semibold outline-none">
-            문의를 잘 받았어요
-          </h1>
-          <p className="text-[15px] text-dim">답변이 오면 메일로 알려 드릴게요.</p>
-          <p className="text-[15px] text-dim">접수 번호는 {submit.data.inquiryId}번이에요.</p>
-        </div>
-        <Link to="/profile/inquiries" className={outlineButtonClass}>
+      <section className="flex flex-col items-center gap-1.5 py-12 text-center break-keep sm:py-18">
+        <Character expression="laugh" className="w-33 sm:w-37.5" />
+        <h1 ref={focus} tabIndex={-1} className="mt-3.5 text-xl font-semibold outline-none">
+          문의를 잘 받았어요
+        </h1>
+        <p className="text-[15px] text-dim">답변이 오면 메일로 알려 드릴게요.</p>
+        <Link to="/profile/inquiries" className={`mt-3.5 ${outlineButtonClass}`}>
           내 문의 보기
         </Link>
       </section>

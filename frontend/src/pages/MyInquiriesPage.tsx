@@ -60,7 +60,7 @@ export default function MyInquiriesPage() {
               </Link>
               {categories.map(({ category: id, newAnswers }) => (
                 <Link key={id} to={`?category=${id}`} aria-current={id === category ? 'page' : undefined} className={`relative gap-1.5 ${id === category ? selectedChipClass : chipClass}`}>
-                  {categoryLabel(id)}
+                  {categoryLabel(id)}{' '}
                   {newAnswers > 0 && <NewAnswerDot className={id === category ? 'bg-page' : 'bg-accent'} />}
                 </Link>
               ))}
@@ -88,15 +88,15 @@ function InquiryItem({ item: inquiry, removed }: { item: MyInquiry; removed: () 
   }, [open, newAnswer, read, inquiryId])
 
   return (
-    <li>
+    <li className="break-keep wrap-anywhere">
       <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-4 py-4 text-left">
         <span className="min-w-0">
-          <span className="block text-[17px] font-semibold wrap-anywhere">{inquiry.title} </span>
+          <span className="block text-[17px] font-semibold">{inquiry.title}</span>{' '}
           <span className="flex flex-wrap gap-x-3 text-sm text-dim tabular-nums">
-            <span>{categoryLabel(inquiry.category)} </span>
-            <span>{time(inquiry.createdAt)} </span>
+            <span>{categoryLabel(inquiry.category)}</span>{' '}
+            <span>{time(inquiry.createdAt)}</span>
           </span>
-        </span>
+        </span>{' '}
         <span className="shrink-0 text-sm font-semibold text-dim">{newAnswer ? <NewAnswer /> : answer ? '답변 완료' : '답변 대기'}</span>
       </button>
       {/* 접어도 고치던 글이 남게 지우지 않고 감춘다 */}
@@ -122,7 +122,7 @@ function InquiryItem({ item: inquiry, removed }: { item: MyInquiry; removed: () 
 }
 
 function Content({ children }: { children: string }) {
-  return <p className="leading-[1.7] whitespace-pre-wrap wrap-anywhere">{children}</p>
+  return <p className="leading-[1.7] whitespace-pre-wrap">{children}</p>
 }
 
 /** 답변이 오기 전의 문의. 고치거나 취소할 수 있다 */

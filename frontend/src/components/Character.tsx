@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export type Expression = 'find' | 'dizzy' | 'block'
+export type Expression = 'find' | 'dizzy' | 'block' | 'laugh'
 
 const card = (
   <>
@@ -49,6 +49,14 @@ const faces: Record<Expression, ReactNode> = {
       <circle className="fill-logo-eye" cx="10.7" cy="7" r="2" />
       <path className="fill-logo-body" d="M2 3.2H6.6V5.9H2ZM6.8 3H14.6V5H6.8Z" />
       <path className="fill-none" stroke="#fff" strokeWidth=".9" d="M6.3 11.7H8.5" />
+    </>
+  ),
+  // 활짝 웃음: 추천 버튼과 같은 얼굴
+  laugh: (
+    <>
+      {card}
+      <path className="fill-none" stroke="#fff" strokeWidth="1.3" d="M2.8 5.7Q4.2 3.1 5.6 5.7M9.2 5.7Q11 2.5 12.8 5.7" />
+      <path fill="#fff" d="M4.6 7.4H11.4C11.4 9.9 10 11.3 8 11.3S4.6 9.9 4.6 7.4Z" />
     </>
   ),
 }
