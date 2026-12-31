@@ -31,6 +31,7 @@ public class SocialLoginService {
     public static final String LINK_FAILED = "link_failed";
 
     private final MemberRepository memberRepository;
+    private final NicknameService nicknameService;
 
     /**
      * @param linkingMemberId 로그인한 회원이 내 정보에서 연결을 요청했으면 그 회원 아이디, 아니면 null
@@ -68,9 +69,7 @@ public class SocialLoginService {
         if (existing != null) {
             return existing;
         }
-        if (memberRepository.existsByNickname(nickname)) {
-            throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
-        }
+        nicknameService.requireFree(nickname, null);
         Member member = new Member(account.memberId(), "", nickname, "", Role.MEMBER);
         member.linkSocial(account.provider(), account.providerId());
         memberRepository.save(member);
@@ -82,7 +81,7 @@ public class SocialLoginService {
         String nickname;
         do {
             nickname = "회원" + ThreadLocalRandom.current().nextInt(100_000, 1_000_000);
-        } while (memberRepository.existsByNickname(nickname));
+        } while (nicknameService.isTaken(nickname, null));
         return nickname;
     }
 

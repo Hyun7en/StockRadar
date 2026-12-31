@@ -41,6 +41,7 @@ public class MemberService {
     private final EmailVerificationService emailVerificationService;
     private final LoginSessionService loginSessionService;
     private final RedisRateLimiter rateLimiter;
+    private final NicknameService nicknameService;
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(String memberId) {
@@ -52,19 +53,18 @@ public class MemberService {
         return memberRepository.countMine(memberId, StockFreshness.freshSince()).orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
-    /** 닉네임은 남이 쓰지 않을 때만 바꾸고, 휴대폰 번호는 바뀔 때만 SMS 인증을 확인한다 (알림 문자가 남의 번호로 가지 않게) */
+    /** 닉네임은 30일에 한 번, 남이 쓰지 않을 때만 바꾸고(NicknameService), 휴대폰 번호는 바뀔 때만 SMS 인증을 확인한다 (알림 문자가 남의 번호로 가지 않게) */
     @Transactional
     public ProfileResponse updateProfile(String memberId, ProfileUpdateRequest request) {
-        Member member = findMember(memberId);
-        // 내 닉네임의 대소문자만 바꾸는 것은 중복이 아니다. 인증을 쓰기 전에 봐야 중복 오류로 인증이 날아가지 않는다
-        if (!request.nickname().equalsIgnoreCase(member.getNickname())) {
-            requireNewNickname(request.nickname());
-        }
+        // 동시에 온 두 요청이 모두 "바꾼 적 없음"을 보고 두 번 바꾸지 못하게 잠그고 읽는다
+        Member member = memberRepository.findForUpdateByMemberId(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        // 번호 인증을 쓰기 전에 봐야 닉네임 오류로 인증이 날아가지 않는다
+        nicknameService.change(member, request.nickname());
         String phone = StringUtils.hasText(request.memberPhone()) ? request.memberPhone().strip() : null;
         if (phone != null && !phone.equals(member.getMemberPhone())) {
             phoneVerificationService.consumeVerified(phone);
         }
-        member.setNickname(request.nickname());
         member.setMemberPhone(phone);
         return ProfileResponse.from(member);
     }
@@ -110,19 +110,13 @@ public class MemberService {
         return member;
     }
 
-    private void requireNewNickname(String nickname) {
-        if (memberRepository.existsByNickname(nickname)) {
-            throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME);
-        }
-    }
-
     // 회원가입
     public void signUp(MemberSignupDto signupDto) {
         // 중복 체크
         if (memberRepository.findByMemberId(signupDto.memberId()) != null) {
             throw new BusinessException(ErrorCode.DUPLICATE_MEMBER);
         }
-        requireNewNickname(signupDto.nickname());
+        nicknameService.requireFree(signupDto.nickname(), null);
         // 이 이메일과, 번호를 적었으면 그 번호로 인증을 마쳤는지 (중복 검사 뒤에 써야 중복 오류로 인증이 날아가지 않는다)
         emailVerificationService.consumeVerified(signupDto.memberId());
         if (signupDto.memberPhone() != null) {

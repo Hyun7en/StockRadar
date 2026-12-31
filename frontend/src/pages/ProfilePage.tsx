@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { formatDay } from '../api/boards'
 import {
   useChangePassword,
   useProfile,
@@ -18,9 +19,11 @@ import {
   outlineButtonClass,
   passwordHint,
 } from '../components/form'
+import ConfirmDialog from '../components/ConfirmDialog'
 import { LoadError } from '../components/Guide'
 import { PhoneVerification } from '../components/CodeVerification'
 import { isDemo } from '../demo'
+import { ro } from '../josa'
 
 /** 회원 정보: 닉네임·휴대폰 번호·비밀번호를 바꾸고 소셜 계정을 연결하거나 해제한다 */
 export default function ProfilePage() {
@@ -63,12 +66,24 @@ function Section({ title, hint, children }: { title: string; hint?: ReactNode; c
   )
 }
 
-/** 닉네임과 휴대폰 번호. 번호를 바꿀 때만 새 번호로 SMS 인증을 받는다 */
+const isoDay = (date: Date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-')
+
+/** 닉네임을 아직 바꿀 수 없을 때의 안내. 바꾼 날은 다시 바꿀 수 있는 날의 30일 전이다 (#362) */
+function nicknameLockedNote(changeableAt: string): string {
+  const changedOn = new Date(changeableAt)
+  changedOn.setDate(changedOn.getDate() - 30)
+  const day = isoDay(changedOn)
+  return `${day === isoDay(new Date()) ? '오늘' : `${formatDay(day)}에`} 바꿨습니다. ${formatDay(changeableAt.slice(0, 10))}부터 다시 바꿀 수 있습니다.`
+}
+
+/** 닉네임과 휴대폰 번호. 닉네임은 30일에 한 번 바꾸고(#362), 번호를 바꿀 때만 새 번호로 SMS 인증을 받는다 */
 function ProfileForm({ profile, update }: { profile: Profile; update: ReturnType<typeof useUpdateProfile> }) {
   const [nickname, setNickname] = useState(profile.nickname)
   const [phone, setPhone] = useState(profile.memberPhone ?? '')
   const [verified, setVerified] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
+  const lockedUntil = profile.nicknameChangeableAt
   const phoneChanged = phone.trim() !== '' && phone.trim() !== (profile.memberPhone ?? '')
 
   const edited = () => {
@@ -76,21 +91,29 @@ function ProfileForm({ profile, update }: { profile: Profile; update: ReturnType
     setFormError(null)
   }
 
+  const save = () => update.mutate({ nickname, memberPhone: phone.trim() })
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (phoneChanged && !verified) {
+      setFormError('바꾼 휴대폰 번호를 먼저 인증해 주세요.')
+    } else if (nickname !== profile.nickname) {
+      setAsking(true) // 잘못 쳐서 30일 동안 묶이지 않게 한 번 묻는다
+    } else {
+      save()
+    }
+  }
+
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (phoneChanged && !verified) {
-          setFormError('바꾼 휴대폰 번호를 먼저 인증해 주세요.')
-          return
-        }
-        update.mutate({ nickname, memberPhone: phone.trim() })
-      }}
-      className="space-y-4"
-    >
-      <Field label="이메일" value={profile.memberId} disabled />
+    <form onSubmit={onSubmit} className="space-y-4">
+      <Field label="이메일" hint="이메일은 바꿀 수 없습니다." value={profile.memberId} disabled />
       <NicknameField
         value={nickname}
+        readOnly={!!lockedUntil}
+        hint={
+          lockedUntil
+            ? nicknameLockedNote(lockedUntil)
+            : '한 번 바꾸면 30일 뒤에 다시 바꿀 수 있습니다. 바꾸기 전 닉네임은 30일 동안 다른 사람이 쓸 수 없습니다.'
+        }
         onChange={(next) => {
           edited()
           setNickname(next)
@@ -113,9 +136,21 @@ function ProfileForm({ profile, update }: { profile: Profile; update: ReturnType
       )}
       {(formError || update.error) && <Notice kind="error">{formError ?? update.error?.message}</Notice>}
       {update.isSuccess && <Notice kind="success">회원정보를 수정했습니다.</Notice>}
-      <button type="submit" disabled={update.isPending} className={`${buttonClass} min-w-28`}>
-        저장
-      </button>
+      {/* 공개 사이트에서 닉네임까지 잠겨 있으면 저장할 것이 없다 */}
+      {!(lockedUntil && isDemo()) && (
+        <button type="submit" disabled={update.isPending} className={`${buttonClass} min-w-28`}>
+          저장
+        </button>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title={`닉네임을 '${nickname}'${ro(nickname)} 바꿀까요?`}
+          message="30일 뒤에 다시 바꿀 수 있습니다."
+          confirmLabel="바꾸기"
+          onConfirm={save}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </form>
   )
 }

@@ -20,6 +20,7 @@ erDiagram
     product_store ||--o{ notification_log : "알림 대상"
 
     member |o--o{ board : "작성 (비회원, 탈퇴는 NULL)"
+    member ||--o{ nickname_hold : "바꾸기 전 닉네임"
     board |o--o| board_content : "본문"
     board |o--o{ comments : "댓글"
     comments |o--o{ comments : "답글"
@@ -138,12 +139,18 @@ erDiagram
         varchar member_id UK "로그인 이메일"
         varchar member_pw
         varchar nickname UK
+        datetime nickname_changed_at "바꾼 적이 없으면 NULL"
         varchar member_phone
         varchar discord_user_id UK
         varchar google_id UK
         enum role "ADMIN, MEMBER"
         datetime created_at
         datetime last_modified_at
+    }
+    nickname_hold {
+        varchar nickname PK "바꾸기 전 닉네임"
+        bigint member_code FK "예전 주인"
+        datetime held_until "바꾼 지 30일 뒤"
     }
     board {
         bigint board_id PK
@@ -230,6 +237,7 @@ erDiagram
         datetime updated_at "답변을 고친 때. 고친 적이 없으면 NULL"
         boolean unread "문의한 사람이 아직 열어 보지 않은 답변"
     }
+    member ||--o{ nickname_hold : ""
     member |o--o{ board : ""
     board |o--o| board_content : ""
     board |o--o{ comments : ""
@@ -248,6 +256,7 @@ erDiagram
 
 - 글과 댓글은 지우면 `deleted_at`만 찍고, 지운 지 3개월이 지난 글은 본문, 댓글, 추천, 신고와 함께 완전히 지웁니다. 사진은 글에서 떨어지고, 붙지 않은 지 하루가 지난 사진과 함께 지웁니다. ([ADR 0029](adr/0029-post-images.md))
 - 회원이 탈퇴하면 글과 댓글은 작성자 없이 남기고, 문의, 관심상품, 추천, 알림 설정과 이력은 지웁니다. 신고는 남기고 회원과 이메일만 비웁니다. 글에 붙은 사진은 올린 회원만 비웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
+- `nickname_hold`에는 바꾸기 전 닉네임이 있고, `held_until`까지 다른 사람이 쓸 수 없습니다. 지난 줄은 매일 지우고, 탈퇴하면 함께 지워집니다. ([ADR 0022](adr/0022-nickname.md))
 - 비회원 글은 `guest_*` 컬럼을 씁니다. ([ADR 0023](adr/0023-guest-posts.md))
 - 관리자가 지운 글과 댓글은 `deleted_by_admin`이 1이고, 되살리면 `deleted_at`과 함께 비웁니다. 쓴 사람이 지운 것은 0이라 되살리지 않습니다. ([ADR 0027](adr/0027-reports.md))
 - 신고는 글이나 댓글 하나를 가리킵니다. 처리하면 이메일을 지우고 결과만 남깁니다. ([ADR 0027](adr/0027-reports.md))

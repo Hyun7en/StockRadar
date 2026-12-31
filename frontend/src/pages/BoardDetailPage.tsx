@@ -40,6 +40,7 @@ import ReportButton from '../components/ReportButton'
 import { isTyping } from '../components/typing'
 import { DeleteButton, GuestEditButton } from '../components/WriteConfirm'
 import { holdGuestPassword } from '../guestPassword'
+import { ro } from '../josa'
 import NotFoundPage from './NotFoundPage'
 
 export default function BoardDetailPage() {
@@ -707,13 +708,6 @@ function NewComment(props: WriteProps) {
   )
 }
 
-/** 받침이 있으면 "으로", 없거나 ㄹ이면 "로". 영문과 숫자로 끝나면 읽는 소리를 알 수 없어 둘 다 쓴다 */
-function withRo(name: string) {
-  const code = name.charCodeAt(name.length - 1) - 0xac00
-  if (!(code >= 0 && code < 11172)) return `${name}(으)로`
-  return `${name}${code % 28 === 0 || code % 28 === 8 ? '로' : '으로'}`
-}
-
 /**
  * 댓글과 답글(parentId) 쓰기. 로그인하지 않았으면 닉네임·비밀번호로 쓴다 (#230).
  * 회원인지는 me를 처음 받았을 때 정하고, 쓰는 동안 로그인이 풀려도 비회원 칸으로 바꾸지 않는다 (401이면 로그인 안내 #226)
@@ -785,7 +779,7 @@ function CommentForm({
         />
       )}
       <label className="block space-y-1">
-        {asGuest ? <span className={labelClass}>{what}</span> : <span className="text-[15px] font-semibold">{`${me?.nickname ? `${withRo(me.nickname)} ` : ''}${what} 쓰기`}</span>}
+        {asGuest ? <span className={labelClass}>{what}</span> : <span className="text-[15px] font-semibold">{`${me?.nickname ? `${me.nickname}${ro(me.nickname)} ` : ''}${what} 쓰기`}</span>}
         <textarea
           required
           maxLength={225}

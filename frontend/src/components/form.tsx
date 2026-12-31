@@ -7,7 +7,7 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
     <div className="space-y-1">
       <label className="block space-y-1">
         <span className={labelClass}>{label}</span>
-        <input aria-describedby={hint && hintId} {...input} className={`${inputClass} w-full`} />
+        <input aria-describedby={hint && hintId} {...input} className={`${inputClass} w-full ${input.readOnly ? 'bg-panel text-dim' : ''}`} />
       </label>
       {hint && (
         <p id={hintId} className={`break-keep ${hintClass}`}>
@@ -21,11 +21,18 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
 const nicknameHint = '한글·영문·숫자·밑줄 2~12자'
 
 /** 닉네임 입력 (가입·내 정보, #199). 규칙은 서버 NicknamePolicy와 같고, '관리자'처럼 쓸 수 없는 말은 서버가 알려 준다 */
-export function NicknameField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function NicknameField({ value, onChange, hint, readOnly }: {
+  value: string
+  onChange: (value: string) => void
+  /** 규칙 앞에 붙일 안내. 바꿀 수 없을 때는 규칙 없이 이것만 보인다 */
+  hint?: string
+  readOnly?: boolean
+}) {
   return (
     <Field
       label="닉네임"
-      hint={`게시판에 보이는 이름입니다. ${nicknameHint}`}
+      hint={readOnly ? hint : `${hint ?? '커뮤니티에 보이는 이름입니다.'} ${nicknameHint}`}
+      readOnly={readOnly}
       autoComplete="off"
       required
       minLength={2}

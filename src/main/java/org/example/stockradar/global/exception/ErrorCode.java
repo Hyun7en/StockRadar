@@ -59,6 +59,7 @@ public enum ErrorCode {
     INQUIRY_MAIL_NOT_FAILED(409, "ERR-052", "다시 보낼 수 없는 메일", "보내지 못한 답변 메일만 다시 보낼 수 있습니다."),
     ALREADY_REPORTED(409, "ERR-042", "중복 신고", "이미 신고했습니다."),
     REPORT_ALREADY_RESOLVED(409, "ERR-043", "처리한 신고", "이미 처리한 신고입니다."),
+    NICKNAME_CHANGED_RECENTLY(409, "ERR-055", "닉네임 변경 제한", "닉네임은 30일에 한 번 바꿀 수 있습니다."),
     NOT_RESTORABLE(409, "ERR-054", "되살릴 수 없음", "이미 되살렸거나 쓴 사람이 지운 것입니다."),
     DUPLICATE_NEWS(409, "ERR-045", "중복 뉴스", "이미 올린 기사 주소입니다."),
     LAST_LOGIN_METHOD(409, "ERR-032", "마지막 로그인 방법", "로그인할 수 있는 방법이 이 소셜 계정뿐이라 해제할 수 없습니다. 비밀번호를 먼저 만들어 주세요."),
