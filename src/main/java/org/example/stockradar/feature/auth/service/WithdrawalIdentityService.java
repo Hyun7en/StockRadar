@@ -2,6 +2,7 @@ package org.example.stockradar.feature.auth.service;
 
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.auth.entity.Member;
+import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.EmailVerificationService.MemberCodePurpose;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -24,7 +25,7 @@ public class WithdrawalIdentityService {
     /** 소셜 로그인을 다녀오는 동안 누가 확인을 시작했는지 기억하는 시간 */
     public static final Duration SOCIAL_TTL = Duration.ofMinutes(10);
 
-    private final MemberService memberService;
+    private final MemberRepository memberRepository; // MemberService를 쓰면 SecurityConfig와 서로 물려 앱이 뜨지 않는다
     private final EmailVerificationService emailVerificationService;
     private final RedisTemplate<String, String> redisTemplate;
 
@@ -81,7 +82,10 @@ public class WithdrawalIdentityService {
 
     /** 비밀번호가 있는 회원은 탈퇴할 때 비밀번호로 확인하므로 여기서 할 것이 없다 */
     private Member findWithoutPassword(String memberId) {
-        Member member = memberService.findMember(memberId);
+        Member member = memberRepository.findByMemberId(memberId);
+        if (member == null) {
+            throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
+        }
         if (member.hasPassword()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "비밀번호로 확인해 주세요.");
         }

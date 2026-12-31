@@ -45,7 +45,7 @@ class WithdrawalIdentityServiceTest {
     static StringRedisTemplate template;
 
     private final MemberRepository members = mock(MemberRepository.class);
-    private final MemberService memberService = mock(MemberService.class);
+    private final MemberRepository memberRepository = mock(MemberRepository.class);
     private final SmtpMailService mail = mock(SmtpMailService.class);
     private EmailVerificationService codes;
     private WithdrawalIdentityService service;
@@ -67,7 +67,7 @@ class WithdrawalIdentityServiceTest {
     @BeforeEach
     void setUp() {
         codes = new EmailVerificationService(template, new RedisRateLimiter(template), mail, members);
-        service = new WithdrawalIdentityService(memberService, codes, template);
+        service = new WithdrawalIdentityService(memberRepository, codes, template);
         me = member(UUID.randomUUID() + "@test.com", "");
     }
 
@@ -75,7 +75,7 @@ class WithdrawalIdentityServiceTest {
     private String member(String memberId, String password) {
         Member member = new Member(memberId, password, "나", null, Role.MEMBER);
         member.linkSocial("google", "g-" + memberId);
-        given(memberService.findMember(memberId)).willReturn(member);
+        given(memberRepository.findByMemberId(memberId)).willReturn(member);
         return memberId;
     }
 
