@@ -22,6 +22,10 @@ public interface BoardImageRepository extends JpaRepository<BoardImage, UUID> {
             "FROM BoardImage i WHERE i.board.boardId = :boardId ORDER BY i.displayOrder")
     List<BoardImageDto> findByBoardId(@Param("boardId") Long boardId);
 
+    /** 글마다 첫 사진 (#338). 목록 한 쪽을 한 번에 읽는다 */
+    @Query("SELECT i FROM BoardImage i WHERE i.board.boardId IN :boardIds AND i.displayOrder = 0")
+    List<BoardImage> findFirstOf(@Param("boardIds") Collection<Long> boardIds);
+
     /** 지우지 않은 글에 붙은 사진인지 */
     @Query("SELECT COUNT(i) > 0 FROM BoardImage i JOIN i.board b WHERE i.imageId = :imageId AND b.deletedAt IS NULL")
     boolean isVisible(@Param("imageId") UUID imageId);

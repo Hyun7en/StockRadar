@@ -79,7 +79,7 @@ public class SecurityConfig {
                                 "/api/v1/restocks",
                                 "/api/v1/product-stores/*", "/api/v1/product-stores/*/history",
                                 "/api/v1/boards", "/api/v1/boards/*", "/api/v1/boards/*/comments",
-                                "/api/v1/news", "/api/v1/images/*"
+                                "/api/v1/news", "/api/v1/images/*", "/api/v1/images/*/small"
                         ).permitAll()
                         // 글·댓글 쓰기와 신고는 비회원도 한다. 회원인지 비회원인지, 누가 고칠 수 있는지는 서비스가 정한다 (#215, ADR 0023)
                         .requestMatchers(HttpMethod.POST, "/api/v1/boards", "/api/v1/boards/*/comments",

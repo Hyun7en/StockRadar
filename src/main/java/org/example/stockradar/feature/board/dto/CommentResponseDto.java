@@ -33,6 +33,9 @@ public class CommentResponseDto {
     /** 비회원이 쓴 댓글인지 (#215). 지울 때 댓글 비밀번호를 받는다 */
     private boolean guest;
 
+    /** 글을 쓴 회원의 댓글인지 (#338). 비회원은 닉네임만 같으면 남이 흉내 낼 수 있어 늘 false다 */
+    private boolean postWriter;
+
     /** 지운 댓글인데 답글이 남아 자리만 보여 준다 (#259). 이때 내용과 닉네임은 빈 글자이고 mine과 guest는 false다 */
     private boolean deleted;
 

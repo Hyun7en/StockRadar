@@ -6,6 +6,7 @@ import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.entity.BoardContent;
+import org.example.stockradar.feature.board.repository.BoardRepository.ModelCount;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -158,6 +159,19 @@ class BoardListTest {
 
         assertThat(popular(LocalDateTime.of(2026, 2, 1, 0, 0))).extracting(BoardResponseDto::getBoardTitle)
                 .containsExactly("RTX 5070 재고");
+    }
+
+    @Test
+    void 모델마다_기간_안에_쓴_글을_세고_지운_글과_모델이_없는_글은_뺀다() {
+        LocalDateTime since = LocalDateTime.of(2026, 1, 1, 0, 0);
+        // 지운 글까지 세면 rtx5070은 3개다
+        assertThat(boardRepository.countByModel(since)).containsExactly(new ModelCount("rtx5070", 2), new ModelCount("rtx5060", 1));
+
+        set("RTX 5070 재고", "model = NULL"); // 수가 같으면 최근에 쓴 모델이 먼저다
+        assertThat(boardRepository.countByModel(since)).containsExactly(new ModelCount("rtx5070", 1), new ModelCount("rtx5060", 1));
+
+        set("RTX 5060 재고", "created_at = '2025-12-31 23:59:59.999999'");
+        assertThat(boardRepository.countByModel(since)).containsExactly(new ModelCount("rtx5070", 1));
     }
 
     private static List<String> titles(Page<BoardResponseDto> page) {

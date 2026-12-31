@@ -12,6 +12,7 @@ import org.example.stockradar.feature.board.dto.BoardDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.BoardLikeDto;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.dto.TalkedModelDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.service.BoardService;
@@ -59,6 +60,12 @@ public class BoardApiController {
     @GetMapping("/popular")
     public ResponseEntity<ApiResponse<List<BoardResponseDto>>> getPopularBoards() {
         return ResponseEntity.ok(ApiResponse.ok(boardService.findPopular()));
+    }
+
+    @Operation(summary = "많이 이야기하는 모델", description = "최근 30일에 쓴 글이 많은 모델부터 4개까지. 글이 없으면 빈 목록")
+    @GetMapping("/models")
+    public ResponseEntity<ApiResponse<List<TalkedModelDto>>> getTalkedModels() {
+        return ResponseEntity.ok(ApiResponse.ok(boardService.findTalkedModels()));
     }
 
     /** 상세 조회. 조회수가 1 오른다 */

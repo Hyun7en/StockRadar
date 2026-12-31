@@ -19,11 +19,11 @@ import {
   type ProductItem,
 } from '../api/products'
 import { NEWS_CATEGORY_NAMES, useLatestNews, type News } from '../api/news'
-import { CompactPostRow, PostRow, PostRowPlaceholders, PostTime } from '../components/board'
+import { CompactPostRow, PostRow, PostRowPlaceholders } from '../components/board'
 import { CardTile, HeroCard } from '../components/CardArt'
 import { buttonClass, outlineButtonClass } from '../components/form'
 import { LoadError, ServerDown } from '../components/Guide'
-import { NewsLink } from '../components/news'
+import { NewsLink, NewsTime } from '../components/news'
 import { ModelPrice, ModelStock, TrendLine } from '../components/ModelSummary'
 import StockStrip from '../components/StockStrip'
 import TrackButton from '../components/TrackButton'
@@ -377,7 +377,7 @@ function NewsItem({ news }: { news: News }) {
       <p className="text-[15px] text-dim">{news.summary}</p>
       <p className="flex gap-3 text-[13px] text-dim">
         <span>{NEWS_CATEGORY_NAMES[news.category]}</span>
-        <PostTime value={news.createdAt} />
+        <NewsTime value={news.createdAt} />
       </p>
     </li>
   )

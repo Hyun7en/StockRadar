@@ -152,6 +152,24 @@ class CommentReplyTest {
     }
 
     @Test
+    void 글을_쓴_회원의_댓글만_글쓴이다() {
+        Long first = comment("글쓴이의 댓글");
+        reply(first, "글쓴이의 답글");
+        guestReply(first, "비회원의 답글");
+        me = newMember();
+        comment("다른 회원의 댓글");
+
+        List<CommentResponseDto> comments = list(0).getContent();
+        assertThat(comments).extracting(CommentResponseDto::isPostWriter).containsExactly(true, false);
+        assertThat(comments.get(0).getReplies()).extracting(CommentResponseDto::isPostWriter).containsExactly(true, false);
+
+        // 탈퇴하면 글과 댓글의 회원이 모두 빈다. 둘 다 비었다고 같은 사람은 아니다
+        jdbc.update("UPDATE board SET member_code = NULL WHERE board_id = ?", boardId);
+        jdbc.update("UPDATE comments SET member_id = NULL WHERE board_id = ?", boardId);
+        assertThat(list(0).getContent()).extracting(CommentResponseDto::isPostWriter).containsExactly(false, false);
+    }
+
+    @Test
     void 다른_글의_댓글과_답글과_지웠거나_없는_댓글에는_답글을_쓸_수_없다() {
         Long parent = comment("댓글");
         Long reply = reply(parent, "답글");

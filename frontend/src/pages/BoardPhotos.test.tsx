@@ -252,13 +252,17 @@ describe('글 수정의 사진 (#277)', () => {
 })
 
 describe('글 상세의 사진 (#277)', () => {
-  it('순서대로 새 탭 링크로 보여 주고 자리를 먼저 잡는다. 못 불러온 사진은 글로 알린다', async () => {
+  it('한 장이면 자리를 먼저 잡는다', async () => {
+    renderApp('/boards/1', { ...asMember, 'GET /api/v1/boards/1': ok(board({ images: [image('x', 800, 600)] })) })
+    expect(await screen.findByRole('link', { name: '사진 1/1 새 탭에서 크게 보기' })).toHaveStyle({ aspectRatio: '800 / 600' })
+  })
+
+  it('여러 장이면 순서대로 새 탭 링크로 보여 준다. 못 불러온 사진은 글로 알린다', async () => {
     renderApp('/boards/1', { ...asMember, 'GET /api/v1/boards/1': ok(board({ images: [image('x', 800, 600), image('y'), image('z')] })) })
 
     const links = await screen.findAllByRole('link', { name: /^사진 \d\/3 새 탭에서 크게 보기$/ })
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/api/v1/images/x', '/api/v1/images/y', '/api/v1/images/z'])
     expect(links[0]).toHaveAttribute('target', '_blank')
-    expect(links[0]).toHaveStyle({ aspectRatio: '800 / 600' })
     expect(screen.getByAltText('사진 1/3')).not.toHaveAttribute('loading')
     expect(screen.getByAltText('사진 3/3')).toHaveAttribute('loading', 'lazy')
 

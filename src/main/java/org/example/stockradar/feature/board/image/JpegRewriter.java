@@ -15,6 +15,7 @@ import javax.imageio.stream.ImageOutputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -34,9 +35,12 @@ public class JpegRewriter {
      * 빈 스캔 500개(5KB)를 넣은 파일을 푸는 데 10초가 걸렸다. 보통은 1번, 점점 선명해지는 JPEG도 10번 안팎이다
      */
     static final int MAX_SCANS = 20;
+    /** 목록에 보이는 작은 사진의 긴 쪽 (#338). 화면에서 차지하는 폭(74px)의 세 배쯤이다 */
+    static final int SMALL_SIDE = 240;
     private static final float QUALITY = 0.85f;
 
-    public record Jpeg(byte[] bytes, int width, int height) {
+    /** small: 목록에 쓰는 작은 사진. 원래 작은 사진이면 bytes와 같다 */
+    public record Jpeg(byte[] bytes, byte[] small, int width, int height) {
     }
 
     /** 2000×2000 하나를 푸는 데 30MB쯤 쓴다. 여러 장이 한꺼번에 와도 메모리가 넘치지 않게 한 장씩 한다 */
@@ -50,7 +54,30 @@ public class JpegRewriter {
             throw new BusinessException(ErrorCode.INVALID_IMAGE,
                     "사진은 가로와 세로가 " + MAX_SIDE + "픽셀을 넘을 수 없습니다.");
         }
-        return new Jpeg(encode(image), image.getWidth(), image.getHeight());
+        byte[] bytes = encode(image);
+        BufferedImage small = shrink(image);
+        return new Jpeg(bytes, small == image ? bytes : encode(small), image.getWidth(), image.getHeight());
+    }
+
+    /** 한 번에 줄이면 거칠어서 절반씩 줄인다. 원래 작으면 그대로 돌려준다 */
+    private static BufferedImage shrink(BufferedImage image) {
+        double scale = (double) SMALL_SIDE / Math.max(image.getWidth(), image.getHeight());
+        if (scale >= 1) {
+            return image;
+        }
+        int width = Math.max((int) Math.round(image.getWidth() * scale), 1);
+        int height = Math.max((int) Math.round(image.getHeight() * scale), 1);
+        BufferedImage small = image;
+        while (small.getWidth() > width || small.getHeight() > height) {
+            BufferedImage next = new BufferedImage(Math.max(small.getWidth() / 2, width), Math.max(small.getHeight() / 2, height),
+                    BufferedImage.TYPE_INT_RGB);
+            Graphics2D graphics = next.createGraphics();
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            graphics.drawImage(small, 0, 0, next.getWidth(), next.getHeight(), null);
+            graphics.dispose();
+            small = next;
+        }
+        return small;
     }
 
     /** 압축된 화소 안에는 FF DA가 나오지 않으므로(FF 뒤에 00을 넣는다) 이 표시의 수는 스캔 수 이상이다 */
