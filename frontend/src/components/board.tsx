@@ -15,6 +15,21 @@ export function PostTime({ value }: { value: string }) {
   )
 }
 
+/** 쓴 때와 고친 때. 고친 적이 없으면 쓴 때만 */
+export function WrittenTime({ createdAt, updatedAt }: { createdAt: string; updatedAt?: string | null }) {
+  return (
+    <span>
+      <PostTime value={createdAt} />
+      {updatedAt && (
+        <>
+          {' '}
+          (수정 <PostTime value={updatedAt} />)
+        </>
+      )}
+    </span>
+  )
+}
+
 /** 글 제목과 댓글 수. list: 보고 있던 목록 주소. 글 화면의 "커뮤니티로 돌아가기"가 그리로 간다 */
 export function PostTitle({ board, list }: { board: Board; list?: string }) {
   return (

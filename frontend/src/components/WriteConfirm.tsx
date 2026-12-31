@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 import { usePasswordCheck, type WriteKind } from '../api/boards'
 import { ApiError, isLoginNeeded, isPasswordMismatch } from '../api/client'
 import { useProfile } from '../api/members'
@@ -117,18 +117,22 @@ export function PasswordForm({ check, onGone, ask, submitLabel, firstError, onCh
  */
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404
 
-/** 비회원 글의 수정 버튼. 비밀번호가 맞아야 수정 화면으로 간다 */
-export function GuestEditButton({ kind, id, onGone, onChecked }: Target & { onChecked: (password: string) => void }) {
+/** 비회원 글과 댓글의 수정 버튼. 비밀번호가 맞아야 고친다 */
+export function GuestEditButton({ kind, id, what, buttonRef, onGone, onChecked }: Target & {
+  what: What
+  buttonRef?: Ref<HTMLButtonElement>
+  onChecked: (password: string) => void
+}) {
   const check = usePasswordCheck(kind, id)
   const [open, setOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   return (
     <>
-      <button type="button" aria-haspopup="dialog" className={textButtonClass} onClick={() => setOpen(true)}>
+      <button ref={buttonRef} type="button" aria-haspopup="dialog" className={textButtonClass} onClick={() => setOpen(true)}>
         수정
       </button>
       {open && (
-        <Dialog ref={dialog} title="글 수정" message="쓸 때 정한 비밀번호를 넣으면 고칠 수 있습니다." onClose={() => setOpen(false)}>
+        <Dialog ref={dialog} title={`${what} 수정`} message="쓸 때 정한 비밀번호를 넣으면 고칠 수 있습니다." onClose={() => setOpen(false)}>
           <PasswordForm
             check={check}
             onGone={onGone}

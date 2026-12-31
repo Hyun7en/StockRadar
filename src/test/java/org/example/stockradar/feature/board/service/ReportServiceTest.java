@@ -7,6 +7,7 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.SmtpMailService;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
+import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.ReportRequestDto;
 import org.example.stockradar.feature.board.dto.ReportedPostDto;
@@ -330,6 +331,19 @@ class ReportServiceTest {
             assertThat(r.boardTitle()).isEqualTo("신고 뒤에 고침");
             assertThat(r.editedAfterReport()).isTrue();
         });
+    }
+
+    @Test
+    void 신고된_뒤에_고친_댓글도_구분한다() {
+        Long before = comment(null, "신고 전에 고침");
+        Long after = comment(null, "신고 뒤에 고침");
+        commentService.editComment(before, new CommentEditRequestDto("고친 댓글", null), author);
+        reportService.reportAsMember(ReportTarget.comment(before), spam(), me);
+        reportService.reportAsMember(ReportTarget.comment(after), spam(), me);
+        commentService.editComment(after, new CommentEditRequestDto("고친 댓글", null), author);
+
+        assertThat(reports().getContent()).extracting(ReportedPostDto::commentId, ReportedPostDto::content, ReportedPostDto::editedAfterReport)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(after, "고친 댓글", true), org.assertj.core.groups.Tuple.tuple(before, "고친 댓글", false));
     }
 
     @Test

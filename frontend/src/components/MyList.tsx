@@ -4,6 +4,7 @@ import type { Page } from '../api/client'
 import { outlineButtonClass } from './form'
 import { LoadError } from './Guide'
 import Pagination from './Pagination'
+import { isTyping } from './typing'
 
 /**
  * 내 정보의 목록 (내 상품, 내 글, 내 댓글, 내 문의, #263): 불러오기, 비었을 때, 쪽 번호가 같다.
@@ -32,7 +33,7 @@ export default function MyList<T>({ title, action, filter, query, empty, itemKey
 
   /** 누른 버튼이 줄과 함께 사라지므로 키보드 위치를 목록 앞으로 옮긴다. 그사이 다른 칸에 쓰고 있으면 그대로 둔다 */
   const removed = () => {
-    if (!(document.activeElement instanceof HTMLInputElement)) heading.current?.focus({ preventScroll: true })
+    if (!isTyping()) heading.current?.focus({ preventScroll: true })
   }
   /** 고른 분류처럼 주소에 있는 다른 것은 그대로 두고 쪽만 바꾼다 */
   const toPage = (page: number) => {

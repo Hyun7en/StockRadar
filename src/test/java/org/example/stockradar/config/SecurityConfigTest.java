@@ -29,6 +29,7 @@ import org.example.stockradar.feature.board.controller.MyPostController;
 import org.example.stockradar.feature.board.controller.ReportAdminController;
 import org.example.stockradar.feature.board.controller.ReportController;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.ReportRequestDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.ReportReason;
@@ -79,6 +80,7 @@ import static org.assertj.core.api.Assertions.within;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -244,6 +246,8 @@ class SecurityConfigTest {
                 .andExpect(status().isServiceUnavailable());
         mockMvc.perform(post("/api/v1/boards/1/comments").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(GUEST_COMMENT))
                 .andExpect(status().isServiceUnavailable());
+        mockMvc.perform(put("/api/v1/comments/2").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(GUEST_COMMENT))
+                .andExpect(status().isServiceUnavailable());
         mockMvc.perform(delete("/api/v1/comments/2").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(PASSWORD))
                 .andExpect(status().isServiceUnavailable());
         for (String path : new String[]{"/api/v1/boards/1/password-check", "/api/v1/comments/2/password-check"}) {
@@ -251,6 +255,26 @@ class SecurityConfigTest {
                     .andExpect(status().isServiceUnavailable());
         }
         verifyNoInteractions(boardService, commentService);
+    }
+
+    @Test
+    void 댓글_고치기는_로그인하지_않아도_부르고_로그인했으면_누구인지_넘긴다() throws Exception {
+        String edit = "{\"content\":\"고침\",\"guestPassword\":\"1234\"}";
+        mockMvc.perform(put("/api/v1/comments/2").contentType(MediaType.APPLICATION_JSON).content(edit))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("1234"))));
+        verify(commentService).editComment(2L, new CommentEditRequestDto("고침", "1234"), null);
+
+        mockMvc.perform(put("/api/v1/comments/2").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"고침\"}"))
+                .andExpect(status().isOk());
+        verify(commentService).editComment(2L, new CommentEditRequestDto("고침", null), "me@test.com");
+
+        for (String content : new String[]{"  ", "가".repeat(226)}) {
+            mockMvc.perform(put("/api/v1/comments/3").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"" + content + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(commentService, never()).editComment(eq(3L), any(), any());
+        assertThat(new CommentEditRequestDto("고침", "1234").toString()).doesNotContain("1234"); // 로그에 남지 않게
     }
 
     @Test

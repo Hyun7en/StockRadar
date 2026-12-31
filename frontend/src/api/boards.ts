@@ -209,15 +209,22 @@ export function useComments(boardId: number, page: number) {
   })
 }
 
+/** 이 글의 댓글과 내 댓글을 다시 받는다 */
+function useRefreshComments(boardId: number) {
+  const client = useQueryClient()
+  return () => client.invalidateQueries({ predicate: ({ queryKey: [name, of] }) => name === 'comments' && (of === boardId || of === 'mine') })
+}
+
 /** 댓글 수는 게시글을 다시 받지 않고 고친다 (다시 받으면 조회수가 오른다) */
 export function useCommentChanged(boardId: number) {
   const client = useQueryClient()
+  const refresh = useRefreshComments(boardId)
   return (delta: number) => {
     client.setQueryData<Board>(['board', boardId], (board) =>
       board && { ...board, commentCount: Math.max(board.commentCount + delta, 0) },
     )
     client.invalidateQueries({ queryKey: ['boards'] })
-    return client.invalidateQueries({ predicate: ({ queryKey: [name, of] }) => name === 'comments' && (of === boardId || of === 'mine') })
+    return refresh()
   }
 }
 
@@ -261,6 +268,16 @@ export function useAddComment(boardId: number) {
   return useMutation({
     mutationFn: (input: CommentInput) => api<CreatedComment>(`/api/v1/boards/${boardId}/comments`, json('POST', input)),
     onSuccess: () => changed(1),
+  })
+}
+
+/** 댓글과 답글 고치기 (#344). 고친 내용이 목록에 보일 때까지 저장 중이다 */
+export function useEditComment(boardId: number, commentId: number) {
+  const refresh = useRefreshComments(boardId)
+  return useMutation({
+    ...forgetPassword,
+    mutationFn: (input: Schemas['CommentEditRequestDto']) => api<null>(`/api/v1/comments/${commentId}`, json('PUT', input)),
+    onSuccess: refresh,
   })
 }
 

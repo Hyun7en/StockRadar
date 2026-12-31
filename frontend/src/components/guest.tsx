@@ -37,7 +37,7 @@ export function GuestFields({ what, value, onChange }: { what: '글' | '댓글' 
       <NicknameField value={value.guestNickname} onChange={(guestNickname) => onChange({ ...value, guestNickname })} />
       <PasswordField
         label={`${what} 비밀번호`}
-        hint={what === '글' ? '4자 이상. 고치거나 지울 때 씁니다.' : `4자 이상. ${what}을 지울 때 쓰고, 잊으면 지울 수 없습니다.`}
+        hint={what === '글' ? '4자 이상. 고치거나 지울 때 씁니다.' : '4자 이상. 고치거나 지울 때 쓰고, 잊으면 고치거나 지울 수 없습니다.'}
         autoComplete="new-password"
         required
         minLength={4}

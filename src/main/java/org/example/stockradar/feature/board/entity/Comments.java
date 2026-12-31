@@ -26,6 +26,7 @@ public class Comments {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    /** 쓴 사람이 고친 때 (#344). CommentRepository.edit만 찍는다. 지우거나 IP를 비울 때는 바뀌지 않는다 */
     @Column
     private LocalDateTime updatedAt;
 
@@ -63,11 +64,6 @@ public class Comments {
         if (this.createdAt == null) {
             this.createdAt = LocalDateTime.now();
         }
-    }
-
-    @PreUpdate
-    protected void onPreUpdate() {
-        updatedAt = LocalDateTime.now();
     }
 
     public boolean isGuest() {
