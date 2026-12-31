@@ -58,7 +58,10 @@ class ProductDetailTest {
     }
 
     private ProductStore product(String name, String url, Long price, int availability) {
-        Product product = em.persist(Product.builder().productName(name).modelName(name + url).build());
+        return sell(em.persist(Product.builder().productName(name).modelName(name + url).build()), store, url, price, availability);
+    }
+
+    private ProductStore sell(Product product, Store store, String url, Long price, int availability) {
         return em.persist(ProductStore.builder().product(product).store(store).productUrl(url)
                 .availability(availability).currentPrice(price).lastUpdated(now).build());
     }
@@ -210,7 +213,7 @@ class ProductDetailTest {
     }
 
     @Test
-    void 상세는_같은_모델의_다른_상품을_재고_있는_것부터_싼_순서로_세_개_준다() {
+    void 상세는_같은_모델의_다른_카드를_재고_있는_것부터_싼_순서로_세_개_준다() {
         Long id = product("지포스 RTX 5060 이 상품", "https://x/1", 400_000L, 1).getProductStoreId();
         Long soldOut = product("지포스 RTX 5060 품절", "https://x/2", 410_000L, 0).getProductStoreId();
         product("지포스 RTX 5060 품절 비쌈", "https://x/3", 490_000L, 0);
@@ -229,6 +232,29 @@ class ProductDetailTest {
         assertThat(detail.modelSlug()).isEqualTo("rtx5060");
         assertThat(detail.modelName()).isEqualTo("RTX 5060");
         assertThat(detail.others()).extracting(ProductResponseDto::getProductStoreId).containsExactly(cheap, expensive, soldOut);
+        assertThat(detail.sellers()).isEmpty();
+    }
+
+    @Test
+    void 상세는_같은_카드의_다른_판매처와_다른_카드를_나눠_준다() {
+        Store b = em.persist(Store.builder().name("예시몰 B").build());
+        Store c = em.persist(Store.builder().name("예시몰 C").build());
+        ProductStore mine = product("지포스 RTX 5060 이 카드", "https://x/1", 400_000L, 1);
+        Long soldOutSeller = sell(mine.getProduct(), b, "https://b/1", 390_000L, 0).getProductStoreId();
+        Long seller = sell(mine.getProduct(), c, "https://c/1", 420_000L, 1).getProductStoreId();
+        ProductStore other = product("지포스 RTX 5060 다른 카드", "https://x/2", 480_000L, 1);
+        Long otherCheaper = sell(other.getProduct(), b, "https://b/2", 450_000L, 1).getProductStoreId();
+        ProductStore trial = product("지포스 RTX 5060 체험", "https://x/about?item=rtx5060-fast", 380_000L, 1);
+        em.flush();
+        em.clear();
+
+        ProductDetailDto detail = service.findDetail(mine.getProductStoreId());
+        assertThat(detail.sellers()).extracting(ProductResponseDto::getProductStoreId).containsExactly(seller, soldOutSeller);
+        assertThat(detail.others()).extracting(ProductResponseDto::getProductStoreId).containsExactly(otherCheaper);
+
+        ProductDetailDto trialDetail = service.findDetail(trial.getProductStoreId());
+        assertThat(trialDetail.sellers()).isEmpty();
+        assertThat(trialDetail.others()).extracting(ProductResponseDto::getProductStoreId).containsExactly(mine.getProductStoreId(), otherCheaper);
     }
 
     @Test

@@ -26,7 +26,7 @@ export default function TopButton() {
         onClick={() =>
           window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
         }
-        className="pointer-events-auto absolute right-4 bottom-4 grid size-11 place-items-center rounded-lg border border-mute bg-page hover:border-ink sm:right-6 sm:bottom-6"
+        className="pointer-events-auto absolute right-4 bottom-4 grid size-11 place-items-center rounded-lg border border-mute bg-page hover:border-ink sm:right-6 sm:bottom-6 max-lg:group-has-data-bottom-bar/page:bottom-20"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 19V5M6 11L12 5L18 11" />

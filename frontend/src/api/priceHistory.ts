@@ -94,6 +94,41 @@ export function stockRecords(history: ProductHistory): StockRecord[] {
     .toReversed()
 }
 
+const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
+
+/** 올림한 시간: 5분, 3시간, 2일 */
+function duration(ms: number) {
+  if (ms < HOUR) return `${Math.max(Math.ceil(ms / MINUTE), 1)}분`
+  return ms < DAY ? `${Math.ceil(ms / HOUR)}시간` : `${Math.ceil(ms / DAY)}일`
+}
+
+/**
+ * 재고 기록을 한 문장으로 (#356). 몇 번 들어왔고, 들어온 뒤 얼마 만에 품절됐는지(가운데 값).
+ * 처음 수집된 것은 들어온 것으로 세지 않는다. 기록이 기간의 중간에 시작했으면 그만큼만 말한다. 기록이 없으면 null
+ */
+export function stockSummary(history: ProductHistory, days: number): string | null {
+  const [first] = history.stocks
+  if (!first) return null
+  const started = Date.parse(first.at)
+  const period =
+    started > Date.parse(history.from) ? `기록을 시작한 ${Math.max(Math.ceil((Date.parse(history.to) - started) / DAY), 1)}일 동안` : `최근 ${days}일 동안`
+
+  const changes = stockRecords(history).toReversed()
+  const restocks = changes.filter((c) => c.inStock).length
+  if (!changes.length) return `${period} ${first.inStock ? '계속 재고가 있었습니다.' : '들어온 적이 없습니다.'}`
+  if (!restocks) return `${period} 다시 들어온 적이 없습니다.`
+
+  const lasted = changes
+    .flatMap((c, i) => (!c.inStock && i > 0 ? Date.parse(c.at) - Date.parse(changes[i - 1].at) : []))
+    .toSorted((a, b) => a - b)
+  const came = `${period} ${restocks}번 들어왔고,`
+  if (!lasted.length) return `${came} 아직 재고가 있습니다.`
+  if (lasted.length === 1) return `${came} ${duration(lasted[0])} 만에 품절됐습니다.`
+  const middle = (lasted[Math.floor((lasted.length - 1) / 2)] + lasted[Math.floor(lasted.length / 2)]) / 2
+  return `${came} 보통 ${duration(middle)} 안에 품절됐습니다.`
+}
+
 /** 기록 시각: 오늘 22:58, 어제 14:05, 12-20 23:40 */
 export function recordTime(at: string, now = new Date()): string {
   const [date, time] = at.split('T')

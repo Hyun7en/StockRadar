@@ -23,7 +23,7 @@ export default function NotifyProvider({ children }: { children: ReactNode }) {
     <NotifyContext value={notify}>
       {children}
       {/* 알림이 생기기 전부터 있어야 화면 읽기 프로그램이 바뀐 것을 읽는다 */}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-10 flex justify-center">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-10 flex justify-center max-lg:group-has-data-bottom-bar/page:bottom-20">
         {current &&
           (current.quiet ? (
             <p key={current.id} className="sr-only">

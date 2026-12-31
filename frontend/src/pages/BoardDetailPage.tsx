@@ -21,7 +21,7 @@ import {
   type Comment,
   type CreatedComment,
 } from '../api/boards'
-import { isLoginNeeded } from '../api/client'
+import { isLoginNeeded, isServerDown } from '../api/client'
 import { useProductModels } from '../api/products'
 import { PostTime, PostTitle, WrittenTime } from '../components/board'
 import { PopularBox, SameModelBox, sideClass } from '../components/BoardSide'
@@ -29,7 +29,7 @@ import { CardTile } from '../components/CardArt'
 import CommentEditForm, { type CommentDraft } from '../components/CommentEditForm'
 import { useFocusOnce } from '../components/focusOnce'
 import { buttonClass, chipClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass, selectedChipClass, textButtonClass } from '../components/form'
-import { LoadError } from '../components/Guide'
+import { LoadError, ServerDown } from '../components/Guide'
 import { GuestFields, WriterName } from '../components/guest'
 import { ModelPrice, ModelStock } from '../components/ModelSummary'
 import { useNotify } from '../components/notify'
@@ -60,7 +60,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
     return (
       <div className="space-y-7">
         <BackToList />
-        <LoadError error={error} />
+        {isServerDown(error) ? <ServerDown /> : <LoadError error={error} />}
       </div>
     )
   }
