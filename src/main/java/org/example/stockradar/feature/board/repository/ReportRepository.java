@@ -68,9 +68,9 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
             "FROM Board b JOIN b.boardContent bc LEFT JOIN b.member m WHERE b.boardId IN :boardIds")
     List<Post> findBoards(@Param("boardIds") Collection<Long> boardIds);
 
-    /** 신고된 댓글과 그 글의 제목. 댓글은 고칠 수 없어 수정 시각은 보지 않는다 */
+    /** 신고된 댓글과 그 글의 제목 */
     @Query("SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Post(" +
-            "b.boardId, c.commentId, b.boardTitle, c.content, m.nickname, c.guestNickname, CAST(NULL AS LocalDateTime), 0L) " +
+            "b.boardId, c.commentId, b.boardTitle, c.content, m.nickname, c.guestNickname, c.updatedAt, 0L) " +
             "FROM Comments c JOIN c.board b LEFT JOIN c.member m WHERE c.commentId IN :commentIds")
     List<Post> findComments(@Param("commentIds") Collection<Long> commentIds);
 

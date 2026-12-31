@@ -33,7 +33,7 @@ public class CommentRequestDto {
     @Schema(nullable = true, description = "비회원 닉네임. 로그인했으면 무시한다")
     private String guestNickname;
 
-    /** 비회원 댓글을 지울 때 확인한다. 응답·로그에 나오지 않는다 */
+    /** 비회원 댓글을 고치거나 지울 때 확인한다. 응답·로그에 나오지 않는다 */
     @Schema(nullable = true, description = "비회원 댓글 비밀번호")
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @ToString.Exclude

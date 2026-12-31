@@ -60,10 +60,12 @@ public interface CommentRepository extends JpaRepository<Comments, Long> {
     @Query("UPDATE Comments c SET c.deletedAt = :now WHERE c.commentId = :commentId AND c.deletedAt IS NULL")
     int softDelete(@Param("commentId") Long commentId, @Param("now") LocalDateTime now);
 
-    /**
-     * 작성 3개월이 지난 비회원 댓글의 IP를 지운다 (#215, ADR 0023). 지운 댓글도 포함한다.
-     * 쿼리로 바꿔 @PreUpdate(수정 시각)를 거치지 않는다
-     */
+    /** 내용을 고치고 수정 시각을 찍는다 (#344). 그사이 지운 댓글이면 0이고 아무것도 바꾸지 않는다. 댓글 행만 잠근다 */
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Comments c SET c.content = :content, c.updatedAt = :now WHERE c.commentId = :commentId AND c.deletedAt IS NULL")
+    int edit(@Param("commentId") Long commentId, @Param("content") String content, @Param("now") LocalDateTime now);
+
+    /** 작성 3개월이 지난 비회원 댓글의 IP를 지운다 (#215, ADR 0023). 지운 댓글도 포함한다 */
     @Modifying(clearAutomatically = true)
     @Query("UPDATE Comments c SET c.guestIp = NULL WHERE c.guestIp IS NOT NULL AND c.createdAt < :before")
     int clearGuestIpBefore(@Param("before") LocalDateTime before);

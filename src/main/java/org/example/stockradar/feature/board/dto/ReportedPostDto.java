@@ -20,7 +20,7 @@ public record ReportedPostDto(
         long imageCount,
         String nickname,
         boolean guest,
-        /* 처음 신고된 뒤에 글을 고쳤으면 true */
+        /* 처음 신고된 뒤에 글이나 댓글을 고쳤으면 true */
         boolean editedAfterReport,
         LocalDateTime lastReportedAt,
         long reportCount,

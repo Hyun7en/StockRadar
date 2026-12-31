@@ -3,6 +3,7 @@ package org.example.stockradar.feature.board.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
+import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.dto.MyCommentDto;
@@ -138,11 +139,34 @@ public class CommentService {
         }
         Member member = comment.getMember();
         return dto.content(comment.getContent())
+                .updatedAt(comment.getUpdatedAt())
                 .nickname(member != null ? member.getNickname() : comment.isGuest() ? comment.getGuestNickname() : Member.WITHDRAWN_NAME)
                 .guest(comment.isGuest())
                 .postWriter(member != null && postWriter != null && postWriter.equals(member.getMemberCode()))
                 .mine(viewerId != null && member != null && viewerId.equals(member.getMemberId()))
                 .build();
+    }
+
+    /**
+     * 댓글과 답글 고치기 (#344). 회원 댓글은 쓴 사람만, 비회원 댓글은 로그인과 관계없이 댓글 비밀번호로 고친다.
+     * 관리자도 남의 댓글은 고치지 못한다. 확인하는 사이 지워졌으면 아무것도 바꾸지 않고 404를 준다
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void editComment(Long commentId, CommentEditRequestDto request, String memberId) {
+        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
+                .filter(c -> c.getBoard().getDeletedAt() == null) // 지운 글의 댓글은 보이지 않는다 (#205)
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
+        if (comment.isGuest()) {
+            if (!matchesGuest(comment, request.guestPassword())) {
+                throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
+            }
+            guard.rejectLinks(request.content());
+        } else {
+            checkOwner(comment, memberId, "작성자만 수정할 수 있습니다.");
+        }
+        if (commentRepository.edit(commentId, request.content(), LocalDateTime.now()) == 0) {
+            throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);
+        }
     }
 
     // 댓글 소프트 삭제: deletedAt만 채운다
@@ -165,8 +189,8 @@ public class CommentService {
     }
 
     /**
-     * 비밀번호가 맞는지만 본다 (#261). 화면이 지우기 전에 부른다.
-     * 틀린 횟수는 삭제와 함께 세고, 삭제는 비밀번호를 다시 확인한다
+     * 비밀번호가 맞는지만 본다 (#261). 화면이 고치거나 지우기 전에 부른다.
+     * 틀린 횟수는 수정·삭제와 함께 세고, 수정과 삭제는 비밀번호를 다시 확인한다
      */
     @Transactional(readOnly = true)
     public boolean checkPassword(Long commentId, String password, String memberId) {
@@ -177,17 +201,25 @@ public class CommentService {
 
     private boolean matchesPassword(Comments comment, String password, String memberId) {
         if (comment.isGuest()) {
-            // 비회원 댓글은 로그인과 관계없이 댓글 비밀번호로만 지운다 (#215)
-            return guard.matchesGuest("COMMENT:" + comment.getCommentId(), password, comment.getGuestPassword());
+            return matchesGuest(comment, password);
         }
         // 작성자 본인만 삭제 가능 (로그인한 memberId와 작성자 일치 + 비밀번호 재확인. 비밀번호가 없는 소셜 회원은 건너뛴다, #168)
+        checkOwner(comment, memberId, "작성자만 삭제할 수 있습니다.");
+        return guard.matchesMember(comment.getMember(), password);
+    }
+
+    /** 비회원 댓글은 로그인과 관계없이 댓글 비밀번호로만 고치고 지운다 (#215) */
+    private boolean matchesGuest(Comments comment, String password) {
+        return guard.matchesGuest("COMMENT:" + comment.getCommentId(), password, comment.getGuestPassword());
+    }
+
+    private static void checkOwner(Comments comment, String memberId, String message) {
         if (memberId == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "로그인 해주세요.");
         }
         if (comment.getMember() == null || !comment.getMember().getMemberId().equals(memberId)) {
-            throw new BusinessException(ErrorCode.NOT_AUTHOR, "작성자만 삭제할 수 있습니다.");
+            throw new BusinessException(ErrorCode.NOT_AUTHOR, message);
         }
-        return guard.matchesMember(comment.getMember(), password);
     }
 
     /** 관리자 삭제 (#205): 작성자와 비밀번호를 보지 않고 지운다 */

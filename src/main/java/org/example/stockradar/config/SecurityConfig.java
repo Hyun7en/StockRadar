@@ -85,7 +85,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/boards", "/api/v1/boards/*/comments",
                                 "/api/v1/boards/*/password-check", "/api/v1/comments/*/password-check",
                                 "/api/v1/boards/*/reports", "/api/v1/comments/*/reports").permitAll()
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/boards/*").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/boards/*", "/api/v1/comments/*").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/boards/*", "/api/v1/comments/*").permitAll()
                         // 관리자 전용
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
