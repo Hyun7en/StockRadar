@@ -31,7 +31,8 @@ export default function Logo() {
   )
 }
 
-function Face() {
+/** 캐릭터의 기본 얼굴 (눈 뜬 얼굴). Character도 쓴다 */
+export function Face() {
   return (
     <>
       <rect className="fill-logo-body" y="1" width="16" height="12" rx="3.5" />

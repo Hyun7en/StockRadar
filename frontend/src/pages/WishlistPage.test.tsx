@@ -106,7 +106,7 @@ describe('내 상품 화면', () => {
     const heading = await screen.findByRole('heading', { name: '알림 받는 상품 1개' })
     expect(screen.queryByText('지포스 RTX 5060 1')).not.toBeInTheDocument()
     expect(calls(fetchMock, 'DELETE /api/v1/members/me/interests/1')).toHaveLength(1)
-    expect(await screen.findByText('알림을 껐습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('알림을 껐어요. 다시 잘게요')).toBeInTheDocument()
     expect(heading).toHaveFocus()
   })
 
@@ -118,13 +118,13 @@ describe('내 상품 화면', () => {
 
     const button = await screen.findByRole('button', off(1))
     await userEvent.click(button)
-    const dialog = within(screen.getByRole('dialog', { name: '알림을 그만 받을까요?' }))
+    const dialog = within(screen.getByRole('dialog', { name: '알림을 끌까요?' }))
     expect(dialog.getByText('정해 둔 목표가 ₩450,000도 함께 지워집니다.')).toBeInTheDocument()
     await userEvent.click(dialog.getByRole('button', { name: '취소' }))
     expect(calls(fetchMock, 'DELETE /api/v1/members/me/interests/1')).toHaveLength(0)
 
     await userEvent.click(button)
-    await userEvent.click(screen.getByRole('button', { name: '그만 받기' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '알림 끄기' }))
     await vi.waitFor(() => expect(calls(fetchMock, 'DELETE /api/v1/members/me/interests/1')).toHaveLength(1))
   })
 

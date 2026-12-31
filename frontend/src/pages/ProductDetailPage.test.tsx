@@ -262,7 +262,7 @@ describe('목표가', () => {
     await screen.findByText('목표가를 저장하고 알림을 받습니다.')
 
     await userEvent.click(screen.getByRole('button', { name: '알림 받는 중' }))
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '그만 받기' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '알림 끄기' }))
 
     expect(await screen.findByRole('button', { name: '알림 받기' })).toBeInTheDocument()
     expect(screen.queryByText('목표가를 저장하고 알림을 받습니다.')).not.toBeInTheDocument()
