@@ -55,7 +55,7 @@ export default function PrivacyPage() {
             'Vercel: 화면을 보여 주고, 화면과 서버 사이의 요청을 전달',
             `${legal.serverCompany || `서버 업체(${UNDECIDED})`}: 회원 정보, 글, 사진을 저장하는 서버`,
             'Google(Gmail): 가입 인증·재고 알림·비밀번호 재설정·문의 답변이 왔다는 안내·신고 결과·탈퇴 안내 메일 발송, 이메일로 보낸 요청 받기',
-            'Discord: 재고 알림 DM 발송',
+            'Discord: 재고 알림 DM 발송, 탈퇴할 때 고르면 StockRadar 디스코드 서버에서 내보내기',
             full && 'CoolSMS: SMS 인증번호와 재고 알림 문자 발송',
           ].filter(Boolean),
         },
@@ -88,8 +88,8 @@ export default function PrivacyPage() {
               name="Discord Inc."
               contact="dpo@discord.com"
               data="Discord 계정 고유 ID, 알림 내용(상품 이름과 재고, 가격)"
-              where="미국과 Discord가 서버를 둔 나라. 재고 알림을 보낼 때 암호화된 통신으로"
-              purpose="재고 알림 DM 발송. 보낸 DM은 Discord에 남습니다"
+              where="미국과 Discord가 서버를 둔 나라. 재고 알림을 보낼 때와 탈퇴하면서 디스코드 서버에서도 나가기를 골랐을 때 암호화된 통신으로"
+              purpose="재고 알림 DM 발송, 고른 회원을 StockRadar 디스코드 서버에서 내보내기. 보낸 DM은 Discord에 남습니다"
               policy="https://discord.com/privacy"
               refuse="내 상품에서 Discord 알림을 끄거나 회원 정보에서 연결을 해제하면 됩니다. 그러면 DM 알림을 받을 수 없고, 다른 기능은 그대로 쓸 수 있습니다"
             />,

@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -120,7 +121,7 @@ class MemberApiControllerTest {
 
     @Test
     void 내_정보_조회() throws Exception {
-        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678", List.of("discord"), true, null, false));
+        given(memberService.getProfile("me@test.com")).willReturn(new ProfileResponse("me@test.com", "나", "01012345678", List.of("discord"), true, null, false, false));
 
         mockMvc.perform(get("/api/v1/members/me").principal(me))
                 .andExpect(status().isOk())
@@ -145,7 +146,7 @@ class MemberApiControllerTest {
 
     @Test
     void 내_정보_수정은_수정된_정보를_돌려준다() throws Exception {
-        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of(), true, null, false));
+        given(memberService.updateProfile(eq("me@test.com"), any())).willReturn(new ProfileResponse("me@test.com", "새이름", null, List.of(), true, null, false, false));
 
         mockMvc.perform(patch("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nickname\":\"새이름\",\"memberPhone\":\"\"}").principal(me))
@@ -213,7 +214,7 @@ class MemberApiControllerTest {
 
     @Test
     void 소셜_연결을_해제하면_남은_연결을_돌려준다() throws Exception {
-        given(memberService.unlinkSocial("me@test.com", "discord")).willReturn(new ProfileResponse("me@test.com", "나", null, List.of("google"), false, null, false));
+        given(memberService.unlinkSocial("me@test.com", "discord")).willReturn(new ProfileResponse("me@test.com", "나", null, List.of("google"), false, null, false, false));
 
         mockMvc.perform(delete("/api/v1/members/me/social-links/discord").principal(me))
                 .andExpect(status().isOk())
@@ -227,12 +228,16 @@ class MemberApiControllerTest {
         mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"my-pw12\"}").principal(me))
                 .andExpect(status().isOk())
                 .andExpect(cookie().maxAge("SESSION_ID", 0));
-        verify(withdrawalService).withdraw("me@test.com", "my-pw12");
+        verify(withdrawalService).withdraw("me@test.com", "my-pw12", false); // 값을 보내지 않으면 디스코드 서버에는 남는다 (#368)
+
+        mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":null,\"leaveDiscordServer\":true}").principal(me))
+                .andExpect(status().isOk());
+        verify(withdrawalService).withdraw("me@test.com", null, true);
     }
 
     @Test
     void 비밀번호가_틀려_탈퇴하지_못하면_로그인은_그대로다() throws Exception {
-        willThrow(new BusinessException(ErrorCode.PASSWORD_MISMATCH)).given(withdrawalService).withdraw(any(), any());
+        willThrow(new BusinessException(ErrorCode.PASSWORD_MISMATCH)).given(withdrawalService).withdraw(any(), any(), anyBoolean());
 
         mockMvc.perform(delete("/api/v1/members/me").contentType(MediaType.APPLICATION_JSON).content("{\"password\":null}").principal(me))
                 .andExpect(status().isBadRequest())
@@ -245,7 +250,7 @@ class MemberApiControllerTest {
     void 비밀번호_만들기와_고칠_때_확인은_로그인한_본인에게만_적용한다() throws Exception {
         String create = "{\"code\":\"123456\",\"newPassword\":\"new-pw12\"}";
         given(memberService.setConfirmWrites("me@test.com", true, null))
-                .willReturn(new ProfileResponse("me@test.com", "나", null, List.of(), true, null, true));
+                .willReturn(new ProfileResponse("me@test.com", "나", null, List.of(), true, null, true, false));
 
         mockMvc.perform(post("/api/v1/members/me/password-codes").principal(me)).andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/members/me/password").contentType(MediaType.APPLICATION_JSON).content(create)

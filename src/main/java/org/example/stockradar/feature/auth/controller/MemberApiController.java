@@ -147,7 +147,7 @@ public class MemberApiController {
     @DeleteMapping("/me")
     public ResponseEntity<ApiResponse<Void>> withdraw(@RequestBody WithdrawRequest request, Authentication authentication,
                                                       HttpServletResponse response) {
-        memberWithdrawalService.withdraw(requireLogin(authentication), request.password());
+        memberWithdrawalService.withdraw(requireLogin(authentication), request.password(), Boolean.TRUE.equals(request.leaveDiscordServer()));
         authCookieManager.deleteCookie(response, AuthCookieManager.SESSION_ID);
         return ResponseEntity.ok(ApiResponse.ok(null, "탈퇴했습니다."));
     }
