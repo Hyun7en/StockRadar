@@ -7035,6 +7035,9 @@
       "ProfileResponse" : {
         "type" : "object",
         "properties" : {
+          "canLeaveDiscordServer" : {
+            "type" : "boolean"
+          },
           "confirmWrites" : {
             "type" : "boolean"
           },
@@ -7338,6 +7341,9 @@
       "WithdrawRequest" : {
         "type" : "object",
         "properties" : {
+          "leaveDiscordServer" : {
+            "type" : [ "boolean", "null" ]
+          },
           "password" : {
             "type" : [ "string", "null" ]
           }

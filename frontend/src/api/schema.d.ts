@@ -2241,6 +2241,7 @@ export interface components {
             storeName: string | null;
         };
         ProfileResponse: {
+            canLeaveDiscordServer: boolean;
             confirmWrites: boolean;
             hasPassword: boolean;
             linkedProviders: string[];
@@ -2350,6 +2351,7 @@ export interface components {
             role: "GUEST" | "MEMBER" | "ADMIN";
         };
         WithdrawRequest: {
+            leaveDiscordServer: boolean | null;
             password: string | null;
         };
         WithdrawalCodeRequest: {
