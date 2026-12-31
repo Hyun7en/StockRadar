@@ -1514,7 +1514,7 @@ describe('관리자 삭제 (#205)', () => {
     await userEvent.click(await screen.findByRole('button', { name: '관리자 삭제' }))
     expect(screen.queryByRole('link', { name: '수정' })).not.toBeInTheDocument()
     const dialog = await screen.findByRole('dialog', { name: '글 삭제' })
-    expect(dialog).toHaveTextContent('이 글을 지울까요? 되돌릴 수 없습니다.')
+    expect(dialog).toHaveTextContent('이 글을 지울까요? 신고 관리의 처리 완료에서 되살릴 수 있습니다.')
     expect(within(dialog).queryByLabelText('비밀번호')).not.toBeInTheDocument()
     expect(calls(fetchMock, 'DELETE /api/v1/admin/boards/1')).toHaveLength(0)
     await userEvent.click(within(dialog).getByRole('button', { name: '지우기' }))

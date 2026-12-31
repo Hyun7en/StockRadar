@@ -658,7 +658,7 @@ test('문의를 고치고, 답변이 오면 헤더에서 알고 내 문의에서
   await office.dispose()
 })
 
-test('관리자가 문의에 답변하고, 신고된 글을 지운다 (#267)', async ({ page, request }) => {
+test('관리자가 문의에 답변하고, 신고된 글을 지웠다가 되살린다 (#267, #353)', async ({ page, request }) => {
   const at = Date.now()
   // 회원이 문의와 글을 남기고(request), 비회원이 그 글을 신고한다(page는 아직 로그인 전)
   await request.post('/api/v1/auth/login', { data: { memberId: member.id, memberPw: member.password } })
@@ -711,9 +711,15 @@ test('관리자가 문의에 답변하고, 신고된 글을 지운다 (#267)', a
   await page.getByRole('list', { name: '처리한 신고' }).getByRole('link', { name: `E2E 신고될 글 ${at}` }).click()
   await page.reload()
   await expect(detail).toContainText('광고입니다')
-  await expect(detail).toContainText('글이 지워졌습니다.')
+  await expect(detail).toContainText('글을 지웠습니다.')
   await expect(detail.getByRole('link', { name: /원래 글 보기/ })).toHaveCount(0)
   expect((await request.get(`/api/v1/boards/${boardId}`)).status()).toBe(404)
+  // 잘못 지웠으면 되살린다 (#353)
+  await detail.getByRole('button', { name: '되살리기' }).click()
+  await page.getByRole('dialog', { name: '다시 보이게 할까요?' }).getByRole('button', { name: '되살리기' }).click()
+  await expect(detail).toContainText('글을 되살렸습니다.')
+  await expect(detail.getByRole('link', { name: /원래 글 보기/ })).toBeVisible()
+  expect((await request.get(`/api/v1/boards/${boardId}`)).status()).toBe(200)
 })
 
 test('관리자가 올린 뉴스가 뉴스 화면과 홈에 나오고, 지우면 사라진다 (#271)', async ({ page }) => {

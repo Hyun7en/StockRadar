@@ -50,13 +50,26 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
             countQuery = "SELECT COUNT(DISTINCT r.boardId) + COUNT(DISTINCT r.commentId) FROM Report r WHERE r.resolvedAt IS NULL")
     Page<Group> findOpenGroups(Pageable pageable);
 
-    /** 처리한 신고를 대상마다 묶은 것 (#352). 마지막으로 처리한 때가 최근인 대상부터 */
-    @Query(value = "SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Group(r.boardId, r.commentId, 0L) " +
-            "FROM Report r WHERE r.resolvedAt IS NOT NULL GROUP BY r.boardId, r.commentId ORDER BY MAX(r.resolvedAt) DESC, MAX(r.reportId) DESC",
-            countQuery = "SELECT COUNT(DISTINCT r.boardId) + COUNT(DISTINCT r.commentId) FROM Report r WHERE r.resolvedAt IS NOT NULL")
-    Page<Group> findHandledGroups(Pageable pageable);
+    /** 처리한 신고(#352)와 관리자가 지워 둔 글과 댓글(#353). 신고하지 않고 지운 것도 나온다 */
+    String HANDLED = "FROM (SELECT board_id, comment_id, resolved_at AS handled_at FROM report WHERE resolved_at IS NOT NULL " +
+            "UNION ALL SELECT board_id, NULL, deleted_at FROM board WHERE deleted_at IS NOT NULL AND deleted_by_admin " +
+            "UNION ALL SELECT NULL, comment_id, deleted_at FROM comments WHERE deleted_by_admin) h";
 
-    /** recipientCount: 처리하면 결과를 메일로 받을 사람 수. 처리한 신고는 이메일을 지웠으므로 0 */
+    /** 위를 대상마다 한 줄로 묶은 것. 마지막으로 처리했거나 지운 때가 최근인 대상부터 */
+    @Query(nativeQuery = true,
+            value = "SELECT board_id AS boardId, comment_id AS commentId " + HANDLED +
+                    " GROUP BY board_id, comment_id ORDER BY MAX(handled_at) DESC, board_id DESC, comment_id DESC",
+            countQuery = "SELECT COUNT(DISTINCT board_id) + COUNT(DISTINCT comment_id) " + HANDLED)
+    Page<HandledTarget> findHandledTargets(Pageable pageable);
+
+    /** 둘 중 하나만 있다 */
+    interface HandledTarget {
+        Long getBoardId();
+
+        Long getCommentId();
+    }
+
+    /** recipientCount: 처리하면 결과를 메일로 받을 사람 수 */
     record Group(Long boardId, Long commentId, long recipientCount) {
     }
 
@@ -73,18 +86,18 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     /** 신고된 글. 지운 것도 나온다 */
     @Query("SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Post(" +
             "b.boardId, CAST(NULL AS Long), b.boardTitle, bc.content, m.nickname, b.guestNickname, b.updatedAt, " +
-            "(SELECT COUNT(i) FROM BoardImage i WHERE i.board = b), b.deletedAt, b.deletedAt) " +
+            "(SELECT COUNT(i) FROM BoardImage i WHERE i.board = b), b.deletedAt, b.deletedByAdmin, b.deletedAt) " +
             "FROM Board b JOIN b.boardContent bc LEFT JOIN b.member m WHERE b.boardId IN :boardIds")
     List<Post> findBoards(@Param("boardIds") Collection<Long> boardIds);
 
     /** 신고된 댓글과 그 글의 제목. 지운 것도 나온다 */
     @Query("SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Post(" +
-            "b.boardId, c.commentId, b.boardTitle, c.content, m.nickname, c.guestNickname, c.updatedAt, 0L, c.deletedAt, b.deletedAt) " +
+            "b.boardId, c.commentId, b.boardTitle, c.content, m.nickname, c.guestNickname, c.updatedAt, 0L, c.deletedAt, c.deletedByAdmin, b.deletedAt) " +
             "FROM Comments c JOIN c.board b LEFT JOIN c.member m WHERE c.commentId IN :commentIds")
     List<Post> findComments(@Param("commentIds") Collection<Long> commentIds);
 
     record Post(Long boardId, Long commentId, String boardTitle, String content, String nickname, String guestNickname, LocalDateTime updatedAt, long imageCount,
-                LocalDateTime deletedAt, LocalDateTime boardDeletedAt) {
+                LocalDateTime deletedAt, boolean deletedByAdmin, LocalDateTime boardDeletedAt) {
     }
 
     /** 탈퇴한 회원의 신고에서 회원과 이메일을 비운다 */

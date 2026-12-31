@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V23까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V24까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -160,6 +160,7 @@ erDiagram
         datetime created_at
         datetime updated_at
         datetime deleted_at "있으면 지운 글"
+        boolean deleted_by_admin "관리자가 지웠으면 1. 이것만 되살린다"
     }
     board_content {
         bigint content_id PK
@@ -178,6 +179,7 @@ erDiagram
         datetime created_at
         datetime updated_at "쓴 사람이 고친 때. 고친 적이 없으면 NULL"
         datetime deleted_at
+        boolean deleted_by_admin
     }
     board_like {
         bigint board_id PK, FK
@@ -247,6 +249,7 @@ erDiagram
 - 글과 댓글은 지우면 `deleted_at`만 찍고, 지운 지 3개월이 지난 글은 본문, 댓글, 추천, 신고와 함께 완전히 지웁니다. 사진은 글에서 떨어지고, 붙지 않은 지 하루가 지난 사진과 함께 지웁니다. ([ADR 0029](adr/0029-post-images.md))
 - 회원이 탈퇴하면 글과 댓글은 작성자 없이 남기고, 문의, 관심상품, 추천, 알림 설정과 이력은 지웁니다. 신고는 남기고 회원과 이메일만 비웁니다. 글에 붙은 사진은 올린 회원만 비웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
 - 비회원 글은 `guest_*` 컬럼을 씁니다. ([ADR 0023](adr/0023-guest-posts.md))
+- 관리자가 지운 글과 댓글은 `deleted_by_admin`이 1이고, 되살리면 `deleted_at`과 함께 비웁니다. 쓴 사람이 지운 것은 0이라 되살리지 않습니다. ([ADR 0027](adr/0027-reports.md))
 - 신고는 글이나 댓글 하나를 가리킵니다. 처리하면 이메일을 지우고 결과만 남깁니다. ([ADR 0027](adr/0027-reports.md))
 
 ## 테크 뉴스

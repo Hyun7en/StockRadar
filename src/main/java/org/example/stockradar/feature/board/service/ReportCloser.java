@@ -28,9 +28,8 @@ public class ReportCloser {
     private final ReportRepository reportRepository;
     private final ApplicationEventPublisher events;
 
-    /** 글을 지웠다. 함께 안 보이게 된 댓글의 신고도 끝낸다 */
+    /** 글을 지웠다. 함께 안 보이게 된 댓글의 신고도 끝낸다. 지우면서 글 행을 잠갔고, 신고도 글 행부터 잠그므로 이 뒤로는 들어오지 못한다 */
     public void boardDeleted(Long boardId) {
-        reportRepository.flush(); // 글을 지운 것을 먼저 써서 글 행을 잠근다. 신고도 글 행부터 잠그므로 이 뒤로는 들어오지 못한다
         close(ReportTarget.board(boardId), ReportResult.DELETED);
         close(ReportTarget.Type.COMMENT, reportRepository.findOpenByCommentsOf(boardId), ReportResult.DELETED);
     }

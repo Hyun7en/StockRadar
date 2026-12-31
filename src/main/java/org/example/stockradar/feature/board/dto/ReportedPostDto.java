@@ -22,6 +22,7 @@ public record ReportedPostDto(
         boolean guest,
         /* 처음 신고된 뒤에 글이나 댓글을 고쳤으면 true */
         boolean editedAfterReport,
+        /* 신고 없이 지운 것은 지운 때 (#353) */
         LocalDateTime lastReportedAt,
         long reportCount,
         /* 많은 이유부터 */
