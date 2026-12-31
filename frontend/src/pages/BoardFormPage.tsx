@@ -16,7 +16,7 @@ import { dropGuestPassword, heldGuestPassword } from '../guestPassword'
 import NotFoundPage from './NotFoundPage'
 
 /**
- * 글쓰기 (/boards/new, 모델을 골라 두려면 ?model=rtx5070). 로그인하지 않았으면 닉네임·비밀번호로 쓴다 (#230).
+ * 글쓰기 (/boards/new, 말머리와 모델을 골라 두려면 ?category=RESTOCK&model=rtx5070). 로그인하지 않았으면 닉네임·비밀번호로 쓴다 (#230).
  * 회원인지는 화면을 열 때(WaitForMe가 me를 받은 뒤) 한 번 정한다. 쓰는 동안 로그인이 풀려도 비회원 칸으로 바꾸지 않는다:
  * 저장이 401이면 로그인 안내(#226)를 보고 새 탭에서 로그인한 뒤 회원으로 저장한다.
  */
@@ -33,7 +33,7 @@ export function BoardWritePage() {
       submit="올리기"
       nickname={asGuest ? undefined : (profile?.nickname ?? '')}
       guest={asGuest ? 'write' : undefined}
-      initial={{ category: 'FREE', model: params.get('model'), boardTitle: '', content: '' }}
+      initial={{ category: CATEGORIES.find((c) => c === params.get('category')) ?? 'FREE', model: params.get('model'), boardTitle: '', content: '' }}
       images={asGuest ? undefined : []}
       pending={create.isPending}
       error={create.error?.message}

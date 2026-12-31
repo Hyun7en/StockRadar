@@ -73,14 +73,14 @@ export default function BoardListPage() {
   if (front && popular.isPending) {
     return (
       <section className="min-h-screen">
-        <Title />
+        <Title category={filter.category} model={filter.model} />
         <p className="sr-only">불러오는 중…</p>
       </section>
     )
   }
   return (
     <section className="space-y-7">
-      <Title />
+      <Title category={filter.category} model={filter.model} />
 
       {front && popular.data && popular.data.length > 0 && <PopularPosts boards={popular.data.slice(0, 3)} />}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3.5">
@@ -156,12 +156,14 @@ export default function BoardListPage() {
   )
 }
 
-function Title() {
+/** 글쓰기는 보던 말머리와 모델을 골라 둔 채 연다 (#334) */
+function Title({ category, model }: Pick<BoardFilter, 'category' | 'model'>) {
+  const picked = new URLSearchParams({ ...(category && { category }), ...(model && { model }) }).toString()
   return (
     <div className="flex items-center justify-between gap-4">
       <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">커뮤니티</h1>
       {/* 로그인하지 않았으면 비회원으로 쓴다 (#230) */}
-      <Link to="/boards/new" className={buttonClass}>
+      <Link to={{ pathname: '/boards/new', search: picked }} className={buttonClass}>
         글쓰기
       </Link>
     </div>

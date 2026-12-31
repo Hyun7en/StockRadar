@@ -102,7 +102,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
   )
 }
 
-/** 추천 (#257). 내 글은 추천할 수 없어 수만 보인다. 폭은 수가 네 자리가 되어도 그대로다 */
+/** 추천 (#257). 내 글은 추천할 수 없고, 누르면 그렇게 알린다 (#334). 폭은 수가 네 자리가 되어도 그대로다 */
 function LikeButton({ board }: { board: Board }) {
   const { data: me } = useMe({ keepFresh: true })
   const toggle = useToggleLike(board.boardId)
@@ -118,18 +118,17 @@ function LikeButton({ board }: { board: Board }) {
       추천 {board.likeCount}
     </>
   )
-  if (board.mine) return <p className="flex min-h-11 items-center gap-2 text-[15px] tabular-nums text-dim">{label}</p>
-
   // 로그인하고 이 글로 돌아온다. 추천은 돌아와서 직접 누른다
   const goLogin = () => navigate('/login', { state: { from: pathname } })
   const onClick = () => {
+    if (board.mine) return notify('내 글은 추천할 수 없어요')
     if (me && !isLoggedIn(me)) return goLogin()
     toggle().catch((e: Error) => (isLoginNeeded(e) ? goLogin() : notify(e.message)))
   }
   return (
     <button
       type="button"
-      aria-pressed={board.liked}
+      aria-pressed={board.mine ? undefined : board.liked}
       onClick={onClick}
       className={`${board.liked ? buttonClass : outlineButtonClass} min-w-32 gap-2 tabular-nums`}
     >
@@ -285,10 +284,10 @@ function GuestIp({ kind, id }: { kind: 'boards' | 'comments'; id: number }) {
 function Comments({ boardId, count }: { boardId: number; count: number }) {
   const [page, setPage] = useState(0)
   const { data, error, isPlaceholderData } = useComments(boardId, page)
-  /** 답글 쓰기 칸이 열린 댓글. 한 번에 하나만 연다 */
+  /** 답글 쓰기 칸이 열린 댓글이나 답글. 한 번에 하나만 연다 */
   const [replyTo, setReplyTo] = useState<number | null>(null)
-  /** 댓글 번호 → 쓰던 답글. 다른 댓글의 칸을 열거나 쪽을 넘겨도 남겨 둔다 */
-  const [drafts, setDrafts] = useState<Record<number, string>>({})
+  /** "답글 쓰기"를 누른 댓글이나 답글의 번호 → 쓰던 답글. 다른 칸을 열거나 쪽을 넘겨도 남겨 둔다 */
+  const [drafts, setDrafts] = useState<Record<number, string | undefined>>({})
   /** 비회원 닉네임은 이 글을 보는 동안 모든 쓰기 칸이 함께 쓴다. 비밀번호는 칸마다 넣고 기억하지 않는다 */
   const [nickname, setNickname] = useState('')
   const notify = useNotify()
@@ -305,15 +304,54 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
   // 쪽의 마지막 댓글을 지웠거나 그사이 줄었으면 마지막 쪽으로
   if (data && !isPlaceholderData && data.content.length === 0 && page > 0) setPage(Math.max(data.totalPages - 1, 0))
 
-  const setDraft = (id: number, text: string) => setDrafts((old) => ({ ...old, [id]: text }))
+  const setDraft = (id: number, text?: string) => setDrafts((old) => ({ ...old, [id]: text }))
   /** 칸이 사라져도 키보드 위치를 잃지 않게 누른 버튼으로 돌아간다. 올리는 동안 다른 곳으로 옮겨 갔으면 그대로 둔다 */
   const closeReply = (id: number) => {
-    setDraft(id, '')
+    setDraft(id, undefined)
     setReplyTo((open) => (open === id ? null : open))
     const active = document.activeElement
     if (active === document.body || document.getElementById(`comment-${id}`)?.contains(active)) {
       document.getElementById(`reply-to-${id}`)?.focus()
     }
+  }
+
+  /** 답글 쓰기 버튼과 칸. 답글에 다는 답글도 같은 댓글(parentId) 아래에 나란히 달리고, 누구에게 하는 말인지 @닉네임으로 시작한다 (#334) */
+  const replyTools = (target: Comment, parentId: number) => {
+    const id = target.commentId
+    // 탈퇴한 회원에게는 넣지 않는다. 공백은 닉네임에 쓸 수 없어 "탈퇴한 회원"에만 있다
+    const mention = id !== parentId && !target.nickname.includes(' ') ? `@${target.nickname} ` : ''
+    const draft = drafts[id] ?? mention
+    const written = !!draft.trim() && draft.trim() !== mention.trim()
+    const open = replyTo === id
+    return (
+      <>
+        <button
+          type="button"
+          id={`reply-to-${id}`}
+          aria-expanded={open}
+          onClick={() => setReplyTo(open ? null : id)}
+          className={`${textButtonClass} font-semibold`}
+        >
+          {written && !open ? '쓰던 답글 이어 쓰기' : '답글 쓰기'}
+        </button>
+        {open && (
+          <CommentForm
+            boardId={boardId}
+            parentId={parentId}
+            content={draft}
+            written={written}
+            onContent={(text) => setDraft(id, text)}
+            nickname={nickname}
+            onNickname={setNickname}
+            onAdded={() => {
+              closeReply(id)
+              notify('답글을 올렸습니다.', { quiet: true })
+            }}
+            onCancel={() => closeReply(id)}
+          />
+        )}
+      </>
+    )
   }
 
   return (
@@ -337,37 +375,16 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
                 ) : (
                   <>
                     <CommentBody boardId={boardId} comment={comment} what="댓글" />
-                    <button
-                      type="button"
-                      id={`reply-to-${comment.commentId}`}
-                      aria-expanded={replyTo === comment.commentId}
-                      onClick={() => setReplyTo(replyTo === comment.commentId ? null : comment.commentId)}
-                      className={`${textButtonClass} font-semibold`}
-                    >
-                      {drafts[comment.commentId]?.trim() && replyTo !== comment.commentId ? '쓰던 답글 이어 쓰기' : '답글 쓰기'}
-                    </button>
-                    {replyTo === comment.commentId && (
-                      <CommentForm
-                        boardId={boardId}
-                        parentId={comment.commentId}
-                        content={drafts[comment.commentId] ?? ''}
-                        onContent={(text) => setDraft(comment.commentId, text)}
-                        nickname={nickname}
-                        onNickname={setNickname}
-                        onAdded={() => {
-                          closeReply(comment.commentId)
-                          notify('답글을 올렸습니다.', { quiet: true })
-                        }}
-                        onCancel={() => closeReply(comment.commentId)}
-                      />
-                    )}
+                    {replyTools(comment, comment.commentId)}
                   </>
                 )}
                 {comment.replies.length > 0 && (
                   <ul aria-label="답글" className="ml-5 space-y-2 pt-1 md:ml-12">
                     {comment.replies.map((reply) => (
-                      <li key={reply.commentId} className="space-y-1 rounded-xl bg-panel px-5 py-3.5">
+                      <li key={reply.commentId} id={`comment-${reply.commentId}`} className="space-y-1 rounded-xl bg-panel px-5 py-3.5">
                         <CommentBody boardId={boardId} comment={reply} what="답글" />
+                        {/* 지운 댓글에는 답글을 더 달 수 없다 */}
+                        {!comment.deleted && replyTools(reply, comment.commentId)}
                       </li>
                     ))}
                   </ul>
@@ -405,6 +422,9 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
   )
 }
 
+/** 답글 맨 앞의 @닉네임. 글자는 서버의 NicknamePolicy와 같다 */
+const MENTION = /^@[가-힣\w]+/
+
 /** 작성자, 시간, 삭제, 신고, 내용. 댓글과 답글이 같다 */
 function CommentBody({ boardId, comment, what }: { boardId: number; comment: Comment; what: '댓글' | '답글' }) {
   const { data: me } = useMe({ keepFresh: true })
@@ -413,6 +433,7 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
   const changed = useCommentChanged(boardId)
   const notify = useNotify()
   const { commentId } = comment
+  const mention = what === '답글' ? (MENTION.exec(comment.content)?.[0] ?? '') : ''
   /** 누른 버튼이 댓글과 함께 사라지므로 키보드 위치를 댓글 제목으로 옮긴다 */
   const removed = (message: string) => {
     notify(message)
@@ -467,7 +488,10 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
           )}
         </div>
       </div>
-      <p className="break-keep whitespace-pre-wrap wrap-anywhere">{comment.content}</p>
+      <p className="break-keep whitespace-pre-wrap wrap-anywhere">
+        {mention && <span className="font-semibold text-accent">{mention}</span>}
+        {comment.content.slice(mention.length)}
+      </p>
     </>
   )
 }
@@ -482,6 +506,7 @@ function NewComment(props: WriteProps) {
       <CommentForm
         {...props}
         content={content}
+        written={!!content.trim()}
         onContent={setContent}
         onAdded={(created) => {
           setContent('')
@@ -500,12 +525,20 @@ function CommentForm({
   boardId,
   parentId,
   content,
+  written,
   onContent,
   nickname,
   onNickname,
   onAdded,
   onCancel,
-}: WriteProps & { parentId?: number; content: string; onContent: (content: string) => void; onCancel?: () => void }) {
+}: WriteProps & {
+  parentId?: number
+  content: string
+  /** 올릴 말이 있는지. 미리 넣은 @닉네임뿐이면 아니다 */
+  written: boolean
+  onContent: (content: string) => void
+  onCancel?: () => void
+}) {
   const { data: me } = useMe({ keepFresh: true })
   const add = useAddComment(boardId)
   const [asGuest, setAsGuest] = useState<boolean>()
@@ -516,6 +549,8 @@ function CommentForm({
   const focusFirst = useCallback(
     (form: HTMLFormElement | null) => {
       if (!form || !parentId) return
+      const area = form.querySelector('textarea')!
+      area.setSelectionRange(area.value.length, area.value.length) // 미리 넣은 @닉네임이나 쓰던 말 뒤에서 이어 쓴다
       const fields = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')]
       ;(fields.find((field) => !field.value) ?? fields.at(-1))?.focus()
     },
@@ -574,7 +609,7 @@ function CommentForm({
           </button>
         )}
         {/* 파란 버튼은 아래의 댓글 쓰기 하나만 (ADR 0025) */}
-        <button type="submit" disabled={add.isPending || !content.trim()} className={parentId ? outlineButtonClass : buttonClass}>
+        <button type="submit" disabled={add.isPending || !written} className={parentId ? outlineButtonClass : buttonClass}>
           {parentId ? '답글 올리기' : '댓글 쓰기'}
         </button>
       </div>
