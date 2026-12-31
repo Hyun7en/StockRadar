@@ -28,12 +28,12 @@ class CustomerInquiryProcessingServiceTest {
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final CustomerInquiryProcessingService service = new CustomerInquiryProcessingService(
             inquiries, processings, events);
-    private final CustomerInquiryProcessingRequestDto answer = new CustomerInquiryProcessingRequestDto("답변", "내용");
+    private final CustomerInquiryProcessingRequestDto answer = new CustomerInquiryProcessingRequestDto("내용", null);
 
     private CustomerInquiry inquiry(int status) {
         Member member = new Member("user@test.com", "hashed", "문의자", null, Role.MEMBER);
         CustomerInquiry inquiry = CustomerInquiry.builder().inquiryId(1L).inquiryStatus(status).member(member).build();
-        given(inquiries.findById(1L)).willReturn(Optional.of(inquiry));
+        given(inquiries.findForUpdate(1L)).willReturn(Optional.of(inquiry));
         return inquiry;
     }
 
@@ -48,7 +48,7 @@ class CustomerInquiryProcessingServiceTest {
         verify(processings).save(any());
         ArgumentCaptor<AnswerMail> mail = ArgumentCaptor.forClass(AnswerMail.class);
         verify(events).publishEvent(mail.capture());
-        assertThat(mail.getValue()).extracting(AnswerMail::email, AnswerMail::title, AnswerMail::content).containsExactly("user@test.com", "답변", "내용");
+        assertThat(mail.getValue()).extracting(AnswerMail::email).isEqualTo("user@test.com");
         assertThat(mail.getValue().toString()).isEqualTo("AnswerMail[inquiryId=1]"); // 로그에 주소가 남지 않게
     }
 

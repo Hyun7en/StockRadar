@@ -49,6 +49,20 @@ public interface CustomerInquiryProcessingRepository extends JpaRepository<Custo
     void finishMail(@Param("inquiryId") Long inquiryId, @Param("requestedAt") LocalDateTime requestedAt,
                     @Param("result") InquiryMailStatus result);
 
+    /**
+     * 답변을 고치고 다시 새 답변으로 표시한다 (#342). 엔티티를 고쳐 저장하면 모든 열을 써서, 그사이 적힌 메일 결과를 덮는다.
+     * 0이면 아직 답변이 없다
+     */
+    @Modifying
+    @Query("UPDATE CustomerInquiryProcessing p SET p.processingContent = :content, p.updatedAt = :now, p.unread = TRUE "
+            + "WHERE p.customerInquiry.inquiryId = :inquiryId")
+    int editAnswer(@Param("inquiryId") Long inquiryId, @Param("content") String content, @Param("now") LocalDateTime now);
+
+    /** 문의한 사람이 답변을 열어 봤다 (#342) */
+    @Modifying
+    @Query("UPDATE CustomerInquiryProcessing p SET p.unread = FALSE WHERE p.customerInquiry.inquiryId = :inquiryId")
+    void markRead(@Param("inquiryId") Long inquiryId);
+
     /** 이 회원의 문의에 단 답변을 지운다. 문의보다 먼저 지워야 한다 (#167) */
     @Modifying
     @Query("DELETE FROM CustomerInquiryProcessing p WHERE p.customerInquiry.inquiryId IN " +

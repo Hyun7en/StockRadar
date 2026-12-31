@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerEditDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryCountsDto;
 import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingResponseDto;
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
@@ -64,12 +65,20 @@ public class CustomerInquiryProcessingController {
         return ResponseEntity.ok(ApiResponse.ok(service.getInquiryById(inquiryId)));
     }
 
-    @Operation(summary = "문의 답변", description = "답변을 저장하고 바로 답한다. 메일은 뒤에서 보내고 결과는 문의 상세의 answer.mailStatus에 남는다")
+    @Operation(summary = "문의 답변", description = "답변을 저장하고 바로 답한다. 메일은 뒤에서 보내고 결과는 문의 상세의 answer.mailStatus에 남는다. 그사이 문의가 바뀌었으면 409")
     @PostMapping("/api/v1/admin/inquiries/{inquiryId}/answer")
     public ResponseEntity<ApiResponse<CustomerInquiryProcessingResponseDto>> answerInquiry(@PathVariable Long inquiryId,
                                                            @Valid @RequestBody CustomerInquiryProcessingRequestDto requestDto) {
         requireAdmin();
         return ResponseEntity.ok(ApiResponse.ok(service.processInquiry(inquiryId, requestDto), "답변을 등록했습니다."));
+    }
+
+    @Operation(summary = "답변 고치기", description = "문의한 사람에게 새 답변으로 다시 보인다. 메일은 보내지 않는다")
+    @PutMapping("/api/v1/admin/inquiries/{inquiryId}/answer")
+    public ResponseEntity<ApiResponse<CustomerInquiryProcessingResponseDto>> editInquiryAnswer(@PathVariable Long inquiryId,
+                                                               @Valid @RequestBody InquiryAnswerEditDto requestDto) {
+        requireAdmin();
+        return ResponseEntity.ok(ApiResponse.ok(service.editAnswer(inquiryId, requestDto), "답변을 고쳤습니다."));
     }
 
     @Operation(summary = "답변 메일 다시 보내기", description = "못 보낸 메일(mailStatus가 FAILED)만 다시 보낸다. 아니면 409")

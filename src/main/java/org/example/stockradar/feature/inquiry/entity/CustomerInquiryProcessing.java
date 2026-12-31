@@ -18,9 +18,6 @@ public class CustomerInquiryProcessing {
     private Long processingId;
 
     @Column(nullable = false)
-    private String processingTitle;
-
-    @Column(nullable = false)
     private String processingContent;
 
     @Column(columnDefinition = "DATETIME DEFAULT CURRENT_TIMESTAMP")
@@ -32,6 +29,13 @@ public class CustomerInquiryProcessing {
 
     /** 메일을 보내기 시작한 때. 다시 보내면 바뀐다 */
     private LocalDateTime mailRequestedAt;
+
+    /** 답변을 고친 때. 고친 적이 없으면 null (#342) */
+    private LocalDateTime updatedAt;
+
+    /** 문의한 사람이 아직 열어 보지 않은 답변 (#342) */
+    @Column(nullable = false)
+    private boolean unread;
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "inquiryId")
