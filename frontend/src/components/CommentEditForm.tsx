@@ -2,15 +2,7 @@ import type { Ref } from 'react'
 import { useEditComment } from '../api/boards'
 import { isAlreadyDone } from '../api/client'
 import { inputClass, Notice, outlineButtonClass } from './form'
-
-/** 고치던 댓글. 확인 창에서 맞은 비밀번호(비회원 댓글이면 댓글 비밀번호, 내 댓글이면 계정 비밀번호 #364)는 화면의 메모리에만 둔다 */
-export type CommentDraft = { content: string; guestPassword?: string; accountPassword?: string }
-
-/** 고치기를 연 때의 내용. password는 묻지 않았으면 null */
-export function startDraft(content: string, guest: boolean, password: string | null): CommentDraft {
-  if (password === null) return { content }
-  return guest ? { content, guestPassword: password } : { content, accountPassword: password }
-}
+import type { CommentDraft } from './writePassword'
 
 /** 댓글이나 답글을 그 자리에서 고치는 칸 (#344). 고치던 글은 부른 쪽이 들고 있어, 저장하지 못하거나 목록을 다시 받아도 남는다 */
 export default function CommentEditForm({ boardId, commentId, what, saved, draft, fieldRef, onContent, onSaved, onGone, onCancel }: {

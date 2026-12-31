@@ -7,6 +7,7 @@ import { holdPassword } from '../heldPassword'
 import { Dialog } from './ConfirmDialog'
 import { PasswordField } from './AccountFields'
 import { buttonClass, Notice, outlineButtonClass, solidDangerButtonClass, textButtonClass } from './form'
+import { ASK, type PasswordKind } from './writePassword'
 
 /*
  * 글·댓글·답글을 고치거나 지우기 전의 확인 (#261).
@@ -18,16 +19,6 @@ type What = '글' | '댓글' | '답글' | '뉴스'
 
 /** 글이나 댓글 하나. 그사이 지워져 없으면(404) onGone을 부른다 */
 type Target = { kind: WriteKind; id: number; onGone: () => void }
-
-/**
- * 묻는 비밀번호.
- * guest: 비회원이 쓸 때 정한 것. 누가 지우든(소셜 회원도) 항상 묻는다 (#230)
- * account: 작성자의 계정 비밀번호
- */
-type PasswordKind = 'guest' | 'account'
-
-/** 무엇을 넣어야 하는지. 뒤에 할 일을 붙여 쓴다 */
-export const ASK: Record<PasswordKind, string> = { guest: '쓸 때 정한 비밀번호', account: '로그인할 때 쓰는 비밀번호' }
 
 /** usePasswordCheck의 함수 */
 type PasswordCheck = (password: string) => Promise<void>

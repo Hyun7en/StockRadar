@@ -80,8 +80,7 @@ public class MemberService {
         loginSessionService.deleteOtherSessions(memberId, currentSessionId);
     }
 
-    /** 비밀번호를 만들 때 쓸 인증번호를 내 이메일로 보낸다 (#364) */
-    @Transactional(readOnly = true)
+    /** 비밀번호를 만들 때 쓸 인증번호를 내 이메일로 보낸다. 메일을 보내는 동안 DB 연결을 잡지 않게 트랜잭션을 두지 않는다 (#364) */
     public void sendPasswordCode(String memberId) {
         emailVerificationService.sendMemberCode(MemberCodePurpose.CREATE_PASSWORD, findWithoutPassword(memberId).getMemberId());
     }

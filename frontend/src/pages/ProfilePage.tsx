@@ -28,7 +28,8 @@ import {
 import ConfirmDialog, { Dialog } from '../components/ConfirmDialog'
 import { LoadError } from '../components/Guide'
 import { PhoneVerification } from '../components/CodeVerification'
-import { ASK, PasswordForm as CheckPassword } from '../components/WriteConfirm'
+import { PasswordForm as CheckPassword } from '../components/WriteConfirm'
+import { ASK } from '../components/writePassword'
 import { isDemo } from '../demo'
 import { ro } from '../josa'
 

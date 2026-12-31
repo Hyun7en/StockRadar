@@ -11,7 +11,8 @@ import { GuestFields, type GuestInfo } from '../components/guest'
 import { useNotify } from '../components/notify'
 import PhotoField from '../components/PhotoField'
 import { usePhotos } from '../components/usePhotos'
-import { ASK, PasswordForm } from '../components/WriteConfirm'
+import { PasswordForm } from '../components/WriteConfirm'
+import { ASK, type PasswordKind } from '../components/writePassword'
 import { dropPassword, heldPassword } from '../heldPassword'
 import NotFoundPage from './NotFoundPage'
 
@@ -86,7 +87,7 @@ function BoardEditing({ board, confirmWrites }: { board: Board; confirmWrites: b
   const { boardId } = board
   const { state } = useLocation()
   // 화면을 열 때 한 번 정한다. 고치는 동안 다른 탭에서 설정을 켜도 쓰던 글을 비밀번호 칸으로 바꾸지 않는다 (서버가 거절하며 안내한다)
-  const [ask] = useState(() => (board.guest ? 'guest' : confirmWrites ? 'account' : null))
+  const [ask] = useState<PasswordKind | null>(() => (board.guest ? 'guest' : confirmWrites ? 'account' : null))
   const update = useUpdateBoard(boardId)
   const check = usePasswordCheck('boards', boardId)
   const client = useQueryClient()
