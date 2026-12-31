@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { useLocation, useNavigate } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { heldGuestPassword, holdGuestPassword } from '../guestPassword'
-import { model } from '../test/home'
+import { item, model, product } from '../test/home'
 import { fail, ok, renderApp, type Routes } from '../test/renderApp'
 
 afterEach(() => vi.unstubAllGlobals())
 
-const member = { memberId: 'user1@test.com', role: 'MEMBER' }
+const member = { memberId: 'user1@test.com', nickname: '나', role: 'MEMBER' }
 const guest = { memberId: null, role: 'GUEST' }
 
 const board = (id: number, extra: object = {}) => ({
@@ -50,12 +50,16 @@ const page = (content: unknown[], number = 0, totalPages = 1) => ({
 
 const withModels: Routes = { 'GET /api/v1/product-models': ok([model('rtx5070', 'RTX 5070'), model('rtx5060', 'RTX 5060')]) }
 
+/** 글 화면 아래의 "이어서 볼 글"도 이 목록을 부른다 (#338) */
+const noBoards: Routes = { 'GET /api/v1/boards?page=0': ok(page([])) }
 const asGuest: Routes = {
+  ...noBoards,
   'GET /api/v1/auth/me': ok(guest),
 }
 const profile = { memberId: 'user1@test.com', nickname: '나', memberPhone: null, linkedProviders: [], hasPassword: true }
-const asMember: Routes = { 'GET /api/v1/auth/me': ok(member), 'GET /api/v1/members/me': ok(profile) }
+const asMember: Routes = { ...noBoards, 'GET /api/v1/auth/me': ok(member), 'GET /api/v1/members/me': ok(profile) }
 const asAdmin: Routes = {
+  ...noBoards,
   'GET /api/v1/auth/me': ok({ memberId: 'admin@test.com', role: 'ADMIN' }),
   'GET /api/v1/members/me': ok({ ...profile, memberId: 'admin@test.com' }),
 }
@@ -104,8 +108,49 @@ describe('게시글 목록', () => {
     expect(await screen.findByRole('link', { name: '글쓰기' })).toHaveAttribute('href', '/boards/new')
     await userEvent.type(await screen.findByLabelText('제목 검색'), ' rtx ')
 
-    expect(await screen.findByText('찾는 글이 없습니다. 다른 말로 검색해 보세요.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '찾는 글이 없어요' })).toBeInTheDocument()
     expect(calls(fetchMock, 'GET /api/v1/boards?page=0&keyword=rtx')).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole('button', { name: '전체 글 보기' }))
+    expect(await screen.findByRole('link', { name: '글 1' })).toBeInTheDocument()
+    expect(screen.getByLabelText('제목 검색')).toHaveValue('')
+  })
+
+  it('미리보기를 누르면 앞부분과 글 보기 링크가 펼쳐진다. 다시 요청하지 않고, 사진이 있으면 작은 사진이 보인다 (#338)', async () => {
+    const fetchMock = renderApp('/boards', {
+      ...asGuest,
+      'GET /api/v1/boards?page=0': ok(page([board(1, { content: `첫 줄\n\n둘째  줄 ${'가'.repeat(200)}`, thumbnail: 'abc' }), board(2)])),
+    })
+
+    await screen.findByRole('link', { name: '글 1' })
+    const rows = within(screen.getByRole('list', { name: '글' })).getAllByRole('listitem')
+    expect(rows[0].querySelector('img')).toHaveAttribute('src', '/api/v1/images/abc/small')
+    expect(rows[1].querySelector('img')).toBeNull()
+    expect(rows[0]).not.toHaveTextContent('첫 줄')
+
+    const before = fetchMock.mock.calls.length
+    const preview = within(rows[0]).getByRole('button', { name: '미리보기' })
+    await userEvent.click(preview)
+    expect(preview).toHaveAttribute('aria-expanded', 'true')
+    expect(rows[0]).toHaveTextContent(`첫 줄 둘째 줄 ${'가'.repeat(141)}… 글 보기`)
+    expect(within(rows[0]).getByRole('link', { name: '글 보기' })).toHaveAttribute('href', '/boards/1')
+    expect(rows[1]).not.toHaveTextContent('본문')
+    expect(fetchMock.mock.calls).toHaveLength(before)
+
+    await userEvent.click(preview)
+    expect(rows[0]).not.toHaveTextContent('첫 줄')
+  })
+
+  it('쓴 때는 오늘이면 시각, 다른 날이면 날짜로 보인다 (#338)', async () => {
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T06:30:15`
+    renderApp('/boards', { ...asGuest, 'GET /api/v1/boards?page=0': ok(page([board(1, { createdAt: today }), board(2)])) })
+
+    await screen.findByRole('link', { name: '글 1' })
+    const rows = within(screen.getByRole('list', { name: '글' })).getAllByRole('listitem')
+    expect(rows[0].querySelector('time')).toHaveTextContent(/^06:30$/)
+    expect(rows[1].querySelector('time')).toHaveTextContent(/^2026\.12\.02$/)
   })
 
   it('페이지를 넘긴다', async () => {
@@ -153,7 +198,7 @@ describe('게시글 목록', () => {
     expect(await screen.findByRole('link', { name: '글 1' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(screen.getByRole('button', { name: '후기' }))
-    expect(await screen.findByText('이 말머리의 글이 아직 없습니다.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '이 말머리의 글이 아직 없어요' })).toBeInTheDocument()
   })
 
   it('글쓰기는 보던 말머리와 모델을 넘긴다. 검색어와 쪽은 넘기지 않고, 없는 말머리는 뺀다 (#334)', async () => {
@@ -317,12 +362,11 @@ describe('치는 대로 검색 (#298)', () => {
     expect(searches(fetchMock)).toEqual([])
   })
 
-  it('둘째 쪽에서 검색하면 첫 쪽으로 가고, 없던 인기글이 나타나 칸을 밀지 않는다', async () => {
+  it('둘째 쪽에서 검색하면 첫 쪽으로 간다', async () => {
     await open('/boards?page=1')
     await userEvent.type(field(), 'rtx')
     expect(await link('글 3')).toBeInTheDocument()
     expect(screen.getByText('/boards?keyword=rtx')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: '인기글' })).not.toBeInTheDocument()
   })
 
   it('한글은 조합 중에도 멈추면 찾고, 끝에 홀로 남은 자음은 빼고 찾는다. 엔터는 쓴 그대로 찾는다', async () => {
@@ -401,13 +445,14 @@ describe('인기글 (#257)', () => {
     'GET /api/v1/boards?page=0&category=QUESTION': ok(page([board(31)])),
   }
 
-  it('조건 없는 첫 쪽에만 3개까지 보이고, 목록 줄에는 추천 수가 있다 (0이면 비움)', async () => {
+  it('옆 칸에 3개까지 늘 보이고, 목록 줄에는 추천 수가 있다 (0이면 비움)', async () => {
     renderApp('/boards', routes)
 
-    const box = (await screen.findByRole('heading', { name: '인기글' })).closest('section')!
+    await screen.findByRole('link', { name: '인기 1' })
+    const box = screen.getByRole('list', { name: '인기글' })
     const cards = within(box).getAllByRole('listitem')
     expect(cards).toHaveLength(3)
-    expect(cards[0]).toHaveTextContent('후기인기 1추천 9댓글 2')
+    expect(cards[0]).toHaveTextContent('1인기 1추천 9댓글 2조회 3')
     expect(within(cards[0]).getByRole('link', { name: '인기 1' })).toHaveAttribute('href', '/boards/1')
     const rows = within(await screen.findByRole('list', { name: '글' })).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('추천 12')
@@ -415,11 +460,9 @@ describe('인기글 (#257)', () => {
 
     await userEvent.click(screen.getByRole('button', { name: '다음' }))
     expect(await screen.findByRole('link', { name: '글 21' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: '인기글' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '인기글' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '질문' }))
     expect(await screen.findByRole('link', { name: '글 31' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: '인기글' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: '전체' }))
     expect(screen.getByRole('heading', { name: '인기글' })).toBeInTheDocument()
   })
 
@@ -432,7 +475,7 @@ describe('인기글 (#257)', () => {
     }
   })
 
-  it('인기글이 있는지 알기 전에는 말머리와 목록을 그리지 않는다', async () => {
+  it('인기글이 늦게 와도 말머리와 목록은 바로 보인다', async () => {
     const fetchMock = renderApp('/about', routes)
     const reply = fetchMock.getMockImplementation()!
     let answer = () => {}
@@ -442,13 +485,122 @@ describe('인기글 (#257)', () => {
       return reply(url, init)
     })
     await userEvent.click(within(screen.getByRole('navigation')).getByRole('link', { name: '커뮤니티' }))
-    // 목록이 먼저 와도 기다린다
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(await screen.findByRole('heading', { name: '커뮤니티' })).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: '말머리' })).not.toBeInTheDocument()
-    answer()
-    expect(await screen.findByRole('heading', { name: '인기글' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '글 11' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: '말머리' })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: '인기글' })).queryByRole('link')).not.toBeInTheDocument()
+    answer()
+    expect(await screen.findByRole('link', { name: '인기 1' })).toBeInTheDocument()
+  })
+})
+
+describe('옆 칸 (#338)', () => {
+  const restocks = [1, 2, 3, 4, 5].map((id) => item(product(id, `상품 ${id}`, { price: id === 2 ? null : 900_000 }), new Date().toISOString()))
+
+  it('목록에는 다시 들어온 상품 4개와 많이 이야기하는 모델이 있다', async () => {
+    renderApp('/boards', {
+      ...asGuest,
+      'GET /api/v1/restocks': ok({ restocks, available: [] }),
+      'GET /api/v1/boards/models': ok([{ model: 'rtx5070', displayName: 'RTX 5070', boardCount: 6 }]),
+    })
+
+    expect(await screen.findByRole('link', { name: '상품 1' })).toHaveAttribute('href', '/product-stores/1')
+    const rows = within(screen.getByRole('list', { name: '방금 다시 들어온 상품' })).getAllByRole('listitem')
+    expect(rows).toHaveLength(4)
+    expect(rows[0]).toHaveTextContent('상품 1예시몰 A, ₩900,000방금')
+    expect(rows[1]).toHaveTextContent('상품 2예시몰 A방금')
+    expect(await screen.findByRole('link', { name: 'RTX 5070' })).toHaveAttribute('href', '/boards?model=rtx5070')
+    expect(screen.getByRole('list', { name: '많이 이야기하는 모델' })).toHaveTextContent('RTX 5070글 6개')
+  })
+
+  it('비었거나 받지 못한 상자는 그리지 않는다', async () => {
+    renderApp('/boards', { ...asGuest, 'GET /api/v1/boards?page=0': ok(page([board(1)])), 'GET /api/v1/boards/models': ok([]) })
+
+    expect(await screen.findByRole('link', { name: '글 1' })).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['커뮤니티']))
+  })
+
+  it('글 화면에는 보는 글을 뺀 인기글과 같은 모델의 다른 글이 있다. 추적하지 않는 모델이면 묻지 않는다', async () => {
+    const routes: Routes = {
+      ...asGuest,
+      ...withModels,
+      'GET /api/v1/boards/1': ok(board(1, { model: 'rtx5070' })),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      'GET /api/v1/boards/popular': ok([1, 2, 3, 4, 5].map((id) => board(id, { boardTitle: `인기 ${id}` }))),
+      'GET /api/v1/boards?page=0&model=rtx5070': ok(page([1, 6, 7, 8, 9].map((id) => board(id, { boardTitle: `모델 ${id}`, category: 'QUESTION' })))),
+    }
+    renderApp('/boards/1', routes)
+    const titles = (name: string) => within(screen.getByRole('list', { name })).getAllByRole('link').map((link) => link.textContent)
+    await screen.findByRole('link', { name: '모델 6' })
+    expect(titles('인기글')).toEqual(['인기 2', '인기 3', '인기 4'])
+    expect(titles('같은 모델의 다른 글')).toEqual(['모델 6', '모델 7', '모델 8'])
+    cleanup()
+
+    const fetchMock = renderApp('/boards/1', { ...routes, 'GET /api/v1/product-models': ok([]) })
+    await screen.findByRole('link', { name: '인기 2' })
+    await vi.waitFor(() => expect(screen.queryByText('이 글의 모델')).not.toBeInTheDocument())
+    expect(calls(fetchMock, 'GET /api/v1/boards?page=0&model=rtx5070')).toHaveLength(0)
+  })
+})
+
+describe('이어서 볼 글 (#338)', () => {
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => board(from + i))
+  const routes: Routes = {
+    ...asGuest,
+    'GET /api/v1/boards/1': ok(board(1)),
+    'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+    'GET /api/v1/boards?page=0': ok(page(range(1, 10), 0, 2)),
+    // 그사이 새 글이 올라와 앞 쪽의 마지막 글이 밀려 내려왔다
+    'GET /api/v1/boards?page=1': ok(page(range(10, 13), 1, 2)),
+    'GET /api/v1/boards?page=0&category=REVIEW': ok(page([board(1), board(31)])),
+    'GET /api/v1/boards?page=0&category=FREE': ok(page([board(1)])),
+  }
+  const list = () => within(screen.getByRole('list', { name: '이어서 볼 글' }))
+  const titles = () => list().getAllByRole('link').map((link) => link.textContent)
+  const names = (from: number, to: number) => range(from, to).map((b) => b.boardTitle)
+
+  it('보는 글을 뺀 최신 글을 5개씩 더 보고, 끝까지 보면 더 보기가 없다', async () => {
+    const fetchMock = renderApp('/boards/1', routes)
+    await screen.findByRole('link', { name: '글 2' })
+    expect(titles()).toEqual(names(2, 6))
+    expect(calls(fetchMock, 'GET /api/v1/boards?page=1')).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('button', { name: '더 보기' }))
+    await screen.findByRole('link', { name: '글 11' })
+    expect(titles()).toEqual(names(2, 11))
+    await userEvent.click(screen.getByRole('button', { name: '더 보기' }))
+    expect(titles()).toEqual(names(2, 13))
+    expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
+    expect(calls(fetchMock, 'GET /api/v1/boards/1')).toHaveLength(1) // 조회수는 그대로다
+  })
+
+  it('말머리를 고르고, 그 말머리에 다른 글이 없으면 알린다', async () => {
+    renderApp('/boards/1', routes)
+    await screen.findByRole('link', { name: '글 2' })
+    const group = within(screen.getByRole('group', { name: '이어서 볼 글의 말머리' }))
+    await userEvent.click(group.getByRole('button', { name: '후기' }))
+    await screen.findByRole('link', { name: '글 31' })
+    expect(titles()).toEqual(['글 31'])
+    await userEvent.click(group.getByRole('button', { name: '자유' }))
+    expect(await screen.findByText('다른 글이 아직 없습니다.')).toBeInTheDocument()
+  })
+
+  it('다른 글로 옮겨 가면 쓰던 댓글이 따라가지 않고, 보던 목록은 이어진다', async () => {
+    renderApp('/boards?keyword=rtx', {
+      ...routes,
+      ...asMember,
+      'GET /api/v1/boards?page=0': routes['GET /api/v1/boards?page=0'],
+      'GET /api/v1/boards?page=0&keyword=rtx': ok(page([board(1)])),
+      'GET /api/v1/boards/2': ok(board(2)),
+      'GET /api/v1/boards/2/comments?page=0': ok(page([])),
+    })
+    await userEvent.click(await screen.findByRole('link', { name: '글 1' }))
+    await userEvent.type(await screen.findByRole('textbox', { name: '나로 댓글 쓰기' }), '쓰던 댓글')
+    expect(screen.getByText('5 / 225')).toBeInTheDocument()
+
+    await userEvent.click(await screen.findByRole('link', { name: '글 2' }))
+    expect(await screen.findByRole('heading', { name: '글 2' })).toBeInTheDocument()
+    expect(await screen.findByRole('textbox', { name: '나로 댓글 쓰기' })).toHaveValue('')
+    expect(screen.getByRole('link', { name: '커뮤니티로 돌아가기' })).toHaveAttribute('href', '/boards?keyword=rtx')
   })
 })
 
@@ -635,7 +787,7 @@ describe('게시글 상세', () => {
     await answer('글 삭제', '다음', 'right')
     await answer('정말 지울까요?', '지우기')
 
-    expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('아직 글이 없어요')).toBeInTheDocument()
     expect(screen.getByText('글을 지웠습니다.')).toBeInTheDocument()
     expect(calls(fetchMock, 'DELETE /api/v1/boards/1')).toHaveLength(1)
     expect(bodyOf(fetchMock, 'DELETE /api/v1/boards/1')).toEqual({ password: 'right' })
@@ -745,7 +897,7 @@ describe('게시글 상세', () => {
     expect(calls(fetchMock, 'DELETE /api/v1/boards/1')).toHaveLength(0)
     await userEvent.click(within(dialog).getByRole('button', { name: '지우기' }))
 
-    expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('아직 글이 없어요')).toBeInTheDocument()
     expect(bodyOf(fetchMock, 'DELETE /api/v1/boards/1')).toEqual({ password: null })
   })
 
@@ -762,14 +914,40 @@ describe('게시글 상세', () => {
     })
 
     await screen.findByText('댓글 내용 1')
-    await userEvent.type(screen.getByRole('textbox', { name: '댓글' }), '  새 댓글 ')
+    await userEvent.type(screen.getByRole('textbox', { name: '나로 댓글 쓰기' }), '  새 댓글 ')
     await userEvent.click(screen.getByRole('button', { name: '댓글 쓰기' }))
 
     expect(await screen.findByText('새 댓글')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '댓글 2' })).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: '댓글' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: '나로 댓글 쓰기' })).toHaveValue('')
     expect(bodyOf(fetchMock, 'POST /api/v1/boards/1/comments')).toEqual({ content: '새 댓글' })
     expect(calls(fetchMock, 'GET /api/v1/boards/1')).toHaveLength(1)
+  })
+
+  it('글을 쓴 회원의 댓글과 답글에는 글쓴이라고 표시한다 (#338)', async () => {
+    renderApp('/boards/1', {
+      ...asGuest,
+      'GET /api/v1/boards/1': ok(board(1)),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([comment(1, { replies: [comment(2, { postWriter: true })] }), comment(3)])),
+    })
+
+    expect(await screen.findByText('글쓴이')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: '답글' })).getByText('글쓴이')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['나무', '나무로'],
+    ['연필', '연필로'],
+    ['컵', '컵으로'],
+    ['gpu7', 'gpu7(으)로'],
+  ])('%s 회원의 쓰기 칸은 "%s 댓글 쓰기"다 (#338)', async (nickname, label) => {
+    renderApp('/boards/1', {
+      ...asMember,
+      'GET /api/v1/auth/me': ok({ ...member, nickname }),
+      'GET /api/v1/boards/1': ok(board(1)),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+    })
+    expect(await screen.findByRole('textbox', { name: `${label} 댓글 쓰기` })).toBeInTheDocument()
   })
 
   it('내 댓글만 지울 수 있다', async () => {
@@ -844,7 +1022,7 @@ describe('댓글과 답글 (#259)', () => {
     await screen.findByText('댓글 내용 1')
     const button = within(item(1)).getByRole('button', { name: '답글 쓰기' })
     await userEvent.click(button)
-    expect(screen.getByRole('textbox', { name: '답글' })).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: '나로 답글 쓰기' })).toHaveFocus()
     expect(button).toHaveAttribute('aria-expanded', 'true')
     await userEvent.keyboard(' 새 답글 ')
     await userEvent.click(screen.getByRole('button', { name: '답글 올리기' }))
@@ -867,11 +1045,11 @@ describe('댓글과 답글 (#259)', () => {
     await userEvent.keyboard('쓰던 말')
     await userEvent.click(within(item(2)).getByRole('button', { name: '답글 쓰기' }))
     expect(screen.getAllByRole('form', { name: '답글 쓰기' })).toHaveLength(1)
-    expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: '나로 답글 쓰기' })).toHaveValue('')
 
     await userEvent.click(within(item(1)).getByRole('button', { name: '쓰던 답글 이어 쓰기' }))
-    expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('쓰던 말')
-    expect(screen.getByRole('textbox', { name: '답글' })).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: '나로 답글 쓰기' })).toHaveValue('쓰던 말')
+    expect(screen.getByRole('textbox', { name: '나로 답글 쓰기' })).toHaveFocus()
 
     await userEvent.click(screen.getByRole('button', { name: '취소' }))
     expect(screen.queryByRole('form', { name: '답글 쓰기' })).not.toBeInTheDocument()
@@ -897,7 +1075,7 @@ describe('댓글과 답글 (#259)', () => {
 
     expect(await screen.findByText('답글을 올렸습니다.')).toBeInTheDocument()
     expect(within(item(1)).getByRole('button', { name: '답글 쓰기' })).toBeInTheDocument()
-    expect(within(item(2)).getByRole('textbox', { name: '답글' })).toHaveFocus()
+    expect(within(item(2)).getByRole('textbox', { name: '나로 답글 쓰기' })).toHaveFocus()
   })
 
   it('답글을 올리지 못하면 이유를 보여 주고 쓰던 내용을 둔다', async () => {
@@ -908,11 +1086,11 @@ describe('댓글과 답글 (#259)', () => {
     await userEvent.click(screen.getByRole('button', { name: '답글 올리기' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('지웠거나 없는 댓글에는')
-    expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('답글')
+    expect(screen.getByRole('textbox', { name: '나로 답글 쓰기' })).toHaveValue('답글')
   })
 
   describe('답글에 답글 쓰기 (#334)', () => {
-    const replyBox = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: '답글' })
+    const replyBox = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: '나로 답글 쓰기' })
     const press = (id: number, name = '답글 쓰기') => userEvent.click(within(item(id)).getByRole('button', { name }))
 
     it('칸에 @닉네임이 들어 있고 커서는 그 뒤에 있다. 같은 댓글의 답글로 올리고 누른 버튼으로 돌아온다', async () => {
@@ -1001,7 +1179,7 @@ describe('댓글과 답글 (#259)', () => {
       [POST]: created(20, 1),
     })
 
-    await userEvent.type(await screen.findByRole('textbox', { name: '댓글' }), '새 댓글')
+    await userEvent.type(await screen.findByRole('textbox', { name: '나로 댓글 쓰기' }), '새 댓글')
     await userEvent.click(screen.getByRole('button', { name: '댓글 쓰기' }))
 
     expect(await within(await screen.findByRole('list', { name: '댓글' })).findByText('새 댓글')).toBeInTheDocument()
@@ -1069,7 +1247,7 @@ describe('관리자 삭제 (#205)', () => {
     expect(calls(fetchMock, 'DELETE /api/v1/admin/boards/1')).toHaveLength(0)
     await userEvent.click(within(dialog).getByRole('button', { name: '지우기' }))
 
-    expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('아직 글이 없어요')).toBeInTheDocument()
     expect(calls(fetchMock, 'DELETE /api/v1/admin/boards/1')).toHaveLength(1)
   })
 
@@ -1497,7 +1675,7 @@ describe('비회원 글·댓글 (#230)', () => {
     await answer('글 삭제', '다음', 'pw1234')
     await answer('정말 지울까요?', '지우기')
 
-    expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('아직 글이 없어요')).toBeInTheDocument()
     expect(bodyOf(fetchMock, 'DELETE /api/v1/boards/1')).toEqual({ password: 'pw1234' })
     expect(calls(fetchMock, 'GET /api/v1/members/me')).toHaveLength(0)
   })

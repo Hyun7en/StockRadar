@@ -53,7 +53,7 @@ describe('서버에 연결하지 못했을 때 (#326)', () => {
 
   it.each([
     ['/products/rtx5070', 'RTX 5070', { 'GET /api/v1/product-models': ok([model('rtx5070', 'RTX 5070')]), 'GET /api/v1/products?model=rtx5070': ok([]) }],
-    ['/boards', '아직 게시글이 없습니다.', {}],
+    ['/boards', '아직 글이 없어요', {}],
   ] as [string, string, Routes][])('%s도 같은 안내를 한 번 보이고 다시 시도한다', async (path, content, extra) => {
     const { state, routes } = switchable({ ...homeRoutes, 'GET /api/v1/auth/me': guest, ...extra })
     renderApp(path, routes)

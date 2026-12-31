@@ -78,6 +78,20 @@
   --card-hole: #545d67;
 }
 
+/* 추천을 눌러 웃는 얼굴이 되면 한 번 콩 뛴다 (components/PostIcons.tsx, #338) */
+@theme {
+  --animate-jump: jump 0.45s ease-out;
+
+  @keyframes jump {
+    30% {
+      transform: translateY(-3px) rotate(-7deg);
+    }
+    65% {
+      transform: rotate(5deg);
+    }
+  }
+}
+
 dialog::backdrop {
   background-color: rgb(0 0 0 / 0.5);
 }

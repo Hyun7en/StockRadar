@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
 import {
+  CATEGORIES,
   CATEGORY_NAMES,
   useAddComment,
   useAdminDeleteBoard,
@@ -13,21 +14,25 @@ import {
   useDeleteBoard,
   useDeleteComment,
   useGuestIp,
+  useNextBoards,
   useToggleLike,
   type Board,
+  type BoardCategory,
   type Comment,
   type CreatedComment,
 } from '../api/boards'
 import { isLoginNeeded } from '../api/client'
 import { useProductModels } from '../api/products'
-import { PostTime } from '../components/board'
+import { PostTime, PostTitle } from '../components/board'
+import { PopularBox, SameModelBox, sideClass } from '../components/BoardSide'
 import { CardTile } from '../components/CardArt'
-import { buttonClass, inputClass, labelClass, Notice, outlineButtonClass, textButtonClass } from '../components/form'
+import { buttonClass, chipClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass, selectedChipClass, textButtonClass } from '../components/form'
 import { LoadError } from '../components/Guide'
 import { GuestFields, WriterName } from '../components/guest'
 import { ModelPrice, ModelStock } from '../components/ModelSummary'
 import { useNotify } from '../components/notify'
 import Pagination from '../components/Pagination'
+import { CategoryIcon, LikeCount, LikeFace } from '../components/PostIcons'
 import { PostPhotos } from '../components/PostPhotos'
 import ReportButton from '../components/ReportButton'
 import { DeleteButton, GuestEditButton } from '../components/WriteConfirm'
@@ -37,18 +42,20 @@ import NotFoundPage from './NotFoundPage'
 export default function BoardDetailPage() {
   const { boardId } = useParams()
   if (!boardId || !/^\d+$/.test(boardId)) return <NotFoundPage />
-  return <BoardDetail boardId={Number(boardId)} />
+  // 글에서 글로 옮겨 가면(인기글, 이어서 볼 글) 쓰던 댓글과 댓글 쪽을 새로 시작한다
+  return <BoardDetail key={boardId} boardId={Number(boardId)} />
 }
 
 function BoardDetail({ boardId }: { boardId: number }) {
   const { data: board, isPending, error } = useBoard(boardId)
   const { data: me } = useMe()
+  const list = useListPath()
 
   // 푸터가 화면 안에 보였다가 밀려나지 않게 한 화면 높이를 잡아 둔다
-  if (isPending) return <p className="mx-auto min-h-screen max-w-190 text-dim">불러오는 중…</p>
+  if (isPending) return <p className="min-h-screen text-dim">불러오는 중…</p>
   if (error) {
     return (
-      <div className="mx-auto max-w-190 space-y-7">
+      <div className="space-y-7">
         <BackToList />
         <LoadError error={error} />
       </div>
@@ -56,49 +63,64 @@ function BoardDetail({ boardId }: { boardId: number }) {
   }
 
   return (
-    <article className="mx-auto max-w-190 space-y-7">
+    <div className="space-y-7">
       <BackToList />
-      <header className="space-y-2.5 border-b pb-5">
-        <p className="text-[15px] text-dim">{CATEGORY_NAMES[board.category]}</p>
-        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em] break-keep wrap-anywhere">{board.boardTitle}</h1>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-dim">
-          <span>
-            <WriterName nickname={board.nickname} guest={board.guest} />
-          </span>
-          <span>
-            <PostTime value={board.createdAt} />
-            {board.updatedAt && (
-              <>
-                {' '}
-                (수정 <PostTime value={board.updatedAt} />)
-              </>
-            )}
-          </span>
-          <span className="tabular-nums">조회 {board.viewCount}</span>
-          <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
-            {board.mine ? (
-              <OwnerActions board={board} />
-            ) : me?.role === 'ADMIN' ? (
-              <>
-                <AdminDeleteBoard boardId={board.boardId} />
-                {board.guest && <GuestIp kind="boards" id={board.boardId} />}
-              </>
-            ) : (
-              board.guest && <OwnerActions board={board} />
-            )}
+      {/* 좁은 화면은 글, 옆 칸, 이어서 볼 글 순으로 쌓는다 */}
+      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <article className="min-w-0 space-y-7">
+          <header className="space-y-2 border-b pb-5">
+            <p className="flex items-center gap-2 font-semibold">
+              <CategoryIcon category={board.category} className="size-5" />
+              {CATEGORY_NAMES[board.category]}
+            </p>
+            <h1 className="text-2xl leading-tight font-semibold tracking-[-0.03em] break-keep wrap-anywhere sm:text-[32px]">{board.boardTitle}</h1>
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-dim">
+              <span className="font-semibold text-ink">
+                <WriterName nickname={board.nickname} guest={board.guest} />
+              </span>
+              <span>
+                <PostTime value={board.createdAt} />
+                {board.updatedAt && (
+                  <>
+                    {' '}
+                    (수정 <PostTime value={board.updatedAt} />)
+                  </>
+                )}
+              </span>
+              <span className="tabular-nums">조회 {board.viewCount}</span>
+              <span className="tabular-nums">댓글 {board.commentCount}</span>
+              <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+                {board.mine ? (
+                  <OwnerActions board={board} />
+                ) : me?.role === 'ADMIN' ? (
+                  <>
+                    <AdminDeleteBoard boardId={board.boardId} />
+                    {board.guest && <GuestIp kind="boards" id={board.boardId} />}
+                  </>
+                ) : (
+                  board.guest && <OwnerActions board={board} />
+                )}
+              </div>
+            </div>
+          </header>
+          {/* 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
+          <div className="min-h-24 text-[17px] leading-[1.7] break-keep whitespace-pre-wrap wrap-anywhere">{board.content}</div>
+          {!!board.images?.length && <PostPhotos images={board.images} />}
+          <div className="flex justify-center gap-2.5">
+            <LikeButton board={board} />
+            {!board.mine && me?.role !== 'ADMIN' && <ReportBoard boardId={boardId} />}
           </div>
-        </div>
-      </header>
-      {/* 글은 텍스트로만 그린다 (HTML로 해석하지 않음) */}
-      <div className="min-h-24 text-[17px] leading-[1.7] break-keep whitespace-pre-wrap wrap-anywhere">{board.content}</div>
-      {!!board.images?.length && <PostPhotos images={board.images} />}
-      {board.model && <BoardModel slug={board.model} />}
-      <div className="flex justify-center gap-2.5">
-        <LikeButton board={board} />
-        {!board.mine && me?.role !== 'ADMIN' && <ReportBoard boardId={boardId} />}
+          {board.model && <BoardModel slug={board.model} />}
+          <Comments boardId={boardId} count={board.commentCount} />
+        </article>
+        <aside className={`${sideClass} lg:col-start-2 lg:row-span-2 lg:row-start-1`}>
+          {board.model && <BoardModelCard slug={board.model} />}
+          <PopularBox except={boardId} list={list} className="max-lg:hidden" />
+          {board.model && <SameModelPosts board={board} />}
+        </aside>
+        <NextPosts boardId={boardId} />
       </div>
-      <Comments boardId={boardId} count={board.commentCount} />
-    </article>
+    </div>
   )
 }
 
@@ -109,20 +131,15 @@ function LikeButton({ board }: { board: Board }) {
   const notify = useNotify()
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  /** 이 화면에서 눌렀는지. 이미 추천한 글을 열 때는 뛰지 않는다 */
+  const [pressed, setPressed] = useState(false)
 
-  const label = (
-    <>
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
-        <path d="M5.5 8L9 1.8C10.6 1.8 11.2 3 10.9 4.4L10.4 6.8H14.6C15.7 6.8 16.4 7.7 16.1 8.8L14.8 14C14.6 14.9 13.9 15.5 13 15.5H5.5M5.5 8H2V15.5H5.5M5.5 8V15.5" />
-      </svg>
-      추천 {board.likeCount}
-    </>
-  )
   // 로그인하고 이 글로 돌아온다. 추천은 돌아와서 직접 누른다
   const goLogin = () => navigate('/login', { state: { from: pathname } })
   const onClick = () => {
     if (board.mine) return notify('내 글은 추천할 수 없어요')
     if (me && !isLoggedIn(me)) return goLogin()
+    setPressed(true)
     toggle().catch((e: Error) => (isLoginNeeded(e) ? goLogin() : notify(e.message)))
   }
   return (
@@ -130,9 +147,13 @@ function LikeButton({ board }: { board: Board }) {
       type="button"
       aria-pressed={board.mine ? undefined : board.liked}
       onClick={onClick}
-      className={`${board.liked ? buttonClass : outlineButtonClass} min-w-32 gap-2 tabular-nums`}
+      className={`${outlineButtonClass} min-w-37 gap-2 tabular-nums ${board.liked ? 'border-accent text-accent hover:border-accent' : ''}`}
     >
-      {label}
+      <LikeFace
+        laughing={board.liked ?? false}
+        className={`size-5.5 origin-[12px_22px] ${board.liked && pressed ? 'motion-safe:animate-jump' : ''}`}
+      />
+      추천 {board.likeCount}
     </button>
   )
 }
@@ -141,20 +162,17 @@ function LikeButton({ board }: { board: Board }) {
 function ReportBoard({ boardId }: { boardId: number }) {
   const leave = useLeavePost()
   return (
-    <ReportButton kind="boards" id={boardId} what="글" onGone={() => leave('이미 지워진 글입니다.')} className={`${outlineButtonClass} gap-2`}>
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-        <path d="M4 16.5V2M4 3H14L11.8 6.5 14 10H4" />
-      </svg>
+    <ReportButton kind="boards" id={boardId} what="글" onGone={() => leave('이미 지워진 글입니다.')} className={outlineButtonClass}>
       신고
     </ReportButton>
   )
 }
 
-/** 이 글의 모델 (#255). 지금 추적하지 않는 모델이거나 조회에 실패하면 그리지 않는다. 받는 동안에는 같은 높이를 둬서 댓글이 밀리지 않는다 */
+/** 이 글의 모델 (#255). 넓은 화면에서는 옆 칸의 BoardModelCard가 대신한다. 지금 추적하지 않는 모델이거나 조회에 실패하면 그리지 않는다. 받는 동안에는 같은 높이를 둬서 댓글이 밀리지 않는다 */
 function BoardModel({ slug }: { slug: string }) {
   const { data: models, isPending } = useProductModels()
   const model = models?.find((m) => m.slug === slug)
-  const box = 'rounded-xl bg-panel h-28 sm:h-24'
+  const box = 'rounded-xl bg-panel h-28 sm:h-24 lg:hidden'
   if (isPending) return <div aria-hidden="true" className={box} />
   if (!model) return null
   return (
@@ -182,13 +200,124 @@ function BoardModel({ slug }: { slug: string }) {
   )
 }
 
+/** 옆 칸의 모델 상자 (#338) */
+function BoardModelCard({ slug }: { slug: string }) {
+  const { data: models, isPending } = useProductModels()
+  const model = models?.find((m) => m.slug === slug)
+  const box = 'overflow-hidden rounded-xl border max-lg:hidden'
+  if (isPending) return <div aria-hidden="true" className={`${box} h-80`} />
+  if (!model) return null
+  return (
+    <section className={box}>
+      <div className="bg-panel px-12 py-3">
+        <CardTile kind="dual" />
+      </div>
+      <div className="px-5 pt-4 pb-5">
+        <p className="text-sm text-dim">이 글의 모델</p>
+        <h2 className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold">
+          {model.displayName}{' '}
+          <span className="text-sm">
+            <ModelStock model={model} />
+          </span>
+        </h2>
+        {model.inStockCount > 0 && (
+          <p className="font-semibold tabular-nums">
+            <ModelPrice model={model} />
+          </p>
+        )}
+        <Link to={`/products/${slug}`} className={`${outlineButtonClass} mt-3 w-full`}>
+          상품 보기
+        </Link>
+      </div>
+    </section>
+  )
+}
+
+/** 추적을 그만둔 모델이면 서버가 그 모델의 글을 주지 않으므로 묻지 않는다 */
+function SameModelPosts({ board }: { board: Board }) {
+  const { data: models } = useProductModels()
+  const list = useListPath()
+  return models?.some((m) => m.slug === board.model) ? <SameModelBox board={board} list={list} /> : null
+}
+
+const NEXT_POSTS = 5
+
+/** 이어서 볼 글 (#338): 이 글을 뺀 최신 글. 말머리를 고르고, 5개씩 더 본다 */
+function NextPosts({ boardId }: { boardId: number }) {
+  const [category, setCategory] = useState<BoardCategory>()
+  const [count, setCount] = useState(NEXT_POSTS)
+  const { data, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useNextBoards(category)
+  const list = useListPath()
+  // 그사이 새 글이 올라오면 다음 쪽에 같은 글이 또 온다
+  const boards = data && [...new Map(data.pages.flatMap((page) => page.content).map((board) => [board.boardId, board])).values()].filter((board) => board.boardId !== boardId)
+  const more = () => {
+    setCount(count + NEXT_POSTS)
+    if (boards!.length < count + NEXT_POSTS && hasNextPage) fetchNextPage()
+  }
+  return (
+    <section className="min-w-0 border-t pt-7">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-xl font-semibold">이어서 볼 글</h2>
+        <Link to="/boards" className={`text-sm ${linkClass}`}>
+          커뮤니티 모두 보기
+        </Link>
+      </div>
+      <div role="group" aria-label="이어서 볼 글의 말머리" className="mt-3 mb-3.5 flex flex-wrap gap-2">
+        {[undefined, ...CATEGORIES].map((c) => (
+          <button
+            key={c ?? ''}
+            type="button"
+            aria-pressed={c === category}
+            onClick={() => {
+              setCategory(c)
+              setCount(NEXT_POSTS)
+            }}
+            className={c === category ? selectedChipClass : chipClass}
+          >
+            {c ? CATEGORY_NAMES[c] : '전체'}
+          </button>
+        ))}
+      </div>
+      {/* 높이: 말머리마다 글 수가 달라도 아래가 밀리지 않게 */}
+      <div className="min-h-85 sm:min-h-75">
+        {boards?.length === 0 && !hasNextPage ? (
+          <p className="border-t border-mute py-4 text-dim">다른 글이 아직 없습니다.</p>
+        ) : boards ? (
+          <ul aria-label="이어서 볼 글" className="divide-y border-t border-b border-t-mute">
+            {boards.slice(0, count).map((board) => (
+              <li key={board.boardId} className="grid gap-x-3.5 gap-y-0.5 py-2.5 sm:grid-cols-[76px_minmax(0,1fr)_78px_72px_40px] sm:items-center">
+                <span className="text-[15px] font-semibold">
+                  <PostTitle board={board} list={list} />
+                </span>
+                <span className="flex gap-3 text-sm whitespace-nowrap tabular-nums text-dim sm:contents">
+                  <span className="sm:order-first">{CATEGORY_NAMES[board.category]}</span>
+                  <PostTime value={board.createdAt} />
+                  <span>조회 {board.viewCount}</span>
+                  <LikeCount count={board.likeCount} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          error && <LoadError error={error} small />
+        )}
+        {boards && (boards.length > count || hasNextPage) && (
+          <button type="button" disabled={isFetchingNextPage} onClick={more} className={`${outlineButtonClass} mt-3.5 w-full`}>
+            더 보기
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
 const useListPath = () => (useLocation().state as { list?: string } | null)?.list ?? '/boards'
 
 /** 보던 말머리, 검색어, 쪽으로 돌아간다. 주소로 바로 들어왔으면 전체 목록으로 (#255) */
 function BackToList() {
   const list = useListPath()
   return (
-    <Link to={list} className="block w-fit text-[15px] text-dim underline-offset-4 hover:underline">
+    <Link to={list} className={`block w-fit text-[15px] ${linkClass}`}>
       {list.startsWith('/profile') ? '내 정보로 돌아가기' : '커뮤니티로 돌아가기'}
     </Link>
   )
@@ -379,7 +508,7 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
                   </>
                 )}
                 {comment.replies.length > 0 && (
-                  <ul aria-label="답글" className="ml-5 space-y-2 pt-1 md:ml-12">
+                  <ul aria-label="답글" className="ml-5 space-y-2 pt-2.5 md:ml-12">
                     {comment.replies.map((reply) => (
                       <li key={reply.commentId} id={`comment-${reply.commentId}`} className="space-y-1 rounded-xl bg-panel px-5 py-3.5">
                         <CommentBody boardId={boardId} comment={reply} what="답글" />
@@ -452,6 +581,7 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
         <span className="text-[15px] font-semibold text-ink">
           <WriterName nickname={comment.nickname} guest={comment.guest} />
         </span>
+        {comment.postWriter && <span className="font-semibold text-accent">글쓴이</span>}
         <PostTime value={comment.createdAt} />
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
           {comment.mine || (comment.guest && me?.role !== 'ADMIN') ? (
@@ -515,6 +645,13 @@ function NewComment(props: WriteProps) {
       />
     </div>
   )
+}
+
+/** 받침이 있으면 "으로", 없거나 ㄹ이면 "로". 영문과 숫자로 끝나면 읽는 소리를 알 수 없어 둘 다 쓴다 */
+function withRo(name: string) {
+  const code = name.charCodeAt(name.length - 1) - 0xac00
+  if (!(code >= 0 && code < 11172)) return `${name}(으)로`
+  return `${name}${code % 28 === 0 || code % 28 === 8 ? '로' : '으로'}`
 }
 
 /**
@@ -588,11 +725,12 @@ function CommentForm({
         />
       )}
       <label className="block space-y-1">
-        <span className={labelClass}>{what}</span>
+        {asGuest ? <span className={labelClass}>{what}</span> : <span className="text-[15px] font-semibold">{`${withRo(me?.nickname ?? '')} ${what} 쓰기`}</span>}
         <textarea
           required
           maxLength={225}
           rows={3}
+          placeholder={`${what}을 입력하세요`}
           value={content}
           onChange={(e) => {
             add.reset()
@@ -602,7 +740,8 @@ function CommentForm({
         />
       </label>
       {add.error && <Notice kind="error">{add.error.message}</Notice>}
-      <div className="flex justify-end gap-2">
+      <div className="flex items-center justify-end gap-2">
+        <span className="mr-auto text-sm tabular-nums text-dim">{content.length} / 225</span>
         {onCancel && (
           <button type="button" onClick={onCancel} className={`${outlineButtonClass} border-transparent text-dim`}>
             취소

@@ -241,9 +241,10 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
   await page.getByRole('button', { name: '올리기' }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
 
-  await expect(page.getByRole('link', { name: /이 글의 모델 RTX 5070/ })).toHaveAttribute('href', '/products/rtx5070')
+  // 넓은 화면에서는 옆 칸에, 좁은 화면에서는 글 아래에 있다 (#338)
+  await expect(page.getByRole('link', { name: '상품 보기' })).toHaveAttribute('href', '/products/rtx5070')
 
-  await page.getByRole('textbox', { name: '댓글', exact: true }).fill('댓글입니다')
+  await page.getByRole('textbox', { name: /댓글 쓰기$/ }).fill('댓글입니다')
   await page.getByRole('button', { name: '댓글 쓰기' }).click()
   await expect(page.getByRole('heading', { name: '댓글 1' })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: '댓글입니다' })).toBeVisible()
@@ -257,7 +258,7 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
   // 말머리를 골라 거르고, 글을 보고 돌아와도 그대로다 (#255)
   const categories = page.getByRole('group', { name: '말머리' })
   await categories.getByRole('button', { name: '후기' }).click()
-  await expect(page.getByText('찾는 글이 없습니다. 다른 말로 검색해 보세요.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: '찾는 글이 없어요' })).toBeVisible()
   await categories.getByRole('button', { name: '질문' }).click()
   await expect(page).toHaveURL(/category=QUESTION&keyword=/)
   await link.click()
@@ -334,20 +335,30 @@ test('사진을 붙여 글을 쓰면 바로 선 채로 보이고, 글을 지우�
   expect(await colorAt('사진 1/2', 0.5, 0.9)).toEqual({ size: [1067, 1600], color: '001' })
   expect(await colorAt('사진 2/2', 0.02, 0.02)).toEqual({ size: [300, 200], color: '111' }) // 투명한 곳은 흰색
   expect(await colorAt('사진 2/2', 0.5, 0.5)).toEqual({ size: [300, 200], color: '001' })
-  const box = (await page.getByAltText('사진 1/2').boundingBox())!
-  expect(box.width / box.height).toBeCloseTo(1067 / 1600, 2)
-  expect(box.height).toBeLessThanOrEqual(page.viewportSize()!.height * 0.8 + 1)
-  expect((await page.getByAltText('사진 2/2').boundingBox())!.width).toBe(300) // 작은 사진은 늘리지 않는다
+  // 두 장은 같은 크기의 칸에 나란히 있다 (#338)
+  const [left, right] = [(await page.getByAltText('사진 1/2').boundingBox())!, (await page.getByAltText('사진 2/2').boundingBox())!]
+  expect([right.y, right.width, right.height]).toEqual([left.y, left.width, left.height])
+  expect(right.x).toBeGreaterThan(left.x + left.width)
 
   const file = await page.request.get(`/api/v1/images/${images[0].imageId}`)
   expect(file.headers()['content-type']).toBe('image/jpeg')
   expect((await file.body()).includes('Exif')).toBe(false)
+
+  // 목록에는 작은 사진이 나오고, 미리보기를 펼쳐도 글을 열지 않는다 (#338)
+  await page.getByRole('link', { name: '커뮤니티로 돌아가기' }).click()
+  const row = page.getByRole('list', { name: '글', exact: true }).getByRole('listitem').filter({ has: page.locator('img') }).first()
+  await expect.poll(() => row.locator('img').evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([160, 240])
+  await row.getByRole('button', { name: '미리보기' }).click()
+  await expect(row).toContainText('본문입니다 글 보기')
+  await row.getByRole('link', { name: '글 보기' }).click()
 
   // 첫 사진을 빼고 저장한다
   await page.getByRole('article').getByRole('link', { name: '수정' }).click()
   await page.getByRole('button', { name: '사진 1 빼기' }).click()
   await page.getByRole('button', { name: '저장' }).click()
   await expect(page.getByAltText('사진 1/1')).toBeVisible()
+  const only = (await page.getByAltText('사진 1/1').boundingBox())!
+  expect([only.width, only.height]).toEqual([300, 200]) // 작은 사진은 늘리지 않는다
   expect((await page.request.get(`/api/v1/images/${images[0].imageId}`)).status()).toBe(404)
   expect((await page.request.get(`/api/v1/images/${images[1].imageId}`)).status()).toBe(200)
 
@@ -401,14 +412,14 @@ test('댓글에 답글을 쓰고, 댓글을 지워도 답글이 남는다 (#259)
   const { boardId } = (await created.json()).data
   await page.goto(`/boards/${boardId}`)
 
-  await page.getByRole('textbox', { name: '댓글', exact: true }).fill('부모 댓글')
+  await page.getByRole('textbox', { name: /댓글 쓰기$/ }).fill('부모 댓글')
   await page.getByRole('button', { name: '댓글 쓰기' }).click()
   const parent = page.getByRole('list', { name: '댓글' }).locator('> li')
   await expect(parent).toContainText('부모 댓글')
 
   const open = parent.getByRole('button', { name: '답글 쓰기' }) // 댓글의 것이 앞이고, 답글의 것이 뒤따른다
   await open.first().click()
-  await expect(page.getByRole('textbox', { name: '답글', exact: true })).toBeFocused()
+  await expect(page.getByRole('textbox', { name: /답글 쓰기$/ })).toBeFocused()
   await page.keyboard.type('남을 답글')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: '답글 올리기' }).click()
@@ -419,7 +430,7 @@ test('댓글에 답글을 쓰고, 댓글을 지워도 답글이 남는다 (#259)
 
   // 답글에 다는 답글은 @닉네임 뒤에 이어 쓰고, 같은 댓글 아래에 달린다 (#334)
   await open.nth(1).click()
-  await expect(page.getByRole('textbox', { name: '답글', exact: true })).toHaveValue(/^@\S+ $/)
+  await expect(page.getByRole('textbox', { name: /답글 쓰기$/ })).toHaveValue(/^@\S+ $/)
   await page.keyboard.type('답글의 답글')
   await page.getByRole('button', { name: '답글 올리기' }).click()
   await expect(reply).toHaveCount(2)
@@ -462,7 +473,7 @@ test('로그인하고 돌아와 남의 글을 추천하고 취소한다 (#257)',
   await login(page)
   await expect(page).toHaveURL(new RegExp(`/boards/${boardId}$`))
   await expect(like).toHaveText('추천 0') // 돌아왔다고 자동으로 추천하지 않는다
-  const views = await page.getByText(/^조회 \d+$/).textContent()
+  const views = await page.getByRole('article').getByText(/^조회 \d+$/).textContent()
 
   await like.scrollIntoViewIfNeeded()
   const box = await like.boundingBox()
@@ -470,11 +481,11 @@ test('로그인하고 돌아와 남의 글을 추천하고 취소한다 (#257)',
   await expect(like).toHaveText('추천 1')
   await expect(like).toHaveAttribute('aria-pressed', 'true')
   expect(await like.boundingBox()).toEqual(box)
-  expect(await page.getByText(/^조회 \d+$/).textContent()).toBe(views)
+  expect(await page.getByRole('article').getByText(/^조회 \d+$/).textContent()).toBe(views)
 
   // 목록과 인기글에도 나온다
   await page.getByRole('link', { name: '커뮤니티로 돌아가기' }).click()
-  await expect(page.getByRole('list', { name: '글' }).getByRole('listitem').filter({ hasText: title })).toContainText('추천 1')
+  await expect(page.getByRole('list', { name: '글', exact: true }).getByRole('listitem').filter({ hasText: title })).toContainText('추천 1')
   await expect(page.getByRole('heading', { name: '인기글' })).toBeVisible()
 
   // 새로 받아도 추천한 상태고, 빠르게 세 번 눌러도 마지막 상태(취소)가 서버에 남는다

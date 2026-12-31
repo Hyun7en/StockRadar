@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { NEWS_CATEGORIES, NEWS_CATEGORY_NAMES, useAddNews, useAdminNews, useDeleteNews, type News, type NewsCategory, type NewsInput } from '../api/news'
-import { PostTime } from '../components/board'
 import { buttonClass, Field, inputClass, labelClass, Notice, outlineButtonClass } from '../components/form'
 import { LoadError } from '../components/Guide'
-import { NewsLink } from '../components/news'
+import { NewsLink, NewsTime } from '../components/news'
 import { usePageParam } from '../components/pageParam'
 import Pagination from '../components/Pagination'
 import { PlainDeleteButton } from '../components/WriteConfirm'
@@ -159,7 +158,7 @@ function PostedRow({ news, remove, onDone }: { news: News; remove: () => Promise
         <p className="flex flex-wrap gap-x-3 text-sm text-dim">
           <span>{NEWS_CATEGORY_NAMES[news.category]}</span>
           <span>{news.source}</span>
-          <PostTime value={news.createdAt} />
+          <NewsTime value={news.createdAt} />
           {news.featured && <span className="font-semibold text-ink">크게 보이는 중</span>}
         </p>
       </div>

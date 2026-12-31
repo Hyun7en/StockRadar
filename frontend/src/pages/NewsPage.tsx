@@ -1,10 +1,9 @@
 import { useSearchParams } from 'react-router'
 import { NEWS_CATEGORIES, NEWS_CATEGORY_NAMES, useNews, type News, type NewsCategory } from '../api/news'
-import { PostTime } from '../components/board'
 import { CardTile } from '../components/CardArt'
 import { buttonClass, chipClass, selectedChipClass } from '../components/form'
 import { LoadError } from '../components/Guide'
-import { NewsLink } from '../components/news'
+import { NewsLink, NewsTime } from '../components/news'
 import { usePageParam } from '../components/pageParam'
 import Pagination from '../components/Pagination'
 
@@ -101,7 +100,7 @@ function Featured({ news }: { news: News }) {
           </NewsLink>
           <span className="flex min-w-0 flex-wrap gap-x-2.5 text-sm text-dim">
             <span>{news.source}</span>
-            <PostTime value={news.createdAt} />
+            <NewsTime value={news.createdAt} />
           </span>
         </div>
       </div>
@@ -124,7 +123,7 @@ function NewsRow({ news }: { news: News }) {
       <span className="flex min-w-0 gap-3.5 text-sm text-dim md:justify-end">
         <span className="min-w-0 wrap-anywhere">{news.source}</span>
         <span className="shrink-0 text-right md:w-16.5">
-          <PostTime value={news.createdAt} />
+          <NewsTime value={news.createdAt} />
         </span>
       </span>
     </li>
