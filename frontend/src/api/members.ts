@@ -98,8 +98,8 @@ export function useStartWithdrawalCheck() {
  */
 export function useWithdraw() {
   return useMutation({
-    mutationFn: (password: string | null) =>
-      api<null>('/api/v1/members/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
+    mutationFn: (form: Schemas['WithdrawRequest']) =>
+      api<null>('/api/v1/members/me', { method: 'DELETE', body: JSON.stringify(form) }),
     onSuccess: () => redirectTo('/login?withdrawn=true'),
   })
 }

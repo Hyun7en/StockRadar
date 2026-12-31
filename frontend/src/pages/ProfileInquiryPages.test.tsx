@@ -374,7 +374,7 @@ describe('회원 탈퇴', () => {
     await userEvent.type(screen.getByLabelText('비밀번호'), 'my-pw12')
     await userEvent.click(screen.getByRole('button', { name: '탈퇴하기' }))
     await vi.waitFor(() => expect(redirectTo).toHaveBeenCalledWith('/login?withdrawn=true'))
-    expect(bodies(fetchMock, 'DELETE /api/v1/members/me')).toEqual([{ password: 'wrong' }, { password: 'my-pw12' }])
+    expect(bodies(fetchMock, 'DELETE /api/v1/members/me')).toEqual(['wrong', 'my-pw12'].map((password) => ({ password, leaveDiscordServer: false })))
   })
 
   const DELETE = 'DELETE /api/v1/members/me'
@@ -422,7 +422,7 @@ describe('회원 탈퇴', () => {
     await confirm()
     expect(screen.queryByText('본인 확인을 먼저 해 주세요.')).not.toBeInTheDocument()
     await userEvent.click(await withdrawButton())
-    await vi.waitFor(() => expect(bodies(fetchMock, DELETE)).toEqual([{ password: null }, { password: null }]))
+    await vi.waitFor(() => expect(bodies(fetchMock, DELETE)).toEqual(Array(2).fill({ password: null, leaveDiscordServer: false })))
   })
 
   it('이메일이 없는 소셜 계정은 연결한 계정으로 다시 로그인해서 확인한다 (#366)', async () => {
@@ -457,7 +457,22 @@ describe('회원 탈퇴', () => {
     expect(await screen.findByText('본인 확인을 마쳤습니다.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('checkbox'))
     await userEvent.click(await withdrawButton())
-    await vi.waitFor(() => expect(bodies(fetchMock, DELETE)).toEqual([{ password: null }]))
+    await vi.waitFor(() => expect(bodies(fetchMock, DELETE)).toEqual([{ password: null, leaveDiscordServer: false }]))
+  })
+
+  it('디스코드 서버에서 나갈 수 있는 회원에게만 고르는 칸이 꺼진 채로 보이고, 고르면 함께 보낸다 (#368)', async () => {
+    const fetchMock = renderApp('/profile/withdraw?social=confirmed', {
+      ...asMember,
+      'GET /api/v1/members/me': ok({ ...withoutEmail, canLeaveDiscordServer: true }),
+      [DELETE]: ok(null),
+    })
+    const leave = await screen.findByRole('checkbox', { name: /디스코드 서버에서도 나가기/ })
+    expect(leave).not.toBeChecked()
+    await userEvent.click(leave)
+    expect(await withdrawButton()).toBeDisabled() // 탈퇴 동의와는 따로다
+    await userEvent.click(screen.getByRole('checkbox', { name: /계정을 탈퇴합니다/ }))
+    await userEvent.click(await withdrawButton())
+    await vi.waitFor(() => expect(bodies(fetchMock, DELETE)).toEqual([{ password: null, leaveDiscordServer: true }]))
   })
 
   it('탈퇴하고 열린 로그인 화면에서 결과를 알린다', async () => {

@@ -44,10 +44,11 @@ public class MemberService {
     private final RedisRateLimiter rateLimiter;
     private final NicknameService nicknameService;
     private final WithdrawnAccountService withdrawnAccounts;
+    private final DiscordServerLeaver discordServer;
 
     @Transactional(readOnly = true)
     public ProfileResponse getProfile(String memberId) {
-        return ProfileResponse.from(findMember(memberId));
+        return toProfile(findMember(memberId));
     }
 
     @Transactional(readOnly = true)
@@ -69,7 +70,7 @@ public class MemberService {
         }
         nicknameService.change(member, request.nickname());
         member.setMemberPhone(phone);
-        return ProfileResponse.from(member);
+        return toProfile(member);
     }
 
     /** 비밀번호를 바꾸고, 유출돼서 바꾼 경우를 위해 지금 쓰는 기기만 남기고 로그아웃시킨다 (#166) */
@@ -117,7 +118,7 @@ public class MemberService {
             confirmPassword(member, password == null ? "" : password);
         }
         member.setConfirmWrites(enabled);
-        return ProfileResponse.from(member);
+        return toProfile(member);
     }
 
     /** 비밀번호가 없는 회원의 마지막 소셜 계정은 끊지 않는다. 끊으면 다시 로그인할 방법이 없다 (#166) */
@@ -128,7 +129,7 @@ public class MemberService {
             throw new BusinessException(ErrorCode.LAST_LOGIN_METHOD);
         }
         member.unlinkSocial(provider);
-        return ProfileResponse.from(member);
+        return toProfile(member);
     }
 
     /** 로그인한 회원이 본인인지 비밀번호로 다시 확인한다. 로그인된 채로 둔 화면에서 비밀번호를 맞히지 못하게 실패를 센다 */
@@ -150,6 +151,10 @@ public class MemberService {
             throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
         }
         return member;
+    }
+
+    private ProfileResponse toProfile(Member member) {
+        return ProfileResponse.from(member, member.getDiscordUserId() != null && discordServer.isAvailable());
     }
 
     // 회원가입

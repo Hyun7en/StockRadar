@@ -1,5 +1,9 @@
 package org.example.stockradar.feature.auth.service;
 
+import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.UserSnowflake;
+import net.dv8tion.jda.api.exceptions.HierarchyException;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
@@ -22,6 +26,7 @@ import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -69,11 +74,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 /** 탈퇴하면 개인 데이터는 지워지고 글은 남는다 (#167). 외래 키까지 걸리도록 실제 MySQL에서 커밋한다 */
 @Testcontainers
-@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
+@DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "discord.server-id=100"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ExtendWith(OutputCaptureExtension.class)
-@Import({MemberWithdrawalService.class, WithdrawalMailer.class, CustomerInquiryProcessingService.class, InquiryAnswerMailer.class, WithdrawnAccountService.class, MemberService.class, NicknameService.class, BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({MemberWithdrawalService.class, WithdrawalMailer.class, DiscordServerLeaver.class, CustomerInquiryProcessingService.class, InquiryAnswerMailer.class, WithdrawnAccountService.class, MemberService.class, NicknameService.class, BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class MemberWithdrawalServiceTest {
 
     @Container
@@ -91,6 +96,7 @@ class MemberWithdrawalServiceTest {
     @MockitoBean LoginSessionService sessions;
     @MockitoBean WithdrawalIdentityService identityService;
     @MockitoBean SmtpMailService mail;
+    @MockitoBean(answers = Answers.RETURNS_DEEP_STUBS) JDA jda;
     @MockitoSpyBean CustomerInquiryRepository inquiryRepository;
     @MockitoBean RedisRateLimiter rateLimiter;
 
@@ -157,7 +163,7 @@ class MemberWithdrawalServiceTest {
         int pending = count("SELECT COUNT(*) FROM notification_outbox");
         int blocked = count("SELECT COUNT(*) FROM withdrawn_account");
 
-        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
         assertThat(PERSONAL.keySet()).allSatisfy(table -> {
             assertThat(rows(table, me)).as(table).isZero();
@@ -174,7 +180,7 @@ class MemberWithdrawalServiceTest {
         Long code = me.getMemberCode();
         jdbc.update("INSERT INTO admin_access_log (member_code, accessed_at, ip, method, path) VALUES (?, NOW(6), '1.2.3.4', 'GET', '/api/v1/admin/reports')", code);
 
-        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
         assertThat(rows("member", me)).isZero();
         assertThat(count("SELECT COUNT(*) FROM admin_access_log WHERE member_code = " + code)).isOne();
@@ -182,7 +188,7 @@ class MemberWithdrawalServiceTest {
 
     @Test
     void 글과_댓글은_작성자_없이_남고_다른_회원이_건드릴_수_없다() {
-        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
         assertThat(boardService.findBoard(myBoard).getNickname()).isEqualTo("탈퇴한 회원");
         CommentResponseDto mine = commentService.getComments(otherBoard, PageRequest.of(0, 10), other.getMemberId()).getContent().get(0);
@@ -205,7 +211,7 @@ class MemberWithdrawalServiceTest {
                     UUID.randomUUID().toString(), member.getMemberCode(), member == me ? myBoard : otherBoard);
         }
 
-        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
         assertThat(boardService.findBoard(myBoard).getImages()).hasSize(1);
         assertThat(count("SELECT COUNT(*) FROM board_image WHERE member_code IS NULL AND board_id = " + myBoard)).isOne();
@@ -217,7 +223,7 @@ class MemberWithdrawalServiceTest {
         Long parent = commentService.insertComment(CommentRequestDto.builder().boardId(otherBoard).content("부모").build(), other.getMemberId());
         commentService.insertComment(CommentRequestDto.builder().boardId(otherBoard).parentId(parent).content("내 답글").build(), me.getMemberId());
 
-        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
         CommentResponseDto reply = commentService.getComments(otherBoard, PageRequest.of(0, 10), null).getContent().get(1).getReplies().get(0);
         assertThat(reply.getContent()).isEqualTo("내 답글");
@@ -227,7 +233,7 @@ class MemberWithdrawalServiceTest {
     @Test
     void 같은_이메일로_다시_가입해도_예전_글은_이어지지_않는다() {
         String memberId = me.getMemberId();
-        withdrawalService.withdraw(memberId, "my-pw");
+        withdrawalService.withdraw(memberId, "my-pw", false);
 
         memberRepository.save(new Member(memberId, "hashed", me.getNickname(), null, Role.MEMBER));
 
@@ -244,7 +250,7 @@ class MemberWithdrawalServiceTest {
         boardService.like(thirdBoard, me.getMemberId());
         boardService.like(myBoard, other.getMemberId()); // 내 글이 받은 추천은 글과 함께 남는다
 
-        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
         assertThat(List.of(otherBoard, thirdBoard, myBoard)).allSatisfy(id -> assertThat(boardService.findBoard(id).getLikeCount())
                 .isEqualTo(count("SELECT COUNT(*) FROM board_like WHERE board_id = " + id)));
@@ -262,7 +268,7 @@ class MemberWithdrawalServiceTest {
         }
         String mine = "SELECT COUNT(*) FROM report WHERE board_id = " + otherBoard + " AND member_code IS NULL AND email IS NULL AND detail = '남긴 내용'";
 
-        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
         assertThat(count(mine)).isOne();
         assertThat(count("SELECT COUNT(*) FROM report WHERE email = 'mail@test.com' AND member_code = " + other.getMemberCode())).isOne();
@@ -270,7 +276,7 @@ class MemberWithdrawalServiceTest {
 
     @Test
     void 비밀번호가_틀리면_아무것도_지우지_않는다() {
-        assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), "wrong"))
+        assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), "wrong", false))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
 
@@ -285,18 +291,18 @@ class MemberWithdrawalServiceTest {
         personalData(social);
         willThrow(new BusinessException(ErrorCode.IDENTITY_NOT_CONFIRMED)).willDoNothing().given(identityService).consume(social.getMemberId());
 
-        assertThatThrownBy(() -> withdrawalService.withdraw(social.getMemberId(), "my-pw"))
+        assertThatThrownBy(() -> withdrawalService.withdraw(social.getMemberId(), "my-pw", false))
                 .extracting("errorCode").isEqualTo(ErrorCode.IDENTITY_NOT_CONFIRMED);
         assertThat(PERSONAL.keySet()).allSatisfy(table -> assertThat(rows(table, social)).as(table).isOne());
         verifyNoMail(social);
 
-        withdrawalService.withdraw(social.getMemberId(), null);
+        withdrawalService.withdraw(social.getMemberId(), null, false);
         assertThat(List.of(rows("member", social), rows("member", me))).containsExactly(0, 1);
     }
 
     @Test
     void 비밀번호가_있는_회원은_본인_확인_표시로_탈퇴할_수_없다() {
-        assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), null))
+        assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), null, false))
                 .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
         assertThat(rows("member", me)).isOne();
         verifyNoInteractions(identityService);
@@ -313,7 +319,7 @@ class MemberWithdrawalServiceTest {
         }).given(mail).sendMail(eq(me.getMemberId()), eq("[StockRadar] 탈퇴가 끝났습니다"),
                 and(contains("탈퇴한 회원으로 보입니다."), contains("본인이 하지 않았다면 이 메일에 답장해 주세요.")));
 
-        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
         assertThat(leftWhenSent).succeedsWithin(Duration.ofSeconds(10)).isEqualTo(0);
     }
@@ -323,7 +329,7 @@ class MemberWithdrawalServiceTest {
         int blocked = count("SELECT COUNT(*) FROM withdrawn_account");
         willThrow(new RedisConnectionFailureException("연결 실패")).given(sessions).deleteAllSessions(me.getMemberId());
 
-        assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), "my-pw")).isInstanceOf(RedisConnectionFailureException.class);
+        assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), "my-pw", false)).isInstanceOf(RedisConnectionFailureException.class);
 
         assertThat(rows("member", me)).isOne();
         assertThat(count("SELECT COUNT(*) FROM withdrawn_account")).isEqualTo(blocked);
@@ -334,7 +340,7 @@ class MemberWithdrawalServiceTest {
     void 메일을_보내지_못해도_탈퇴되고_로그에_주소가_남지_않는다(CapturedOutput output) {
         willThrow(new MailSendException("rejected: " + me.getMemberId())).given(mail).sendMail(anyString(), anyString(), anyString());
 
-        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
         assertThat(rows("member", me)).isZero();
         await().untilAsserted(() -> assertThat(output).contains("탈퇴 완료 메일 발송 실패"));
@@ -345,7 +351,7 @@ class MemberWithdrawalServiceTest {
     void 이메일이_없는_소셜_계정에는_보내지_않는다() {
         Member social = memberRepository.save(new Member("discord_" + UUID.randomUUID().toString().substring(0, 12), "", UUID.randomUUID().toString().substring(0, 12), "", Role.MEMBER));
 
-        withdrawalService.withdraw(social.getMemberId(), null);
+        withdrawalService.withdraw(social.getMemberId(), null, false);
 
         assertThat(rows("member", social)).isZero();
         verifyNoMail(social);
@@ -354,6 +360,49 @@ class MemberWithdrawalServiceTest {
     /** 메일은 따로 도는 작업이 보내므로 잠시 지켜본다. 앞 테스트의 메일이 늦게 올 수 있어 주소로 본다 */
     private void verifyNoMail(Member member) {
         verify(mail, after(500).never()).sendMail(eq(member.getMemberId()), anyString(), anyString());
+    }
+
+    // --- 디스코드 서버에서 나가기 (#368) ---
+
+    private static final long SERVER = 100L;
+
+    private void linkDiscord() {
+        jdbc.update("UPDATE member SET discord_user_id = ? WHERE member_code = ?", "9" + me.getMemberCode(), me.getMemberCode());
+    }
+
+    @Test
+    void 고르면_탈퇴가_저장된_뒤에_디스코드_서버에서_내보내고_실패해도_탈퇴된다() {
+        linkDiscord();
+        Guild server = jda.getGuildById(SERVER);
+        CompletableFuture<Integer> leftWhenKicked = new CompletableFuture<>();
+        willAnswer(invocation -> {
+            leftWhenKicked.complete(rows("member", me)); // 다른 연결에서 본다
+            throw new HierarchyException("서버 주인");
+        }).given(server).kick(UserSnowflake.fromId("9" + me.getMemberCode()));
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", true);
+
+        assertThat(leftWhenKicked).succeedsWithin(Duration.ofSeconds(10)).isEqualTo(0);
+        assertThat(rows("member", me)).isZero();
+    }
+
+    @Test
+    void 고르지_않았거나_디스코드를_연결하지_않았으면_봇을_부르지_않는다() {
+        linkDiscord();
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
+        withdrawalService.withdraw(other.getMemberId(), "my-pw", true); // 화면에는 없지만 값을 직접 보낸 경우
+
+        verify(jda, after(500).never()).getGuildById(SERVER); // 내보내기는 따로 도는 작업이라 잠시 지켜본다
+    }
+
+    @Test
+    void 탈퇴하지_못하면_디스코드_서버에서도_내보내지_않는다() {
+        linkDiscord();
+        willThrow(new RedisConnectionFailureException("연결 실패")).given(sessions).deleteAllSessions(me.getMemberId());
+
+        assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), "my-pw", true)).isInstanceOf(RedisConnectionFailureException.class);
+
+        verify(jda, after(500).never()).getGuildById(SERVER); // 내보내기는 따로 도는 작업이라 잠시 지켜본다
     }
 
     // --- 탈퇴와 관리자의 답변이 겹칠 때 (#366) ---
@@ -384,7 +433,7 @@ class MemberWithdrawalServiceTest {
             return mockingDetails(inquiryRepository).getMockCreationSettings().getDefaultAnswer().answer(invocation); // 원래 저장소를 부른다
         }).given(inquiryRepository).deleteByMemberCode(me.getMemberCode());
 
-        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+        withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
         assertThat(answering.get().get(10, TimeUnit.SECONDS)).isEqualTo(ErrorCode.INQUIRY_NOT_FOUND);
         assertThat(rows("member", me)).isZero();
@@ -408,7 +457,7 @@ class MemberWithdrawalServiceTest {
             }
         }));
         assertThat(answered.await(10, TimeUnit.SECONDS)).isTrue();
-        CompletableFuture<Void> withdrawing = CompletableFuture.runAsync(() -> withdrawalService.withdraw(me.getMemberId(), "my-pw"));
+        CompletableFuture<Void> withdrawing = CompletableFuture.runAsync(() -> withdrawalService.withdraw(me.getMemberId(), "my-pw", false));
         Thread.sleep(700);
         assertThat(withdrawing).isNotDone();
         commit.countDown();

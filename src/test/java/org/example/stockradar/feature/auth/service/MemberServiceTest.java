@@ -39,8 +39,9 @@ class MemberServiceTest {
     private final RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
     private final NicknameHoldRepository holds = mock(NicknameHoldRepository.class);
     private final WithdrawnAccountService withdrawnAccounts = mock(WithdrawnAccountService.class);
+    private final DiscordServerLeaver discordServer = mock(DiscordServerLeaver.class);
     private final MemberService service = new MemberService(memberRepository, encoder, settings, phone, email, sessions, rateLimiter,
-            new NicknameService(memberRepository, holds), withdrawnAccounts);
+            new NicknameService(memberRepository, holds), withdrawnAccounts, discordServer);
 
     private final MemberSignupDto dto = new MemberSignupDto("new@test.com", "pw", "새회원", "01012345678", true);
 
@@ -102,6 +103,19 @@ class MemberServiceTest {
         assertThatThrownBy(() -> service.signUp(dto))
                 .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.DUPLICATE_MEMBER);
         verifyNoInteractions(phone, email);
+    }
+
+    @Test
+    void 디스코드를_연결했고_봇이_서버에_있을_때만_디스코드_서버에서_나갈_수_있다() {
+        Member member = existing();
+        given(discordServer.isAvailable()).willReturn(true);
+        assertThat(service.getProfile("me@test.com").canLeaveDiscordServer()).isFalse();
+
+        member.linkSocial("discord", "d-1");
+        assertThat(service.getProfile("me@test.com").canLeaveDiscordServer()).isTrue();
+
+        given(discordServer.isAvailable()).willReturn(false);
+        assertThat(service.getProfile("me@test.com").canLeaveDiscordServer()).isFalse();
     }
 
     private Member existing() {

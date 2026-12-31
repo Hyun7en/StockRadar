@@ -37,6 +37,7 @@ curl https://BACKEND_DOMAIN/api/v1/product-models        # {"success":true,...}
 - `COOLSMS_*`는 비워 둔다. 공개 사이트에서는 문자를 보내지 않는다 ([ADR 0021](adr/0021-public-site-login.md)).
 - `ADMIN_EMAIL`: Redis가 멈췄을 때 알림 메일을 받을 주소. 비워 두면 메일 없이 로그만 남는다.
 - `DISCORD_BOT_TOKEN`: 비워 두면 봇 없이 뜨고 디스코드 알림만 발송 실패로 기록된다.
+- `DISCORD_SERVER_ID`: 회원이 탈퇴하면서 고르면 봇이 내보낼 StockRadar 디스코드 서버의 번호. 디스코드 설정에서 개발자 모드를 켜고 서버 이름을 오른쪽 클릭해 "서버 ID 복사하기"로 얻는다. 봇에 "멤버 추방하기" 권한을 주고, 봇의 역할을 회원들의 역할보다 위에 둔다. 비워 두거나 봇에 그 권한이 없으면 이 기능이 꺼지고 탈퇴 화면에도 나오지 않는다.
 - `REDIS_HOST`, `REDIS_PORT`, `KAFKA_BROKER`는 compose가 채우므로 비워 둔다.
 
 업데이트: `git pull && docker compose -f docker-compose.prod.yml up -d --build`

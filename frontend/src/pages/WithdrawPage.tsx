@@ -13,6 +13,7 @@ export default function WithdrawPage() {
   const { data: profile, isPending, error } = useProfile()
   const withdraw = useWithdraw()
   const [password, setPassword] = useState('')
+  const [leaveDiscordServer, setLeaveDiscordServer] = useState(false)
   const [agreed, setAgreed] = useState(false)
   const [params] = useSearchParams()
   // 비밀번호가 없는 회원의 본인 확인 (#366). 주소를 꾸며도 서버가 확인한 표시를 보고 거절한다
@@ -54,9 +55,10 @@ export default function WithdrawPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            withdraw.mutate(profile.hasPassword ? password : null, {
-              onError: (e) => isIdentityNeeded(e) && setConfirmed(false),
-            })
+            withdraw.mutate(
+              { password: profile.hasPassword ? password : null, leaveDiscordServer },
+              { onError: (e) => isIdentityNeeded(e) && setConfirmed(false) },
+            )
           }}
           className="max-w-100 space-y-4"
         >
@@ -82,6 +84,15 @@ export default function WithdrawPage() {
               }}
               failed={params.get('social')}
             />
+          )}
+          {profile.canLeaveDiscordServer && (
+            <label className="flex gap-2.5 text-[15px]">
+              <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={leaveDiscordServer} onChange={(e) => setLeaveDiscordServer(e.target.checked)} />
+              <span>
+                디스코드 서버에서도 나가기
+                <span className="block text-sm text-dim">StockRadar 디스코드 서버에서만 나갑니다.</span>
+              </span>
+            </label>
           )}
           <label className="flex gap-2.5 text-[15px] wrap-anywhere">
             <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />

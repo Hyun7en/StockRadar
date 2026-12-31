@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.auth.service.DiscordServerLeaver.Leaving;
 import org.example.stockradar.feature.auth.service.WithdrawalMailer.Withdrawn;
 import org.example.stockradar.feature.board.repository.BoardImageRepository;
 import org.example.stockradar.feature.board.repository.BoardRepository;
@@ -46,9 +47,12 @@ public class MemberWithdrawalService {
     private final LoginSessionService loginSessionService;
     private final ApplicationEventPublisher events;
 
-    /** @param password 비밀번호가 없는 소셜 회원은 보지 않는다. 대신 미리 본인 확인을 마쳐야 한다 (#366) */
+    /**
+     * @param password           비밀번호가 없는 소셜 회원은 보지 않는다. 대신 미리 본인 확인을 마쳐야 한다 (#366)
+     * @param leaveDiscordServer StockRadar 디스코드 서버에서도 나갈지. 디스코드를 연결하지 않았으면 보지 않는다 (#368)
+     */
     @Transactional
-    public void withdraw(String memberId, String password) {
+    public void withdraw(String memberId, String password, boolean leaveDiscordServer) {
         Member member = memberService.findMember(memberId);
         if (member.hasPassword()) {
             memberService.confirmPassword(member, password);
@@ -77,6 +81,9 @@ public class MemberWithdrawalService {
         loginSessionService.deleteAllSessions(memberId);
         if (member.hasEmail()) {
             events.publishEvent(new Withdrawn(memberId));
+        }
+        if (leaveDiscordServer && member.getDiscordUserId() != null) {
+            events.publishEvent(new Leaving(member.getDiscordUserId()));
         }
         log.info("회원 탈퇴: memberCode={}", memberCode);
     }
