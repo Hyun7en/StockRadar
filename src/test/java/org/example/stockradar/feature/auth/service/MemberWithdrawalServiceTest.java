@@ -12,22 +12,33 @@ import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.BoardWriteGuard;
 import org.example.stockradar.feature.board.service.ReportCloser;
+import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
+import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
+import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.inquiry.service.InquiryAnswerMailer;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.security.RedisRateLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
@@ -35,19 +46,30 @@ import org.testcontainers.mysql.MySQLContainer;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 /** 탈퇴하면 개인 데이터는 지워지고 글은 남는다 (#167). 외래 키까지 걸리도록 실제 MySQL에서 커밋한다 */
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({MemberWithdrawalService.class, MemberService.class, NicknameService.class, BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@ExtendWith(OutputCaptureExtension.class)
+@Import({MemberWithdrawalService.class, WithdrawalMailer.class, CustomerInquiryProcessingService.class, InquiryAnswerMailer.class, MemberService.class, NicknameService.class, BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class MemberWithdrawalServiceTest {
 
     @Container
@@ -63,12 +85,17 @@ class MemberWithdrawalServiceTest {
     @MockitoBean PhoneVerificationService phoneVerificationService;
     @MockitoBean EmailVerificationService emailVerificationService;
     @MockitoBean LoginSessionService sessions;
+    @MockitoBean WithdrawalIdentityService identityService;
+    @MockitoBean SmtpMailService mail;
+    @MockitoSpyBean CustomerInquiryRepository inquiryRepository;
     @MockitoBean RedisRateLimiter rateLimiter;
 
     @Autowired MemberWithdrawalService withdrawalService;
     @Autowired MemberRepository memberRepository;
     @Autowired BoardService boardService;
     @Autowired CommentService commentService;
+    @Autowired CustomerInquiryProcessingService inquiryProcessingService;
+    @Autowired TransactionTemplate tx;
     @Autowired JdbcTemplate jdbc;
 
     private Member me;
@@ -247,11 +274,132 @@ class MemberWithdrawalServiceTest {
     }
 
     @Test
-    void 소셜_로그인으로만_가입한_회원은_비밀번호_없이_탈퇴한다() {
+    void 비밀번호가_없는_회원은_본인_확인을_마쳐야_탈퇴한다() {
         Member social = member("");
+        personalData(social);
+        willThrow(new BusinessException(ErrorCode.IDENTITY_NOT_CONFIRMED)).willDoNothing().given(identityService).consume(social.getMemberId());
+
+        assertThatThrownBy(() -> withdrawalService.withdraw(social.getMemberId(), "my-pw"))
+                .extracting("errorCode").isEqualTo(ErrorCode.IDENTITY_NOT_CONFIRMED);
+        assertThat(PERSONAL.keySet()).allSatisfy(table -> assertThat(rows(table, social)).as(table).isOne());
+        verifyNoInteractions(mail);
+
+        withdrawalService.withdraw(social.getMemberId(), null);
+        assertThat(List.of(rows("member", social), rows("member", me))).containsExactly(0, 1);
+    }
+
+    @Test
+    void 비밀번호가_있는_회원은_본인_확인_표시로_탈퇴할_수_없다() {
+        assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), null))
+                .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+        assertThat(rows("member", me)).isOne();
+        verifyNoInteractions(identityService);
+    }
+
+    // --- 탈퇴 완료 메일 (#366) ---
+
+    @Test
+    void 탈퇴가_저장된_뒤에_가입한_이메일로_알린다() {
+        willAnswer(invocation -> {
+            assertThat(rows("member", me)).isZero(); // 다른 연결에서 봐도 이미 지워졌다
+            return null;
+        }).given(mail).sendMail(eq(me.getMemberId()), anyString(), contains("본인이 하지 않았다면 이 메일에 답장해 주세요."));
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        verify(mail).sendMail(eq(me.getMemberId()), eq("[StockRadar] 탈퇴가 끝났습니다"), contains("탈퇴한 회원으로 보입니다."));
+    }
+
+    @Test
+    void 탈퇴가_되돌려지면_메일을_보내지_않는다() {
+        willThrow(new RedisConnectionFailureException("연결 실패")).given(sessions).deleteAllSessions(me.getMemberId());
+
+        assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), "my-pw")).isInstanceOf(RedisConnectionFailureException.class);
+
+        assertThat(rows("member", me)).isOne();
+        verifyNoInteractions(mail);
+    }
+
+    @Test
+    void 메일을_보내지_못해도_탈퇴되고_로그에_주소가_남지_않는다(CapturedOutput output) {
+        willThrow(new MailSendException("rejected: " + me.getMemberId())).given(mail).sendMail(anyString(), anyString(), anyString());
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(rows("member", me)).isZero();
+        assertThat(output).contains("탈퇴 완료 메일 발송 실패").doesNotContain(me.getMemberId());
+    }
+
+    @Test
+    void 이메일이_없는_소셜_계정에는_보내지_않는다() {
+        Member social = memberRepository.save(new Member("discord_" + UUID.randomUUID().toString().substring(0, 12), "", UUID.randomUUID().toString().substring(0, 12), "", Role.MEMBER));
 
         withdrawalService.withdraw(social.getMemberId(), null);
 
-        assertThat(List.of(rows("member", social), rows("member", me))).containsExactly(0, 1);
+        assertThat(rows("member", social)).isZero();
+        verifyNoInteractions(mail);
+    }
+
+    // --- 탈퇴와 관리자의 답변이 겹칠 때 (#366) ---
+
+    /** 내가 보낸, 아직 답변이 없는 문의 */
+    private Long waitingInquiry() {
+        jdbc.update("INSERT INTO customer_inquiry (member_id, inquiry_title, inquiry_content, inquiry_category, inquiry_status) VALUES (?, '기다리는 문의', '내용', 1, 0)", me.getMemberCode());
+        return jdbc.queryForObject("SELECT MAX(inquiry_id) FROM customer_inquiry WHERE member_id = ?", Long.class, me.getMemberCode());
+    }
+
+    private ErrorCode answer(Long inquiryId) {
+        try {
+            inquiryProcessingService.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변", null));
+            return null;
+        } catch (BusinessException e) {
+            return e.getErrorCode();
+        }
+    }
+
+    @Test
+    void 탈퇴가_먼저면_답변은_없는_문의가_되고_답변_메일도_나가지_않는다() throws Exception {
+        Long inquiryId = waitingInquiry();
+        AtomicReference<CompletableFuture<ErrorCode>> answering = new AtomicReference<>();
+        // 답변을 지우고 문의를 지우기 직전에 관리자가 답변한다. 문의를 먼저 잠그지 않으면 여기서 교착이 나거나 외래 키에 걸린다
+        willAnswer(invocation -> {
+            answering.set(CompletableFuture.supplyAsync(() -> answer(inquiryId)));
+            Thread.sleep(700);
+            return invocation.callRealMethod();
+        }).given(inquiryRepository).deleteByMemberCode(me.getMemberCode());
+
+        withdrawalService.withdraw(me.getMemberId(), "my-pw");
+
+        assertThat(answering.get().get(10, TimeUnit.SECONDS)).isEqualTo(ErrorCode.INQUIRY_NOT_FOUND);
+        assertThat(rows("member", me)).isZero();
+        assertThat(rows("customer_inquiry", me)).isZero();
+        verify(mail).sendMail(anyString(), eq("[StockRadar] 탈퇴가 끝났습니다"), anyString()); // 탈퇴 메일 하나뿐이다
+        verifyNoMoreInteractions(mail);
+    }
+
+    @Test
+    void 답변이_먼저면_탈퇴가_기다렸다가_답변까지_지운다() throws Exception {
+        Long inquiryId = waitingInquiry();
+        CountDownLatch answered = new CountDownLatch(1);
+        CountDownLatch commit = new CountDownLatch(1);
+        CompletableFuture<Void> answering = CompletableFuture.runAsync(() -> tx.executeWithoutResult(status -> {
+            assertThat(answer(inquiryId)).isNull();
+            answered.countDown();
+            try {
+                assertThat(commit.await(10, TimeUnit.SECONDS)).isTrue();
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }));
+        assertThat(answered.await(10, TimeUnit.SECONDS)).isTrue();
+        CompletableFuture<Void> withdrawing = CompletableFuture.runAsync(() -> withdrawalService.withdraw(me.getMemberId(), "my-pw"));
+        Thread.sleep(700);
+        assertThat(withdrawing).isNotDone();
+        commit.countDown();
+        answering.get(10, TimeUnit.SECONDS);
+        withdrawing.get(10, TimeUnit.SECONDS);
+
+        assertThat(rows("member", me)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM inquiry_processing WHERE inquiry_id = " + inquiryId)).isZero();
     }
 }

@@ -47,6 +47,11 @@ export function isInquiryChanged(error: unknown): boolean {
   return error instanceof ApiError && error.errorCode === 'ERR-053'
 }
 
+/** 비밀번호가 없는 회원의 본인 확인을 하지 않았거나 10분이 지났을 때 (#366) */
+export function isIdentityNeeded(error: unknown): boolean {
+  return error instanceof ApiError && error.errorCode === 'ERR-059'
+}
+
 /** 비밀번호가 틀렸다 (PASSWORD_MISMATCH) */
 export function isPasswordMismatch(error: unknown): boolean {
   return error instanceof ApiError && error.errorCode === 'ERR-017'

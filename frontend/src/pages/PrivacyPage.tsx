@@ -53,7 +53,7 @@ export default function PrivacyPage() {
           items: [
             'Vercel: 화면을 보여 주고, 화면과 서버 사이의 요청을 전달',
             `${legal.serverCompany || `서버 업체(${UNDECIDED})`}: 회원 정보, 글, 사진을 저장하는 서버`,
-            'Google(Gmail): 가입 인증·재고 알림·비밀번호 재설정·문의 답변이 왔다는 안내·신고 결과 메일 발송, 이메일로 보낸 요청 받기',
+            'Google(Gmail): 가입 인증·재고 알림·비밀번호 재설정·문의 답변이 왔다는 안내·신고 결과·탈퇴 안내 메일 발송, 이메일로 보낸 요청 받기',
             'Discord: 재고 알림 DM 발송',
             full && 'CoolSMS: SMS 인증번호와 재고 알림 문자 발송',
           ].filter(Boolean),
@@ -76,7 +76,7 @@ export default function PrivacyPage() {
               key="Google LLC (Gmail)"
               name="Google LLC (Gmail)"
               contact="googlekrsupport@google.com"
-              data="주고받는 사람의 이메일, 메일 내용(가입과 비밀번호 만들기 인증번호, 상품 이름과 재고, 가격, 비밀번호 재설정 링크, 문의에 답변이 왔다는 안내, 신고 결과, 이메일로 보낸 요청)"
+              data="주고받는 사람의 이메일, 메일 내용(가입, 비밀번호 만들기, 탈퇴 인증번호, 상품 이름과 재고, 가격, 비밀번호 재설정 링크, 문의에 답변이 왔다는 안내, 신고 결과, 탈퇴가 끝났다는 안내, 이메일로 보낸 요청)"
               where="미국을 비롯해 Google이 서버를 둔 나라. 메일을 주고받을 때. 사이트에서 보내는 메일은 암호화된 통신으로"
               purpose="메일을 보내고 받기. 주고받은 메일은 매달 지웁니다"
               policy="https://policies.google.com/privacy?hl=ko"

@@ -64,7 +64,8 @@ public class EmailVerificationService {
     /** 로그인한 회원의 이메일로 받는 번호를 어디에 쓰는지. 한 곳에서 받은 번호를 다른 곳에 쓸 수 없다 */
     @RequiredArgsConstructor
     public enum MemberCodePurpose {
-        CREATE_PASSWORD("비밀번호 만들기");
+        CREATE_PASSWORD("비밀번호 만들기"),
+        WITHDRAW("회원 탈퇴");
 
         private final String label;
     }

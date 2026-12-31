@@ -83,8 +83,17 @@ export function useUnlinkSocial() {
   })
 }
 
+/** 이메일이 없는 소셜 계정의 탈퇴 본인 확인 (#366). 다녀오면 서버가 /profile/withdraw?social=confirmed(실패 시 다른 값)로 돌려보낸다 */
+export function useStartWithdrawalCheck() {
+  return useMutation({
+    mutationFn: (provider: string) =>
+      api<Schemas['SocialLinkResponse']>(`/api/v1/members/me/withdrawal/social/${provider}`, { method: 'POST' }),
+    onSuccess: ({ authorizationUrl }) => redirectTo(authorizationUrl),
+  })
+}
+
 /**
- * 회원 탈퇴 (#167). 비밀번호가 없는 회원(소셜 전용)은 null을 보낸다.
+ * 회원 탈퇴 (#167). 비밀번호가 없는 회원(소셜 전용)은 본인 확인을 마친 뒤 null을 보낸다 (#366).
  * 끝나면 페이지를 새로 열어, 받아 둔 회원 데이터를 화면에서 모두 지운다
  */
 export function useWithdraw() {

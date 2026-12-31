@@ -49,6 +49,11 @@ public interface CustomerInquiryRepository extends JpaRepository<CustomerInquiry
 
     long countByInquiryStatus(int inquiryStatus);
 
+    /** 탈퇴하는 회원의 문의를 모두 잠근다. findForUpdate와 같은 줄이라, 그사이 답변이 달리거나 새 문의가 생기지 않는다 (#366) */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM CustomerInquiry i WHERE i.member.memberCode = :memberCode ORDER BY i.inquiryId")
+    List<CustomerInquiry> lockByMemberCode(@Param("memberCode") Long memberCode);
+
     /** 탈퇴 (#167) */
     @Modifying
     @Query("DELETE FROM CustomerInquiry e WHERE e.member.memberCode = :memberCode")

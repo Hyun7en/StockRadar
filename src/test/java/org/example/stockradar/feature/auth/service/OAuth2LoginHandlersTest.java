@@ -80,6 +80,52 @@ class OAuth2LoginHandlersTest {
         assertThat(RememberLoginRequestResolver.isRemembered(callback)).isFalse();
     }
 
+    /** ?for=withdraw로 시작한 요청과 같은 브라우저의 콜백 */
+    private MockHttpServletRequest backFromWithdrawal() {
+        MockHttpServletRequest callback = new MockHttpServletRequest();
+        callback.getSession().setAttribute("OAUTH_FOR_WITHDRAWAL", true);
+        return callback;
+    }
+
+    @Test
+    void 탈퇴_본인_확인으로_시작하면_다시_묻게_하고_다음_로그인에는_남지_않는다() {
+        RememberLoginRequestResolver resolver = new RememberLoginRequestResolver(new InMemoryClientRegistrationRepository(
+                CommonOAuth2Provider.GOOGLE.getBuilder("google").clientId("id").clientSecret("secret").build(),
+                CommonOAuth2Provider.GOOGLE.getBuilder("discord").clientId("id").clientSecret("secret").build()));
+        for (Map.Entry<String, String> prompt : Map.of("google", "select_account", "discord", "consent").entrySet()) {
+            MockHttpServletRequest start = new MockHttpServletRequest("GET", "/oauth2/authorization/" + prompt.getKey());
+            start.setServletPath("/oauth2/authorization/" + prompt.getKey());
+            start.setParameter("for", "withdraw");
+            assertThat(resolver.resolve(start).getAuthorizationRequestUri()).contains("prompt=" + prompt.getValue());
+            assertThat(RememberLoginRequestResolver.isForWithdrawal(start)).isTrue();
+
+            start.removeParameter("for");
+            assertThat(resolver.resolve(start).getAuthorizationRequestUri()).doesNotContain("prompt=");
+            assertThat(RememberLoginRequestResolver.isForWithdrawal(start)).isFalse();
+        }
+    }
+
+    @Test
+    void 탈퇴_본인_확인을_마치면_로그인과_가입_없이_탈퇴_화면으로_결과만_알린다() throws Exception {
+        for (WithdrawalIdentityService.SocialCheck check : WithdrawalIdentityService.SocialCheck.values()) {
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            success.onAuthenticationSuccess(backFromWithdrawal(), response, socialLogin(Map.of("id", "g-1", "provider", "google", "withdrawal", check)));
+
+            assertThat(response.getRedirectedUrl()).isEqualTo("http://front.test/profile/withdraw?social=" + check.name().toLowerCase());
+            assertThat(response.getHeaders("Set-Cookie")).singleElement().asString().startsWith("OAUTH_WITHDRAW=;").contains("Max-Age=0");
+        }
+        verifyNoInteractions(sessions, signups);
+    }
+
+    @Test
+    void 탈퇴_본인_확인을_취소하면_탈퇴_화면으로_돌아간다() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        failure.onAuthenticationFailure(backFromWithdrawal(), response, new OAuth2AuthenticationException(new OAuth2Error("access_denied")));
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("http://front.test/profile/withdraw?social=failed");
+        assertThat(response.getHeaders("Set-Cookie")).singleElement().asString().startsWith("OAUTH_WITHDRAW=;");
+    }
+
     @Test
     void 처음_보는_계정이면_로그인시키지_않고_가입_화면으로_보낸다() throws Exception {
         SocialAccount account = new SocialAccount("google", "g-1", "new@test.com");

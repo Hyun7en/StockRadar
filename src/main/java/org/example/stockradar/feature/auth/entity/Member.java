@@ -110,6 +110,21 @@ public class Member {
         return providers;
     }
 
+    /** 이 소셜 계정이 이 회원에 연결된 것인지 (#366) */
+    public boolean isLinkedTo(String provider, String providerId) {
+        String linked = switch (provider) {
+            case "discord" -> discordUserId;
+            case "google" -> googleId;
+            default -> null;
+        };
+        return linked != null && linked.equals(providerId);
+    }
+
+    /** 아이디가 이메일인지. 이메일을 받지 못한 소셜 계정은 제공자 번호로 만든 아이디다 (ADR 0011) */
+    public boolean hasEmail() {
+        return memberId.contains("@");
+    }
+
     /** 비밀번호로 로그인할 수 있는 회원인지 (소셜 로그인으로만 만든 회원은 비밀번호가 비어 있다) */
     public boolean hasPassword() {
         return memberPw != null && !memberPw.isBlank();

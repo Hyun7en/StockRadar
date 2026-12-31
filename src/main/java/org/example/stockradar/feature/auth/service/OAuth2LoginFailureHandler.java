@@ -15,7 +15,7 @@ import java.io.IOException;
 
 /**
  * 소셜 로그인 실패(사용자가 동의 취소, 제공자 오류, 이메일이 기존 회원과 겹침 등) → React 화면에서 안내.
- * 내 정보에서 연결을 요청한 경우는 내 정보 화면으로 돌려보낸다 (#80)
+ * 내 정보에서 연결을 요청한 경우는 내 정보 화면으로(#80), 탈퇴 전의 본인 확인은 탈퇴 화면으로(#366) 돌려보낸다
  */
 @Slf4j
 @Component
@@ -37,7 +37,10 @@ public class OAuth2LoginFailureHandler implements AuthenticationFailureHandler {
         String code = exception instanceof OAuth2AuthenticationException oauth
                 ? oauth.getError().getErrorCode() : exception.getClass().getSimpleName();
         log.warn("소셜 로그인 실패: {}", code);
-        if (SocialLinkIntentStore.hasIntent(request)) {
+        if (RememberLoginRequestResolver.isForWithdrawal(request)) {
+            authCookieManager.deleteCookie(response, RoutingOAuth2UserService.WITHDRAWAL_COOKIE);
+            response.sendRedirect(frontendUrl + OAuth2LoginSuccessHandler.WITHDRAW_PATH + "failed");
+        } else if (SocialLinkIntentStore.hasIntent(request)) {
             authCookieManager.deleteCookie(response, SocialLinkIntentStore.COOKIE);
             String reason = SocialLoginService.ALREADY_LINKED.equals(code) ? code : "failed";
             response.sendRedirect(frontendUrl + "/profile?link_error=" + reason);
