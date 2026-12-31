@@ -32,7 +32,11 @@ cd frontend && npm run gen:api   # 백엔드 DTO 변경 후: openapi.json → sr
 - 기능·버그·작업을 시작하기 전에 이슈부터 만든다. `.github/ISSUE_TEMPLATE`의 템플릿(기능 / 버그 / 작업) 형식으로 `gh issue create`하고, 그 번호로 브랜치와 PR을 만든다.
 - 로드맵 단계가 끝나거나 develop → main을 반영(태그)할 때는 이슈 #1에 진행 기록 댓글을 남긴다 (PR별 변경, 함께 고친 버그, 로드맵 체크, 알려진 문제).
 - 이슈 제목은 `[기능] ...`, `[버그] ...`, `[작업] ...`. 할 일과 완료 조건은 체크박스로, 짧게.
-- PR 본문은 `.github/pull_request_template.md` 형식 그대로: `Closes #번호` / 변경 내용 / 확인 체크 / 참고. 기본 브랜치가 develop이라 develop에 머지되면 이슈가 자동으로 닫힌다.
+- PR 본문은 `.github/pull_request_template.md` 형식 그대로: `Closes #번호` / 변경 내용 / 먼저 볼 곳 / 확인 체크 / 정한 것과 확신 없는 것 / 참고. 기본 브랜치가 develop이라 develop에 머지되면 이슈가 자동으로 닫힌다.
+- 완료 조건이 없거나 모호하면 만들기 전에 묻는다.
+- 한 PR에는 한 기능만 담는다. 리팩토링과 기능을 섞지 않고, 크면 서버와 화면처럼 나눈다.
+- 요청이나 이슈에 없는 의존성 추가와 스키마 변경은 먼저 묻는다.
+- 검수에서 나온 것은 같은 PR에 커밋을 더해 고치고, PR의 "먼저 볼 곳"도 맞춘다. 검수 결과는 PR 댓글로 남긴다.
 - 브랜치 이름에 이슈 번호를 넣는다. 예: `feature/23-danawa-crawler`, `fix/24-login-redirect`
 - 커밋 메시지는 한국어, `type: 요약` 형식 (`feat`, `fix`, `refactor`, `chore`, `docs`, `test`). 관련 이슈 번호를 붙인다 (예: `(#1)`).
 
