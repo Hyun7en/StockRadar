@@ -706,6 +706,13 @@ test('관리자가 문의에 답변하고, 신고된 글을 지운다 (#267)', a
   await page.getByRole('dialog', { name: '글 삭제' }).getByRole('button', { name: '지우기' }).click()
   await expect(detail).toContainText('글을 지웠습니다.')
   await expect(report).toContainText('지움')
+  // 처리한 신고는 처리 완료 탭에서 다시 본다. 지운 글의 내용도 나온다 (#352)
+  await page.getByRole('navigation', { name: '처리 상태' }).getByRole('link', { name: '처리 완료' }).click()
+  await page.getByRole('list', { name: '처리한 신고' }).getByRole('link', { name: `E2E 신고될 글 ${at}` }).click()
+  await page.reload()
+  await expect(detail).toContainText('광고입니다')
+  await expect(detail).toContainText('글이 지워졌습니다.')
+  await expect(detail.getByRole('link', { name: /원래 글 보기/ })).toHaveCount(0)
   expect((await request.get(`/api/v1/boards/${boardId}`)).status()).toBe(404)
 })
 

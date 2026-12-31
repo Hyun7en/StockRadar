@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.dto.EmailAddress;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
+import org.example.stockradar.feature.board.dto.HandledReportDto;
 import org.example.stockradar.feature.board.dto.ReportRequestDto;
 import org.example.stockradar.feature.board.dto.ReportedPostDto;
 import org.example.stockradar.feature.board.entity.Board;
@@ -27,11 +28,13 @@ import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -133,17 +136,34 @@ public class ReportService {
     /** 처리하지 않은 신고를 대상마다 묶은 목록. 최근에 신고된 것부터. 대상이 늘어도 쿼리 수는 같다 */
     @Transactional(readOnly = true)
     public Page<ReportedPostDto> findOpenReports(Pageable pageable) {
-        Page<ReportRepository.Group> groups = reportRepository.findOpenGroups(pageable);
+        return toDtos(reportRepository.findOpenGroups(pageable), line -> line.resolvedAt() == null, ReportService::toDto);
+    }
+
+    /** 처리한 신고를 대상마다 묶은 목록 (#352). 최근에 처리한 것부터. 지운 글과 댓글도 나온다 */
+    @Transactional(readOnly = true)
+    public Page<HandledReportDto> findHandledReports(Pageable pageable) {
+        return toDtos(reportRepository.findHandledGroups(pageable), line -> line.resolvedAt() != null, (target, group, post, lines) -> {
+            ReportRepository.Line last = Collections.max(lines, Comparator.comparing(ReportRepository.Line::resolvedAt));
+            return new HandledReportDto(toDto(target, group, post, lines), last.result(), last.resolvedAt(),
+                    post.deletedAt() != null, post.boardDeletedAt() != null);
+        });
+    }
+
+    private interface RowMapper<T> {
+        T map(ReportTarget target, ReportRepository.Group group, ReportRepository.Post post, List<ReportRepository.Line> lines);
+    }
+
+    private <T> Page<T> toDtos(Page<ReportRepository.Group> groups, Predicate<ReportRepository.Line> included, RowMapper<T> mapper) {
         List<Long> boardIds = groups.stream().map(ReportRepository.Group::boardId).filter(Objects::nonNull).toList();
         List<Long> commentIds = groups.stream().map(ReportRepository.Group::commentId).filter(Objects::nonNull).toList();
         Map<ReportTarget, ReportRepository.Post> posts = new HashMap<>();
         reportRepository.findBoards(boardIds).forEach(post -> posts.put(ReportTarget.board(post.boardId()), post));
         reportRepository.findComments(commentIds).forEach(post -> posts.put(ReportTarget.comment(post.commentId()), post));
-        Map<ReportTarget, List<ReportRepository.Line>> lines = reportRepository.findOpenLines(boardIds, commentIds).stream()
+        Map<ReportTarget, List<ReportRepository.Line>> lines = reportRepository.findLines(boardIds, commentIds).stream().filter(included)
                 .collect(Collectors.groupingBy(line -> target(line.boardId(), line.commentId())));
         return groups.map(group -> {
             ReportTarget target = target(group.boardId(), group.commentId());
-            return toDto(target, group, posts.get(target), lines.get(target));
+            return mapper.map(target, group, posts.get(target), lines.get(target));
         });
     }
 
@@ -160,8 +180,8 @@ public class ReportService {
                 .map(line -> new ReportedPostDto.Detail(line.reason(), line.detail(), line.createdAt())).toList();
         return new ReportedPostDto(target.type(), post.boardId(), post.commentId(), post.boardTitle(), post.content(), post.imageCount(),
                 Stream.of(post.nickname(), post.guestNickname()).filter(Objects::nonNull).findFirst().orElse(Member.WITHDRAWN_NAME),
-                post.guestNickname() != null, post.updatedAt() != null && post.updatedAt().isAfter(group.firstAt()),
-                group.lastAt(), lines.size(), reasons, details, group.recipientCount());
+                post.guestNickname() != null, post.updatedAt() != null && post.updatedAt().isAfter(lines.get(lines.size() - 1).createdAt()),
+                lines.get(0).createdAt(), lines.size(), reasons, details, group.recipientCount());
     }
 
     /**

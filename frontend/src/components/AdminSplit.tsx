@@ -6,12 +6,10 @@ import { linkClass } from './form'
  * 관리자의 문의와 신고 (#267): 왼쪽 목록에서 고르면 오른쪽에 내용이 나온다. 좁은 화면은 목록과 내용을 하나씩만 보여 준다.
  * 고른 것은 주소에 있어 새로고침해도 그대로다
  */
-export default function AdminSplit({ title, left, tabs, detailLabel, selected, listTo, list, pick, detailRef, children }: {
+export default function AdminSplit({ title, tabs, detailLabel, selected, listTo, list, pick, detailRef, children }: {
   title: string
-  /** 제목 옆의 남은 개수. 받기 전에는 비운다 */
-  left?: string
   /** 제목 오른쪽의 미처리, 처리 완료 */
-  tabs?: ReactNode
+  tabs: ReactNode
   detailLabel: string
   /** 고른 줄의 rowKey */
   selected?: string
@@ -43,10 +41,7 @@ export default function AdminSplit({ title, left, tabs, detailLabel, selected, l
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-baseline gap-x-3">
-          <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">{title}</h1>
-          {left && <p className="text-dim tabular-nums">{left}</p>}
-        </div>
+        <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.03em]">{title}</h1>
         {tabs}
       </div>
       <div className="items-start gap-8 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3.4fr)]">

@@ -25,13 +25,29 @@ export const sendReport = (kind: WriteKind, id: number, input: ReportInput) =>
 /** 관리자가 보는 신고된 글이나 댓글 하나. 신고 여러 건이 묶여 있다 (#267) */
 export type ReportedPost = Schemas['ReportedPostDto']
 
+/** 처리한 신고. 같은 글이나 댓글은 한 줄이고 결과와 때는 마지막 것이다 (#352) */
+export type HandledReport = Schemas['HandledReportDto']
+
 export type ReportResult = Schemas['ReportResolveRequestDto']['result']
+
+/** 두 목록. 처리하면 이 아래를 모두 다시 받는다 */
+const LISTS = ['admin-reports']
 
 export function useAdminReports(page: number) {
   return useQuery({
-    queryKey: ['admin-reports', page],
+    queryKey: [...LISTS, 'open', page],
     queryFn: () => api<Page<ReportedPost>>(`/api/v1/admin/reports?page=${page}`),
     placeholderData: keepPreviousData,
+  })
+}
+
+/** 처리한 신고. 최근에 처리한 것부터 */
+export function useHandledReports(page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...LISTS, 'done', page],
+    queryFn: () => api<Page<HandledReport>>(`/api/v1/admin/reports/done?page=${page}`),
+    placeholderData: keepPreviousData,
+    enabled,
   })
 }
 
@@ -48,7 +64,7 @@ export function useResolveReport(kind: WriteKind, id: number) {
     mutationFn: (result: ReportResult) =>
       api<null>(`/api/v1/admin/${kind}/${id}/reports/resolve`, { method: 'POST', body: JSON.stringify({ result }) }),
     onSettled: (_data, _error, result) => {
-      client.invalidateQueries({ queryKey: ['admin-reports'] })
+      client.invalidateQueries({ queryKey: LISTS })
       if (result === 'DELETED') client.invalidateQueries({ predicate: ({ queryKey: [name] }) => name === 'boards' || name === 'board' || name === 'comments' })
     },
   })
