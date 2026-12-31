@@ -67,6 +67,12 @@ describe('서버에 연결하지 못했을 때 (#326)', () => {
     expect(screen.queryByRole('heading', { name: DOWN })).not.toBeInTheDocument()
   })
 
+  it('글 상세도 큰 제목으로 알린다 (#356)', async () => {
+    renderApp('/boards/1', { 'GET /api/v1/auth/me': guest, 'GET /api/v1/boards/1': { status: 502 } })
+
+    expect(await screen.findByRole('heading', { level: 1, name: DOWN })).toBeInTheDocument()
+  })
+
   it.each([
     [429, '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'],
     [404, '게시글을 찾을 수 없습니다.'],
