@@ -48,6 +48,7 @@ export function useMyInquiries(page: number, category?: number) {
     queryKey: [...MINE, 'list', { page, category }],
     queryFn: () => api<Page<MyInquiry>>(`${MY_URL}?page=${page}${category ? `&category=${category}` : ''}`),
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true, // 아래의 새 답변 수와 함께. 수만 새로 받으면 줄은 답변 대기로 남는다
   })
 }
 

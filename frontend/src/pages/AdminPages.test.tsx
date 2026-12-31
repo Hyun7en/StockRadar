@@ -340,6 +340,25 @@ describe('관리자 문의', () => {
     expect(answerDrafts.size).toBe(0)
   })
 
+  it('다른 문의를 보는 사이 취소한 문의로 돌아오면 쓰던 답변을 지운다 (#342)', async () => {
+    let cancelled = false
+    renderApp('/admin/inquiries/5', {
+      ...asAdmin,
+      'GET /api/v1/admin/inquiries': ok([inquiry(4), inquiry(5)]),
+      'GET /api/v1/admin/inquiries/counts': counts(2),
+      'GET /api/v1/admin/inquiries/4': ok(inquiry(4)),
+      'GET /api/v1/admin/inquiries/5': () => (cancelled ? fail(404, 'ERR-014', '취소했거나 없는 문의입니다.') : ok(inquiry(5))),
+    })
+    await write('내 답변')
+    await userEvent.click(screen.getByRole('link', { name: /^문의 4/ }))
+    expect(await screen.findByRole('heading', { name: '문의 4' })).toBeInTheDocument()
+    expect(answerDrafts.size).toBe(1)
+    cancelled = true
+    await userEvent.click(screen.getByRole('link', { name: /^문의 5/ }))
+    expect(await screen.findByText('취소된 문의입니다.')).toBeInTheDocument()
+    expect(answerDrafts.size).toBe(0)
+  })
+
   describe('처리 완료 (#336)', () => {
     const LIST = 'GET /api/v1/admin/inquiries/answered?page=0'
     const RESEND = 'POST /api/v1/admin/inquiries/9/answer/mail'

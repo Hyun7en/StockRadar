@@ -146,6 +146,32 @@ describe('내 문의 (#342)', () => {
     expect(screen.queryByRole('form', { name: '문의 고치기' })).not.toBeInTheDocument()
   })
 
+  it('다른 창에 다녀온 사이 답변이 왔으면 줄에도 새 답변이 뜨고, 열면 답변이 보인다', async () => {
+    let answered = false
+    renderApp('/profile/inquiries', routes({
+      [`GET ${URL}?page=0`]: () => ok(page([answered ? inquiry(1, { answer: answer('방금 온 답변'), newAnswer: true }) : inquiry(1)])),
+      [`GET ${URL}/summary`]: () => summary([1, answered ? 1 : 0]),
+      [`POST ${URL}/1/read`]: ok(inquiry(1, { answer: answer('방금 온 답변') })),
+    }))
+    await row(/^문의 1 .*답변 대기/)
+    answered = true
+    window.dispatchEvent(new Event('visibilitychange'))
+    await userEvent.click(await row(/^문의 1 .*새 답변/))
+    expect(screen.getByText('방금 온 답변')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '고치기' })).not.toBeInTheDocument()
+  })
+
+  it('고치는 동안 다른 창에 다녀와도 답변이 오지 않았으면 쓰던 글이 남는다', async () => {
+    const { fetchMock } = waiting({})
+    await openRow()
+    await userEvent.click(screen.getByRole('button', { name: '고치기' }))
+    await userEvent.type(screen.getByLabelText('내용'), ' 더 쓴 글')
+    const before = calls(fetchMock, `GET ${URL}?page=0`).length
+    window.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(calls(fetchMock, `GET ${URL}?page=0`)).toHaveLength(before + 1))
+    expect(screen.getByLabelText('내용')).toHaveValue('내용 1 더 쓴 글')
+  })
+
   it('다른 창에서 이미 취소했으면 알리고 목록을 다시 받는다', async () => {
     const mine = waiting({ [`DELETE ${URL}/1`]: () => (mine.cancelled(), fail(404, 'ERR-014', '취소했거나 없는 문의입니다.')) })
     await openRow()

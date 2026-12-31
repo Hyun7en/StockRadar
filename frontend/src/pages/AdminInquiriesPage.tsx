@@ -56,6 +56,12 @@ export default function AdminInquiriesPage() {
     return () => window.removeEventListener('beforeunload', warn)
   }, [])
 
+  // 취소된 문의에는 답변할 수 없으므로 쓰던 답변도 지운다
+  const gone = inquiryError instanceof ApiError && inquiryError.status === 404
+  useEffect(() => {
+    if (gone && selected !== undefined) answerDrafts.delete(selected)
+  }, [gone, selected])
+
   if (!valid) return <NotFoundPage />
 
   const isAnswered = ({ inquiryId: id }: AdminInquiry) => answered.some((a) => a.inquiryId === id)
@@ -142,7 +148,7 @@ export default function AdminInquiriesPage() {
           </header>
           <p className="text-[17px] leading-[1.7] whitespace-pre-wrap wrap-anywhere">{inquiry.inquiryContent}</p>
           <div className="space-y-5 border-t pt-5">
-            {inquiry.inquiryStatus === 0 && inquiryError instanceof ApiError && inquiryError.status === 404 ? (
+            {inquiry.inquiryStatus === 0 && gone ? (
               // 보고 있는 사이 문의한 사람이 취소했다. 읽은 내용은 그대로 둔다
               <p role="alert" className="font-semibold">
                 취소된 문의입니다.
