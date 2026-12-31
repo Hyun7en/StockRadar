@@ -58,6 +58,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/boards/{boardId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 관리자가 지운 게시글 되살리기
+         * @description 쓴 사람이 지웠거나 이미 되살렸으면 409, 없으면 404
+         */
+        post: operations["restoreBoard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/comments/{commentId}": {
         parameters: {
             query?: never;
@@ -106,6 +126,26 @@ export interface paths {
          * @description DELETED는 댓글을 지우고 KEPT는 그대로 둔다. 이미 처리했으면 409, 댓글이 지워졌으면 404
          */
         post: operations["resolveComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/comments/{commentId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 관리자가 지운 댓글 되살리기
+         * @description 쓴 사람이 지웠거나 이미 되살렸거나 댓글이 달린 글이 지워져 있으면 409, 없으면 404
+         */
+        post: operations["restoreComment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -296,8 +336,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 처리한 신고 목록 (최근에 처리한 순)
-         * @description 같은 글이나 댓글은 한 줄이고 마지막 결과를 준다. 지운 글과 댓글도 나온다
+         * 처리한 신고와 관리자가 지운 글과 댓글 (최근에 처리한 순)
+         * @description 같은 글이나 댓글은 한 줄이고 마지막 결과를 준다. 신고 없이 지운 것은 result가 null이다
          */
         get: operations["getHandledReports"];
         put?: never;
@@ -1662,11 +1702,12 @@ export interface components {
         HandledReportDto: {
             boardDeleted: boolean;
             deleted: boolean;
+            deletedByAdmin: boolean;
             /** Format: date-time */
             handledAt: string;
             post: components["schemas"]["ReportedPostDto"];
-            /** @enum {string} */
-            result: "DELETED" | "KEPT";
+            /** @enum {string|null} */
+            result: "DELETED" | "KEPT" | null;
         };
         InquiryAnswerDto: {
             /** Format: date-time */
@@ -2291,6 +2332,46 @@ export interface operations {
             };
         };
     };
+    restoreBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                boardId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     deleteComment: {
         parameters: {
             query?: never;
@@ -2385,6 +2466,46 @@ export interface operations {
                 "application/json": components["schemas"]["ReportResolveRequestDto"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    restoreComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
