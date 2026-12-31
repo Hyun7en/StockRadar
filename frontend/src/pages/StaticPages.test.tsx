@@ -147,7 +147,11 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
     vi.stubEnv('PROD', true)
     renderApp('/privacy', asGuest)
     expect(await screen.findByText(/^소셜 로그인\(구글·Discord\)/)).toBeInTheDocument()
-    expect(screen.getByRole('main')).not.toHaveTextContent(/SMS|문자|휴대폰|네이버|인증번호|회원가입/)
+    expect(screen.getByRole('main')).not.toHaveTextContent(/SMS|문자|휴대폰|네이버/)
+    // 공개 사이트에서도 이메일로 가입한다 (#361)
+    expect(screen.getByText('이메일로 가입: 이메일(아이디), 비밀번호(암호화해 저장), 닉네임')).toBeInTheDocument()
+    expect(screen.getByText(/^횟수를 세는 접속 IP와 이메일: 로그인 실패, 인증번호 요청/)).toBeInTheDocument()
+    expect(screen.getByText(/^Google\(Gmail\): 가입 인증/)).toBeInTheDocument()
   })
 
   it('배포된 사이트의 이용약관은 모두 예시라는 것을 맨 먼저 알린다', async () => {

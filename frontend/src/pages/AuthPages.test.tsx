@@ -57,15 +57,13 @@ describe('로그인', () => {
 })
 
 describe('공개 사이트의 로그인 화면 (#196)', () => {
-  it('배포된 사이트에는 쓸 수 없는 회원가입, 아이디 찾기가 없다', async () => {
+  it('배포된 사이트에는 회원가입이 있고, 문자가 필요한 아이디 찾기는 없다 (#361)', async () => {
     vi.stubEnv('PROD', true)
     renderApp('/login', base)
     expect(await screen.findByRole('link', { name: '구글로 로그인' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '디스코드로 로그인' })).toBeInTheDocument()
-    expect(screen.getByText('계정이 없으면 구글이나 디스코드로 로그인하세요.')).toBeInTheDocument()
-    for (const name of ['회원가입', '아이디 찾기']) {
-      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
-    }
+    expect(screen.getByRole('link', { name: '회원가입' })).toHaveAttribute('href', '/signup')
+    expect(screen.queryByRole('link', { name: '아이디 찾기' })).not.toBeInTheDocument()
   })
 
   it('개발 화면에는 모두 있다', async () => {
@@ -126,12 +124,12 @@ describe('회원가입', () => {
   // 이메일·휴대폰 인증 칸은 같은 모양이라, 칸 이름으로 범위를 좁혀 누른다 (모양 클래스에 기대지 않게)
   const box = (label: string) => within(screen.getByRole('group', { name: `${label} 인증` }))
 
-  async function fillForm(pwConfirm = 'pw123456') {
+  async function fillForm(pwConfirm = 'pw123456', phone = '01012345678') {
     await userEvent.type(await screen.findByLabelText('이메일'), 'new@test.com')
     await userEvent.type(screen.getByLabelText('비밀번호'), 'pw123456')
     await userEvent.type(screen.getByLabelText('비밀번호 확인'), pwConfirm)
     await userEvent.type(screen.getByLabelText('닉네임'), '새회원')
-    await userEvent.type(screen.getByLabelText('휴대폰 번호'), '01012345678')
+    if (phone) await userEvent.type(screen.getByLabelText('휴대폰 번호'), phone)
     await userEvent.click(screen.getByRole('checkbox', { name: agree }))
   }
 
@@ -166,6 +164,30 @@ describe('회원가입', () => {
     ])
   })
 
+  it('휴대폰 번호는 비워도 가입된다 (#361)', async () => {
+    const fetchMock = renderApp('/signup', { ...base, ...verifyRoutes, 'POST /api/v1/members': { status: 201, body: { success: true, data: null } } })
+    await fillForm('pw123456', '')
+    await verifyEmail()
+    await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+
+    expect(await screen.findByText('회원가입이 완료되었습니다. 로그인해 주세요.')).toBeInTheDocument()
+    expect(calls(fetchMock, 'POST /api/v1/members')).toEqual([
+      { memberId: 'new@test.com', memberPw: 'pw123456', nickname: '새회원', memberPhone: null, agreed: true },
+    ])
+  })
+
+  it('배포된 사이트에는 휴대폰 번호 칸이 없고 이메일 인증만으로 가입된다 (#361)', async () => {
+    vi.stubEnv('PROD', true)
+    renderApp('/signup', { ...base, ...verifyRoutes, 'POST /api/v1/members': { status: 201, body: { success: true, data: null } } })
+    expect(await screen.findByRole('button', { name: '가입하기' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('휴대폰 번호')).not.toBeInTheDocument()
+
+    await fillForm('pw123456', '')
+    await verifyEmail()
+    await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
+    expect(await screen.findByText('회원가입이 완료되었습니다. 로그인해 주세요.')).toBeInTheDocument()
+  })
+
   it('메일 인증 전에는 가입 요청을 보내지 않고, 인증을 진행하면 그 안내는 사라진다', async () => {
     const fetchMock = renderApp('/signup', { ...base, ...verifyRoutes })
     await fillForm()
@@ -180,14 +202,14 @@ describe('회원가입', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('휴대폰 인증 전에는 가입 요청을 보내지 않는다', async () => {
+  it('휴대폰 번호를 적었으면 인증 전에는 가입 요청을 보내지 않는다', async () => {
     const fetchMock = renderApp('/signup', { ...base, ...verifyRoutes })
     await fillForm()
     await verifyEmail()
 
     await userEvent.click(screen.getByRole('button', { name: '가입하기' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('휴대폰 인증을 먼저 완료해 주세요.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('휴대폰 인증을 완료하거나 번호를 지워 주세요.')
     expect(calls(fetchMock, 'POST /api/v1/members')).toHaveLength(0)
   })
 
@@ -318,7 +340,7 @@ describe('소셜 로그인', () => {
 
   it('처음 로그인하면 바로 가입되지 않고 가입 화면으로 간다고 알린다', async () => {
     renderApp('/login', base)
-    expect(await screen.findByText('처음 로그인하면 가입 화면으로 이어집니다.')).toBeInTheDocument()
+    expect(await screen.findByText('구글이나 디스코드로 처음 로그인하면 가입 화면으로 이어집니다.')).toBeInTheDocument()
   })
 
   it('실패하고 돌아오면 안내한다', async () => {

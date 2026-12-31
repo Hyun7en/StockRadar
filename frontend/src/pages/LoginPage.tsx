@@ -76,19 +76,16 @@ export default function LoginPage() {
           </a>
         ))}
       </div>
-      {isDemo() && <p className="text-center text-[15px] text-dim">계정이 없으면 구글이나 디스코드로 로그인하세요.</p>}
-      <p className={`text-center ${hintClass}`}>처음 로그인하면 가입 화면으로 이어집니다.</p>
-      {/* 회원가입과 아이디 찾기는 문자 인증이 필요한데, 공개 사이트에서는 문자를 보내지 않는다 (ADR 0021) */}
+      <p className={`text-center ${hintClass}`}>구글이나 디스코드로 처음 로그인하면 가입 화면으로 이어집니다.</p>
+      {/* 아이디 찾기는 문자 인증이 필요한데, 공개 사이트에서는 문자를 보내지 않는다 (ADR 0021) */}
       <div className="flex flex-wrap justify-center gap-x-5 border-t pt-2.5">
+        <Link to="/signup" className={strongFormLinkClass}>
+          회원가입
+        </Link>
         {!isDemo() && (
-          <>
-            <Link to="/signup" className={strongFormLinkClass}>
-              회원가입
-            </Link>
-            <Link to="/find-id" className={formLinkClass}>
-              아이디 찾기
-            </Link>
-          </>
+          <Link to="/find-id" className={formLinkClass}>
+            아이디 찾기
+          </Link>
         )}
         <Link to="/password-reset" className={formLinkClass}>
           비밀번호 재설정
