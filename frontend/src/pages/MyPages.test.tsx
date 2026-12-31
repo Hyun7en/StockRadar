@@ -50,20 +50,20 @@ async function confirmDelete() {
   await userEvent.click(await screen.findByRole('button', { name: '지우기' }))
 }
 
-describe('내 정보의 탭', () => {
+describe('내 정보의 메뉴', () => {
   it.each([
     ['/wishlist', '내 상품'],
-    ['/profile/posts', '내가 쓴 글'],
-    ['/profile/comments', '내가 쓴 댓글'],
+    ['/profile/posts', '내 글'],
+    ['/profile/comments', '내 댓글'],
     ['/profile', '회원 정보'],
-  ])('%s에서는 "%s" 탭 하나와 헤더의 닉네임이 지금 화면으로 표시된다', async (path, label) => {
+  ])('%s에서는 "%s" 메뉴 하나와 헤더의 닉네임이 지금 화면으로 표시된다', async (path, label) => {
     renderApp(path, routes())
     const tabs = within(await screen.findByRole('navigation', { name: '내 정보 메뉴' })).getAllByRole('link')
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['내 상품', '내가 쓴 글', '내가 쓴 댓글', '회원 정보'])
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['내 상품', '내 글', '내 댓글', '회원 정보'])
     expect(tabs.filter((tab) => tab.getAttribute('aria-current') === 'page').map((tab) => tab.textContent)).toEqual([label])
     expect(screen.getByRole('button', { name: '홍길동' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { level: 1, name: '내 정보' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '로그아웃' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '로그아웃' })).not.toBeInTheDocument() // 헤더의 메뉴를 열어야 나온다 (#340)
   })
 
   it('탈퇴 화면에서도 헤더의 닉네임이 지금 화면이다', async () => {
@@ -71,25 +71,26 @@ describe('내 정보의 탭', () => {
     expect(await screen.findByRole('button', { name: '홍길동' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('탭을 옮겨도 머리를 다시 그리지 않는다', async () => {
+  it('메뉴를 옮겨도 머리를 다시 그리지 않는다', async () => {
     renderApp('/wishlist', routes())
     const heading = await screen.findByRole('heading', { level: 1, name: '내 정보' })
-    await userEvent.click(screen.getByRole('link', { name: '내가 쓴 댓글' }))
+    await userEvent.click(screen.getByRole('link', { name: '내 댓글' }))
     expect(await screen.findByText('내 댓글 5')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: '내 정보' })).toBe(heading)
   })
 })
 
-describe('내가 쓴 글 (#263)', () => {
+describe('내 글 (#263)', () => {
   it('말머리, 추천 수, 댓글 수를 보여 주고 글로 간다. 글에서 이 목록으로 돌아온다', async () => {
     renderApp('/profile/posts', routes({ 'GET /api/v1/boards/2': ok({ ...board, ...post(2) }), 'GET /api/v1/boards/2/comments?page=0': ok(page([])) }))
 
     const row = within((await screen.findByRole('link', { name: '내 글 2' })).closest('li')!)
     expect(row.getByText('질문')).toBeInTheDocument()
-    expect(row.getByText('추천 3, 댓글 2')).toBeInTheDocument()
+    expect(row.getByText('댓글 2')).toBeInTheDocument()
+    expect(row.getByTitle('추천')).toHaveTextContent('추천 3') // 커뮤니티 목록과 같은 웃는 얼굴 (#338)
     await userEvent.click(row.getByRole('link', { name: '내 글 2' }))
     await userEvent.click(await screen.findByRole('link', { name: '내 정보로 돌아가기' }))
-    expect(await screen.findByRole('list', { name: '내가 쓴 글 2개' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: '내 글 2개' })).toBeInTheDocument()
   })
 
   it('수정하고 저장하거나 취소하면 보던 쪽으로 돌아온다', async () => {
@@ -106,7 +107,7 @@ describe('내가 쓴 글 (#263)', () => {
     await userEvent.click(await screen.findByRole('button', { name: '저장' }))
 
     expect(await screen.findByText('글을 저장했습니다.')).toBeInTheDocument()
-    expect(await screen.findByRole('list', { name: '내가 쓴 글 11개' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: '내 글 11개' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '2' })).toHaveAttribute('aria-current', 'page')
     expect(sent(fetchMock, 'PUT /api/v1/boards/1')).toHaveLength(1)
   })
@@ -129,7 +130,7 @@ describe('내가 쓴 글 (#263)', () => {
     expect(await screen.findByRole('link', { name: '내 글 2' })).toBeInTheDocument()
     expect(screen.getByText('글을 지웠습니다.')).toBeInTheDocument()
     expect(sent(fetchMock, 'DELETE /api/v1/boards/1')).toEqual([{ password: 'pw' }])
-    await waitFor(() => expect(screen.getByRole('heading', { name: '내가 쓴 글 10개' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('heading', { name: '내 글 10개' })).toHaveFocus())
   })
 
   it('쓴 글이 없으면 글쓰기로 안내한다', async () => {
@@ -144,7 +145,7 @@ describe('내가 쓴 글 (#263)', () => {
   })
 })
 
-describe('내가 쓴 댓글 (#263)', () => {
+describe('내 댓글 (#263)', () => {
   it('누르면 원래 글로 가고, 지우면 목록을 다시 받는다', async () => {
     let deleted = false
     const fetchMock = renderApp('/profile/comments', routes({
@@ -163,7 +164,7 @@ describe('내가 쓴 댓글 (#263)', () => {
     await userEvent.click(row.getByRole('button', { name: '삭제' }))
     await confirmDelete()
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: '내가 쓴 댓글 1개' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('heading', { name: '내 댓글 1개' })).toHaveFocus())
     expect(screen.queryByText('내 댓글 5')).not.toBeInTheDocument()
     expect(sent(fetchMock, 'DELETE /api/v1/comments/5')).toEqual([{ password: 'pw' }])
   })

@@ -39,13 +39,13 @@ test('비로그인으로 내 상품을 열면 로그인한 뒤 그 화면으로 
   await expect(page).toHaveURL(/\/wishlist$/)
   await expect(page.getByRole('heading', { name: '내 정보', exact: true })).toBeVisible()
 
-  // 탭을 옮겨도 머리는 제자리에 있다 (#263). 휴대폰 폭에서도 탭이 한 줄에 다 보인다
+  // 메뉴를 옮겨도 제자리에 있다 (#263). 휴대폰 폭에서도 한 줄에 다 보인다
   const tabs = page.getByRole('navigation', { name: '내 정보 메뉴' })
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/wishlist')
     const before = await tabs.boundingBox()
-    for (const [name, url] of [['내가 쓴 글', '/profile/posts'], ['내가 쓴 댓글', '/profile/comments'], ['회원 정보', '/profile'], ['내 상품', '/wishlist']]) {
+    for (const [name, url] of [['내 글', '/profile/posts'], ['내 댓글', '/profile/comments'], ['회원 정보', '/profile'], ['내 상품', '/wishlist']]) {
       await tabs.getByRole('link', { name }).click()
       await expect(page).toHaveURL(new RegExp(`${url}$`))
       await expect(tabs.locator('[aria-current=page]')).toHaveText(name)
@@ -55,6 +55,8 @@ test('비로그인으로 내 상품을 열면 로그인한 뒤 그 화면으로 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
 
+  // 로그아웃은 헤더에만 있다 (#340)
+  await page.getByRole('button', { name: '전체 메뉴' }).click()
   await page.getByRole('link', { name: '로그아웃' }).click()
   await expect(page.getByRole('link', { name: '로그인' })).toBeVisible()
   await expect(page).toHaveURL(/:\d+\/$/)
@@ -368,7 +370,7 @@ test('사진을 붙여 글을 쓰면 바로 선 채로 보이고, 글을 지우�
   expect((await page.request.get(`/api/v1/images/${images[1].imageId}`)).status()).toBe(404)
 })
 
-test('내가 쓴 글과 댓글을 모아 보고, 고치고, 지운다 (#263)', async ({ page }) => {
+test('내 글과 댓글을 모아 보고, 고치고, 지운다 (#263)', async ({ page }) => {
   await page.goto('/login')
   await login(page)
   const title = `E2E 내 글 ${Date.now()}`
@@ -376,15 +378,16 @@ test('내가 쓴 글과 댓글을 모아 보고, 고치고, 지운다 (#263)', a
   await page.request.post(`/api/v1/boards/${boardId}/comments`, { data: { content: `댓글 ${title}` } })
 
   await page.goto('/profile/posts')
+  const menu = page.getByRole('navigation', { name: '내 정보 메뉴' })
   const post = page.getByRole('listitem').filter({ hasText: title })
-  await expect(post).toContainText('추천 0, 댓글 1')
+  await expect(post).toContainText('댓글 1')
   await post.getByRole('link', { name: '수정' }).click()
   await page.getByLabel('제목', { exact: true }).fill(`${title} 고침`)
   await page.getByRole('button', { name: '저장' }).click()
   await expect(page).toHaveURL(/\/profile\/posts$/)
   await expect(post).toContainText(`${title} 고침`)
 
-  await page.getByRole('link', { name: '내가 쓴 댓글' }).click()
+  await menu.getByRole('link', { name: '내 댓글' }).click()
   const comment = page.getByRole('listitem').filter({ hasText: `댓글 ${title}` })
   await expect(comment).toContainText(`${title} 고침`)
   await comment.getByRole('link').click()
@@ -393,10 +396,10 @@ test('내가 쓴 글과 댓글을 모아 보고, 고치고, 지운다 (#263)', a
   await comment.getByRole('button', { name: '삭제' }).click()
   await confirmDelete(page, '댓글', member.password)
   await expect(comment).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: /^내가 쓴 댓글 \d+개$/ })).toBeFocused()
+  await expect(page.getByRole('heading', { name: /^내 댓글 \d+개$/ })).toBeFocused()
 
-  await page.getByRole('link', { name: '내가 쓴 글' }).click()
-  await expect(post).toContainText('추천 0, 댓글 0')
+  await menu.getByRole('link', { name: '내 글' }).click()
+  await expect(post).toContainText('댓글 0')
   await post.getByRole('button', { name: '삭제' }).click()
   await confirmDelete(page, '글', member.password)
   await expect(post).toHaveCount(0)
@@ -690,7 +693,7 @@ test('닉네임 메뉴와 휴대폰 메뉴로 옮겨 다닌다 (#322)', async ({
   await login(page)
   const header = page.getByRole('banner')
   await header.getByRole('button', { name: '테스트회원' }).click()
-  await expect(header.getByRole('link', { name: /^\d+ 내가 쓴 글$/ })).toBeVisible()
+  await expect(header.getByRole('link', { name: /^\d+ 내 글$/ })).toBeVisible()
   await header.getByRole('link', { name: '내 정보' }).click()
   await expect(page).toHaveURL(/\/profile$/)
   await expect(header.getByRole('link', { name: '로그아웃' })).toHaveCount(0) // 옮기면 닫힌다

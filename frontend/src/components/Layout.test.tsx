@@ -88,8 +88,8 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
     expect(links().slice(-6)).toEqual([
       ['4 알림 받는 상품', '/wishlist'],
       ['2 지금 재고 있음', '/wishlist'],
-      ['12 내가 쓴 글', '/profile/posts'],
-      ['0 내가 쓴 댓글', '/profile/comments'],
+      ['12 내 글', '/profile/posts'],
+      ['0 내 댓글', '/profile/comments'],
       ['내 정보', '/profile'],
       ['로그아웃', '/logout'],
     ])
@@ -132,7 +132,7 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
     await userEvent.click(screen.getByRole('button', { name: '전체 메뉴' }))
     await header().findByRole('link', { name: '4 알림 받는 상품' })
     expect(links().slice(-12).map(([text]) => text)).toEqual([
-      '내 정보', '4 알림 받는 상품', '2 지금 재고 있음', '12 내가 쓴 글', '0 내가 쓴 댓글',
+      '내 정보', '4 알림 받는 상품', '2 지금 재고 있음', '12 내 글', '0 내 댓글',
       '홈', '상품', 'AI용 추천', '뉴스', '커뮤니티', '관리자', '로그아웃',
     ])
     expect(header().getByRole('link', { name: '홈' })).toHaveAttribute('aria-current', 'page')

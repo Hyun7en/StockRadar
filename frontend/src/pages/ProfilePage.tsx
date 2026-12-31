@@ -50,15 +50,15 @@ export default function ProfilePage() {
   )
 }
 
-/** 왼쪽에 제목과 설명, 오른쪽에 칸. 휴대폰에서는 위아래로 놓인다 */
+/** 제목과 설명 아래에 칸 (#340) */
 function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <section className="grid items-start gap-x-12 gap-y-4 md:grid-cols-[280px_minmax(0,520px)]">
+    <section className="space-y-4 *:max-w-130">
       <div className="space-y-1">
         <h2 className="text-lg font-semibold">{title}</h2>
         {hint && <p className="text-sm text-dim">{hint}</p>}
       </div>
-      <div className="min-w-0 space-y-3">{children}</div>
+      <div className="space-y-3">{children}</div>
     </section>
   )
 }

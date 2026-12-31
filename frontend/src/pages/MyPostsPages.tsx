@@ -6,10 +6,11 @@ import { textButtonClass } from '../components/form'
 import MyList from '../components/MyList'
 import { useNotify } from '../components/notify'
 import { usePageParam } from '../components/pageParam'
+import { LikeCount } from '../components/PostIcons'
 import { DeleteButton } from '../components/WriteConfirm'
 
-/** 첫 줄이 탭 줄 바로 아래에서 시작한다 */
-const list = '-mt-7'
+/** 메뉴가 위에 있을 때는 그 밑줄에 목록의 윗줄을 겹쳐 바로 아래에서 시작한다 */
+const list = 'max-lg:-mt-7.25'
 const row = 'flex flex-col gap-x-6 gap-y-3 py-4 sm:flex-row sm:items-center sm:justify-between'
 const titleLink = 'text-[17px] font-semibold wrap-anywhere underline-offset-4 hover:underline'
 const info = 'flex flex-wrap gap-x-3.5 text-sm text-dim'
@@ -20,12 +21,12 @@ const useHere = () => {
   return pathname + search
 }
 
-/** 내가 쓴 글 (#263) */
+/** 내 글 (#263) */
 export function MyPostsPage() {
   return (
     <div className={list}>
       <MyList
-        title="내가 쓴 글"
+        title="내 글"
         query={useMyBoards(usePageParam())}
         empty={{ text: '아직 쓴 글이 없습니다.', to: '/boards/new', action: '글쓰기' }}
         itemKey={(board) => board.boardId}
@@ -54,9 +55,8 @@ function PostItem({ item: board, removed }: { item: MyBoard; removed: () => void
         <p className={info}>
           <span>{CATEGORY_NAMES[board.category]}</span>
           <PostTime value={board.createdAt} />
-          <span className="tabular-nums">
-            추천 {board.likeCount}, 댓글 {board.commentCount}
-          </span>
+          <span className="tabular-nums">댓글 {board.commentCount}</span>
+          {board.likeCount > 0 && <LikeCount count={board.likeCount} />}
         </p>
       </div>
       <div className="flex shrink-0 gap-x-4.5">
@@ -77,12 +77,12 @@ function PostItem({ item: board, removed }: { item: MyBoard; removed: () => void
   )
 }
 
-/** 내가 쓴 댓글과 답글 (#263). 누르면 원래 글로 간다 */
+/** 내 댓글과 답글 (#263). 누르면 원래 글로 간다 */
 export function MyCommentsPage() {
   return (
     <div className={list}>
       <MyList
-        title="내가 쓴 댓글"
+        title="내 댓글"
         query={useMyComments(usePageParam())}
         empty={{ text: '아직 쓴 댓글이 없습니다.', to: '/boards', action: '커뮤니티 보기' }}
         itemKey={(comment) => comment.commentId}

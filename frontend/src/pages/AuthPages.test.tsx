@@ -95,23 +95,14 @@ describe('약관 동의 (#281, #320)', () => {
 })
 
 describe('로그아웃', () => {
-  it('내 정보 화면의 로그아웃은 서버에 알리고, 로그인 화면이 아니라 홈으로 간다', async () => {
-    const fetchMock = renderApp('/profile', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })
-
-    await userEvent.click(await screen.findByRole('link', { name: '로그아웃' }))
-
-    expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: /기다리던 그래픽카드/ })).toBeInTheDocument()
-    expect(calls(fetchMock, 'POST /api/v1/auth/logout')).toHaveLength(1)
-  })
-
-  it('헤더의 닉네임 메뉴에서도 로그아웃한다 (#322)', async () => {
+  it('헤더의 닉네임 메뉴에서 로그아웃하면 서버에 알리고, 로그인 화면이 아니라 홈으로 간다 (#322, #340)', async () => {
     const fetchMock = renderApp('/wishlist', { ...base, 'GET /api/v1/auth/me': ok(member), 'POST /api/v1/auth/logout': ok(null) })
 
     await userEvent.click(await screen.findByRole('button', { name: '레이더' }))
     await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: '로그아웃' }))
 
     expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /기다리던 그래픽카드/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '레이더' })).not.toBeInTheDocument()
     expect(calls(fetchMock, 'POST /api/v1/auth/logout')).toHaveLength(1)
   })
