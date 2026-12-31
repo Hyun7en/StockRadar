@@ -246,7 +246,7 @@ const NEXT_POSTS = 5
 function NextPosts({ boardId }: { boardId: number }) {
   const [category, setCategory] = useState<BoardCategory>()
   const [count, setCount] = useState(NEXT_POSTS)
-  const { data, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useNextBoards(category)
+  const { data, error, hasNextPage, isFetchingNextPage, isPlaceholderData, fetchNextPage } = useNextBoards(category)
   const list = useListPath()
   // 그사이 새 글이 올라오면 다음 쪽에 같은 글이 또 온다
   const boards = data && [...new Map(data.pages.flatMap((page) => page.content).map((board) => [board.boardId, board])).values()].filter((board) => board.boardId !== boardId)
@@ -281,7 +281,7 @@ function NextPosts({ boardId }: { boardId: number }) {
       {/* 높이: 말머리마다 글 수가 달라도 아래가 밀리지 않게 */}
       <div className="min-h-85 sm:min-h-75">
         {boards?.length === 0 && !hasNextPage ? (
-          <p className="border-t border-mute py-4 text-dim">다른 글이 아직 없습니다.</p>
+          !isPlaceholderData && <p className="border-t border-mute py-4 text-dim">다른 글이 아직 없습니다.</p>
         ) : boards ? (
           <ul aria-label="이어서 볼 글" className="divide-y border-t border-b border-t-mute">
             {boards.slice(0, count).map((board) => (
@@ -727,7 +727,7 @@ function CommentForm({
         />
       )}
       <label className="block space-y-1">
-        {asGuest ? <span className={labelClass}>{what}</span> : <span className="text-[15px] font-semibold">{`${withRo(me?.nickname ?? '')} ${what} 쓰기`}</span>}
+        {asGuest ? <span className={labelClass}>{what}</span> : <span className="text-[15px] font-semibold">{`${me?.nickname ? `${withRo(me.nickname)} ` : ''}${what} 쓰기`}</span>}
         <textarea
           required
           maxLength={225}

@@ -630,6 +630,26 @@ describe('이어서 볼 글 (#338)', () => {
     expect(await screen.findByText('다른 글이 아직 없습니다.')).toBeInTheDocument()
   })
 
+  it('글이 없는 말머리에서 다른 말머리로 옮기는 동안에는 글이 없다고 하지 않는다', async () => {
+    const fetchMock = renderApp('/boards/1', routes)
+    await screen.findByRole('link', { name: '글 2' })
+    const group = within(screen.getByRole('group', { name: '이어서 볼 글의 말머리' }))
+    await userEvent.click(group.getByRole('button', { name: '자유' }))
+    await screen.findByText('다른 글이 아직 없습니다.')
+
+    const reply = fetchMock.getMockImplementation()!
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url.endsWith('category=REVIEW')) await held
+      return reply(url, init)
+    })
+    await userEvent.click(group.getByRole('button', { name: '후기' }))
+    expect(screen.queryByText('다른 글이 아직 없습니다.')).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByRole('link', { name: '글 31' })).toBeInTheDocument()
+  })
+
   it('다른 글로 옮겨 가면 쓰던 댓글이 따라가지 않고, 보던 목록은 이어진다', async () => {
     renderApp('/boards?keyword=rtx', {
       ...routes,
@@ -994,6 +1014,22 @@ describe('게시글 상세', () => {
       'GET /api/v1/boards/1/comments?page=0': ok(page([])),
     })
     expect(await screen.findByRole('textbox', { name: `${label} 댓글 쓰기` })).toBeInTheDocument()
+  })
+
+  it('댓글을 쓰는 동안 로그인이 풀리면 쓰기 칸 이름에서 닉네임만 빼고 쓰던 내용은 둔다 (#338)', async () => {
+    let me: { memberId: string | null; role: string } = member
+    renderApp('/boards/1', {
+      'GET /api/v1/auth/me': () => ok(me),
+      'GET /api/v1/boards/1': ok(board(1)),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+    })
+    await userEvent.type(await screen.findByRole('textbox', { name: '나로 댓글 쓰기' }), '쓰던 댓글')
+
+    me = guest
+    window.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '댓글 쓰기' })).toHaveValue('쓰던 댓글')
+    expect(screen.queryByRole('group', { name: '비회원으로 쓰기' })).not.toBeInTheDocument()
   })
 
   it('내 댓글만 지울 수 있다', async () => {
