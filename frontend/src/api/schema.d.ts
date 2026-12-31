@@ -1130,7 +1130,25 @@ export interface paths {
         get?: never;
         /** 비밀번호 변경 (현재 비밀번호 확인, 다른 기기는 로그아웃) */
         put: operations["changePassword"];
-        post?: never;
+        /** 비밀번호 만들기 (비밀번호가 없는 소셜 회원, 메일 인증번호 확인, 다른 기기는 로그아웃) */
+        post: operations["createPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me/password-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 비밀번호를 만들 인증번호를 내 이메일로 발송 (비밀번호가 없는 소셜 회원, 10분 유효) */
+        post: operations["sendPasswordCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1150,6 +1168,23 @@ export interface paths {
         post: operations["startSocialLink"];
         /** 소셜 계정 연결 해제 (비밀번호가 없으면 마지막 하나는 해제할 수 없음) */
         delete: operations["unlinkSocial"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me/write-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 내 글과 댓글을 고칠 때도 비밀번호 확인 켜고 끄기 (끌 때는 비밀번호 확인) */
+        put: operations["setWriteConfirm"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1577,6 +1612,8 @@ export interface components {
             liked: boolean;
         };
         BoardRequestDto: {
+            /** @description 회원 글을 고칠 때의 계정 비밀번호. 고칠 때도 확인하도록 켠 회원만 필요하다 */
+            accountPassword?: string | null;
             boardTitle: string;
             /** @enum {string} */
             category: "RESTOCK" | "QUESTION" | "REVIEW" | "FREE";
@@ -1635,6 +1672,8 @@ export interface components {
             password: string;
         };
         CommentEditRequestDto: {
+            /** @description 회원 댓글을 고칠 때의 계정 비밀번호. 고칠 때도 확인하도록 켠 회원만 필요하다 (#364) */
+            accountPassword?: string | null;
             content: string;
             /** @description 비회원 댓글을 쓸 때 정한 비밀번호. 회원 댓글이면 보지 않는다 */
             guestPassword?: string | null;
@@ -2082,6 +2121,10 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        PasswordCreateRequest: {
+            code: string;
+            newPassword: string;
+        };
         PasswordResetMailRequest: {
             /** Format: email */
             email: string;
@@ -2147,6 +2190,7 @@ export interface components {
             storeName: string | null;
         };
         ProfileResponse: {
+            confirmWrites: boolean;
             hasPassword: boolean;
             linkedProviders: string[];
             memberId: string;
@@ -2256,6 +2300,11 @@ export interface components {
         };
         WithdrawRequest: {
             password: string | null;
+        };
+        WriteConfirmRequest: {
+            enabled: boolean;
+            /** @description 끌 때 확인할 계정 비밀번호. 켤 때는 보지 않는다 */
+            password?: string | null;
         };
     };
     responses: never;
@@ -5400,6 +5449,88 @@ export interface operations {
             };
         };
     };
+    createPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                SESSION_ID?: string;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sendPasswordCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     startSocialLink: {
         parameters: {
             query?: never;
@@ -5450,6 +5581,48 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProfileResponse"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setWriteConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteConfirmRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
