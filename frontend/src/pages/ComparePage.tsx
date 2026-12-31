@@ -169,9 +169,9 @@ function CardSelect({ card, label, cards, others, onPick }: CardSelectProps) {
         className="absolute inset-0 size-full cursor-pointer opacity-0"
       >
         {cards.map((c) => (
-          // 다른 칸에 있는 카드는 고를 수 없다
+          // 다른 칸에 있는 카드는 고를 수 없고, 품절인 카드는 고를 수 있다
           <option key={cardId(c)} value={cardId(c)} disabled={others.includes(c)}>
-            {c.name}
+            {c.name + (others.includes(c) ? ' (이미 고름)' : c.inStockCount === 0 ? ' (품절)' : '')}
           </option>
         ))}
       </select>

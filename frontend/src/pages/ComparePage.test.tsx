@@ -43,8 +43,10 @@ it('카드를 바꾸면 주소에 남고, 다른 칸에 있는 카드는 고를 
 
   const second = await screen.findByRole('combobox', { name: '2번째 카드' })
   expect(picked()).toEqual(['RTX 5060', 'RTX 5070', 'RTX 5060 Ti 16GB'])
-  expect(within(second).getByRole('option', { name: 'RTX 5060' })).toBeDisabled()
+  expect(within(second).getByRole('option', { name: 'RTX 5060 (이미 고름)' })).toBeDisabled()
   expect(within(second).getByRole('option', { name: 'RTX 5060 Ti 8GB' })).toBeEnabled()
+  // 품절인 카드도 사양을 비교할 수 있다
+  expect(within(second).getByRole('option', { name: 'RTX 5090 (품절)' })).toBeEnabled()
 
   await userEvent.selectOptions(second, 'RX 9070')
   expect(picked()).toEqual(['RTX 5060', 'RX 9070', 'RTX 5060 Ti 16GB'])

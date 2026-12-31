@@ -273,16 +273,17 @@ test('상품 목록에서 비교로 가서 카드를 바꾸고, 휴대폰 폭에
   await expect(listRow(page)).toBeVisible()
 })
 
-test('AI로 하고 싶은 것을 고르면 맞는 카드를 보여 주고, 상품 목록에 갔다가 돌아와도 그대로다 (#253)', async ({ page }) => {
+test('AI로 하고 싶은 것을 고르면 먼저 볼 카드를 보여 주고, 상품 목록에 갔다가 돌아와도 그대로다 (#253, #357)', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('navigation', { name: '메뉴' }).getByRole('link', { name: 'AI용 추천' }).click()
-  const cards = page.getByRole('list', { name: '맞는 카드' }).getByRole('listitem')
-  await expect(cards.filter({ hasText: 'RTX 5070' }).filter({ hasText: '돌아가지만 빠듯해요' })).toContainText('890,000')
+  await expect(page.getByRole('heading', { name: '이 카드를 먼저 보세요' })).toBeVisible()
+  const rest = page.getByRole('list', { name: '이 카드로도 돌아갑니다' }).getByRole('listitem')
+  await expect(rest.filter({ hasText: '빠듯함' }).filter({ hasText: 'RTX 5070' })).toContainText('890,000')
 
   await page.getByRole('button', { name: '그림 만들기' }).click()
   await page.getByRole('button', { name: /선명하게/ }).click()
-  await expect(page.getByRole('heading', { name: '메모리 16GB 이상이면 됩니다' })).toBeVisible()
-  await cards.getByRole('link', { name: 'RTX 5060 Ti 16GB 상품 보기' }).click()
+  await expect(page.getByText('이 작업을 할 수 있는 카드 중에 가장 쌉니다')).toBeVisible()
+  await page.getByRole('link', { name: /RTX 5060 Ti 16GB/ }).click()
   await expect(page).toHaveURL(/\/products\/rtx5060ti\?memory=16$/)
   await expect(page.getByLabel('메모리')).toHaveValue('16')
 
