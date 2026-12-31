@@ -3,7 +3,8 @@ import { AI_USES, isRoomy, recommend, type AiLevel } from '../ai'
 import { cardId, cardProductsPath, modelCardKind, useCards, type ModelCard } from '../api/cards'
 import { formatWon } from '../api/products'
 import { CardTile } from '../components/CardArt'
-import { chipClass, Notice, outlineButtonClass, selectedChipClass } from '../components/form'
+import { chipClass, outlineButtonClass, selectedChipClass } from '../components/form'
+import { LoadError } from '../components/Guide'
 import { ModelStock } from '../components/ModelSummary'
 
 const DEFAULT_LEVEL = 2
@@ -79,7 +80,7 @@ export default function AiPickerPage() {
         </div>
 
         {error ? (
-          <Notice kind="error">{error.message}</Notice>
+          <LoadError error={error} />
         ) : !cards || !shown ? (
           <ul className="divide-y border-y">
             {Array.from({ length: 6 }, (_, i) => (

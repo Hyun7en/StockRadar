@@ -124,7 +124,7 @@ describe('뉴스 관리 (#271)', () => {
   const posts = (fetchMock: ReturnType<typeof renderApp>) => fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
 
   it.each([
-    ['회원', { memberId: 'user1@test.com', role: 'MEMBER' }, '관리자만 볼 수 있는 화면입니다.'],
+    ['회원', { memberId: 'user1@test.com', role: 'MEMBER' }, '여기는 관리자만 들어올 수 있어요'],
     ['비로그인', { memberId: null, role: 'GUEST' }, '로그인'],
   ])('%s은 볼 수 없고 API도 부르지 않는다', async (_, me, text) => {
     const fetchMock = renderApp('/admin/news', { 'GET /api/v1/auth/me': ok(me) })

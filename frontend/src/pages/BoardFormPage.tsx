@@ -6,6 +6,7 @@ import { CATEGORIES, CATEGORY_NAMES, useBoard, useCreateBoard, usePasswordCheck,
 import { useProfile } from '../api/members'
 import { useProductModels } from '../api/products'
 import { buttonClass, chipClass, Field, hintClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass, selectedChipClass } from '../components/form'
+import Guide, { LoadError } from '../components/Guide'
 import { GuestFields, type GuestInfo } from '../components/guest'
 import { useNotify } from '../components/notify'
 import PhotoField from '../components/PhotoField'
@@ -68,11 +69,24 @@ function BoardEdit({ boardId }: { boardId: number }) {
   useEffect(dropGuestPassword, [])
 
   if (isPending) return <p className="text-dim">불러오는 중…</p>
-  if (error) return <Notice kind="error">{error.message}</Notice>
+  if (error) return <LoadError error={error} />
   if (!board.guest) {
     // 회원 글은 로그인해야 고친다. 로그인 뒤 이 화면으로 돌아온다
     if (!isLoggedIn(me)) return <Navigate to="/login" state={{ from: pathname }} replace />
-    if (!board.mine) return <Notice kind="error">작성자만 수정할 수 있습니다.</Notice>
+    if (!board.mine) {
+      return (
+        <Guide
+          role="alert"
+          expression="block"
+          title="이 글은 쓴 사람만 고칠 수 있어요"
+          action={
+            <Link to={`/boards/${boardId}`} state={state} className={buttonClass}>
+              글로 돌아가기
+            </Link>
+          }
+        />
+      )
+    }
   } else if (password === null) {
     return (
       <section className="mx-auto max-w-100 space-y-2">

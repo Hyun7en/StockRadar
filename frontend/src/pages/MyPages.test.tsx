@@ -139,8 +139,8 @@ describe('내가 쓴 글 (#263)', () => {
   })
 
   it('불러오지 못하면 이유를 보여 준다', async () => {
-    renderApp('/profile/posts', routes({ 'GET /api/v1/members/me/boards?page=0': fail(503, 'ERR-033', '잠시 뒤 다시 시도해 주세요.') }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('잠시 뒤 다시 시도해 주세요.')
+    renderApp('/profile/posts', routes({ 'GET /api/v1/members/me/boards?page=0': fail(500, 'ERR-500', '목록을 불러오지 못했습니다.') }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('목록을 불러오지 못했습니다.')
   })
 })
 

@@ -8,6 +8,7 @@ import { cardKind, formatWon, stockLabel, timeAgo, useProduct, type Product, typ
 import { PostTitle } from '../components/board'
 import { CardTile } from '../components/CardArt'
 import { buttonClass, inputClass, linkClass, Notice, outlineButtonClass, PriceInput, textButtonClass } from '../components/form'
+import Guide, { LoadError } from '../components/Guide'
 import PriceHistoryPanel from '../components/PriceHistoryPanel'
 import StockStrip from '../components/StockStrip'
 import TrackButton from '../components/TrackButton'
@@ -24,15 +25,19 @@ export default function ProductDetailPage() {
   // 번호가 아닌 주소는 400으로 온다
   if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
     return (
-      <section className="space-y-4">
-        <p>없는 상품입니다. 판매가 끝나 지워졌을 수 있습니다.</p>
-        <Link to="/products" className={linkClass}>
-          상품 목록으로
-        </Link>
-      </section>
+      <Guide
+        expression="find"
+        title="없는 상품이에요"
+        description="판매가 끝나 지워졌을 수 있어요."
+        action={
+          <Link to="/products" className={buttonClass}>
+            상품 보기
+          </Link>
+        }
+      />
     )
   }
-  if (error) return <Notice kind="error">{error.message}</Notice>
+  if (error) return <LoadError error={error} />
   if (!data) {
     // 푸터가 화면 안에 보였다가 밀려나지 않게 한 화면 높이를 잡아 둔다
     return (

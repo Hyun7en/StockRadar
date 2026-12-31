@@ -53,7 +53,7 @@ describe('내 상품 화면', () => {
     let down = true
     renderApp('/wishlist', routes({ 'GET /api/v1/auth/me': () => (down ? { status: 503 } : ok(member)) }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('서버에 연결하지 못했습니다')
+    expect(await screen.findByRole('alert')).toHaveTextContent('서버에 연결하지 못했어요')
     expect(screen.queryByText('불러오는 중…')).not.toBeInTheDocument()
 
     down = false

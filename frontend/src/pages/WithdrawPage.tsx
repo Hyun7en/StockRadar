@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { LoadError } from '../components/Guide'
 import { useProfile, useWithdraw } from '../api/members'
 import { Field, Notice, outlineButtonClass, solidDangerButtonClass } from '../components/form'
 
@@ -36,7 +37,7 @@ export default function WithdrawPage() {
       </div>
 
       {isPending && <p className="text-dim">불러오는 중…</p>}
-      {error && <Notice kind="error">{error.message}</Notice>}
+      {error && <LoadError error={error} />}
       {profile && (
         <form
           onSubmit={(e) => {

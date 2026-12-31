@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from 'react-router'
 import { NEWS_CATEGORIES, NEWS_CATEGORY_NAMES, useAddNews, useAdminNews, useDeleteNews, type News, type NewsCategory, type NewsInput } from '../api/news'
 import { PostTime } from '../components/board'
 import { buttonClass, Field, inputClass, labelClass, Notice, outlineButtonClass } from '../components/form'
+import { LoadError } from '../components/Guide'
 import { NewsLink } from '../components/news'
 import { usePageParam } from '../components/pageParam'
 import Pagination from '../components/Pagination'
@@ -121,7 +122,7 @@ function PostedNews() {
         올린 뉴스{data && ` ${data.totalElements}개`}
       </h2>
       {notice && <Notice kind="success">{notice}</Notice>}
-      {error && <Notice kind="error">{error.message}</Notice>}
+      {error && <LoadError error={error} small />}
       {!data && !error && <p className="min-h-screen text-dim">불러오는 중…</p>}
       {/* 지워서 쪽이 줄었으면 남은 마지막 쪽으로 */}
       {data && !isPlaceholderData && data.content.length === 0 && data.number > 0 && (

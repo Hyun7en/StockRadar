@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { memoryChoices, useCards, type ModelCard } from '../api/cards'
-import { ApiError } from '../api/client'
+import { ApiError, isServerDown } from '../api/client'
 import { useTracking, type Tracking } from '../api/interests'
 import {
   arrange,
@@ -18,7 +18,8 @@ import {
   type ProductItem,
 } from '../api/products'
 import { CardTile } from '../components/CardArt'
-import { chipClass, inputClass, linkClass, Notice, outlineButtonClass, selectedChipClass, smallOutlineButtonClass } from '../components/form'
+import { buttonClass, chipClass, inputClass, linkClass, outlineButtonClass, selectedChipClass, smallOutlineButtonClass } from '../components/form'
+import Guide, { LoadError, ServerDown } from '../components/Guide'
 import { ModelPrice, ModelStock, TrendLine } from '../components/ModelSummary'
 import Pagination from '../components/Pagination'
 import PriceHistoryPanel from '../components/PriceHistoryPanel'
@@ -42,14 +43,19 @@ export default function ProductModelPage() {
   if (!slug && models?.length) return <Navigate replace to={`/products/${models[0].slug}`} />
   if (error instanceof ApiError && error.status === 404) {
     return (
-      <section className="space-y-4">
-        <p>추적하지 않는 모델입니다.</p>
-        <Link to="/products" className={linkClass}>
-          상품 목록으로
-        </Link>
-      </section>
+      <Guide
+        expression="find"
+        title="아직 다루지 않는 그래픽카드예요"
+        description="주소를 다시 확인하거나 다른 모델을 둘러보세요."
+        action={
+          <Link to="/products" className={buttonClass}>
+            상품 보기
+          </Link>
+        }
+      />
     )
   }
+  if (isServerDown(error) || (!slug && isServerDown(modelsError))) return <ServerDown />
 
   const onlyInStock = params.get('stock') === '1'
   const sort: ListSort = params.get('sort') === 'price' ? 'price' : 'stock'
@@ -88,7 +94,7 @@ export default function ProductModelPage() {
       </div>
 
       {modelsError ? (
-        <Notice kind="error">{modelsError.message}</Notice>
+        <LoadError error={modelsError} small />
       ) : (
         // 불러오기 전에도 줄 수만큼 자리를 둔다. 좁은 화면은 칸을 맞춰 폭이 달라도 줄 수가 같다 (모델 12개: 3칸씩 4줄, 4칸씩 3줄, 넓으면 2줄)
         <nav aria-label="모델" className="grid min-h-46 grid-cols-3 gap-2 max-md:*:justify-center max-md:*:px-1 max-sm:*:text-sm sm:min-h-34 sm:grid-cols-4 md:flex md:min-h-22 md:flex-wrap">
@@ -158,7 +164,7 @@ export default function ProductModelPage() {
       </div>
 
       {error ? (
-        <Notice kind="error">{error.message}</Notice>
+        <LoadError error={error} />
       ) : isPending ? (
         !modelsError && <Placeholders />
       ) : content?.length ? (

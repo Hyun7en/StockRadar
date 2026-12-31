@@ -106,8 +106,8 @@ it.each([
     [`GET /api/v1/product-stores/${id}`]: fail(status, 'ERR-205', '상품을 찾을 수 없습니다.'),
   })
 
-  expect(await screen.findByText(/^없는 상품입니다\./)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: '상품 목록으로' })).toHaveAttribute('href', '/products')
+  expect(await screen.findByText('없는 상품이에요')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: '상품 보기' })).toHaveAttribute('href', '/products')
 })
 
 describe('모델 이야기 (#255)', () => {

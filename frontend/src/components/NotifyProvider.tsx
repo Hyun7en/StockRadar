@@ -28,7 +28,7 @@ export default function NotifyProvider({ children }: { children: ReactNode }) {
               {current.message}
             </p>
           ) : (
-            <div key={current.id} className="pointer-events-auto flex items-center gap-4 rounded-lg bg-ink py-1 pr-1 pl-4 text-sm text-page">
+            <div key={current.id} data-notice className="pointer-events-auto flex items-center gap-4 rounded-lg bg-ink py-1 pr-1 pl-4 text-sm text-page">
               <p className="break-keep">{current.message}</p>
               <button type="button" onClick={() => setCurrent(null)} className="min-h-11 shrink-0 px-3 font-semibold">
                 닫기

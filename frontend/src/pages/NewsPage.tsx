@@ -2,7 +2,8 @@ import { useSearchParams } from 'react-router'
 import { NEWS_CATEGORIES, NEWS_CATEGORY_NAMES, useNews, type News, type NewsCategory } from '../api/news'
 import { PostTime } from '../components/board'
 import { CardTile } from '../components/CardArt'
-import { buttonClass, chipClass, Notice, selectedChipClass } from '../components/form'
+import { buttonClass, chipClass, selectedChipClass } from '../components/form'
+import { LoadError } from '../components/Guide'
 import { NewsLink } from '../components/news'
 import { usePageParam } from '../components/pageParam'
 import Pagination from '../components/Pagination'
@@ -54,7 +55,7 @@ export default function NewsPage() {
         ))}
       </div>
       {error ? (
-        <Notice kind="error">{error.message}</Notice>
+        <LoadError error={error} />
       ) : data?.news.totalElements === 0 ? (
         // 분류를 바꾼 직후에는 앞 분류의 결과가 잠시 남아 있으므로, 새 결과를 받은 뒤에 없다고 말한다
         !isPlaceholderData && (

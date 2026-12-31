@@ -575,7 +575,7 @@ describe('게시글 상세', () => {
 
   it('숫자가 아닌 주소는 없는 페이지', async () => {
     renderApp('/boards/list', asGuest)
-    expect(await screen.findByRole('heading', { name: '페이지를 찾을 수 없습니다' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '여기에는 아무것도 없어요' })).toBeInTheDocument()
   })
 
   it('내 글은 비밀번호를 확인하고 지운 뒤 목록으로 간다', async () => {
@@ -1089,7 +1089,7 @@ describe('글쓰기·수정', () => {
 
   it('남의 글 수정 화면은 막는다', async () => {
     renderApp('/boards/1/edit', { ...asMember, 'GET /api/v1/boards/1': ok(board(1)) })
-    expect(await screen.findByRole('alert')).toHaveTextContent('작성자만 수정할 수 있습니다.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('이 글은 쓴 사람만 고칠 수 있어요')
     expect(screen.queryByLabelText('제목')).not.toBeInTheDocument()
   })
 })
@@ -1241,7 +1241,7 @@ describe('비회원 글·댓글 (#230)', () => {
 
     expect(screen.getByText('불러오는 중…')).toBeInTheDocument()
     expect(screen.queryByLabelText('제목')).not.toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: '서버에 연결하지 못했습니다' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '서버에 연결하지 못했어요' })).toBeInTheDocument()
     expect(screen.queryByLabelText('닉네임')).not.toBeInTheDocument()
 
     me = ok(guest)

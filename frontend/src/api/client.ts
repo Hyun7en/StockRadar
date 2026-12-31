@@ -84,6 +84,11 @@ async function unwrap<T>(res: Response): Promise<T> {
   return body.data
 }
 
+/** 서버에 닿지 못했다 (#326). fetch는 연결하지 못하면 TypeError를 던지고, 서버가 꺼져 있으면 앞의 프록시가 502~504로 답한다 */
+export function isServerDown(error: unknown): boolean {
+  return error instanceof TypeError || (error instanceof ApiError && error.status >= 502 && error.status <= 504)
+}
+
 /** 조회를 다시 시도할지. 배포처럼 잠깐 끊긴 것은 두 번까지 다시 보내고, 4xx는 다시 보내도 같은 결과라 바로 포기한다 (#178) */
 export function shouldRetry(failureCount: number, error: Error): boolean {
   if (error instanceof ApiError && error.status < 500) return false
