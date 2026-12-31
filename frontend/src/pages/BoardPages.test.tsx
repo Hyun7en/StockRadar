@@ -1312,6 +1312,156 @@ describe('댓글과 답글 (#259)', () => {
   })
 })
 
+describe('댓글과 답글 고치기 (#344)', () => {
+  const EDIT = 'PUT /api/v1/comments/1'
+  const LIST = 'GET /api/v1/boards/1/comments?page=0'
+  type Saved = ReturnType<typeof comment> & { updatedAt?: string }
+  /** 저장하면 고친 댓글이 목록에 온다 */
+  const open = (first: Saved, extra: Routes = {}, as: Routes = asMember) => {
+    const state = { comments: [first, comment(2)] as unknown[] }
+    const fetchMock = renderApp('/boards/1', {
+      ...as,
+      'GET /api/v1/boards/1': ok(board(1, { commentCount: 2 })),
+      [LIST]: () => ok(page(state.comments)),
+      [EDIT]: (init) => {
+        state.comments = [{ ...first, content: JSON.parse(init!.body as string).content, updatedAt: '2026-12-03T09:30:00' }, comment(2)]
+        return ok(null)
+      },
+      ...extra,
+    })
+    return { fetchMock, state }
+  }
+  const mine = comment(1, { mine: true })
+  const item = (id: number) => document.getElementById(`comment-${id}`)!
+  const field = () => screen.getByRole('textbox', { name: '댓글 내용' })
+  const editButton = async () => {
+    await screen.findByRole('list', { name: '댓글' })
+    return within(item(1)).findByRole('button', { name: '수정' })
+  }
+  const type = async (text: string) => {
+    await userEvent.clear(field())
+    await userEvent.type(field(), text)
+  }
+  const save = () => userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+  it('내 댓글을 그 자리에서 고치면 고친 때가 붙고, 커서가 수정 버튼으로 돌아온다', async () => {
+    const { fetchMock } = open(mine)
+    await userEvent.click(await editButton())
+    expect(field()).toHaveFocus()
+    expect(field()).toHaveValue('댓글 내용 1')
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled() // 바꾼 것이 없다
+    expect(within(item(1)).queryByRole('button', { name: '수정' })).not.toBeInTheDocument()
+    await type(' 고친 댓글 ')
+    await save()
+
+    expect(await within(item(1)).findByText('고친 댓글')).toBeInTheDocument()
+    expect(item(1)).toHaveTextContent('2026.12.02 (수정 2026.12.03)')
+    expect(item(2)).not.toHaveTextContent('(수정')
+    expect(await editButton()).toHaveFocus()
+    expect(screen.queryByRole('form', { name: '댓글 수정' })).not.toBeInTheDocument()
+    expect(screen.getByText('댓글을 고쳤습니다.')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, EDIT)).toEqual({ content: '고친 댓글' })
+    expect(screen.getByRole('heading', { name: '댓글 2' })).toBeInTheDocument()
+    expect(calls(fetchMock, 'GET /api/v1/boards/1')).toHaveLength(1) // 글을 다시 받으면 조회수가 오른다
+  })
+
+  it('취소하면 그대로 두고 수정 버튼으로 돌아온다. 남의 댓글에는 수정이 없다', async () => {
+    const { fetchMock } = open(mine)
+    await userEvent.click(await editButton())
+    await type('버릴 글')
+    await userEvent.click(screen.getByRole('button', { name: '취소' }))
+    expect(within(item(1)).getByText('댓글 내용 1')).toBeInTheDocument()
+    expect(await editButton()).toHaveFocus()
+    expect(within(item(2)).queryByRole('button', { name: '수정' })).not.toBeInTheDocument()
+    expect(calls(fetchMock, EDIT)).toHaveLength(0)
+  })
+
+  it('내 답글은 지운 댓글 아래에 있어도 고친다', async () => {
+    const reply = comment(3, { mine: true, content: '@손님 답글' })
+    const { fetchMock } = open(comment(1, { deleted: true, content: '', nickname: '', replies: [reply] }), { 'PUT /api/v1/comments/3': ok(null) })
+    await userEvent.click(await within(await screen.findByRole('list', { name: '답글' })).findByRole('button', { name: '수정' }))
+    const area = screen.getByRole('textbox', { name: '답글 내용' })
+    expect(area).toHaveValue('@손님 답글')
+    await userEvent.type(area, ' 고침')
+    await save()
+    await waitFor(() => expect(screen.queryByRole('form', { name: '답글 수정' })).not.toBeInTheDocument())
+    expect(bodyOf(fetchMock, 'PUT /api/v1/comments/3')).toEqual({ content: '@손님 답글 고침' })
+  })
+
+  it('비회원 댓글은 비밀번호가 맞아야 칸이 열리고, 저장할 때 그 비밀번호를 보낸다', async () => {
+    const { fetchMock } = open(comment(1, { nickname: '손님', guest: true }), { [CHECK_COMMENT]: onlyRight }, asGuest)
+    await userEvent.click(await editButton())
+    const dialog = await answer('댓글 수정', '수정하기', 'wrong')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('비밀번호가 올바르지 않습니다.')
+    expect(screen.queryByRole('form', { name: '댓글 수정' })).not.toBeInTheDocument()
+    await userEvent.clear(within(dialog).getByLabelText('비밀번호'))
+    await answer('댓글 수정', '수정하기', 'right')
+
+    await screen.findByRole('form', { name: '댓글 수정' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(field()).toHaveFocus()
+    await type('고친 댓글')
+    await save()
+    expect(await within(item(1)).findByText('고친 댓글')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, EDIT)).toEqual({ content: '고친 댓글', guestPassword: 'right' })
+    expect(await editButton()).toHaveFocus()
+  })
+
+  it('관리자에게는 비회원 댓글의 수정이 없고, 자기 댓글에는 있다', async () => {
+    open(comment(1, { nickname: '손님', guest: true, replies: [comment(3, { mine: true })] }), {}, asAdmin)
+    await screen.findByText('댓글 내용 1')
+    await within(item(1)).findByRole('button', { name: '관리자 삭제' })
+    expect(within(item(1)).getAllByRole('button', { name: '수정' })).toHaveLength(1)
+    expect(within(item(3)).getByRole('button', { name: '수정' })).toBeInTheDocument()
+  })
+
+  it('저장하지 못하면 이유를 보여 주고, 로그인이 끝났으면 로그인을 안내한다. 쓰던 글은 남아 다시 저장할 수 있다', async () => {
+    const replies = [fail(500, 'ERR-001', '잠시 후 다시 시도해 주세요.'), fail(401, 'ERR-003', '로그인 해주세요.')]
+    const { state } = open(mine, { [EDIT]: () => replies.shift() ?? ((state.comments = [{ ...mine, content: '고친 댓글' }]), ok(null)) })
+    await userEvent.click(await editButton())
+    await type('고친 댓글')
+    await save()
+    expect(await screen.findByRole('alert')).toHaveTextContent('잠시 후 다시 시도해 주세요.')
+    await save()
+    expect(await screen.findByRole('status', { name: '로그인 필요' })).toBeInTheDocument()
+    expect(field()).toHaveValue('고친 댓글')
+    await save()
+    await waitFor(() => expect(screen.queryByRole('form', { name: '댓글 수정' })).not.toBeInTheDocument())
+    expect(within(item(1)).getByText('고친 댓글')).toBeInTheDocument()
+  })
+
+  it('그사이 지워졌으면 알리고 목록을 다시 받는다', async () => {
+    const { state } = open(mine, { [EDIT]: () => ((state.comments = [comment(2)]), fail(404, 'ERR-020', '댓글을 찾을 수 없습니다.')) })
+    await userEvent.click(await editButton())
+    await type('고친 댓글')
+    await save()
+    expect(await screen.findByText('이미 지워진 댓글입니다.')).toBeInTheDocument()
+    expect(document.getElementById('comment-1')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '댓글 1' })).toHaveFocus()
+  })
+
+  it('고치는 동안 답글을 올려 목록을 다시 받거나 쪽을 넘겨도 쓰던 글이 남는다', async () => {
+    const { fetchMock } = open(mine, {
+      [LIST]: ok(page([mine, comment(2)], 0, 2)),
+      'GET /api/v1/boards/1/comments?page=1': ok(page([comment(20)], 1, 2)),
+      'POST /api/v1/boards/1/comments': { status: 201, body: { success: true, data: { commentId: 9, page: 0 } } },
+    })
+    await userEvent.click(await editButton())
+    await type('쓰던 글')
+    await userEvent.click(within(item(2)).getByRole('button', { name: '답글 쓰기' }))
+    await userEvent.type(screen.getByRole('textbox', { name: '나로 답글 쓰기' }), '답글')
+    await userEvent.click(screen.getByRole('button', { name: '답글 올리기' }))
+    await waitFor(() => expect(calls(fetchMock, LIST)).toHaveLength(2))
+    expect(field()).toHaveValue('쓰던 글')
+
+    await userEvent.click(screen.getByRole('button', { name: '다음' }))
+    await screen.findByText('댓글 내용 20')
+    await userEvent.click(screen.getByRole('button', { name: '이전' }))
+    await waitFor(() => expect(field()).toHaveValue('쓰던 글'))
+    expect(field()).not.toHaveFocus() // 누르던 쪽 번호에서 끌어오지 않는다
+  })
+})
+
 describe('관리자 삭제 (#205)', () => {
   it('관리자는 남의 글을 비밀번호 없이 한 번 더 확인하고 지운 뒤 목록으로 간다', async () => {
     const fetchMock = renderApp('/boards/1', {
@@ -1783,7 +1933,7 @@ describe('비회원 글·댓글 (#230)', () => {
 
     await screen.findByText('댓글 내용 1')
     const fields = screen.getByRole('group', { name: '비회원으로 쓰기' })
-    expect(fields).toHaveTextContent('댓글을 지울 때 쓰고, 잊으면 지울 수 없습니다.')
+    expect(fields).toHaveTextContent('고치거나 지울 때 쓰고, 잊으면 고치거나 지울 수 없습니다.')
     await userEvent.type(within(fields).getByLabelText('닉네임'), '나그네')
     await userEvent.type(within(fields).getByLabelText('댓글 비밀번호'), 'pw5678')
     await userEvent.type(screen.getByRole('textbox', { name: '댓글' }), '새 댓글')

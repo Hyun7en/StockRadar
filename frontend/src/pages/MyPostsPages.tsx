@@ -1,7 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { CATEGORY_NAMES, useCommentChanged, useDeleteBoard, useDeleteComment, useMyBoards, useMyComments, type MyBoard, type MyComment } from '../api/boards'
 import { PostTime } from '../components/board'
+import CommentEditForm from '../components/CommentEditForm'
+import { useFocusOnce } from '../components/focusOnce'
 import { textButtonClass } from '../components/form'
 import MyList from '../components/MyList'
 import { useNotify } from '../components/notify'
@@ -98,22 +101,61 @@ function CommentItem({ item: comment, removed }: { item: MyComment; removed: () 
   const changed = useCommentChanged(boardId)
   const notify = useNotify()
   const here = useHere()
+  /** 고치던 글. 있으면 고치는 중이다 (#344) */
+  const [draft, setDraft] = useState<string>()
+  const focus = useFocusOnce()
+  const close = () => {
+    focus.aim('button')
+    setDraft(undefined)
+  }
+  const gone = () => changed(-1).then(() => done('이미 지워진 댓글입니다.'))
   const done = (message: string) => {
     notify(message)
     removed()
   }
   return (
     <li className={row}>
-      <div className="min-w-0">
-        <Link to={`/boards/${boardId}`} state={{ list: here }} className={`${titleLink} line-clamp-3`}>
-          {comment.content}
-        </Link>
-        <p className={info}>
+      <div className="min-w-0 flex-1">
+        {draft === undefined ? (
+          <Link to={`/boards/${boardId}`} state={{ list: here }} className={`${titleLink} line-clamp-3`}>
+            {comment.content}
+          </Link>
+        ) : (
+          <CommentEditForm
+            boardId={boardId}
+            commentId={commentId}
+            what="댓글"
+            saved={comment.content}
+            draft={{ content: draft }}
+            fieldRef={focus.take('field')}
+            onContent={setDraft}
+            onSaved={() => {
+              close()
+              notify('댓글을 고쳤습니다.', { quiet: true })
+            }}
+            onGone={gone}
+            onCancel={close}
+          />
+        )}
+        <p className={`${info} ${draft === undefined ? '' : 'mt-3'}`}>
           <span className="wrap-anywhere">{comment.boardTitle}</span>
           <PostTime value={comment.createdAt} />
         </p>
       </div>
-      <div className="flex shrink-0">
+      <div className="flex shrink-0 gap-x-4.5">
+        {draft === undefined && (
+          <button
+            ref={focus.take('button')}
+            type="button"
+            className={textButtonClass}
+            onClick={() => {
+              focus.aim('field')
+              setDraft(comment.content)
+            }}
+          >
+            수정
+          </button>
+        )}
         <DeleteButton
           kind="comments"
           id={commentId}
@@ -121,7 +163,7 @@ function CommentItem({ item: comment, removed }: { item: MyComment; removed: () 
           ask="account"
           remove={(password) => remove.mutateAsync({ commentId, password })}
           onRemoved={() => done('댓글을 지웠습니다.')}
-          onGone={() => changed(-1).then(() => done('이미 지워진 댓글입니다.'))}
+          onGone={gone}
         />
       </div>
     </li>

@@ -143,7 +143,7 @@ function ReportDetail({ post, outcome, onHandled }: { post: ReportedPost; outcom
             사진 {post.imageCount}장{!outcome?.gone && '이 붙어 있습니다. 원래 글에서 볼 수 있습니다.'}
           </p>
         )}
-        {post.editedAfterReport && <p className="text-sm font-semibold">신고된 뒤에 고친 글입니다.</p>}
+        {post.editedAfterReport && <p className="text-sm font-semibold">신고된 뒤에 고친 {post.type === 'COMMENT' ? '댓글' : '글'}입니다.</p>}
       </div>
       <section aria-labelledby="report-reasons">
         <h3 id="report-reasons" className="pb-2.5 font-semibold">

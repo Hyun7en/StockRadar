@@ -640,7 +640,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** 댓글과 답글 수정 (회원 댓글은 작성자, 비회원 댓글은 댓글 비밀번호) */
+        put: operations["editComment"];
         post?: never;
         /** 댓글 삭제 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호) */
         delete: operations["softDeleteComment"];
@@ -660,7 +661,7 @@ export interface paths {
         put?: never;
         /**
          * 댓글 비밀번호 확인 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호)
-         * @description 맞는지만 본다. 삭제는 비밀번호를 다시 확인한다
+         * @description 맞는지만 본다. 수정과 삭제는 비밀번호를 다시 확인한다
          */
         post: operations["checkPassword"];
         delete?: never;
@@ -1525,6 +1526,11 @@ export interface components {
             /** Format: int64 */
             commentId: number;
             password: string;
+        };
+        CommentEditRequestDto: {
+            content: string;
+            /** @description 비회원 댓글을 쓸 때 정한 비밀번호. 회원 댓글이면 보지 않는다 */
+            guestPassword?: string | null;
         };
         CommentRequestDto: {
             /** Format: int64 */
@@ -3821,6 +3827,50 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    editComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentEditRequestDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

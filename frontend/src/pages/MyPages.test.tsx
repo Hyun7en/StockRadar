@@ -172,6 +172,34 @@ describe('내 댓글 (#263)', () => {
     expect(sent(fetchMock, 'DELETE /api/v1/comments/5')).toEqual([{ password: 'pw' }])
   })
 
+  it('그 자리에서 고치고, 그사이 지워졌으면 알린다 (#344)', async () => {
+    let content = '내 댓글 5'
+    let gone = false
+    const fetchMock = renderApp('/profile/comments', routes({
+      'GET /api/v1/members/me/comments?page=0': () => ok(page(gone ? [comment(4)] : [{ ...comment(5), content }, comment(4)])),
+      'PUT /api/v1/comments/5': (init) => {
+        content = JSON.parse(init!.body as string).content
+        return gone ? fail(404, 'ERR-020', '댓글을 찾을 수 없습니다.') : ok(null)
+      },
+    }))
+    const row = within((await screen.findByRole('link', { name: '내 댓글 5' })).closest('li')!)
+    const edit = async (text: string) => {
+      await userEvent.click(row.getByRole('button', { name: '수정' }))
+      expect(row.getByRole('textbox', { name: '댓글 내용' })).toHaveFocus()
+      await userEvent.keyboard(text)
+      await userEvent.click(row.getByRole('button', { name: '저장' }))
+    }
+    await edit(' 고침')
+    expect(await screen.findByRole('link', { name: '내 댓글 5 고침' })).toBeInTheDocument()
+    expect(row.getByRole('button', { name: '수정' })).toHaveFocus()
+    expect(sent(fetchMock, 'PUT /api/v1/comments/5')).toEqual([{ content: '내 댓글 5 고침' }])
+
+    gone = true
+    await edit(' 또')
+    expect(await screen.findByText('이미 지워진 댓글입니다.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '내 댓글 1개' })).toHaveFocus()
+  })
+
   it('쓴 댓글이 없으면 커뮤니티로 안내한다', async () => {
     renderApp('/profile/comments', routes({ 'GET /api/v1/members/me/comments?page=0': ok(page([], 0, 0)) }))
     expect(await screen.findByText('아직 쓴 댓글이 없습니다.')).toBeInTheDocument()

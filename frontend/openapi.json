@@ -16,9 +16,6 @@
     "description" : "올리기는 회원만, 보기는 공개. 글에 붙이는 것은 글 작성·수정의 imageIds로 한다",
     "name" : "게시판 사진"
   }, {
-    "description" : "조회는 공개, 작성·삭제는 회원 또는 비회원 닉네임·비밀번호",
-    "name" : "댓글"
-  }, {
     "description" : "회원가입, 내 정보, 소셜 계정 연결",
     "name" : "회원"
   }, {
@@ -39,6 +36,9 @@
   }, {
     "description" : "글·댓글 삭제, 비회원 작성 IP (ADMIN 권한 필요)",
     "name" : "관리자 게시판"
+  }, {
+    "description" : "조회는 공개, 작성·수정·삭제는 회원 또는 비회원 닉네임·비밀번호",
+    "name" : "댓글"
   }, {
     "description" : "뉴스 올리기와 지우기 (ADMIN 권한 필요)",
     "name" : "관리자 뉴스"
@@ -2301,11 +2301,70 @@
         } ],
         "summary" : "댓글 삭제 (회원 댓글은 작성자 계정 비밀번호, 비회원 댓글은 댓글 비밀번호)",
         "tags" : [ "댓글" ]
+      },
+      "put" : {
+        "operationId" : "editComment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "commentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CommentEditRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "댓글과 답글 수정 (회원 댓글은 작성자, 비회원 댓글은 댓글 비밀번호)",
+        "tags" : [ "댓글" ]
       }
     },
     "/api/v1/comments/{commentId}/password-check" : {
       "post" : {
-        "description" : "맞는지만 본다. 삭제는 비밀번호를 다시 확인한다",
+        "description" : "맞는지만 본다. 수정과 삭제는 비밀번호를 다시 확인한다",
         "operationId" : "checkPassword",
         "parameters" : [ {
           "in" : "path",
@@ -4998,6 +5057,21 @@
             "type" : "string"
           }
         }
+      },
+      "CommentEditRequestDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "string",
+            "maxLength" : 225,
+            "minLength" : 0
+          },
+          "guestPassword" : {
+            "type" : [ "string", "null" ],
+            "description" : "비회원 댓글을 쓸 때 정한 비밀번호. 회원 댓글이면 보지 않는다"
+          }
+        },
+        "required" : [ "content" ]
       },
       "CommentRequestDto" : {
         "type" : "object",

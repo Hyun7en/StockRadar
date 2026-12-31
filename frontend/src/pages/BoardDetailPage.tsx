@@ -23,9 +23,11 @@ import {
 } from '../api/boards'
 import { isLoginNeeded } from '../api/client'
 import { useProductModels } from '../api/products'
-import { PostTime, PostTitle } from '../components/board'
+import { PostTime, PostTitle, WrittenTime } from '../components/board'
 import { PopularBox, SameModelBox, sideClass } from '../components/BoardSide'
 import { CardTile } from '../components/CardArt'
+import CommentEditForm, { type CommentDraft } from '../components/CommentEditForm'
+import { useFocusOnce } from '../components/focusOnce'
 import { buttonClass, chipClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass, selectedChipClass, textButtonClass } from '../components/form'
 import { LoadError } from '../components/Guide'
 import { GuestFields, WriterName } from '../components/guest'
@@ -78,15 +80,7 @@ function BoardDetail({ boardId }: { boardId: number }) {
               <span className="font-semibold text-ink">
                 <WriterName nickname={board.nickname} guest={board.guest} />
               </span>
-              <span>
-                <PostTime value={board.createdAt} />
-                {board.updatedAt && (
-                  <>
-                    {' '}
-                    (수정 <PostTime value={board.updatedAt} />)
-                  </>
-                )}
-              </span>
+              <WrittenTime createdAt={board.createdAt} updatedAt={board.updatedAt} />
               <span className="tabular-nums">조회 {board.viewCount}</span>
               <span className="tabular-nums">댓글 {board.commentCount}</span>
               <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -351,6 +345,7 @@ function OwnerActions({ board }: { board: Board }) {
       {board.guest ? (
         <GuestEditButton
           {...target}
+          what="글"
           onChecked={(password) => {
             holdGuestPassword(board.boardId, password)
             navigate(editPath, { state })
@@ -419,6 +414,9 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
   const [replyTo, setReplyTo] = useState<number | null>(null)
   /** "답글 쓰기"를 누른 댓글이나 답글의 번호 → 쓰던 답글. 다른 칸을 열거나 쪽을 넘겨도 남겨 둔다 */
   const [drafts, setDrafts] = useState<Record<number, string | undefined>>({})
+  /** 고치는 중인 댓글이나 답글의 번호 → 고치던 글 (#344). 쪽을 넘기거나 새 댓글을 써도 남겨 둔다 */
+  const [edits, setEdits] = useState<Record<number, CommentDraft | undefined>>({})
+  const focus = useFocusOnce()
   /** 비회원 닉네임은 이 글을 보는 동안 모든 쓰기 칸이 함께 쓴다. 비밀번호는 칸마다 넣고 기억하지 않는다 */
   const [nickname, setNickname] = useState('')
   const notify = useNotify()
@@ -437,12 +435,33 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
 
   const setDraft = (id: number, text?: string) => setDrafts((old) => ({ ...old, [id]: text }))
   /** 칸이 사라져도 키보드 위치를 잃지 않게 누른 버튼으로 돌아간다. 올리는 동안 다른 곳으로 옮겨 갔으면 그대로 둔다 */
+  const stillAt = (id: number) => {
+    const active = document.activeElement
+    return active === document.body || document.getElementById(`comment-${id}`)?.contains(active)
+  }
   const closeReply = (id: number) => {
     setDraft(id, undefined)
     setReplyTo((open) => (open === id ? null : open))
-    const active = document.activeElement
-    if (active === document.body || document.getElementById(`comment-${id}`)?.contains(active)) {
-      document.getElementById(`reply-to-${id}`)?.focus()
+    if (stillAt(id)) document.getElementById(`reply-to-${id}`)?.focus()
+  }
+
+  /** 고치기 칸을 여닫는 것 (#344). 칸이 열리면 수정 버튼은 사라지고, 닫으면 다시 나타나 초점을 받는다 */
+  const editOf = ({ commentId: id, content }: Comment): CommentEdit => {
+    const set = (draft?: CommentDraft) => setEdits((old) => ({ ...old, [id]: draft }))
+    const draft = edits[id]
+    return {
+      draft,
+      open: (guestPassword) => {
+        focus.aim(`field-${id}`)
+        set({ content, guestPassword })
+      },
+      change: (text) => set({ ...draft, content: text }),
+      close: () => {
+        if (stillAt(id)) focus.aim(`button-${id}`)
+        set(undefined)
+      },
+      fieldRef: focus.take(`field-${id}`),
+      buttonRef: focus.take(`button-${id}`),
     }
   }
 
@@ -505,7 +524,7 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
                   <p className="text-dim">삭제된 댓글입니다</p>
                 ) : (
                   <>
-                    <CommentBody boardId={boardId} comment={comment} what="댓글" />
+                    <CommentBody boardId={boardId} comment={comment} what="댓글" edit={editOf(comment)} />
                     {replyTools(comment, comment.commentId)}
                   </>
                 )}
@@ -513,7 +532,7 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
                   <ul aria-label="답글" className="ml-5 space-y-2 pt-2.5 md:ml-12">
                     {comment.replies.map((reply) => (
                       <li key={reply.commentId} id={`comment-${reply.commentId}`} className="space-y-1 rounded-xl bg-panel px-5 py-3.5">
-                        <CommentBody boardId={boardId} comment={reply} what="답글" />
+                        <CommentBody boardId={boardId} comment={reply} what="답글" edit={editOf(reply)} />
                         {/* 지운 댓글에는 답글을 더 달 수 없다 */}
                         {!comment.deleted && replyTools(reply, comment.commentId)}
                       </li>
@@ -556,8 +575,18 @@ function Comments({ boardId, count }: { boardId: number; count: number }) {
 /** 답글 맨 앞의 @닉네임. 글자는 서버의 NicknamePolicy와 같다 */
 const MENTION = /^@[가-힣\w]+/
 
-/** 작성자, 시간, 삭제, 신고, 내용. 댓글과 답글이 같다 */
-function CommentBody({ boardId, comment, what }: { boardId: number; comment: Comment; what: '댓글' | '답글' }) {
+/** 댓글 하나의 고치기. draft가 있으면 고치는 중이다 */
+type CommentEdit = {
+  draft?: CommentDraft
+  open: (guestPassword?: string) => void
+  change: (content: string) => void
+  close: () => void
+  fieldRef: (element: HTMLElement | null) => void
+  buttonRef: (element: HTMLElement | null) => void
+}
+
+/** 작성자, 시간, 수정, 삭제, 신고, 내용. 댓글과 답글이 같다 */
+function CommentBody({ boardId, comment, what, edit }: { boardId: number; comment: Comment; what: '댓글' | '답글'; edit: CommentEdit }) {
   const { data: me } = useMe({ keepFresh: true })
   const remove = useDeleteComment(boardId)
   const adminRemove = useAdminDeleteComment(boardId)
@@ -584,15 +613,25 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
           <WriterName nickname={comment.nickname} guest={comment.guest} />
         </span>
         {comment.postWriter && <span className="font-semibold text-accent">글쓴이</span>}
-        <PostTime value={comment.createdAt} />
+        <WrittenTime createdAt={comment.createdAt} updatedAt={comment.updatedAt} />
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
           {comment.mine || (comment.guest && me?.role !== 'ADMIN') ? (
-            // 내 댓글, 또는 누구에게나 보이는 비회원 댓글 삭제 (댓글 비밀번호, #230)
-            <DeleteButton
-              {...target}
-              ask={comment.guest ? 'guest' : 'account'}
-              remove={(password) => remove.mutateAsync({ commentId, password })}
-            />
+            // 내 댓글, 또는 누구에게나 보이는 비회원 댓글의 수정과 삭제 (댓글 비밀번호, #230)
+            <>
+              {!edit.draft &&
+                (comment.guest ? (
+                  <GuestEditButton {...target} buttonRef={edit.buttonRef} onChecked={edit.open} />
+                ) : (
+                  <button ref={edit.buttonRef} type="button" className={textButtonClass} onClick={() => edit.open()}>
+                    수정
+                  </button>
+                ))}
+              <DeleteButton
+                {...target}
+                ask={comment.guest ? 'guest' : 'account'}
+                remove={(password) => remove.mutateAsync({ commentId, password })}
+              />
+            </>
           ) : (
             me?.role === 'ADMIN' && (
               <>
@@ -620,10 +659,28 @@ function CommentBody({ boardId, comment, what }: { boardId: number; comment: Com
           )}
         </div>
       </div>
-      <p className="break-keep whitespace-pre-wrap wrap-anywhere">
-        {mention && <span className="font-semibold text-accent">{mention}</span>}
-        {comment.content.slice(mention.length)}
-      </p>
+      {edit.draft ? (
+        <CommentEditForm
+          boardId={boardId}
+          commentId={commentId}
+          what={what}
+          saved={comment.content}
+          draft={edit.draft}
+          fieldRef={edit.fieldRef}
+          onContent={edit.change}
+          onSaved={() => {
+            edit.close()
+            notify(`${what}을 고쳤습니다.`, { quiet: true })
+          }}
+          onGone={target.onGone}
+          onCancel={edit.close}
+        />
+      ) : (
+        <p className="break-keep whitespace-pre-wrap wrap-anywhere">
+          {mention && <span className="font-semibold text-accent">{mention}</span>}
+          {comment.content.slice(mention.length)}
+        </p>
+      )}
     </>
   )
 }

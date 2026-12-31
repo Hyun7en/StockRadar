@@ -176,7 +176,7 @@ erDiagram
         varchar guest_password "BCrypt"
         varchar guest_ip "3개월 뒤 지움"
         datetime created_at
-        datetime updated_at
+        datetime updated_at "쓴 사람이 고친 때. 고친 적이 없으면 NULL"
         datetime deleted_at
     }
     board_like {
