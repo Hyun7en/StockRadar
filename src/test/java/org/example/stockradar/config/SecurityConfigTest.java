@@ -70,6 +70,7 @@ import org.springframework.test.web.servlet.RequestBuilder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -432,12 +433,14 @@ class SecurityConfigTest {
     }
 
     @Test
-    void 뉴스는_누구나_보고_올리기와_지우기는_관리자만_한다() throws Exception {
+    void 뉴스는_누구나_보고_올리기와_고치기와_지우기는_관리자만_한다() throws Exception {
         Cookie admin = loginAsAdmin();
         String news = news("https://example.com/a");
 
         mockMvc.perform(get("/api/v1/news?category=AI&page=2")).andExpect(status().isOk());
-        verify(newsService).findNews(NewsCategory.AI, PageRequest.of(2, 10));
+        verify(newsService).findNews(NewsCategory.AI, null, PageRequest.of(2, 10));
+        mockMvc.perform(get("/api/v1/news?model=rtx5070")).andExpect(status().isOk());
+        verify(newsService).findNews(null, "rtx5070", PageRequest.of(0, 10));
         mockMvc.perform(get("/api/v1/news?category=없는분류")).andExpect(status().isBadRequest());
         verifyNoMoreInteractions(newsService);
 
@@ -447,13 +450,25 @@ class SecurityConfigTest {
         mockMvc.perform(post("/api/v1/admin/news").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/v1/admin/news/1")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/v1/admin/news/1").cookie(SESSION)).andExpect(status().isForbidden());
+        String on = "{\"featured\":true}";
+        mockMvc.perform(put("/api/v1/admin/news/1").contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/v1/admin/news/1").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/v1/admin/news/1/featured").contentType(MediaType.APPLICATION_JSON).content(on)).andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/v1/admin/news/1/featured").cookie(SESSION).contentType(MediaType.APPLICATION_JSON).content(on)).andExpect(status().isForbidden());
         verifyNoMoreInteractions(newsService);
 
         given(newsService.findAll(any())).willReturn(Page.empty());
         mockMvc.perform(get("/api/v1/admin/news?page=-1").cookie(admin)).andExpect(status().isOk());
         verify(newsService).findAll(PageRequest.of(0, 10));
         mockMvc.perform(post("/api/v1/admin/news").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isCreated());
-        verify(newsService).add(new NewsRequestDto("https://example.com/a", "제목", "예시 매체 A", NewsCategory.GUIDE, "소개", false));
+        NewsRequestDto written = new NewsRequestDto("https://example.com/a", "제목", "예시 매체 A", NewsCategory.GUIDE, "소개", "rtx5070",
+                LocalDate.of(2026, 12, 30), List.of("볼 것 하나"), false);
+        verify(newsService).add(written);
+        mockMvc.perform(put("/api/v1/admin/news/1").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(news)).andExpect(status().isOk());
+        verify(newsService).edit(1L, written);
+        mockMvc.perform(put("/api/v1/admin/news/1/featured").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(on)).andExpect(status().isOk());
+        verify(newsService).setFeatured(1L, true);
+        mockMvc.perform(put("/api/v1/admin/news/1/featured").cookie(admin).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
         mockMvc.perform(delete("/api/v1/admin/news/1").cookie(admin)).andExpect(status().isOk());
         verify(newsService).delete(1L);
     }
@@ -469,21 +484,28 @@ class SecurityConfigTest {
                 news(url).replace("\"제목\"", "\"  \""), news(url).replace("제목", "가".repeat(101)),
                 news(url).replace("예시 매체 A", " "), news(url).replace("예시 매체 A", "가".repeat(51)),
                 news(url).replace("소개", ""), news(url).replace("소개", "가".repeat(201)),
-                news(url).replace("GUIDE", "없는분류"), news(url).replace("\"GUIDE\"", "null"), "{}"}) {
+                news(url).replace("GUIDE", "없는분류"), news(url).replace("\"GUIDE\"", "null"),
+                news(url).replace("\"2026-12-30\"", "null"), news(url).replace("2026-12-30", LocalDate.now().plusDays(1).toString()), news(url).replace("2026-12-30", "어제"),
+                news(url).replace("\"볼 것 하나\"", "\"1\",\"2\",\"3\",\"4\""), news(url).replace("볼 것 하나", "1\\n2\\n3\\n4"), news(url).replace("볼 것 하나", "가".repeat(61)), "{}"}) {
             mockMvc.perform(post("/api/v1/admin/news").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(put("/api/v1/admin/news/1").cookie(admin).contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
         verifyNoInteractions(newsService);
 
-        // 앞뒤 공백은 지우고 길이를 센다
+        // 앞뒤 공백은 지우고 길이를 센다. 오늘 나온 기사까지, 빈 줄을 뺀 세 줄까지 받는다
         String longest = "HTTP://example.com/" + "a".repeat(481);
         mockMvc.perform(post("/api/v1/admin/news").cookie(admin).contentType(MediaType.APPLICATION_JSON)
-                .content(news("  " + longest + " ").replace("제목", " " + "가".repeat(100) + " "))).andExpect(status().isCreated());
-        verify(newsService).add(new NewsRequestDto(longest, "가".repeat(100), "예시 매체 A", NewsCategory.GUIDE, "소개", false));
+                .content(news("  " + longest + " ").replace("제목", " " + "가".repeat(100) + " ")
+                        .replace("2026-12-30", LocalDate.now().toString()).replace("\"볼 것 하나\"", "\"1\",\" \",\"2\",\"" + "가".repeat(60) + "\""))).andExpect(status().isCreated());
+        verify(newsService).add(new NewsRequestDto(longest, "가".repeat(100), "예시 매체 A", NewsCategory.GUIDE, "소개", "rtx5070",
+                LocalDate.now(), List.of("1", "2", "가".repeat(60)), false));
     }
 
     private static String news(String url) {
-        return "{\"url\":\"" + url + "\",\"title\":\"제목\",\"source\":\"예시 매체 A\",\"category\":\"GUIDE\",\"summary\":\"소개\",\"featured\":false}";
+        return "{\"url\":\"" + url + "\",\"title\":\"제목\",\"source\":\"예시 매체 A\",\"category\":\"GUIDE\",\"summary\":\"소개\","
+                + "\"model\":\"rtx5070\",\"publishedOn\":\"2026-12-30\",\"points\":[\"볼 것 하나\"],\"featured\":false}";
     }
 
     private Cookie loginAsAdmin() {

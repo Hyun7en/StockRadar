@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V24까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V25까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -263,6 +263,9 @@ erDiagram
         varchar source "매체 이름"
         enum category "NEWS, GUIDE, COMPARE, AI"
         varchar summary "직접 쓴 한 줄 소개"
+        varchar model "관련 모델의 slug. 없으면 NULL"
+        date published_on "기사가 나온 날짜"
+        varchar points "볼 수 있는 것. 줄바꿈으로 나눈 세 줄까지"
         boolean featured "맨 위에 크게. 많아야 하나"
         datetime created_at "올린 때"
     }

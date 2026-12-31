@@ -40,9 +40,6 @@
     "description" : "조회는 공개, 작성·수정·삭제는 회원 또는 비회원 닉네임·비밀번호",
     "name" : "댓글"
   }, {
-    "description" : "뉴스 올리기와 지우기 (ADMIN 권한 필요)",
-    "name" : "관리자 뉴스"
-  }, {
     "description" : "신고 목록과 처리 (ADMIN 권한 필요)",
     "name" : "관리자 신고"
   }, {
@@ -51,6 +48,9 @@
   }, {
     "description" : "추적 모델과 판매처별 재고·가격 (공개)",
     "name" : "상품"
+  }, {
+    "description" : "뉴스 올리기, 고치기, 지우기 (ADMIN 권한 필요)",
+    "name" : "관리자 뉴스"
   }, {
     "description" : "관심상품 등록·조회·삭제와 채널별 알림 설정 (로그인 필요)",
     "name" : "관심상품·알림"
@@ -1002,6 +1002,128 @@
           "cookieAuth" : [ ]
         } ],
         "summary" : "뉴스 지우기",
+        "tags" : [ "관리자 뉴스" ]
+      },
+      "put" : {
+        "description" : "올린 때와 순서는 그대로다. 이미 지웠으면 404, 다른 뉴스의 주소면 409. featured는 올릴 때와 같은 규칙이다",
+        "operationId" : "editNews",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "newsId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewsRequestDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "뉴스 고치기",
+        "tags" : [ "관리자 뉴스" ]
+      }
+    },
+    "/api/v1/admin/news/{newsId}/featured" : {
+      "put" : {
+        "description" : "켜면 앞의 크게 보이는 뉴스는 보통 뉴스가 된다. 이미 그 상태여도 200, 이미 지웠으면 404",
+        "operationId" : "setFeatured",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "newsId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewsFeaturedDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "크게 보이기 켜고 끄기",
         "tags" : [ "관리자 뉴스" ]
       }
     },
@@ -3959,7 +4081,7 @@
     },
     "/api/v1/news" : {
       "get" : {
-        "description" : "category(분류)는 선택이다. 크게 보이는 뉴스는 분류나 쪽과 관계없이 featured에 따로 주고 목록에서는 뺀다",
+        "description" : "category(분류)와 model(모델의 slug)은 선택이다. 크게 보이는 뉴스는 분류나 쪽과 관계없이 featured에 따로 주고 목록에서는 뺀다. model이 있으면 featured는 null이고 크게 보이는 뉴스도 목록에 넣는다. 없는 모델이면 빈 목록이다",
         "operationId" : "getNews_1",
         "parameters" : [ {
           "in" : "query",
@@ -3968,6 +4090,13 @@
           "schema" : {
             "type" : "string",
             "enum" : [ "NEWS", "GUIDE", "COMPARE", "AI" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "model",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "in" : "query",
@@ -5904,9 +6033,25 @@
           "featured" : {
             "type" : "boolean"
           },
+          "model" : {
+            "type" : [ "string", "null" ]
+          },
+          "modelName" : {
+            "type" : [ "string", "null" ]
+          },
           "newsId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "publishedOn" : {
+            "type" : "string",
+            "format" : "date"
           },
           "source" : {
             "type" : "string"
@@ -5921,6 +6066,15 @@
             "type" : "string"
           }
         }
+      },
+      "NewsFeaturedDto" : {
+        "type" : "object",
+        "properties" : {
+          "featured" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "featured" ]
       },
       "NewsListDto" : {
         "type" : "object",
@@ -5944,6 +6098,23 @@
           "featured" : {
             "type" : "boolean"
           },
+          "model" : {
+            "type" : "string"
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 60,
+              "minLength" : 0
+            },
+            "maxItems" : 3,
+            "minItems" : 0
+          },
+          "publishedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
           "source" : {
             "type" : "string",
             "maxLength" : 50,
@@ -5966,7 +6137,7 @@
             "pattern" : "(?i)https?://[^\\s/?#]\\S*"
           }
         },
-        "required" : [ "category", "source", "summary", "title", "url" ]
+        "required" : [ "category", "publishedOn", "source", "summary", "title", "url" ]
       },
       "NotificationSettingsDto" : {
         "type" : "object",

@@ -21,3 +21,12 @@ export function NewsTime({ value }: { value: string }) {
     </time>
   )
 }
+
+/** 기사가 나온 날짜. 예: 2026.12.31 */
+export function NewsDate({ value }: { value: string }) {
+  return (
+    <time dateTime={value} className="whitespace-nowrap tabular-nums">
+      {value.replaceAll('-', '.')}
+    </time>
+  )
+}

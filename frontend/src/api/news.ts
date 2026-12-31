@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Page, type Schemas } from './client'
 
-/** 다른 매체의 기사를 소개하는 뉴스 하나 (#271). createdAt은 기사가 나온 때가 아니라 올린 때다 */
+/** 다른 매체의 기사를 소개하는 뉴스 하나 (#271). publishedOn은 기사가 나온 날짜, createdAt은 올린 때다 */
 export type News = Schemas['NewsDto']
 
 export type NewsCategory = News['category']
@@ -48,7 +48,7 @@ export function useAdminNews(page: number) {
   })
 }
 
-/** 올리거나 지우면 홈, 뉴스 화면, 관리자 목록을 모두 다시 받는다. 실패해도 다른 창에서 바뀌었을 수 있어 다시 받는다 */
+/** 올리거나 고치거나 지우면 홈, 뉴스 화면, 관리자 목록을 모두 다시 받는다. 실패해도 다른 창에서 바뀌었을 수 있어 다시 받는다 */
 function useNewsMutation<T>(mutationFn: (input: T) => Promise<unknown>) {
   const client = useQueryClient()
   return useMutation({ mutationFn, onSettled: () => void client.invalidateQueries({ queryKey: ['news'] }) })
@@ -56,5 +56,11 @@ function useNewsMutation<T>(mutationFn: (input: T) => Promise<unknown>) {
 
 export const useAddNews = () =>
   useNewsMutation((input: NewsInput) => api<News>('/api/v1/admin/news', { method: 'POST', body: JSON.stringify(input) }))
+
+export const useEditNews = (newsId: number) =>
+  useNewsMutation((input: NewsInput) => api<null>(`/api/v1/admin/news/${newsId}`, { method: 'PUT', body: JSON.stringify(input) }))
+
+export const useFeatureNews = (newsId: number) =>
+  useNewsMutation((featured: boolean) => api<null>(`/api/v1/admin/news/${newsId}/featured`, { method: 'PUT', body: JSON.stringify({ featured }) }))
 
 export const useDeleteNews = () => useNewsMutation((newsId: number) => api<null>(`/api/v1/admin/news/${newsId}`, { method: 'DELETE' }))

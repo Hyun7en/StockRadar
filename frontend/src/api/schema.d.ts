@@ -296,13 +296,37 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * 뉴스 고치기
+         * @description 올린 때와 순서는 그대로다. 이미 지웠으면 404, 다른 뉴스의 주소면 409. featured는 올릴 때와 같은 규칙이다
+         */
+        put: operations["editNews"];
         post?: never;
         /**
          * 뉴스 지우기
          * @description 이미 지웠으면 404
          */
         delete: operations["deleteNews"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/news/{newsId}/featured": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 크게 보이기 켜고 끄기
+         * @description 켜면 앞의 크게 보이는 뉴스는 보통 뉴스가 된다. 이미 그 상태여도 200, 이미 지웠으면 404
+         */
+        put: operations["setFeatured"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1123,7 +1147,7 @@ export interface paths {
         };
         /**
          * 뉴스 목록 (최신순)
-         * @description category(분류)는 선택이다. 크게 보이는 뉴스는 분류나 쪽과 관계없이 featured에 따로 주고 목록에서는 뺀다
+         * @description category(분류)와 model(모델의 slug)은 선택이다. 크게 보이는 뉴스는 분류나 쪽과 관계없이 featured에 따로 주고 목록에서는 뺀다. model이 있으면 featured는 null이고 크게 보이는 뉴스도 목록에 넣는다. 없는 모델이면 빈 목록이다
          */
         get: operations["getNews_1"];
         put?: never;
@@ -1870,12 +1894,20 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             featured: boolean;
+            model: string | null;
+            modelName: string | null;
             /** Format: int64 */
             newsId: number;
+            points: string[];
+            /** Format: date */
+            publishedOn: string;
             source: string;
             summary: string;
             title: string;
             url: string;
+        };
+        NewsFeaturedDto: {
+            featured: boolean;
         };
         NewsListDto: {
             featured: components["schemas"]["NewsDto"];
@@ -1885,6 +1917,10 @@ export interface components {
             /** @enum {string} */
             category: "NEWS" | "GUIDE" | "COMPARE" | "AI";
             featured?: boolean;
+            model?: string;
+            points?: string[];
+            /** Format: date */
+            publishedOn: string;
             source: string;
             summary: string;
             title: string;
@@ -2905,6 +2941,50 @@ export interface operations {
             };
         };
     };
+    editNews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                newsId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsRequestDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     deleteNews: {
         parameters: {
             query?: never;
@@ -2915,6 +2995,50 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setFeatured: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                newsId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsFeaturedDto"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -5303,6 +5427,7 @@ export interface operations {
         parameters: {
             query?: {
                 category?: "NEWS" | "GUIDE" | "COMPARE" | "AI";
+                model?: string;
                 page?: number;
             };
             header?: never;
