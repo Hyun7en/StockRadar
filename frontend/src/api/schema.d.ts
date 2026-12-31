@@ -1512,12 +1512,6 @@ export interface components {
             /** Format: int64 */
             viewCount: number;
         };
-        InquiryCategoryDto: {
-            /** Format: int32 */
-            category: number;
-            /** Format: int64 */
-            newAnswers: number;
-        };
         CommentCreatedDto: {
             /** Format: int64 */
             commentId: number;
@@ -1650,6 +1644,12 @@ export interface components {
         };
         InquiryAnswerEditDto: {
             content: string;
+        };
+        InquiryCategoryDto: {
+            /** Format: int32 */
+            category: number;
+            /** Format: int64 */
+            newAnswers: number;
         };
         InquiryCountsDto: {
             /** Format: int64 */
