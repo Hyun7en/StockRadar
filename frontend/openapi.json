@@ -1025,7 +1025,7 @@
             "description" : "서버·외부 발송 오류"
           }
         },
-        "summary" : "로그인 여부와 권한 (비로그인은 GUEST)",
+        "summary" : "로그인 여부, 닉네임, 권한 (비로그인은 GUEST)",
         "tags" : [ "인증" ]
       }
     },
@@ -2629,6 +2629,48 @@
         "tags" : [ "게시판" ]
       }
     },
+    "/api/v1/members/me/counts" : {
+      "get" : {
+        "operationId" : "myCounts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMemberCountsDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "내 상품, 글, 댓글 수 (헤더 메뉴)",
+        "tags" : [ "회원" ]
+      }
+    },
     "/api/v1/members/me/interests" : {
       "get" : {
         "operationId" : "getInterestProducts",
@@ -3825,6 +3867,23 @@
           }
         }
       },
+      "ApiResponseMemberCountsDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/MemberCountsDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseNewsListDto" : {
         "type" : "object",
         "properties" : {
@@ -4597,6 +4656,27 @@
           }
         },
         "required" : [ "memberId", "memberPw" ]
+      },
+      "MemberCountsDto" : {
+        "type" : "object",
+        "properties" : {
+          "boards" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "comments" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inStock" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tracked" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
       },
       "MemberSignupDto" : {
         "type" : "object",
@@ -5510,6 +5590,9 @@
         "type" : "object",
         "properties" : {
           "memberId" : {
+            "type" : [ "string", "null" ]
+          },
+          "nickname" : {
             "type" : [ "string", "null" ]
           },
           "role" : {

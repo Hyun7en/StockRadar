@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router'
+import { isLoggedIn, useMe } from '../api/auth'
+import { useCounts } from '../api/members'
+import { changeTheme, currentTheme, type Theme } from '../theme'
+import { linkClass } from './form'
+import Logo from './Logo'
+import ThemeToggle from './ThemeToggle'
+
+const menu = [
+  { to: '/products', label: '상품' },
+  { to: '/ai', label: 'AI용 추천' },
+  { to: '/news', label: '뉴스' },
+  { to: '/boards', label: '커뮤니티' },
+]
+
+/** 헤더의 링크와 버튼. 누르는 높이 44px, 지금 화면은 굵은 글자 (NavLink가 aria-current도 붙인다) */
+const barLink = ({ isActive }: { isActive: boolean }) =>
+  `inline-flex min-h-11 shrink-0 items-center text-[15px] ${isActive ? 'font-semibold' : 'text-dim hover:text-ink'}`
+const rowLink = ({ isActive }: { isActive: boolean }) => `flex min-h-11 items-center ${isActive ? 'font-semibold' : ''}`
+
+/** 모든 화면 위에 붙어 따라오는 헤더 (#322). 768px부터 메뉴를 펼치고, 더 좁으면 ☰ 하나에 모은다 */
+export default function Header() {
+  const { data: me } = useMe()
+  const { pathname } = useLocation()
+  const [theme, setTheme] = useState(currentTheme)
+  const mine = useMenu()
+  const all = useMenu()
+
+  const member = isLoggedIn(me) ? me : undefined
+  const inAdmin = pathname.startsWith('/admin/')
+  // 내 정보의 네 탭(/wishlist, /profile...)과 탈퇴 화면 (#263)
+  const inMyPage = /^\/(wishlist|profile)(\/|$)/.test(pathname)
+  const changeTo = (next: Theme) => {
+    changeTheme(next)
+    setTheme(next)
+  }
+
+  return (
+    <header className="sticky top-0 z-20 border-b bg-page whitespace-nowrap">
+      <div className="mx-auto flex h-16 max-w-280 items-center gap-x-7 px-6 max-md:gap-x-1 max-md:pr-3">
+        <Link to="/" aria-label="StockRadar 홈" className="inline-flex min-h-11 shrink-0 items-center">
+          <Logo />
+        </Link>
+        <nav aria-label="메뉴" className="flex gap-x-7 max-md:hidden">
+          {menu.map((item) => (
+            <NavLink key={item.to} to={item.to} className={barLink}>
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="ml-auto flex min-w-0 items-center gap-x-7 max-md:gap-x-1">
+          {member?.role === 'ADMIN' && (
+            <Link to="/admin/inquiries" aria-current={inAdmin ? 'page' : undefined} className={`${barLink({ isActive: inAdmin })} max-md:hidden`}>
+              관리자
+            </Link>
+          )}
+          {member && (
+            <div ref={mine.box} className="relative min-w-0 max-md:hidden">
+              <button
+                type="button"
+                aria-expanded={mine.open}
+                aria-current={inMyPage ? 'page' : undefined}
+                onClick={mine.toggle}
+                className={`flex min-h-11 w-full items-center gap-2 text-[15px] ${inMyPage ? 'font-semibold' : ''}`}
+              >
+                <span className="truncate">{member.nickname}</span>
+                <svg viewBox="0 0 12 8" aria-hidden="true" className={`h-2 w-3 shrink-0 fill-none stroke-current ${mine.open ? 'rotate-180' : ''}`} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M1.5 1.5L6 6L10.5 1.5" />
+                </svg>
+              </button>
+              {mine.open && (
+                <div className="absolute top-14.5 right-0 w-75 rounded-xl border border-mute bg-page p-4 pb-2 text-[15px]">
+                  <Counts />
+                  <div className="mt-2">
+                    <Link to="/profile" className={rowLink({ isActive: false })}>
+                      내 정보
+                    </Link>
+                    <Link to="/logout" className={rowLink({ isActive: false })}>
+                      로그아웃
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {/* 사용자 정보를 받기 전에는 그리지 않는다 (깜빡임 방지) */}
+          {me && !member && (
+            <NavLink to="/login" className={(state) => `${barLink(state)} max-md:px-2`}>
+              로그인
+            </NavLink>
+          )}
+          <span className="shrink-0 max-md:hidden">
+            <ThemeToggle theme={theme} onChange={changeTo} />
+          </span>
+          <div ref={all.box} className="md:hidden">
+            <button type="button" aria-label="전체 메뉴" aria-expanded={all.open} onClick={all.toggle} className="grid size-11 place-items-center">
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 stroke-current" strokeWidth="2" strokeLinecap="round">
+                <path d={all.open ? 'M6 6L18 18M18 6L6 18' : 'M4 7H20M4 12H20M4 17H20'} />
+              </svg>
+            </button>
+            {all.open && (
+              <div className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mute bg-page px-6 pt-2 pb-4 text-[15px]">
+                {member && (
+                  <div className="pt-2 pb-3">
+                    <div className="mb-1 flex min-h-11 items-center justify-between gap-4">
+                      <span className="truncate text-lg font-semibold">{member.nickname}</span>
+                      <Link to="/profile" className={`inline-flex min-h-11 items-center ${linkClass}`}>
+                        내 정보
+                      </Link>
+                    </div>
+                    <Counts />
+                  </div>
+                )}
+                <nav aria-label="메뉴">
+                  {[{ to: '/', label: '홈' }, ...menu].map((item) => (
+                    <NavLink key={item.to} to={item.to} end={item.to === '/'} className={rowLink}>
+                      {item.label}
+                    </NavLink>
+                  ))}
+                </nav>
+                <div className="mt-2 border-t pt-2">
+                  {member?.role === 'ADMIN' && (
+                    <Link to="/admin/inquiries" aria-current={inAdmin ? 'page' : undefined} className={rowLink({ isActive: inAdmin })}>
+                      관리자
+                    </Link>
+                  )}
+                  <ThemeToggle row theme={theme} onChange={changeTo} />
+                  {member && (
+                    <Link to="/logout" className={rowLink({ isActive: false })}>
+                      로그아웃
+                    </Link>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+/** 여닫는 메뉴. 바깥을 누르거나, 초점이 밖으로 나가거나, Esc를 누르거나, 화면을 옮기면 닫힌다 */
+function useMenu() {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const { key } = useLocation()
+  const [shownKey, setShownKey] = useState(key)
+  if (key !== shownKey) {
+    setShownKey(key)
+    setOpen(false)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const onOutside = (e: Event) => {
+      if (!box.current!.contains(e.target as Node)) setOpen(false)
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      box.current!.querySelector('button')!.focus()
+    }
+    document.addEventListener('pointerdown', onOutside)
+    document.addEventListener('focusin', onOutside)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onOutside)
+      document.removeEventListener('focusin', onOutside)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  return { open, box, toggle: () => setOpen(!open) }
+}
+
+/** 내 숫자 네 개. 메뉴를 열 때마다 새로 받고, 받는 동안에는 전에 받은 숫자를 보여 준다 */
+function Counts() {
+  const { data, isError } = useCounts()
+  const tiles = [
+    { to: '/wishlist', label: '알림 받는 상품', count: data?.tracked },
+    { to: '/wishlist', label: '지금 재고 있음', count: data?.inStock, accent: true },
+    { to: '/profile/posts', label: '내가 쓴 글', count: data?.boards },
+    { to: '/profile/comments', label: '내가 쓴 댓글', count: data?.comments },
+  ]
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {tiles.map(({ to, label, count, accent }) => (
+        <Link key={label} to={to} className="rounded-lg bg-panel px-3 py-2.5">
+          {/* 받기 전에도 칸의 높이가 같게 빈칸을 둔다 */}
+          <span className={`block text-xl leading-normal font-semibold tabular-nums ${accent ? 'text-accent' : ''}`}>{count ?? (isError ? '–' : '\u00a0')}</span>{' '}
+          <span className="block text-sm text-dim">{label}</span>
+        </Link>
+      ))}
+    </div>
+  )
+}

@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.example.stockradar.feature.auth.dto.MemberCountsDto;
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.PasswordChangeRequest;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
@@ -55,6 +56,13 @@ public class MemberApiController {
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<ProfileResponse>> me(Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.ok(memberService.getProfile(requireLogin(authentication))));
+    }
+
+    @Operation(summary = "내 상품, 글, 댓글 수 (헤더 메뉴)")
+    @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
+    @GetMapping("/me/counts")
+    public ResponseEntity<ApiResponse<MemberCountsDto>> myCounts(Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok(memberService.getCounts(requireLogin(authentication))));
     }
 
     @Operation(summary = "내 정보 수정 (휴대폰 번호를 바꾸면 SMS 인증 필요)")

@@ -22,7 +22,7 @@ it('화면이 오류로 죽어도 메뉴와 안내가 남고, 다른 메뉴로 �
   expect(await screen.findByRole('heading', { name: '화면을 표시하지 못했습니다' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '새로고침' })).toBeInTheDocument()
 
-  await userEvent.click(screen.getByRole('link', { name: '홈' }))
+  await userEvent.click(screen.getByRole('link', { name: 'StockRadar 홈' }))
   expect(await screen.findByRole('link', { name: '상품 보기' })).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

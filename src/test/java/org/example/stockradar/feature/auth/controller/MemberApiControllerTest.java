@@ -1,5 +1,6 @@
 package org.example.stockradar.feature.auth.controller;
 
+import org.example.stockradar.feature.auth.dto.MemberCountsDto;
 import org.example.stockradar.feature.auth.dto.MemberSignupDto;
 import org.example.stockradar.feature.auth.dto.ProfileResponse;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
@@ -127,6 +128,19 @@ class MemberApiControllerTest {
                 .andExpect(jsonPath("$.data.memberPhone").value("01012345678"))
                 .andExpect(jsonPath("$.data.linkedProviders[0]").value("discord"))
                 .andExpect(jsonPath("$.data.hasPassword").value(true));
+    }
+
+    @Test
+    void 헤더에_보일_숫자를_준다() throws Exception {
+        given(memberService.getCounts("me@test.com")).willReturn(new MemberCountsDto(4, 2, 3, 1));
+
+        mockMvc.perform(get("/api/v1/members/me/counts").principal(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tracked").value(4))
+                .andExpect(jsonPath("$.data.inStock").value(2))
+                .andExpect(jsonPath("$.data.boards").value(3))
+                .andExpect(jsonPath("$.data.comments").value(1));
+        mockMvc.perform(get("/api/v1/members/me/counts")).andExpect(status().isUnauthorized());
     }
 
     @Test

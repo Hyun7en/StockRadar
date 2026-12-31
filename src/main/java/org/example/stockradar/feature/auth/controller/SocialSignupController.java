@@ -41,7 +41,6 @@ public class SocialSignupController {
         SocialSignupService.SignedUp result = socialSignupService.signUp(token, request.nickname());
         authCookieManager.addLoginCookie(response, result.sessionId(), result.remember());
         authCookieManager.deleteCookie(response, SocialSignupStore.COOKIE);
-        return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder()
-                .memberId(result.memberId()).role(customUserDetailsService.getMemberRole(result.memberId())).build()));
+        return ResponseEntity.ok(ApiResponse.ok(customUserDetailsService.getMe(result.memberId())));
     }
 }

@@ -82,7 +82,8 @@ test('알림 받기를 누르면 내 상품에 나오고, 목표가를 정하고
     }
   }
 
-  await page.getByRole('link', { name: '내 정보' }).click()
+  await page.getByRole('button', { name: '전체 메뉴' }).click()
+  await page.getByRole('link', { name: /알림 받는 상품$/ }).click()
   const row = page.getByRole('listitem').filter({ hasText: product })
   await expect(row).toContainText('890,000')
   await expect(row.getByRole('img', { name: /재고 있음, 지금 재고 있음$/ })).toBeVisible()
@@ -560,6 +561,7 @@ test('관리자가 문의에 답변하고, 신고된 글을 지운다 (#267)', a
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/login')
   await login(page, admin)
+  await page.getByRole('button', { name: '전체 메뉴' }).click()
   await page.getByRole('link', { name: '관리자', exact: true }).click()
   const inquiry = page.getByRole('link', { name: `E2E 문의 ${at}` })
   // 제목 글자가 아니라 줄의 빈 곳을 눌러도 열린다
@@ -616,7 +618,7 @@ test('관리자가 올린 뉴스가 뉴스 화면과 홈에 나오고, 지우면
   const card = page.getByRole('article')
   await expect(card.getByRole('heading', { name: title })).toBeVisible()
   await expect(card.getByRole('link', { name: '원문 보기' })).toHaveAttribute('href', url)
-  await menu.getByRole('link', { name: '홈' }).click()
+  await page.getByRole('link', { name: 'StockRadar 홈' }).click()
   await expect(page.getByRole('link', { name: title })).toHaveAttribute('href', url)
 
   await page.goto('/admin/news')
@@ -625,13 +627,13 @@ test('관리자가 올린 뉴스가 뉴스 화면과 홈에 나오고, 지우면
   await expect(page.getByText('지웠습니다.')).toBeVisible()
   await expect(page.getByRole('heading', { name: /^올린 뉴스/ })).toBeFocused()
   await expect(posted).toHaveCount(0)
-  await menu.getByRole('link', { name: '홈' }).click()
+  await page.getByRole('link', { name: 'StockRadar 홈' }).click()
   await expect(page.getByRole('heading', { name: /^커뮤니티/ })).toBeVisible()
   await expect(page.getByRole('link', { name: title })).toHaveCount(0)
 })
 
-test('좁은 휴대폰에서도 메뉴가 한 줄이고, 로그인 확인 뒤에 헤더 높이가 그대로다 (#271)', async ({ page }) => {
-  for (const width of [320, 360]) {
+test('헤더가 내려도 따라오고, 로그인 확인 뒤에도 높이가 그대로고, 좁은 휴대폰에서도 한 줄이다 (#322)', async ({ page }) => {
+  for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     let answer = () => {}
     const held = new Promise<void>((resolve) => (answer = resolve))
@@ -641,18 +643,36 @@ test('좁은 휴대폰에서도 메뉴가 한 줄이고, 로그인 확인 뒤에
     })
     await page.goto('/about')
     const header = page.getByRole('banner')
-    const links = header.getByRole('navigation', { name: '메뉴' }).getByRole('link')
-    await expect(links).toHaveCount(6)
+    await expect(header.getByRole('link', { name: 'StockRadar 홈' })).toBeVisible()
     const before = (await header.boundingBox())!.height
     answer()
     await expect(header.getByRole('link', { name: '로그인' })).toBeVisible()
     expect((await header.boundingBox())!.height, `${width}px 헤더 높이`).toBe(before)
-    const boxes = await links.evaluateAll((all) => all.map((link) => link.getBoundingClientRect().toJSON()))
-    expect(new Set(boxes.map((box) => box.top)).size, `${width}px 메뉴 줄 수`).toBe(1)
-    // 마지막 메뉴가 화면의 오른쪽 여백(24px) 안에 있다
-    expect(boxes[5].right, `${width}px 메뉴 끝`).toBeLessThanOrEqual(width - 24)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px 넘침`).toBeLessThanOrEqual(width)
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    expect(await page.evaluate(() => window.scrollY), `${width}px 스크롤`).toBeGreaterThan(0)
+    expect((await header.boundingBox())!.y, `${width}px 따라오기`).toBe(0)
     await page.unroute('**/api/v1/auth/me')
   }
+})
+
+test('닉네임 메뉴와 휴대폰 메뉴로 옮겨 다닌다 (#322)', async ({ page }) => {
+  await page.goto('/login')
+  await login(page)
+  const header = page.getByRole('banner')
+  await header.getByRole('button', { name: '테스트회원' }).click()
+  await expect(header.getByRole('link', { name: /^\d+ 내가 쓴 글$/ })).toBeVisible()
+  await header.getByRole('link', { name: '내 정보' }).click()
+  await expect(page).toHaveURL(/\/profile$/)
+  await expect(header.getByRole('link', { name: '로그아웃' })).toHaveCount(0) // 옮기면 닫힌다
+
+  await page.setViewportSize({ width: 360, height: 640 })
+  await header.getByRole('button', { name: '전체 메뉴' }).click()
+  await header.getByRole('link', { name: '뉴스' }).click()
+  await expect(page).toHaveURL(/\/news$/)
+  await header.getByRole('button', { name: '전체 메뉴' }).click()
+  await header.getByRole('link', { name: '로그아웃' }).click()
+  await expect(header.getByRole('link', { name: '로그인' })).toBeVisible()
 })
 
 test('푸터에서 이용약관과 개인정보 처리방침을 연다 (#281)', async ({ page }) => {

@@ -19,7 +19,12 @@ public final class StockFreshness {
     }
 
     public static boolean isStale(LocalDateTime lastUpdated) {
-        return lastUpdated == null || lastUpdated.isBefore(LocalDateTime.now().minus(LIMIT));
+        return lastUpdated == null || lastUpdated.isBefore(freshSince());
+    }
+
+    /** 이 시각부터 확인한 재고만 믿는다 */
+    public static LocalDateTime freshSince() {
+        return LocalDateTime.now().minus(LIMIT);
     }
 
     /** 알림을 보낼 만큼 최근에 확인한 재고·가격인지 */

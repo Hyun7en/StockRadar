@@ -39,10 +39,10 @@ public class AuthApiController {
     private final EmailVerificationService emailVerificationService;
 
     /**
-     * 로그인 여부와 권한. 비로그인은 401이 아니라 role=GUEST로 돌려준다 (화면이 메뉴를 바꾸는 데 쓴다).
+     * 로그인 여부, 닉네임, 권한. 비로그인은 401이 아니라 role=GUEST로 돌려준다 (화면이 메뉴를 바꾸는 데 쓴다).
      * 세션을 확인하지 못했으면 GUEST가 아니라 503이다. 로그아웃된 것으로 보이면 안 되기 때문이다 (ADR 0019)
      */
-    @Operation(summary = "로그인 여부와 권한 (비로그인은 GUEST)")
+    @Operation(summary = "로그인 여부, 닉네임, 권한 (비로그인은 GUEST)")
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<ViewResponseDto>> me(Authentication authentication,
                                                            @RequestAttribute(name = SessionAuthenticationFilter.SESSION_UNKNOWN, required = false) Boolean sessionUnknown) {
@@ -52,11 +52,7 @@ public class AuthApiController {
             }
             return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder().role("GUEST").build()));
         }
-        String memberId = authentication.getName();
-        return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder()
-                .memberId(memberId)
-                .role(customUserDetailsService.getMemberRole(memberId))
-                .build()));
+        return ResponseEntity.ok(ApiResponse.ok(customUserDetailsService.getMe(authentication.getName())));
     }
 
     /** 성공하면 쿠키를 붙이고 /me와 같은 형태로 회원 요약을 돌려준다 */
@@ -66,8 +62,7 @@ public class AuthApiController {
                                                               HttpServletRequest httpRequest, HttpServletResponse response) {
         AuthService.LoginResult result = authService.login(request.memberId(), request.memberPw(), request.rememberMe(), httpRequest.getRemoteAddr());
         authCookieManager.addLoginCookie(response, result.sessionId(), request.rememberMe());
-        return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder()
-                .memberId(result.memberId()).role(result.role()).build()));
+        return ResponseEntity.ok(ApiResponse.ok(result.me()));
     }
 
     /** 로그인하지 않았어도 쿠키만 지우고 성공 */

@@ -9,7 +9,7 @@ afterEach(() => {
   answerDrafts.clear()
 })
 
-const asAdmin: Routes = { 'GET /api/v1/auth/me': ok({ memberId: 'admin@test.com', role: 'ADMIN' }) }
+const asAdmin: Routes = { 'GET /api/v1/auth/me': ok({ memberId: 'admin@test.com', nickname: '지기', role: 'ADMIN' }) }
 const asMember: Routes = { 'GET /api/v1/auth/me': ok({ memberId: 'user1@test.com', role: 'MEMBER' }) }
 const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key)
@@ -56,7 +56,7 @@ describe('관리자 메뉴와 권한 (#267)', () => {
     expect(tabs.getByRole('link', { name: '신고' })).toHaveAttribute('aria-current', 'page')
     expect(tabs.getByRole('link', { name: '문의' })).not.toHaveAttribute('aria-current')
     expect(screen.getByRole('link', { name: '관리자' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: '내 정보' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: '지기' })).not.toHaveAttribute('aria-current')
   })
 
   it.each(['/admin/inquiries/abc', '/admin/reports/boards', '/admin/reports/other/1'])('잘못된 주소 %s', async (path) => {

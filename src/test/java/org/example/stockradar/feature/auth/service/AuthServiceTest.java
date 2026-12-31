@@ -73,7 +73,7 @@ class AuthServiceTest {
 
         AuthService.LoginResult result = service.login("me@test.com", "pw", false, IP);
 
-        assertThat(result.role()).isEqualTo("MEMBER");
+        assertThat(result.me().getRole()).isEqualTo("MEMBER");
         verify(sessions).saveSession(result.sessionId(), "me@test.com", false);
     }
 
@@ -110,7 +110,7 @@ class AuthServiceTest {
             try { service.login("me@test.com", "bad", false, ATTACKER); } catch (BusinessException ignored) { }
         }
 
-        assertThat(service.login("me@test.com", "pw", false, IP).memberId()).isEqualTo("me@test.com");
+        assertThat(service.login("me@test.com", "pw", false, IP).me().getMemberId()).isEqualTo("me@test.com");
     }
 
     @Test

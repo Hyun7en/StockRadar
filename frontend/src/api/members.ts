@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type Schemas } from './client'
+import type { Me } from './auth'
 import { redirectTo } from './redirect'
 
 /** 내 정보. linkedProviders: 연결한 소셜 계정 (google, discord) */
@@ -17,12 +18,20 @@ export function useProfile({ enabled = true } = {}) {
   })
 }
 
+/** 헤더 메뉴에 보이는 내 상품, 글, 댓글 수 (#322) */
+export function useCounts() {
+  return useQuery({ queryKey: ['counts'], queryFn: () => api<Schemas['MemberCountsDto']>('/api/v1/members/me/counts') })
+}
+
 export function useUpdateProfile() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (input: ProfileInput) =>
       api<Profile>('/api/v1/members/me', { method: 'PATCH', body: JSON.stringify(input) }),
-    onSuccess: (profile) => client.setQueryData(['profile'], profile),
+    onSuccess: (profile) => {
+      client.setQueryData(['profile'], profile)
+      client.setQueryData<Me>(['me'], (me) => me && { ...me, nickname: profile.nickname }) // 헤더의 닉네임
+    },
   })
 }
 
