@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { CATEGORY_NAMES, useCommentChanged, useDeleteBoard, useDeleteComment, useMyBoards, useMyComments, type MyBoard, type MyComment } from '../api/boards'
 import { PostTime } from '../components/board'
@@ -104,8 +104,11 @@ function CommentItem({ item: comment, removed }: { item: MyComment; removed: () 
   /** 고치던 글. 있으면 고치는 중이다 (#344) */
   const [draft, setDraft] = useState<string>()
   const focus = useFocusOnce()
+  const line = useRef<HTMLLIElement>(null)
+  /** 닫으면 수정 버튼이 다시 나타나 초점을 받는다. 저장하는 동안 다른 댓글로 옮겨 갔으면 그대로 둔다 */
   const close = () => {
-    focus.aim('button')
+    const active = document.activeElement
+    if (active === document.body || line.current?.contains(active)) focus.aim('button')
     setDraft(undefined)
   }
   const gone = () => changed(-1).then(() => done('이미 지워진 댓글입니다.'))
@@ -114,7 +117,7 @@ function CommentItem({ item: comment, removed }: { item: MyComment; removed: () 
     removed()
   }
   return (
-    <li className={row}>
+    <li ref={line} className={row}>
       <div className="min-w-0 flex-1">
         {draft === undefined ? (
           <Link to={`/boards/${boardId}`} state={{ list: here }} className={`${titleLink} line-clamp-3`}>

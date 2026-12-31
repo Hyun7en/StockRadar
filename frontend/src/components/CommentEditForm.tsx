@@ -38,6 +38,8 @@ export default function CommentEditForm({ boardId, commentId, what, saved, draft
         aria-label={`${what} 내용`}
         required
         maxLength={225}
+        // 저장이 끝나면 칸이 닫히므로, 그사이 쓴 글이 사라지지 않게 막는다
+        readOnly={edit.isPending}
         rows={3}
         value={draft.content}
         onChange={(e) => {

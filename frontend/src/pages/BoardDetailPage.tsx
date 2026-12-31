@@ -37,6 +37,7 @@ import Pagination from '../components/Pagination'
 import { CategoryIcon, LikeCount, LikeFace } from '../components/PostIcons'
 import { PostPhotos } from '../components/PostPhotos'
 import ReportButton from '../components/ReportButton'
+import { isTyping } from '../components/typing'
 import { DeleteButton, GuestEditButton } from '../components/WriteConfirm'
 import { holdGuestPassword } from '../guestPassword'
 import NotFoundPage from './NotFoundPage'
@@ -594,10 +595,10 @@ function CommentBody({ boardId, comment, what, edit }: { boardId: number; commen
   const notify = useNotify()
   const { commentId } = comment
   const mention = what === '답글' ? (MENTION.exec(comment.content)?.[0] ?? '') : ''
-  /** 누른 버튼이 댓글과 함께 사라지므로 키보드 위치를 댓글 제목으로 옮긴다 */
+  /** 누른 버튼이 댓글과 함께 사라지므로 키보드 위치를 댓글 제목으로 옮긴다. 그사이 다른 칸에 쓰고 있으면 그대로 둔다 */
   const removed = (message: string) => {
     notify(message)
-    document.getElementById('comments')?.focus({ preventScroll: true })
+    if (!isTyping(document.getElementById(`comment-${commentId}`))) document.getElementById('comments')?.focus({ preventScroll: true })
   }
   const target = {
     kind: 'comments',

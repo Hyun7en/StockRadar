@@ -1354,15 +1354,36 @@ describe('댓글과 답글 고치기 (#344)', () => {
     await type(' 고친 댓글 ')
     await save()
 
-    expect(await within(item(1)).findByText('고친 댓글')).toBeInTheDocument()
+    expect(await editButton()).toHaveFocus() // 칸이 닫힌 뒤
+    expect(within(item(1)).getByText('고친 댓글')).toBeInTheDocument()
     expect(item(1)).toHaveTextContent('2026.12.02 (수정 2026.12.03)')
     expect(item(2)).not.toHaveTextContent('(수정')
-    expect(await editButton()).toHaveFocus()
     expect(screen.queryByRole('form', { name: '댓글 수정' })).not.toBeInTheDocument()
     expect(screen.getByText('댓글을 고쳤습니다.')).toBeInTheDocument()
     expect(bodyOf(fetchMock, EDIT)).toEqual({ content: '고친 댓글' })
     expect(screen.getByRole('heading', { name: '댓글 2' })).toBeInTheDocument()
     expect(calls(fetchMock, 'GET /api/v1/boards/1')).toHaveLength(1) // 글을 다시 받으면 조회수가 오른다
+  })
+
+  it('저장하는 동안에는 더 쓸 수 없어, 나중에 쓴 글이 사라지거나 두 번 보내지 않는다', async () => {
+    const { fetchMock } = open(mine)
+    await userEvent.click(await editButton())
+    await type('고친 댓글')
+    const reply = fetchMock.getMockImplementation()!
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetchMock.mockImplementation(async (url, init) => {
+      if (init?.method === 'PUT') await held
+      return reply(url, init)
+    })
+    await save()
+    await userEvent.type(field(), ' 더 쓴 글')
+    expect(field()).toHaveValue('고친 댓글')
+    expect(screen.getByRole('button', { name: '저장 중…' })).toBeDisabled()
+    release()
+    expect(await editButton()).toHaveFocus() // 칸이 닫힌 뒤
+    expect(within(item(1)).getByText('고친 댓글')).toBeInTheDocument()
+    expect(calls(fetchMock, EDIT)).toHaveLength(1)
   })
 
   it('취소하면 그대로 두고 수정 버튼으로 돌아온다. 남의 댓글에는 수정이 없다', async () => {
@@ -1402,9 +1423,9 @@ describe('댓글과 답글 고치기 (#344)', () => {
     expect(field()).toHaveFocus()
     await type('고친 댓글')
     await save()
-    expect(await within(item(1)).findByText('고친 댓글')).toBeInTheDocument()
+    expect(await editButton()).toHaveFocus() // 칸이 닫힌 뒤
+    expect(within(item(1)).getByText('고친 댓글')).toBeInTheDocument()
     expect(bodyOf(fetchMock, EDIT)).toEqual({ content: '고친 댓글', guestPassword: 'right' })
-    expect(await editButton()).toHaveFocus()
   })
 
   it('관리자에게는 비회원 댓글의 수정이 없고, 자기 댓글에는 있다', async () => {
@@ -1438,6 +1459,24 @@ describe('댓글과 답글 고치기 (#344)', () => {
     expect(await screen.findByText('이미 지워진 댓글입니다.')).toBeInTheDocument()
     expect(document.getElementById('comment-1')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '댓글 1' })).toHaveFocus()
+  })
+
+  it('저장하는 동안 다른 칸에 쓰고 있으면, 그사이 지워졌어도 커서를 옮기지 않는다', async () => {
+    const { fetchMock, state } = open(mine, { [EDIT]: () => ((state.comments = [comment(2)]), fail(404, 'ERR-020', '댓글을 찾을 수 없습니다.')) })
+    await userEvent.click(await editButton())
+    await type('고친 댓글')
+    const reply = fetchMock.getMockImplementation()!
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetchMock.mockImplementation(async (url, init) => {
+      if (init?.method === 'PUT') await held
+      return reply(url, init)
+    })
+    await save()
+    await userEvent.click(screen.getByRole('textbox', { name: '나로 댓글 쓰기' }))
+    release()
+    expect(await screen.findByText('이미 지워진 댓글입니다.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '나로 댓글 쓰기' })).toHaveFocus()
   })
 
   it('고치는 동안 답글을 올려 목록을 다시 받거나 쪽을 넘겨도 쓰던 글이 남는다', async () => {

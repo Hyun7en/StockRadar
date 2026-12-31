@@ -148,6 +148,18 @@ describe('내 글 (#263)', () => {
   })
 })
 
+/** url로 끝나는 요청의 답을 붙잡아 둔다. 돌려준 함수를 부르면 답이 온다 */
+function hold(fetchMock: ReturnType<typeof renderApp>, url: string) {
+  const reply = fetchMock.getMockImplementation()!
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  fetchMock.mockImplementation(async (to, init) => {
+    if (to.endsWith(url)) await held
+    return reply(to, init)
+  })
+  return () => release()
+}
+
 describe('내 댓글 (#263)', () => {
   it('누르면 원래 글로 가고, 지우면 목록을 다시 받는다', async () => {
     let deleted = false
@@ -198,6 +210,29 @@ describe('내 댓글 (#263)', () => {
     await edit(' 또')
     expect(await screen.findByText('이미 지워진 댓글입니다.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '내 댓글 1개' })).toHaveFocus()
+  })
+
+  it.each([
+    ['저장이 끝나도', ok(null)],
+    ['그사이 지워졌어도', fail(404, 'ERR-020', '댓글을 찾을 수 없습니다.')],
+  ])('저장하는 동안 다른 댓글을 고치고 있으면 %s 커서를 옮기지 않는다 (#344)', async (_, answer) => {
+    let answered = false
+    const fetchMock = renderApp('/profile/comments', routes({
+      'GET /api/v1/members/me/comments?page=0': () => ok(page(answered ? [comment(4)] : [comment(5), comment(4)])),
+      'PUT /api/v1/comments/5': () => ((answered = answer.status === 404), answer),
+    }))
+    const row = async (name: string) => within((await screen.findByRole('link', { name })).closest('li')!)
+    const [first, second] = [await row('내 댓글 5'), await row('내 댓글 4')]
+    const release = hold(fetchMock, '/comments/5')
+    await userEvent.click(first.getByRole('button', { name: '수정' }))
+    await userEvent.keyboard(' 고침')
+    await userEvent.click(first.getByRole('button', { name: '저장' }))
+    await userEvent.click(second.getByRole('button', { name: '수정' }))
+    release()
+
+    expect(await screen.findByText(answer.status === 404 ? '이미 지워진 댓글입니다.' : '댓글을 고쳤습니다.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByRole('form')).toHaveLength(1))
+    expect(second.getByRole('textbox', { name: '댓글 내용' })).toHaveFocus()
   })
 
   it('쓴 댓글이 없으면 커뮤니티로 안내한다', async () => {
