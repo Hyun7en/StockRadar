@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { api, isLoginNeeded, type Page, type Schemas } from './client'
 
@@ -32,6 +32,12 @@ const json = (method: string, body: unknown): RequestInit => ({ method, body: JS
 /** 서버 LocalDateTime(2026-12-02T10:15:30) → 2026-12-02 10:15 */
 export const formatDateTime = (value: string) => value.slice(0, 16).replace('T', ' ')
 
+/** 글과 댓글을 쓴 때 (#338). 오늘이면 06:30, 다른 날이면 2026.12.30 */
+export function formatPostTime(value: string) {
+  const today = new Date(value).toDateString() === new Date().toDateString()
+  return today ? value.slice(11, 16) : value.slice(0, 10).replaceAll('-', '.')
+}
+
 /** 목록 조건. 비어 있으면 보지 않는다 */
 export type BoardFilter = { category?: BoardCategory; model?: string; keyword?: string; page?: number }
 
@@ -48,9 +54,25 @@ export function useBoards({ category, model, keyword, page = 0 }: BoardFilter = 
   })
 }
 
+/** 최신 글을 쪽마다 이어 받는다 (글 화면의 "이어서 볼 글", #338) */
+export function useNextBoards(category?: BoardCategory) {
+  return useInfiniteQuery({
+    queryKey: ['boards', 'next', category],
+    queryFn: ({ pageParam }) => api<Page<Board>>(`/api/v1/boards?page=${pageParam}${category ? `&category=${category}` : ''}`),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.last ? undefined : last.number + 1),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** 많이 이야기하는 모델: 최근 30일에 쓴 글이 많은 순으로 4개까지 (#338) */
+export function useTalkedModels() {
+  return useQuery({ queryKey: ['boards', 'models'], queryFn: () => api<Schemas['TalkedModelDto'][]>('/api/v1/boards/models') })
+}
+
 /**
  * 인기글: 최근 30일에 쓴 글 중 추천이 많은 순으로 5개까지 (#257).
- * 화면은 이 결과를 보고 나서 그리므로, 실패하면 다시 시도하지 않고 인기글 없이 그린다
+ * 홈은 이 결과를 보고 나서 그리므로, 실패하면 다시 시도하지 않고 인기글 없이 그린다
  */
 export function usePopularBoards() {
   return useQuery({
@@ -98,6 +120,9 @@ export function useMyComments(page: number) {
 export type BoardImage = Schemas['BoardImageDto']
 
 export const imageUrl = (imageId: string) => `/api/v1/images/${imageId}`
+
+/** 목록에 쓰는 작은 사진 (긴 쪽 240px, #338) */
+export const smallImageUrl = (imageId: string) => `${imageUrl(imageId)}/small`
 
 /** 사진을 올리고 번호를 받는다. 글을 저장할 때 그 번호로 붙인다. 원래 파일 이름은 보내지 않는다 */
 export function useUploadImage() {

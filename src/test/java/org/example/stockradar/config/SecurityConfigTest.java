@@ -238,6 +238,7 @@ class SecurityConfigTest {
         verifyNoInteractions(boardService);
 
         mockMvc.perform(get("/api/v1/boards/popular")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/boards/models")).andExpect(status().isOk());
         mockMvc.perform(put("/api/v1/boards/1/like").cookie(SESSION)).andExpect(status().isOk());
         verify(boardService).like(1L, "me@test.com");
         mockMvc.perform(delete("/api/v1/boards/1/like").cookie(SESSION)).andExpect(status().isOk());
@@ -492,16 +493,21 @@ class SecurityConfigTest {
     void 사진_보기는_공개이고_형식을_고정하고_저장하지_못하게_한다(@TempDir Path directory) throws Exception {
         UUID imageId = UUID.randomUUID();
         // 파일 내용이 HTML이어도 image/jpeg로만 나간다
-        given(imageService.findFile(imageId)).willReturn(Files.writeString(directory.resolve("a.html"), "<script>1</script>"));
+        Path html = Files.writeString(directory.resolve("a.html"), "<script>1</script>");
+        given(imageService.findFile(imageId)).willReturn(html);
+        given(imageService.findSmallFile(imageId)).willReturn(html);
 
-        mockMvc.perform(get("/api/v1/images/" + imageId).accept(MediaType.TEXT_HTML, MediaType.ALL))
-                .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.IMAGE_JPEG))
-                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
-                .andExpect(header().string("Cache-Control", containsString("no-store")));
+        for (String path : List.of("/api/v1/images/" + imageId, "/api/v1/images/" + imageId + "/small")) {
+            mockMvc.perform(get(path).accept(MediaType.TEXT_HTML, MediaType.ALL))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType(MediaType.IMAGE_JPEG))
+                    .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                    .andExpect(header().string("Cache-Control", containsString("no-store")));
+        }
 
         mockMvc.perform(get("/api/v1/images/..%2Fa")).andExpect(status().is4xxClientError());
         mockMvc.perform(get("/api/v1/images/a.html")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/images/a.html/small")).andExpect(status().isBadRequest());
         mockMvc.perform(delete("/api/v1/images/" + imageId)).andExpect(status().isUnauthorized());
     }
 

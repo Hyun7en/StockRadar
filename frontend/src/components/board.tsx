@@ -1,16 +1,16 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { CATEGORY_NAMES, formatDateTime, type Board } from '../api/boards'
-import { timeAgo } from '../api/products'
+import { CATEGORY_NAMES, formatDateTime, formatPostTime, type Board } from '../api/boards'
 import { WriterName } from './guest'
+import { LikeCount } from './PostIcons'
 
-/* 커뮤니티 목록, 홈의 새 글, 상품 상세의 모델 이야기가 함께 쓰는 글 한 줄 (#255) */
+/* 글을 보여 주는 화면이 함께 쓰는 제목과 쓴 때, 홈의 글 한 줄 (#255) */
 
-/** 지난 시간. 정확한 시각은 마우스를 올리면 보인다 */
+/** 글과 댓글을 쓴 때. 날짜와 시각은 마우스를 올리면 보인다 */
 export function PostTime({ value }: { value: string }) {
   return (
     <time dateTime={value} title={formatDateTime(value)} className="whitespace-nowrap tabular-nums">
-      {timeAgo(value)}
+      {formatPostTime(value)}
     </time>
   )
 }
@@ -33,7 +33,7 @@ export function PostTitle({ board, list }: { board: Board; list?: string }) {
 
 const row = 'grid gap-x-4 gap-y-1 py-3.5 md:grid-cols-[80px_minmax(0,1fr)_224px_74px_64px] md:items-baseline'
 
-/** 말머리, 제목, 작성자, 지난 시간, 추천 수(0이면 비움). 넓은 화면은 열을 맞추고 좁은 화면은 세 줄로 쌓는다 */
+/** 말머리, 제목, 작성자, 쓴 때, 추천 수(0이면 비움). 넓은 화면은 열을 맞추고 좁은 화면은 세 줄로 쌓는다 */
 export function PostRow({ board, list }: { board: Board; list?: string }) {
   return (
     <li className={row}>
@@ -46,20 +46,24 @@ export function PostRow({ board, list }: { board: Board; list?: string }) {
         <span className="md:text-right">
           <PostTime value={board.createdAt} />
         </span>
-        {board.likeCount > 0 && <span className="whitespace-nowrap tabular-nums md:text-right">추천 {board.likeCount}</span>}
+        {board.likeCount > 0 && (
+          <span className="md:text-right">
+            <LikeCount count={board.likeCount} />
+          </span>
+        )}
       </span>
     </li>
   )
 }
 
-/** 홈에서 뉴스 옆 좁은 칸에 두는 한 줄 (#271). 인기글은 추천 수, 새 글은 지난 시간을 보여 준다 */
+/** 홈에서 뉴스 옆 좁은 칸에 두는 한 줄 (#271). 인기글은 추천 수, 새 글은 쓴 때를 보여 준다 */
 export function CompactPostRow({ board, popular }: { board: Board; popular: boolean }) {
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 py-3.5 sm:grid-cols-[72px_minmax(0,1fr)_auto]">
       <span className="text-sm text-dim max-sm:col-span-2">{CATEGORY_NAMES[board.category]}</span>
       <PostTitle board={board} />
       <span className="text-sm whitespace-nowrap tabular-nums text-dim">
-        {popular ? `추천 ${board.likeCount}` : <PostTime value={board.createdAt} />}
+        {popular ? <LikeCount count={board.likeCount} /> : <PostTime value={board.createdAt} />}
       </span>
     </li>
   )

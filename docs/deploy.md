@@ -175,10 +175,10 @@ tar -C ~/stockradar-uploads -c . | ssh VM주소 'cd StockRadar && docker compose
 ```bash
 # 글의 사진 번호를 본다 (글 주소 /boards/글_번호). 비밀번호는 DB_PASSWORD
 docker compose -f docker-compose.prod.yml exec mysql mysql -uroot -p stockradar -e 'SELECT image_id FROM board_image WHERE board_id = 글_번호'
-docker compose -f docker-compose.prod.yml exec app rm /app/uploads/사진_번호.jpg
+docker compose -f docker-compose.prod.yml exec app rm -f /app/uploads/사진_번호.jpg /app/uploads/사진_번호-small.jpg
 ```
 
-받아 둔 폴더(`~/stockradar-uploads/사진_번호.jpg`)에서도 지운다. 남겨 두면 되돌릴 때 다시 올라간다.
+`-small`은 글 목록에 보이는 작은 사진이다. 받아 둔 폴더(`~/stockradar-uploads`)에서도 두 파일을 지운다. 남겨 두면 되돌릴 때 다시 올라간다.
 
 DB만 옛 시점으로 되돌리면 DB와 사진 파일이 어긋난다.
 

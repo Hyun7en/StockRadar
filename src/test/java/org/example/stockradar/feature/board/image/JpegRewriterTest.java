@@ -5,6 +5,7 @@ import org.example.stockradar.global.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.core.io.ByteArrayResource;
@@ -41,6 +42,23 @@ class JpegRewriterTest {
         BufferedImage reread = ImageIO.read(new ByteArrayInputStream(saved.bytes()));
         assertThat(reread.getWidth()).isEqualTo(160);
         assertThat(reread.getHeight()).isEqualTo(120);
+    }
+
+    @ParameterizedTest(name = "{0}x{1} -> {2}x{3}")
+    @CsvSource({"2000, 1500, 240, 180", "1067, 1600, 160, 240", "241, 100, 240, 100", "2000, 3, 240, 1"})
+    void 목록에_쓰는_작은_사진은_긴_쪽을_240으로_줄인다(int width, int height, int smallWidth, int smallHeight) throws IOException {
+        JpegRewriter.Jpeg saved = rewrite(TestJpeg.jpeg(width, height));
+
+        BufferedImage small = ImageIO.read(new ByteArrayInputStream(saved.small()));
+        assertThat(small.getWidth()).isEqualTo(smallWidth);
+        assertThat(small.getHeight()).isEqualTo(smallHeight);
+        assertThat(saved.width()).isEqualTo(width);
+    }
+
+    @Test
+    void 원래_작은_사진은_늘리지_않는다() throws IOException {
+        JpegRewriter.Jpeg saved = rewrite(TestJpeg.jpeg(240, 100));
+        assertThat(saved.small()).isEqualTo(saved.bytes());
     }
 
     @Test

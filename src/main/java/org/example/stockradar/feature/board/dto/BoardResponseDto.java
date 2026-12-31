@@ -9,6 +9,7 @@ import org.example.stockradar.feature.board.entity.BoardCategory;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * @author Hyun7en
@@ -50,6 +51,11 @@ public class BoardResponseDto {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @Schema(nullable = true, description = "글에 붙은 사진을 순서대로. 글 목록과 인기글에는 없다")
     private List<BoardImageDto> images;
+
+    /** 첫 사진의 번호 (#338). 글 목록에서만 채운다 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(nullable = true, description = "글에 붙은 첫 사진의 번호. 글 목록에만 있고, 사진이 없으면 필드가 없다")
+    private UUID thumbnail;
 
     /** 회원 글 (테스트에서 쓴다) */
     public BoardResponseDto(Long boardId, String boardTitle, String content, Long viewCount, Long commentCount,
