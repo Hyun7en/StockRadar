@@ -1,6 +1,6 @@
 # ERD
 
-Flyway 마이그레이션 V22까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
+Flyway 마이그레이션 V23까지 적용한 상태의 테이블 관계입니다. 정확한 컬럼과 제약은 `src/main/resources/db/migration`이 기준이고, 테이블을 바꾸는 PR에서 이 문서도 함께 고칩니다.
 
 ## 전체 관계
 
@@ -211,19 +211,22 @@ erDiagram
         bigint member_id FK "member.member_code"
         varchar inquiry_title
         varchar inquiry_content
-        int inquiry_category
+        int inquiry_category "1 알림, 2 상품과 가격, 3 계정, 4 커뮤니티, 5 기타"
         int inquiry_status
         varchar inquiry_url "쓰지 않음"
         datetime created_at
+        datetime updated_at "고친 때. 고친 적이 없으면 NULL"
     }
     inquiry_processing {
         bigint processing_id PK
         bigint inquiry_id FK, UK
-        varchar processing_title
+        varchar processing_title "#342부터 쓰지 않음"
         varchar processing_content
         datetime finish_time
         enum mail_status "SENDING, SENT, FAILED. 전에 보낸 답변은 NULL"
         datetime mail_requested_at "메일을 보내기 시작한 때"
+        datetime updated_at "답변을 고친 때. 고친 적이 없으면 NULL"
+        boolean unread "문의한 사람이 아직 열어 보지 않은 답변"
     }
     member |o--o{ board : ""
     board |o--o| board_content : ""

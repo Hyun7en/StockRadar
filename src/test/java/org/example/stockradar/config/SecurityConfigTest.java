@@ -39,7 +39,10 @@ import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.ReportService;
 import org.example.stockradar.feature.inquiry.controller.CustomerInquiryProcessingController;
+import org.example.stockradar.feature.inquiry.controller.MyInquiryController;
+import org.example.stockradar.feature.inquiry.dto.MyInquiryEditDto;
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.inquiry.service.CustomerInquiryService;
 import org.example.stockradar.feature.news.controller.NewsAdminController;
 import org.example.stockradar.feature.news.controller.NewsController;
 import org.example.stockradar.feature.news.dto.NewsRequestDto;
@@ -61,6 +64,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -93,7 +97,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class, CustomerInquiryProcessingController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class, CustomerInquiryProcessingController.class, MyInquiryController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.discord.client-id=test",
@@ -134,6 +138,8 @@ class SecurityConfigTest {
     NewsService newsService;
     @MockitoBean
     CustomerInquiryProcessingService inquiryService;
+    @MockitoBean
+    CustomerInquiryService myInquiryService;
 
     @BeforeEach
     void setUp() {
@@ -183,6 +189,32 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/members/me/boards")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/members/me/comments")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/v1/members/me/interests")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 내_문의는_세션의_회원으로만_찾고_비로그인은_401이다() throws Exception {
+        given(myInquiryService.getMyInquiries(any(), any(), any())).willReturn(Page.empty());
+        String edit = "{\"title\":\"제목\",\"content\":\"내용\"}";
+        String url = "/api/v1/members/me/inquiries";
+
+        for (RequestBuilder request : List.of(get(url), get(url + "/summary"), post(url + "/7/read"), delete(url + "/7"),
+                put(url + "/7").contentType(MediaType.APPLICATION_JSON).content(edit))) {
+            mockMvc.perform(request).andExpect(status().isUnauthorized());
+        }
+        verifyNoInteractions(myInquiryService);
+
+        mockMvc.perform(get(url + "?memberId=other@test.com&category=2&page=-1").cookie(SESSION)).andExpect(status().isOk());
+        mockMvc.perform(get(url + "/summary").cookie(SESSION)).andExpect(status().isOk());
+        mockMvc.perform(post(url + "/7/read").cookie(SESSION)).andExpect(status().isOk());
+        mockMvc.perform(put(url + "/7").contentType(MediaType.APPLICATION_JSON).content(edit).cookie(SESSION)).andExpect(status().isOk());
+        mockMvc.perform(put(url + "/7").contentType(MediaType.APPLICATION_JSON).content("{\"title\":\" \",\"content\":\"내용\"}").cookie(SESSION))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(delete(url + "/7").cookie(SESSION)).andExpect(status().isOk());
+        verify(myInquiryService).getMyInquiries("me@test.com", 2, PageRequest.of(0, 10));
+        verify(myInquiryService).getMySummary("me@test.com");
+        verify(myInquiryService).readAnswer(7L, "me@test.com");
+        verify(myInquiryService).editInquiry(7L, new MyInquiryEditDto("제목", "내용"), "me@test.com");
+        verify(myInquiryService).cancelInquiry(7L, "me@test.com");
     }
 
     private static final String GUEST_POST = "{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}";

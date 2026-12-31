@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { INQUIRY_CATEGORIES, type InquiryCategory } from '../api/inquiries'
 import { buttonClass, chipClass, linkClass, outlineButtonClass, selectedChipClass } from '../components/form'
 import { LogoFace } from '../components/Logo'
 import { isDemo } from '../demo'
 
-const CATEGORIES = ['알림', '상품과 가격', '계정', '커뮤니티'] as const
-
-type Question = { category: (typeof CATEGORIES)[number]; title: string; answer: ReactNode; demoOnly?: boolean }
+type Question = { category: InquiryCategory; title: string; answer: ReactNode; demoOnly?: boolean }
 
 const QUESTIONS: Question[] = [
   {
@@ -64,7 +63,7 @@ export default function InquiryPage() {
   const [category, setCategory] = useState<Question['category']>()
   const questions = QUESTIONS.filter((q) => !q.demoOnly || isDemo())
   // 질문이 하나도 없는 분류는 고르지 않게 한다
-  const categories = CATEGORIES.filter((c) => questions.some((q) => q.category === c))
+  const categories = Object.values(INQUIRY_CATEGORIES).filter((c) => questions.some((q) => q.category === c))
 
   return (
     <section className="space-y-7 break-keep">
@@ -119,10 +118,13 @@ export default function InquiryPage() {
         <aside className="space-y-3 rounded-xl border p-6 lg:sticky lg:top-22">
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">원하는 답이 없나요?</h2>
-            <p className="text-[15px] text-dim">로그인하고 문의를 남기면 가입한 이메일로 답변을 보내 드립니다.</p>
+            <p className="text-[15px] text-dim">로그인하고 문의를 남기면 내 문의에서 답변을 볼 수 있습니다.</p>
           </div>
           <Link to="/inquiry/new" className={`${buttonClass} w-full`}>
             문의하기
+          </Link>
+          <Link to="/profile/inquiries" className={`${outlineButtonClass} w-full`}>
+            내 문의 보기
           </Link>
         </aside>
       </div>

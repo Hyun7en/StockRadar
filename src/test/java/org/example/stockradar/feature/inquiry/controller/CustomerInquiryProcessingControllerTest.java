@@ -4,6 +4,7 @@ import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
 import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingResponseDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryAnswerDto;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerEditDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryCountsDto;
 import org.example.stockradar.feature.inquiry.entity.InquiryMailStatus;
 import org.example.stockradar.global.exception.BusinessException;
@@ -31,10 +32,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -108,11 +111,11 @@ class CustomerInquiryProcessingControllerTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.INTERNAL_SERVER_ERROR.getErrorCode()));
     }
 
-    private static final String ANSWER = "{\"processingTitle\":\"답변\",\"processingContent\":\"내용\"}";
+    private static final String ANSWER = "{\"processingContent\":\"내용\",\"inquiryUpdatedAt\":\"2026-12-31T09:00:00.123456\"}";
 
     private static CustomerInquiryProcessingResponseDto answered(InquiryMailStatus mailStatus) {
         return CustomerInquiryProcessingResponseDto.builder().inquiryId(3L).inquiryStatus(1)
-                .answer(new InquiryAnswerDto("답변", "내용", LocalDateTime.of(2026, 12, 31, 9, 0), mailStatus)).build();
+                .answer(new InquiryAnswerDto("내용", LocalDateTime.of(2026, 12, 31, 9, 0), null, mailStatus)).build();
     }
 
     @Test
@@ -125,7 +128,8 @@ class CustomerInquiryProcessingControllerTest {
                 .andExpect(jsonPath("$.data.answer.mailStatus").value("SENDING"))
                 .andExpect(jsonPath("$.data.answer.content").value("내용"))
                 .andExpect(jsonPath("$.message").value("답변을 등록했습니다."));
-        verify(service).processInquiry(eq(3L), argThat(r -> "답변".equals(r.getProcessingTitle()) && "내용".equals(r.getProcessingContent())));
+        verify(service).processInquiry(eq(3L), argThat(r -> "내용".equals(r.getProcessingContent())
+                && LocalDateTime.of(2026, 12, 31, 9, 0, 0, 123456000).equals(r.getInquiryUpdatedAt())));
     }
 
     @Test
@@ -160,13 +164,28 @@ class CustomerInquiryProcessingControllerTest {
     @Test
     void 새_주소도_관리자만_쓴다() throws Exception {
         for (RequestBuilder request : List.of(get("/api/v1/admin/inquiries/answered"), get("/api/v1/admin/inquiries/counts"),
-                post("/api/v1/admin/inquiries/3/answer/mail"))) {
+                post("/api/v1/admin/inquiries/3/answer/mail"),
+                put("/api/v1/admin/inquiries/3/answer").contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"고침\"}"))) {
             SecurityContextHolder.clearContext();
             mockMvc.perform(request).andExpect(status().isUnauthorized());
             loginAs("user1", "MEMBER");
             mockMvc.perform(request).andExpect(status().isForbidden());
         }
         verifyNoInteractions(service);
+    }
+
+    @Test
+    void 답변을_고치고_빈_답변이나_255자를_넘으면_400() throws Exception {
+        loginAs("admin", "ADMIN");
+        given(service.editAnswer(3L, new InquiryAnswerEditDto("고친 답변"))).willReturn(answered(null));
+
+        mockMvc.perform(put("/api/v1/admin/inquiries/3/answer").contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"고친 답변\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.inquiryId").value(3));
+        for (String content : List.of(" ", "가".repeat(256))) {
+            mockMvc.perform(put("/api/v1/admin/inquiries/3/answer").contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"" + content + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(service, times(1)).editAnswer(any(), any());
     }
 
     @Test
@@ -184,7 +203,7 @@ class CustomerInquiryProcessingControllerTest {
         loginAs("admin", "ADMIN");
 
         mockMvc.perform(post("/api/v1/admin/inquiries/3/answer").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"processingTitle\":\"\",\"processingContent\":\"내용\"}"))
+                        .content("{\"processingContent\":\" \"}"))
                 .andExpect(status().isBadRequest());
         verify(service, never()).processInquiry(any(), any());
     }

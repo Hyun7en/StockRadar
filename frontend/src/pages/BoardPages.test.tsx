@@ -1026,7 +1026,8 @@ describe('게시글 상세', () => {
     await userEvent.type(await screen.findByRole('textbox', { name: '나로 댓글 쓰기' }), '쓰던 댓글')
 
     me = guest
-    window.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('offline'))
+    window.dispatchEvent(new Event('online'))
     expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: '댓글 쓰기' })).toHaveValue('쓰던 댓글')
     expect(screen.queryByRole('group', { name: '비회원으로 쓰기' })).not.toBeInTheDocument()
@@ -1626,9 +1627,10 @@ describe('비회원 글·댓글 (#230)', () => {
     expect(await screen.findByRole('status', { name: '로그인 필요' })).toBeInTheDocument()
     expect(bodyOf(fetchMock, 'POST /api/v1/boards')).toEqual({ category: 'FREE', model: null, boardTitle: '쓰던 제목', content: '쓰던 내용', imageIds: [] })
 
-    // 탭으로 돌아와 me를 다시 받았더니 비로그인이다 (메뉴가 로그인으로 바뀐다)
+    // 끊겼던 인터넷이 다시 연결돼 me를 다시 받았더니 비로그인이다 (메뉴가 로그인으로 바뀐다)
     me = guest
-    window.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('offline'))
+    window.dispatchEvent(new Event('online'))
     expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: '비회원으로 쓰기' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('제목')).toHaveValue('쓰던 제목')

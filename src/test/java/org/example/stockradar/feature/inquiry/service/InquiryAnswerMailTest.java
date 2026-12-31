@@ -7,6 +7,7 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.SmtpMailService;
 import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
 import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingResponseDto;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerEditDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryCountsDto;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
 import org.example.stockradar.feature.inquiry.entity.InquiryMailStatus;
@@ -20,6 +21,7 @@ import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -54,6 +56,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.after;
@@ -104,7 +107,7 @@ class InquiryAnswerMailTest {
     }
 
     private CustomerInquiryProcessingResponseDto answer(Long inquiryId) {
-        return service.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변", "답변 내용"));
+        return service.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변 내용", null));
     }
 
     private Long answered() {
@@ -147,14 +150,16 @@ class InquiryAnswerMailTest {
         var saved = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> answer(inquiryId));
 
         assertThat(saved.getInquiryStatus()).isEqualTo(1);
-        assertThat(saved.getAnswer().title()).isEqualTo("답변");
         assertThat(saved.getAnswer().content()).isEqualTo("답변 내용");
         assertThat(saved.getAnswer().answeredAt()).isNotNull();
         assertThat(saved.getAnswer().mailStatus()).isEqualTo(InquiryMailStatus.SENDING);
         assertThat(shown(inquiryId)).isEqualTo(InquiryMailStatus.SENDING);
         smtp.countDown();
         awaitStatus(inquiryId, InquiryMailStatus.SENT);
-        verify(mailService).sendMail(member.getMemberId(), "답변", "답변 내용");
+        // 답변이 왔다고만 알리고 내 문의로 안내한다. 문의와 답변은 메일에 넣지 않는다 (#342)
+        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
+        verify(mailService).sendMail(eq(member.getMemberId()), eq("[StockRadar] 문의에 답변이 등록되었습니다"), text.capture());
+        assertThat(text.getValue()).contains("http://localhost:5173/profile/inquiries").doesNotContain("답변 내용");
     }
 
     @Test
@@ -242,7 +247,7 @@ class InquiryAnswerMailTest {
             assertThat(service.getInquiryById(inquiryId).getAnswer()).usingRecursiveComparison().ignoringFields("mailStatus").isEqualTo(before);
         }
         assertThat(service.getCounts().mailFailed()).isZero();
-        verify(mailService, timeout(3000).times(4)).sendMail(member.getMemberId(), "답변", "답변 내용"); // 문의마다 처음과 다시
+        verify(mailService, timeout(3000).times(4)).sendMail(eq(member.getMemberId()), anyString(), anyString()); // 문의마다 처음과 다시
     }
 
     @Test
@@ -254,6 +259,32 @@ class InquiryAnswerMailTest {
 
         awaitStatus(inquiryId, InquiryMailStatus.FAILED);
         assertThat(service.getCounts().mailFailed()).isOne();
+    }
+
+    @Test
+    void 답변을_고쳐도_메일을_보내지_않고_메일_상태도_그대로다() {
+        Long inquiryId = answeredWith(InquiryMailStatus.FAILED, 0);
+        clearInvocations(mailService);
+
+        var edited = service.editAnswer(inquiryId, new InquiryAnswerEditDto("고친 답변")).getAnswer();
+
+        assertThat(edited.content()).isEqualTo("고친 답변");
+        assertThat(edited.updatedAt()).isNotNull();
+        assertThat(edited.mailStatus()).isEqualTo(InquiryMailStatus.FAILED);
+        verify(mailService, after(300).never()).sendMail(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void 메일을_보내는_사이_답변을_고쳐도_메일_결과가_남는다() {
+        CountDownLatch smtp = new CountDownLatch(1);
+        willAnswer(call -> smtp.await(10, TimeUnit.SECONDS)).given(mailService).sendMail(anyString(), anyString(), anyString());
+        Long inquiryId = answered();
+
+        service.editAnswer(inquiryId, new InquiryAnswerEditDto("고친 답변"));
+        smtp.countDown();
+
+        awaitStatus(inquiryId, InquiryMailStatus.SENT);
+        assertThat(service.getInquiryById(inquiryId).getAnswer().content()).isEqualTo("고친 답변");
     }
 
     @Test

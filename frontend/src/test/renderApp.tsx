@@ -24,7 +24,8 @@ export function renderApp(path: string, routes: Routes, extra?: ReactNode) {
     return Promise.resolve(new Response(body, { status: reply.status ?? 200 }))
   })
   vi.stubGlobal('fetch', fetchMock)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  // 재시도 말고는 main.tsx와 같게 둔다. 다르면 앱에서만 나는 문제를 테스트가 못 잡는다
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>

@@ -33,7 +33,7 @@ describe('레이아웃 메뉴', () => {
     renderAt('/ai', { memberId: null, role: 'GUEST' })
 
     const menu = within(await screen.findByRole('navigation', { name: '메뉴' })).getAllByRole('link')
-    expect(menu.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    expect(menu.map((link) => [link.textContent!.trim(), link.getAttribute('href')])).toEqual([
       ['상품', '/products'],
       ['AI용 추천', '/ai'],
       ['뉴스', '/news'],
@@ -55,7 +55,7 @@ describe('푸터', () => {
   it('소개, 이용약관, 개인정보 처리방침, 고객문의 순서로 있다', async () => {
     renderAt('/', { memberId: null, role: 'GUEST' })
     const links = within(await screen.findByRole('contentinfo')).getAllByRole('link')
-    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    expect(links.map((link) => [link.textContent!.trim(), link.getAttribute('href')])).toEqual([
       ['소개', '/about'],
       ['이용약관', '/terms'],
       ['개인정보 처리방침', '/privacy'],
@@ -70,7 +70,7 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
   const counts = ok({ tracked: 4, inStock: 2, boards: 12, comments: 0 })
   const as = (role: string): Routes => ({ ...homeRoutes, 'GET /api/v1/auth/me': ok({ memberId: 'user1@test.com', nickname: '레이더', role }), [COUNTS]: counts })
   const header = () => within(screen.getByRole('banner'))
-  const links = () => header().getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])
+  const links = () => header().getAllByRole('link').map((link) => [link.textContent!.trim(), link.getAttribute('href')])
   const asked = (fetchMock: ReturnType<typeof renderApp>) => fetchMock.mock.calls.filter(([url]) => url === '/api/v1/members/me/counts').length
 
   it('닉네임을 누르면 내 숫자 네 개와 내 정보, 로그아웃이 나온다. 누르기 전에는 받지 않는다', async () => {
@@ -85,15 +85,24 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
     await userEvent.click(nickname)
     expect(nickname).toHaveAttribute('aria-expanded', 'true')
     expect(await header().findByRole('link', { name: '4 알림 받는 상품' })).toBeInTheDocument()
-    expect(links().slice(-6)).toEqual([
+    expect(links().slice(-7)).toEqual([
       ['4 알림 받는 상품', '/wishlist'],
       ['2 지금 재고 있음', '/wishlist'],
       ['12 내 글', '/profile/posts'],
       ['0 내 댓글', '/profile/comments'],
+      ['내 문의', '/profile/inquiries'],
       ['내 정보', '/profile'],
       ['로그아웃', '/logout'],
     ])
     expect(asked(fetchMock)).toBe(1)
+  })
+
+  it('새 답변이 있으면 닉네임과 ☰에 표시하고, 메뉴에는 수를 적는다 (#342)', async () => {
+    renderApp('/', { ...as('MEMBER'), 'GET /api/v1/members/me/inquiries/summary': ok({ newAnswers: 2, categories: [{ category: 1, newAnswers: 2 }] }) })
+    await userEvent.click(await screen.findByRole('button', { name: '레이더 새 답변' }))
+    expect(header().getByRole('link', { name: '내 문의 새 답변 2' })).toHaveAttribute('href', '/profile/inquiries')
+    await userEvent.click(screen.getByRole('button', { name: '전체 메뉴, 새 답변 있음' }))
+    expect(header().getByRole('link', { name: '내 문의 새 답변 2' })).toBeInTheDocument()
   })
 
   it('숫자를 받지 못해도 메뉴는 쓸 수 있다', async () => {
@@ -131,20 +140,21 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
     expect(await header().findByRole('link', { name: '관리자' })).toHaveAttribute('href', '/admin/inquiries') // 넓은 화면의 것
     await userEvent.click(screen.getByRole('button', { name: '전체 메뉴' }))
     await header().findByRole('link', { name: '4 알림 받는 상품' })
-    expect(links().slice(-12).map(([text]) => text)).toEqual([
+    expect(links().slice(-13).map(([text]) => text)).toEqual([
       '내 정보', '4 알림 받는 상품', '2 지금 재고 있음', '12 내 글', '0 내 댓글',
-      '홈', '상품', 'AI용 추천', '뉴스', '커뮤니티', '관리자', '로그아웃',
+      '내 문의', '홈', '상품', 'AI용 추천', '뉴스', '커뮤니티', '관리자', '로그아웃',
     ])
     expect(header().getByRole('link', { name: '홈' })).toHaveAttribute('aria-current', 'page')
     expect(header().getAllByRole('button', { name: '어두운 화면으로' })).toHaveLength(2)
   })
 
-  it('비로그인의 휴대폰 메뉴에는 숫자와 로그아웃이 없고, 숫자를 받지 않는다', async () => {
+  it('비로그인의 휴대폰 메뉴에는 숫자와 로그아웃이 없고, 숫자와 새 답변을 받지 않는다', async () => {
     const fetchMock = renderApp('/', { ...homeRoutes })
     expect(await header().findByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login')
     await userEvent.click(screen.getByRole('button', { name: '전체 메뉴' }))
     expect(links().slice(-5).map(([text]) => text)).toEqual(['홈', '상품', 'AI용 추천', '뉴스', '커뮤니티'])
     expect(header().queryByRole('link', { name: '로그아웃' })).not.toBeInTheDocument()
     expect(asked(fetchMock)).toBe(0)
+    expect(fetchMock.mock.calls.filter(([url]) => url.includes('/inquiries'))).toHaveLength(0)
   })
 })

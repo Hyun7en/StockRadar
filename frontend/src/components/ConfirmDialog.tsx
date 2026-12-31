@@ -44,10 +44,12 @@ export function Dialog({ ref, title, message, locked, onClose, children }: {
 }
 
 /** 되묻는 창 */
-export default function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose }: {
+export default function ConfirmDialog({ title, message, confirmLabel, closeLabel = '취소', onConfirm, onClose }: {
   title: string
   message: string
   confirmLabel: string
+  /** 하려는 일이 취소일 때는 다른 말로 */
+  closeLabel?: string
   onConfirm: () => void
   /** 취소, Esc, 확인 뒤에 모두 불린다 */
   onClose: () => void
@@ -57,7 +59,7 @@ export default function ConfirmDialog({ title, message, confirmLabel, onConfirm,
     <Dialog ref={dialog} title={title} message={message} onClose={onClose}>
       <div className="flex justify-end gap-2 pt-3">
         <button type="button" className={outlineButtonClass} onClick={() => dialog.current!.close()}>
-          취소
+          {closeLabel}
         </button>
         <button
           type="button"

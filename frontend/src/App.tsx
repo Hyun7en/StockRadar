@@ -18,6 +18,7 @@ import InquiryFormPage from './pages/InquiryFormPage'
 import InquiryPage from './pages/InquiryPage'
 import LoginPage from './pages/LoginPage'
 import LogoutPage from './pages/LogoutPage'
+import MyInquiriesPage from './pages/MyInquiriesPage'
 import { MyCommentsPage, MyPostsPage } from './pages/MyPostsPages'
 import NewsPage from './pages/NewsPage'
 import NotFoundPage from './pages/NotFoundPage'
@@ -65,6 +66,7 @@ export default function App() {
             <Route path="profile" element={<ProfilePage />} />
             <Route path="profile/posts" element={<MyPostsPage />} />
             <Route path="profile/comments" element={<MyCommentsPage />} />
+            <Route path="profile/inquiries" element={<MyInquiriesPage />} />
           </Route>
           <Route path="profile/withdraw" element={<WithdrawPage />} />
           <Route path="inquiry/new" element={<InquiryFormPage />} />

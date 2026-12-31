@@ -1,9 +1,14 @@
 import { NavLink, Outlet } from 'react-router'
+import { useMyInquirySummary } from '../api/inquiries'
+import NewAnswer, { NewAnswerDot } from './NewAnswer'
+
+const INQUIRIES = '/profile/inquiries'
 
 const MENU = [
   { to: '/wishlist', label: '내 상품' },
   { to: '/profile/posts', label: '내 글' },
   { to: '/profile/comments', label: '내 댓글' },
+  { to: INQUIRIES, label: '내 문의' },
   { to: '/profile', label: '회원 정보' },
 ]
 
@@ -12,6 +17,7 @@ const MENU = [
  * 1024px부터 메뉴가 왼쪽에 서서 따라오고, 더 좁으면 위쪽의 한 줄이다. 로그아웃은 헤더에만 있다.
  */
 export default function MyPageLayout() {
+  const { data: inquiries } = useMyInquirySummary()
   return (
     <div className="grid gap-y-7 lg:grid-cols-[200px_minmax(0,1fr)] lg:items-start lg:gap-x-10">
       <h1 className="-mb-3.5 text-[32px] leading-tight font-semibold tracking-[-0.03em] lg:col-span-full lg:mb-0">내 정보</h1>
@@ -26,10 +32,21 @@ export default function MyPageLayout() {
             to={to}
             end
             className={({ isActive }) =>
-              `inline-flex min-h-12 shrink-0 items-center border-b-2 font-semibold whitespace-nowrap focus-visible:-outline-offset-2 lg:-ml-px lg:min-h-11 lg:border-b-0 lg:border-l-3 lg:pl-4.5 ${isActive ? 'border-accent' : 'border-transparent text-dim hover:text-ink lg:font-normal'}`
+              `relative inline-flex min-h-12 shrink-0 items-center border-b-2 font-semibold whitespace-nowrap focus-visible:-outline-offset-2 lg:-ml-px lg:min-h-11 lg:border-b-0 lg:border-l-3 lg:pl-4.5 ${isActive ? 'border-accent' : 'border-transparent text-dim hover:text-ink lg:font-normal'}`
             }
           >
-            {label}
+            {label}{' '}
+            {to === INQUIRIES && !!inquiries?.newAnswers && (
+              <>
+                {/* 좁은 화면은 다섯이 한 줄에 들어가야 해서 점만 글자 위에 얹는다 */}
+                <span className="absolute top-2 -right-2 flex lg:hidden">
+                  <NewAnswerDot />
+                </span>
+                <span className="ml-auto pl-2 max-lg:hidden">
+                  <NewAnswer />
+                </span>
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
