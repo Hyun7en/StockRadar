@@ -43,6 +43,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -53,15 +54,18 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.AdditionalMatchers.and;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 /** 탈퇴하면 개인 데이터는 지워지고 글은 남는다 (#167). 외래 키까지 걸리도록 실제 MySQL에서 커밋한다 */
 @Testcontainers
@@ -300,14 +304,16 @@ class MemberWithdrawalServiceTest {
 
     @Test
     void 탈퇴가_저장된_뒤에_가입한_이메일로_알린다() {
+        CompletableFuture<Integer> leftWhenSent = new CompletableFuture<>();
         willAnswer(invocation -> {
-            assertThat(rows("member", me)).isZero(); // 다른 연결에서 봐도 이미 지워졌다
+            leftWhenSent.complete(rows("member", me)); // 메일은 다른 연결에서 보낸다
             return null;
-        }).given(mail).sendMail(eq(me.getMemberId()), anyString(), contains("본인이 하지 않았다면 이 메일에 답장해 주세요."));
+        }).given(mail).sendMail(eq(me.getMemberId()), eq("[StockRadar] 탈퇴가 끝났습니다"),
+                and(contains("탈퇴한 회원으로 보입니다."), contains("본인이 하지 않았다면 이 메일에 답장해 주세요.")));
 
         withdrawalService.withdraw(me.getMemberId(), "my-pw");
 
-        verify(mail).sendMail(eq(me.getMemberId()), eq("[StockRadar] 탈퇴가 끝났습니다"), contains("탈퇴한 회원으로 보입니다."));
+        assertThat(leftWhenSent).succeedsWithin(Duration.ofSeconds(10)).isEqualTo(0);
     }
 
     @Test
@@ -317,7 +323,7 @@ class MemberWithdrawalServiceTest {
         assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), "my-pw")).isInstanceOf(RedisConnectionFailureException.class);
 
         assertThat(rows("member", me)).isOne();
-        verifyNoInteractions(mail);
+        verifyNoMail(me);
     }
 
     @Test
@@ -327,7 +333,8 @@ class MemberWithdrawalServiceTest {
         withdrawalService.withdraw(me.getMemberId(), "my-pw");
 
         assertThat(rows("member", me)).isZero();
-        assertThat(output).contains("탈퇴 완료 메일 발송 실패").doesNotContain(me.getMemberId());
+        await().untilAsserted(() -> assertThat(output).contains("탈퇴 완료 메일 발송 실패"));
+        assertThat(output).doesNotContain(me.getMemberId());
     }
 
     @Test
@@ -337,7 +344,12 @@ class MemberWithdrawalServiceTest {
         withdrawalService.withdraw(social.getMemberId(), null);
 
         assertThat(rows("member", social)).isZero();
-        verifyNoInteractions(mail);
+        verifyNoMail(social);
+    }
+
+    /** 메일은 따로 도는 작업이 보내므로 잠시 지켜본다. 앞 테스트의 메일이 늦게 올 수 있어 주소로 본다 */
+    private void verifyNoMail(Member member) {
+        verify(mail, after(500).never()).sendMail(eq(member.getMemberId()), anyString(), anyString());
     }
 
     // --- 탈퇴와 관리자의 답변이 겹칠 때 (#366) ---
@@ -365,7 +377,7 @@ class MemberWithdrawalServiceTest {
         willAnswer(invocation -> {
             answering.set(CompletableFuture.supplyAsync(() -> answer(inquiryId)));
             Thread.sleep(700);
-            return invocation.callRealMethod();
+            return mockingDetails(inquiryRepository).getMockCreationSettings().getDefaultAnswer().answer(invocation); // 원래 저장소를 부른다
         }).given(inquiryRepository).deleteByMemberCode(me.getMemberCode());
 
         withdrawalService.withdraw(me.getMemberId(), "my-pw");
@@ -373,8 +385,8 @@ class MemberWithdrawalServiceTest {
         assertThat(answering.get().get(10, TimeUnit.SECONDS)).isEqualTo(ErrorCode.INQUIRY_NOT_FOUND);
         assertThat(rows("member", me)).isZero();
         assertThat(rows("customer_inquiry", me)).isZero();
-        verify(mail).sendMail(anyString(), eq("[StockRadar] 탈퇴가 끝났습니다"), anyString()); // 탈퇴 메일 하나뿐이다
-        verifyNoMoreInteractions(mail);
+        verify(mail, after(1000).times(1)).sendMail(eq(me.getMemberId()), anyString(), anyString()); // 탈퇴 메일 하나뿐이다
+        verify(mail).sendMail(eq(me.getMemberId()), eq("[StockRadar] 탈퇴가 끝났습니다"), anyString());
     }
 
     @Test
