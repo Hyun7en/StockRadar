@@ -124,7 +124,8 @@ export function stockSummary(history: ProductHistory, days: number): string | nu
     .toSorted((a, b) => a - b)
   const came = `${period} ${restocks}번 들어왔고,`
   if (!lasted.length) return `${came} 아직 재고가 있습니다.`
-  if (lasted.length === 1) return `${came} ${duration(lasted[0])} 만에 품절됐습니다.`
+  // 두 번 들어와 한 번만 품절됐으면 지금 있는 재고까지 품절된 것처럼 읽히지 않게 한다
+  if (lasted.length === 1) return `${came} ${restocks > 1 ? '한 번은 ' : ''}${duration(lasted[0])} 만에 품절됐습니다.`
   const middle = (lasted[Math.floor((lasted.length - 1) / 2)] + lasted[Math.floor(lasted.length / 2)]) / 2
   return `${came} 보통 ${duration(middle)} 안에 품절됐습니다.`
 }
