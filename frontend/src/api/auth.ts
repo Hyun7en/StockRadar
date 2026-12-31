@@ -79,6 +79,9 @@ export function useLogout() {
   })
 }
 
+/** 지금 기기까지 모두 로그아웃한다 (#363). 끝나면 /logout으로 보내 받아 둔 내 정보를 지운다 */
+export const useLogoutAll = () => useMutation({ mutationFn: () => post<null>('/api/v1/auth/logout-all') })
+
 export const sendSmsCode = (phone: string) => post<null>('/api/v1/auth/sms-codes', { phone })
 
 export const verifySmsCode = (phone: string, code: string) => post<null>('/api/v1/auth/sms-codes/verify', { phone, code })

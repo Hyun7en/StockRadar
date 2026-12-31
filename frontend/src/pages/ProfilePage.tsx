@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useLogoutAll } from '../api/auth'
 import { formatDay } from '../api/boards'
 import {
   useChangePassword,
@@ -41,6 +42,7 @@ export default function ProfilePage() {
         </Section>
       )}
       {profile && <PasswordSection profile={profile} />}
+      {profile && <DevicesSection />}
       {profile && <SocialLinks linked={profile.linkedProviders} hasPassword={profile.hasPassword} />}
       {!isPending && (
         <Section title="회원 탈퇴">
@@ -222,6 +224,31 @@ function PasswordForm({ change, onClose }: { change: ReturnType<typeof useChange
         </button>
       </div>
     </form>
+  )
+}
+
+/** 모든 기기에서 로그아웃 (#363). 끝나면 로그아웃 화면을 거쳐 홈으로 간다 */
+function DevicesSection() {
+  const navigate = useNavigate()
+  const logoutAll = useLogoutAll()
+  const [asking, setAsking] = useState(false)
+
+  return (
+    <Section title="로그인한 기기" hint="잃어버린 기기나 공용 PC가 걱정될 때 쓰세요.">
+      {logoutAll.error && <Notice kind="error">{logoutAll.error.message}</Notice>}
+      <button type="button" aria-haspopup="dialog" disabled={logoutAll.isPending} className={outlineButtonClass} onClick={() => setAsking(true)}>
+        모든 기기에서 로그아웃
+      </button>
+      {asking && (
+        <ConfirmDialog
+          title="모든 기기에서 로그아웃할까요?"
+          message="지금 쓰는 기기도 함께 로그아웃됩니다."
+          confirmLabel="모두 로그아웃"
+          onConfirm={() => logoutAll.mutate(undefined, { onSuccess: () => navigate('/logout', { replace: true }) })}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </Section>
   )
 }
 

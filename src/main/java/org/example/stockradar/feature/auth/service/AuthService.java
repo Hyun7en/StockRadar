@@ -73,4 +73,9 @@ public class AuthService {
             loginSessionService.deleteSession(sessionId);
         }
     }
+
+    /** 지금 쓰는 기기까지 이 회원의 로그인을 모두 끊는다 (#363) */
+    public void logoutAll(String memberId) {
+        loginSessionService.deleteAllSessions(memberId);
+    }
 }
