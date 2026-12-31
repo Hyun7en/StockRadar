@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
+import { useMyInquirySummary } from '../api/inquiries'
 import { useCounts } from '../api/members'
 import { changeTheme, currentTheme, type Theme } from '../theme'
 import { linkClass } from './form'
 import Logo from './Logo'
+import NewAnswer, { NewAnswerDot } from './NewAnswer'
 import ThemeToggle from './ThemeToggle'
 
 const menu = [
@@ -28,6 +30,7 @@ export default function Header() {
   const all = useMenu()
 
   const member = isLoggedIn(me) ? me : undefined
+  const newAnswers = useMyInquirySummary({ enabled: !!member }).data?.newAnswers
   const inAdmin = pathname.startsWith('/admin/')
   // 내 정보의 화면들(/wishlist, /profile...)과 탈퇴 화면 (#263)
   const inMyPage = /^\/(wishlist|profile)(\/|$)/.test(pathname)
@@ -65,6 +68,11 @@ export default function Header() {
                 className={`flex min-h-11 w-full items-center gap-2 text-[15px] ${inMyPage ? 'font-semibold' : ''}`}
               >
                 <span className="truncate">{member.nickname}</span>
+                {!!newAnswers && (
+                  <span className="relative flex shrink-0">
+                    <NewAnswerDot />
+                  </span>
+                )}
                 <svg viewBox="0 0 12 8" aria-hidden="true" className={`h-2 w-3 shrink-0 fill-none stroke-current ${mine.open ? 'rotate-180' : ''}`} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M1.5 1.5L6 6L10.5 1.5" />
                 </svg>
@@ -73,6 +81,7 @@ export default function Header() {
                 <div className="absolute top-14.5 right-0 w-75 rounded-xl border border-mute bg-page p-4 pb-2 text-[15px]">
                   <Counts />
                   <div className="mt-2">
+                    <MyInquiriesLink newAnswers={newAnswers} />
                     <Link to="/profile" className={rowLink({ isActive: false })}>
                       내 정보
                     </Link>
@@ -94,10 +103,11 @@ export default function Header() {
             <ThemeToggle theme={theme} onChange={changeTo} />
           </span>
           <div ref={all.box} className="md:hidden">
-            <button type="button" aria-label="전체 메뉴" aria-expanded={all.open} onClick={all.toggle} className="grid size-11 place-items-center">
+            <button type="button" aria-label={newAnswers ? '전체 메뉴, 새 답변 있음' : '전체 메뉴'} aria-expanded={all.open} onClick={all.toggle} className="relative grid size-11 place-items-center">
               <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 stroke-current" strokeWidth="2" strokeLinecap="round">
                 <path d={all.open ? 'M6 6L18 18M18 6L6 18' : 'M4 7H20M4 12H20M4 17H20'} />
               </svg>
+              {!!newAnswers && <span aria-hidden="true" className="absolute top-2 right-1.5 size-1.75 rounded-full bg-accent" />}
             </button>
             {all.open && (
               <div className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mute bg-page px-6 pt-2 pb-4 text-[15px]">
@@ -110,6 +120,9 @@ export default function Header() {
                       </Link>
                     </div>
                     <Counts />
+                    <div className="mt-2 -mb-3">
+                      <MyInquiriesLink newAnswers={newAnswers} />
+                    </div>
                   </div>
                 )}
                 <nav aria-label="메뉴">
@@ -138,6 +151,16 @@ export default function Header() {
         </div>
       </div>
     </header>
+  )
+}
+
+/** 메뉴의 내 문의 줄. 새 답변이 있으면 수를 적는다 (#342) */
+function MyInquiriesLink({ newAnswers }: { newAnswers?: number }) {
+  return (
+    <Link to="/profile/inquiries" className={`${rowLink({ isActive: false })} justify-between gap-4`}>
+      내 문의
+      {!!newAnswers && <NewAnswer count={newAnswers} />}
+    </Link>
   )
 }
 

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
-import { answerDrafts, type AnswerDraft } from '../answerDrafts'
+import { answerDrafts } from '../answerDrafts'
 import { formatDateTime } from '../api/boards'
-import { isAlreadyDone } from '../api/client'
+import { ApiError, isAlreadyDone, isInquiryChanged } from '../api/client'
 import {
   categoryLabel,
   useAdminInquiries,
@@ -10,6 +10,7 @@ import {
   useAnsweredInquiries,
   useAnswering,
   useAnswerInquiry,
+  useEditAnswer,
   useInquiryCounts,
   useResendAnswerMail,
   type AdminInquiry,
@@ -17,14 +18,14 @@ import {
 } from '../api/inquiries'
 import AdminSplit, { AdminRow } from '../components/AdminSplit'
 import { focusDetail } from '../components/focusDetail'
-import { buttonClass, chipClass, inputClass, labelClass, Notice, outlineButtonClass, selectedChipClass } from '../components/form'
+import { buttonClass, chipClass, inputClass, labelClass, Notice, outlineButtonClass, selectedChipClass, smallOutlineButtonClass } from '../components/form'
 import { LoadError } from '../components/Guide'
 import { usePageParam } from '../components/pageParam'
 import Pagination from '../components/Pagination'
 import NotFoundPage from './NotFoundPage'
 
 const LIST = '/admin/inquiries'
-/** 서버의 답변 제목과 내용 한도 (CustomerInquiryProcessingRequestDto) */
+/** 서버의 답변 한도 (CustomerInquiryProcessingRequestDto) */
 const MAX_LENGTH = 255
 
 /** 관리자: 문의와 답변 (/admin/inquiries, /admin/inquiries/:inquiryId). 처리한 문의는 ?tab=done&page= (#336) */
@@ -141,9 +142,14 @@ export default function AdminInquiriesPage() {
           </header>
           <p className="text-[17px] leading-[1.7] whitespace-pre-wrap wrap-anywhere">{inquiry.inquiryContent}</p>
           <div className="space-y-5 border-t pt-5">
-            {inquiry.inquiryStatus === 0 ? (
+            {inquiry.inquiryStatus === 0 && inquiryError instanceof ApiError && inquiryError.status === 404 ? (
+              // 보고 있는 사이 문의한 사람이 취소했다. 읽은 내용은 그대로 둔다
+              <p role="alert" className="font-semibold">
+                취소된 문의입니다.
+              </p>
+            ) : inquiry.inquiryStatus === 0 ? (
               <AnswerForm
-                inquiryId={inquiry.inquiryId}
+                inquiry={inquiry}
                 onSend={() => setSent((all) => [...all, inquiry.inquiryId])}
                 onAnswered={(saved) => {
                   setAnswered((all) => [...all, saved])
@@ -167,7 +173,7 @@ export default function AdminInquiriesPage() {
                   </div>
                 )}
                 {inquiry.answer && (
-                  <SentAnswer inquiryId={inquiry.inquiryId} answer={inquiry.answer} onResent={() => focusDetail(detailRef, inquiryId!)} />
+                  <SentAnswer inquiryId={inquiry.inquiryId} answer={inquiry.answer} onDone={() => focusDetail(detailRef, inquiryId!)} />
                 )}
               </>
             )}
@@ -195,24 +201,34 @@ function InquiryInfo({ inquiry }: { inquiry: AdminInquiry }) {
 }
 
 /** 보낸 답변과 메일이 갔는지. 전에 보낸 답변(mailStatus가 null)은 갔는지 몰라 아무 말도 하지 않는다 */
-function SentAnswer({ inquiryId, answer, onResent }: { inquiryId: number; answer: InquiryAnswer; onResent: () => void }) {
+function SentAnswer({ inquiryId, answer, onDone }: { inquiryId: number; answer: InquiryAnswer; onDone: () => void }) {
   const resend = useResendAnswerMail(inquiryId)
+  const [editing, setEditing] = useState(false)
+  const close = () => {
+    setEditing(false)
+    onDone()
+  }
+  if (editing) return <EditAnswerForm inquiryId={inquiryId} content={answer.content} onClose={close} />
   return (
     <section aria-labelledby="sent-answer" className="space-y-3">
-      <h3 id="sent-answer" className="font-semibold">
-        보낸 답변
-      </h3>
-      <div className="space-y-1">
-        <p className="font-semibold wrap-anywhere">{answer.title}</p>
-        <p className="leading-[1.7] whitespace-pre-wrap wrap-anywhere">{answer.content}</p>
+      <div className="flex items-center justify-between gap-4">
+        <h3 id="sent-answer" className="font-semibold">
+          보낸 답변
+        </h3>
+        <button type="button" onClick={() => setEditing(true)} className={smallOutlineButtonClass}>
+          답변 수정
+        </button>
       </div>
-      <p className="text-sm text-dim tabular-nums">{formatDateTime(answer.answeredAt)}에 답변</p>
+      <p className="leading-[1.7] whitespace-pre-wrap wrap-anywhere">{answer.content}</p>
+      <p className="text-sm text-dim tabular-nums">
+        {formatDateTime(answer.answeredAt)}에 답변{answer.updatedAt && `, ${formatDateTime(answer.updatedAt)}에 수정`}
+      </p>
       <div role="status" className="text-sm">
         {answer.mailStatus === 'SENDING' && <p className="text-dim">메일을 보내는 중…</p>}
-        {answer.mailStatus === 'SENT' && <p className="text-dim">문의한 사람에게 메일을 보냈습니다.</p>}
+        {answer.mailStatus === 'SENT' && <p className="text-dim">답변이 왔다는 메일을 보냈습니다.</p>}
         {answer.mailStatus === 'FAILED' && (
           <p>
-            <span className="font-semibold text-danger">메일 못 보냄</span> <span className="text-dim">답변이 문의한 사람에게 가지 않았습니다.</span>
+            <span className="font-semibold text-danger">메일 못 보냄</span> <span className="text-dim">답변이 왔다는 메일이 가지 않았습니다. 답변은 문의한 사람의 내 문의에서 볼 수 있습니다.</span>
           </p>
         )}
       </div>
@@ -222,7 +238,7 @@ function SentAnswer({ inquiryId, answer, onResent }: { inquiryId: number; answer
           type="button"
           disabled={resend.isPending}
           className={`${outlineButtonClass} min-w-36`}
-          onClick={() => resend.mutate(undefined, { onSuccess: onResent })}
+          onClick={() => resend.mutate(undefined, { onSuccess: onDone })}
         >
           {resend.isPending ? '보내는 중…' : '메일 다시 보내기'}
         </button>
@@ -231,25 +247,54 @@ function SentAnswer({ inquiryId, answer, onResent }: { inquiryId: number; answer
   )
 }
 
-function AnswerForm({ inquiryId, onSend, onAnswered }: { inquiryId: number; onSend: () => void; onAnswered: (saved: AdminInquiry) => void }) {
-  const [draft, setDraft] = useState<AnswerDraft>(() => answerDrafts.get(inquiryId) ?? { title: '', content: '' })
+/** 보낸 답변 고치기 (#342) */
+function EditAnswerForm({ inquiryId, content, onClose }: { inquiryId: number; content: string; onClose: () => void }) {
+  const [text, setText] = useState(content)
+  const edit = useEditAnswer(inquiryId)
+  return (
+    <form
+      aria-label="답변 수정"
+      onSubmit={(e) => {
+        e.preventDefault()
+        edit.mutate(text, { onSuccess: onClose })
+      }}
+      className="space-y-3.5"
+    >
+      <AnswerField autoFocus disabled={edit.isPending} value={text} onChange={setText} />
+      {edit.error && <Notice kind="error">{edit.error.message}</Notice>}
+      <p className="text-sm text-dim">고친 답변과 수정한 시각이 문의한 사람의 내 문의에 보입니다. 메일은 다시 보내지 않습니다.</p>
+      <div className="flex justify-end gap-2">
+        <button type="button" disabled={edit.isPending} onClick={onClose} className={outlineButtonClass}>
+          취소
+        </button>
+        <button type="submit" disabled={edit.isPending || text === content} className={buttonClass}>
+          {edit.isPending ? '저장 중…' : '저장'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function AnswerForm({ inquiry, onSend, onAnswered }: { inquiry: AdminInquiry; onSend: () => void; onAnswered: (saved: AdminInquiry) => void }) {
+  const { inquiryId } = inquiry
+  const [draft, setDraft] = useState(() => answerDrafts.get(inquiryId) ?? '')
   const answer = useAnswerInquiry(inquiryId)
   const answering = useAnswering(inquiryId)
 
-  const edit = (next: AnswerDraft) => {
+  const edit = (next: string) => {
     setDraft(next)
-    if (next.title || next.content) answerDrafts.set(inquiryId, next)
+    if (next) answerDrafts.set(inquiryId, next)
     else answerDrafts.delete(inquiryId)
   }
   // 답을 기다리는 동안 다른 문의로 옮겨도 끝까지 이어 간다. 실패한 이유는 answer.error에 있다
   const send = async () => {
     onSend()
     try {
-      const saved = await answer.mutateAsync({ processingTitle: draft.title.trim(), processingContent: draft.content })
+      const saved = await answer.mutateAsync({ processingContent: draft, inquiryUpdatedAt: inquiry.updatedAt })
       answerDrafts.delete(inquiryId)
       onAnswered(saved)
     } catch (e) {
-      if (isAlreadyDone(e)) answerDrafts.delete(inquiryId)
+      if (isAlreadyDone(e) && !isInquiryChanged(e)) answerDrafts.delete(inquiryId)
     }
   }
 
@@ -262,35 +307,10 @@ function AnswerForm({ inquiryId, onSend, onAnswered }: { inquiryId: number; onSe
       }}
       className="space-y-3.5"
     >
-      <div className="space-y-1">
-        <LengthLabel id="answer-title" text="답변 제목" length={draft.title.length} />
-        <input
-          id="answer-title"
-          required
-          maxLength={MAX_LENGTH}
-          autoComplete="off"
-          disabled={answering}
-          value={draft.title}
-          onChange={(e) => edit({ ...draft, title: e.target.value })}
-          className={`${inputClass} w-full bg-page`}
-        />
-      </div>
-      <div className="space-y-1">
-        <LengthLabel id="answer-content" text="답변 내용" length={draft.content.length} />
-        <textarea
-          id="answer-content"
-          required
-          maxLength={MAX_LENGTH}
-          rows={6}
-          disabled={answering}
-          value={draft.content}
-          onChange={(e) => edit({ ...draft, content: e.target.value })}
-          className={`${inputClass} block w-full bg-page`}
-        />
-      </div>
+      <AnswerField disabled={answering} value={draft} onChange={edit} />
       {answer.error && <Notice kind="error">{answer.error.message}</Notice>}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-sm text-dim">문의한 사람의 이메일로 보냅니다.</span>
+        <span className="min-w-0 flex-1 basis-60 text-sm break-keep text-dim">답변은 문의한 사람의 내 문의에 보이고, 메일로는 답변이 왔다고만 알립니다.</span>
         <button type="submit" disabled={answering} className={`${buttonClass} min-w-32`}>
           {answering ? '보내는 중…' : '답변 보내기'}
         </button>
@@ -299,14 +319,26 @@ function AnswerForm({ inquiryId, onSend, onAnswered }: { inquiryId: number; onSe
   )
 }
 
-/** 칸 이름과 쓴 글자 수 */
-function LengthLabel({ id, text, length }: { id: string; text: string; length: number }) {
+/** 답변을 쓰는 칸과 쓴 글자 수 */
+function AnswerField({ value, onChange, ...textarea }: { value: string; onChange: (value: string) => void; disabled: boolean; autoFocus?: boolean }) {
   return (
-    <span className={`flex justify-between ${labelClass}`}>
-      <label htmlFor={id}>{text}</label>
-      <span className="tabular-nums">
-        {length}/{MAX_LENGTH}자
+    <div className="space-y-1">
+      <span className={`flex justify-between ${labelClass}`}>
+        <label htmlFor="answer-content">답변 내용</label>
+        <span className="tabular-nums">
+          {value.length}/{MAX_LENGTH}자
+        </span>
       </span>
-    </span>
+      <textarea
+        {...textarea}
+        id="answer-content"
+        required
+        maxLength={MAX_LENGTH}
+        rows={6}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputClass} block w-full bg-page`}
+      />
+    </div>
   )
 }

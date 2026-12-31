@@ -2,16 +2,18 @@ import { keepPreviousData, useIsMutating, useMutation, useQuery, useQueryClient 
 import { useEffect, useRef } from 'react'
 import { api, isAlreadyDone, type Page, type Schemas } from './client'
 
-/** 문의 카테고리 (CustomerInquiryUserRequestDto.category) */
-export const INQUIRY_CATEGORIES: Record<number, string> = {
-  1: '일반 문의',
-  2: '기술 지원',
-  3: '결제 관련',
-  4: '피드백',
+/** 문의 분류 (CustomerInquiryUserRequestDto.category). 이름은 여기에만 있다. 자주 묻는 질문도 같은 이름으로 나눈다 */
+export const INQUIRY_CATEGORIES = {
+  1: '알림',
+  2: '상품과 가격',
+  3: '계정',
+  4: '커뮤니티',
   5: '기타',
-}
+} as const
 
-export const categoryLabel = (category: number) => INQUIRY_CATEGORIES[category] ?? '기타'
+export type InquiryCategory = (typeof INQUIRY_CATEGORIES)[keyof typeof INQUIRY_CATEGORIES]
+
+export const categoryLabel = (category: number): InquiryCategory => INQUIRY_CATEGORIES[category as keyof typeof INQUIRY_CATEGORIES] ?? '기타'
 
 export type InquiryInput = Schemas['CustomerInquiryUserRequestDto']
 
@@ -23,11 +25,78 @@ export type AdminInquiry = Omit<Schemas['CustomerInquiryProcessingResponseDto'],
 
 export type AnswerInput = Schemas['CustomerInquiryProcessingRequestDto']
 
+/** 내 문의의 목록과 새 답변의 수. 문의하거나 답변을 열어 보면 이 아래를 모두 다시 받는다 */
+const MINE = ['my-inquiries']
+const MY_URL = '/api/v1/members/me/inquiries'
+
 export function useSubmitInquiry() {
+  const client = useQueryClient()
   return useMutation({
     mutationFn: (input: InquiryInput) =>
       api<Schemas['CustomerInquiryResponseDto']>('/api/v1/inquiries', { method: 'POST', body: JSON.stringify(input) }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: MINE }),
   })
+}
+
+/** 내가 보낸 문의 (#342). 답변이 없으면 answer가 null이다 */
+export type MyInquiry = Omit<Schemas['MyInquiryDto'], 'answer'> & { answer: Schemas['MyAnswerDto'] | null }
+
+export type MyInquiryEdit = Schemas['MyInquiryEditDto']
+
+export function useMyInquiries(page: number, category?: number) {
+  return useQuery({
+    queryKey: [...MINE, 'list', { page, category }],
+    queryFn: () => api<Page<MyInquiry>>(`${MY_URL}?page=${page}${category ? `&category=${category}` : ''}`),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** 새 답변의 수와 내가 문의한 분류. 헤더에도 있어, 다른 창에 다녀오면 다시 받는다 */
+export function useMyInquirySummary({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: [...MINE, 'summary'],
+    queryFn: () => api<Schemas['MyInquirySummaryDto']>(`${MY_URL}/summary`),
+    refetchOnWindowFocus: true,
+    enabled,
+  })
+}
+
+/** 답변을 열어 봤다고 알린다. 그사이 고친 답변이 오면 화면도 그것으로 바뀐다 */
+export function useReadAnswer() {
+  const replace = useReplaceMine()
+  return useMutation({ mutationFn: (inquiryId: number) => api<MyInquiry>(`${MY_URL}/${inquiryId}/read`, { method: 'POST' }), onSuccess: replace })
+}
+
+/** 답변이 오기 전에 문의를 고친다 */
+export function useEditInquiry(inquiryId: number) {
+  const replace = useReplaceMine()
+  return useMutation({
+    mutationFn: (input: MyInquiryEdit) => api<MyInquiry>(`${MY_URL}/${inquiryId}`, { method: 'PUT', body: JSON.stringify(input) }),
+    onSuccess: replace,
+  })
+}
+
+/** 답변이 오기 전에 문의를 취소한다. 취소하면 지워진다. 목록은 부른 쪽이 useRefreshMine으로 다시 받는다 */
+export function useCancelInquiry(inquiryId: number) {
+  return useMutation({ mutationFn: () => api<null>(`${MY_URL}/${inquiryId}`, { method: 'DELETE' }) })
+}
+
+export function useRefreshMine() {
+  const client = useQueryClient()
+  return () => client.invalidateQueries({ queryKey: MINE })
+}
+
+/** 서버가 준 문의로 목록의 줄을 바로 바꾸고, 새 답변의 수까지 다시 받는다 */
+function useReplaceMine() {
+  const client = useQueryClient()
+  const refresh = useRefreshMine()
+  return (inquiry: MyInquiry) => {
+    client.setQueriesData<Page<MyInquiry>>(
+      { queryKey: [...MINE, 'list'] },
+      (page) => page && { ...page, content: page.content.map((i) => (i.inquiryId === inquiry.inquiryId ? inquiry : i)) },
+    )
+    void refresh()
+  }
 }
 
 /** 목록과 탭의 개수. 답변하거나 메일 상태가 바뀌면 이 아래를 모두 다시 받는다 */
@@ -95,6 +164,15 @@ export function useAnswerInquiry(inquiryId: number) {
     mutationKey: answerKey(inquiryId),
     mutationFn: (input: AnswerInput) =>
       api<AdminInquiry>(`/api/v1/admin/inquiries/${inquiryId}/answer`, { method: 'POST', body: JSON.stringify(input) }),
+    ...useInquiryUpdate(inquiryId),
+  })
+}
+
+/** 보낸 답변을 고친다. 메일은 다시 보내지 않는다 (#342) */
+export function useEditAnswer(inquiryId: number) {
+  return useMutation({
+    mutationFn: (content: string) =>
+      api<AdminInquiry>(`/api/v1/admin/inquiries/${inquiryId}/answer`, { method: 'PUT', body: JSON.stringify({ content }) }),
     ...useInquiryUpdate(inquiryId),
   })
 }

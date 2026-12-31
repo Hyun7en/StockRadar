@@ -42,6 +42,11 @@ export function isAlreadyDone(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 409)
 }
 
+/** 답변을 쓰는 사이 문의한 사람이 문의를 고쳤다 (INQUIRY_CHANGED). 고친 문의를 보고 다시 답할 수 있다 */
+export function isInquiryChanged(error: unknown): boolean {
+  return error instanceof ApiError && error.errorCode === 'ERR-053'
+}
+
 /** 비밀번호가 틀렸다 (PASSWORD_MISMATCH) */
 export function isPasswordMismatch(error: unknown): boolean {
   return error instanceof ApiError && error.errorCode === 'ERR-017'

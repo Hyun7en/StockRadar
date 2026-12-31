@@ -188,10 +188,14 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * 답변 고치기
+         * @description 문의한 사람에게 새 답변으로 다시 보인다. 메일은 보내지 않는다
+         */
+        put: operations["editInquiryAnswer"];
         /**
          * 문의 답변
-         * @description 답변을 저장하고 바로 답한다. 메일은 뒤에서 보내고 결과는 문의 상세의 answer.mailStatus에 남는다
+         * @description 답변을 저장하고 바로 답한다. 메일은 뒤에서 보내고 결과는 문의 상세의 answer.mailStatus에 남는다. 그사이 문의가 바뀌었으면 409
          */
         post: operations["answerInquiry"];
         delete?: never;
@@ -846,6 +850,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/members/me/inquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 문의 목록 (최신순)
+         * @description 답변도 들어 있다. category를 주면 그 분류만
+         */
+        get: operations["getMyInquiries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me/inquiries/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 새 답변의 수와 내가 문의한 분류 */
+        get: operations["getMyInquirySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me/inquiries/{inquiryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 내 문의 고치기
+         * @description 답변이 온 뒤에는 409
+         */
+        put: operations["editMyInquiry"];
+        post?: never;
+        /**
+         * 내 문의 취소
+         * @description 문의를 지운다. 답변이 온 뒤에는 409
+         */
+        delete: operations["cancelMyInquiry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/members/me/inquiries/{inquiryId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 답변 읽음
+         * @description 새 답변 표시를 끄고 지금의 문의와 답변을 돌려준다
+         */
+        post: operations["readMyInquiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members/me/interests": {
         parameters: {
             query?: never;
@@ -1239,6 +1324,18 @@ export interface components {
             message: string;
             success: boolean;
         };
+        ApiResponseMyInquiryDto: {
+            data: components["schemas"]["MyInquiryDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
+        ApiResponseMyInquirySummaryDto: {
+            data: components["schemas"]["MyInquirySummaryDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponseNewsListDto: {
             data: components["schemas"]["NewsListDto"];
             errorCode: string;
@@ -1283,6 +1380,12 @@ export interface components {
         };
         ApiResponsePageResponseMyCommentDto: {
             data: components["schemas"]["PageResponseMyCommentDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
+        ApiResponsePageResponseMyInquiryDto: {
+            data: components["schemas"]["PageResponseMyInquiryDto"];
             errorCode: string;
             message: string;
             success: boolean;
@@ -1409,6 +1512,12 @@ export interface components {
             /** Format: int64 */
             viewCount: number;
         };
+        InquiryCategoryDto: {
+            /** Format: int32 */
+            category: number;
+            /** Format: int64 */
+            newAnswers: number;
+        };
         CommentCreatedDto: {
             /** Format: int64 */
             commentId: number;
@@ -1455,8 +1564,12 @@ export interface components {
             updatedAt: string | null;
         };
         CustomerInquiryProcessingRequestDto: {
+            /**
+             * Format: date-time
+             * @description 보고 답한 문의의 updatedAt. 그사이 문의가 바뀌었으면 409
+             */
+            inquiryUpdatedAt?: string | null;
             processingContent: string;
-            processingTitle: string;
         };
         CustomerInquiryProcessingResponseDto: {
             /** @description 보낸 답변. 답변하지 않았으면 null. 미처리 문의 목록에는 없다 */
@@ -1472,6 +1585,11 @@ export interface components {
             inquiryStatus: number;
             inquiryTitle: string;
             memberEmail: string;
+            /**
+             * Format: date-time
+             * @description 문의한 사람이 문의를 고친 때. 고친 적이 없으면 null. 답변할 때 그대로 돌려보낸다
+             */
+            updatedAt: string | null;
         };
         CustomerInquiryResponseDto: {
             /** Format: int64 */
@@ -1524,7 +1642,14 @@ export interface components {
              * @enum {string|null}
              */
             mailStatus: "SENDING" | "SENT" | "FAILED" | null;
-            title: string;
+            /**
+             * Format: date-time
+             * @description 답변을 고친 때. 고친 적이 없으면 null
+             */
+            updatedAt: string | null;
+        };
+        InquiryAnswerEditDto: {
+            content: string;
         };
         InquiryCountsDto: {
             /** Format: int64 */
@@ -1601,6 +1726,16 @@ export interface components {
             memoryGb: number | null;
             slug: string;
         };
+        MyAnswerDto: {
+            /** Format: date-time */
+            answeredAt: string;
+            content: string;
+            /**
+             * Format: date-time
+             * @description 답변을 고친 때. 고친 적이 없으면 null
+             */
+            updatedAt: string | null;
+        };
         MyBoardDto: {
             /** Format: int64 */
             boardId: number;
@@ -1623,6 +1758,29 @@ export interface components {
             content: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        MyInquiryDto: {
+            /** @description 받은 답변. 아직 답변이 없으면 null */
+            answer: components["schemas"]["MyAnswerDto"];
+            /** Format: int32 */
+            category: number;
+            content: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            inquiryId: number;
+            /** @description 아직 열어 보지 않은 답변이 있다 */
+            newAnswer: boolean;
+            title: string;
+        };
+        MyInquiryEditDto: {
+            content: string;
+            title: string;
+        };
+        MyInquirySummaryDto: {
+            categories: components["schemas"]["InquiryCategoryDto"][];
+            /** Format: int64 */
+            newAnswers: number;
         };
         NewsDto: {
             /** @enum {string} */
@@ -1722,6 +1880,19 @@ export interface components {
         };
         PageResponseMyCommentDto: {
             content: components["schemas"]["MyCommentDto"][];
+            first: boolean;
+            last: boolean;
+            /** Format: int32 */
+            number: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PageResponseMyInquiryDto: {
+            content: components["schemas"]["MyInquiryDto"][];
             first: boolean;
             last: boolean;
             /** Format: int32 */
@@ -2316,6 +2487,50 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCustomerInquiryProcessingResponseDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    editInquiryAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InquiryAnswerEditDto"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -4189,6 +4404,209 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseMemberCountsDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getMyInquiries: {
+        parameters: {
+            query?: {
+                page?: number;
+                category?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseMyInquiryDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getMyInquirySummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMyInquirySummaryDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    editMyInquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyInquiryEditDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMyInquiryDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancelMyInquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readMyInquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMyInquiryDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
