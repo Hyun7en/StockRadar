@@ -16,11 +16,13 @@ const ON = '알림 받는 중'
  * 알림 받기와 해제 (#247). 켜면 종이 눈을 뜬다 (#355). 버튼 크기는 그대로여서 표의 줄이 움직이지 않는다.
  * 목록의 줄마다 있어 파란 바탕이 아니라 테두리 버튼이다 (ADR 0025).
  */
-export default function TrackButton({ product, tracking, seller, className = '' }: {
+export default function TrackButton({ product, tracking, seller, iconOnly = false, className = '' }: {
   product: Product
   tracking: Tracking
   /** 한 카드에 판매처가 여럿이면 어느 판매처의 버튼인지 이름으로 구분한다 (#354) */
   seller?: string | null
+  /** 자리가 좁으면 종만 보인다. 이름은 화면 읽기 프로그램이 읽는다 */
+  iconOnly?: boolean
   /** 폭과 여백만 정한다. 색과 테두리는 켜졌는지에 따라 여기서 정한다 */
   className?: string
 }) {
@@ -60,10 +62,10 @@ export default function TrackButton({ product, tracking, seller, className = '' 
 
   return (
     <>
-      <button type="button" onClick={onClick} disabled={!tracking.ready || track.isPending || untrack.isPending} aria-label={seller ? `${seller} ${tracked ? ON : OFF}` : undefined} className={`${tracked ? trackedButtonClass : outlineButtonClass} gap-2 ${className}`}>
+      <button type="button" onClick={onClick} disabled={!tracking.ready || track.isPending || untrack.isPending} aria-label={seller || iconOnly ? `${seller ? `${seller} ` : ''}${tracked ? ON : OFF}` : undefined} className={`${tracked ? trackedButtonClass : outlineButtonClass} gap-2 ${className}`}>
         <Bell awake={tracked} />
         {/* 두 글자를 겹쳐 두고 하나만 보이게 해서, 폭이 늘 긴 쪽에 맞는다 */}
-        <span className="grid justify-items-center *:col-start-1 *:row-start-1">
+        <span className={iconOnly ? 'hidden' : 'grid justify-items-center *:col-start-1 *:row-start-1'}>
           <span>{tracked ? ON : OFF}</span>
           <span aria-hidden="true" className="invisible">
             {tracked ? OFF : ON}

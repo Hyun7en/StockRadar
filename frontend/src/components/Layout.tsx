@@ -22,7 +22,7 @@ export default function Layout() {
   }, [pathname, navigationType, state])
 
   return (
-    <div className="group/page flex min-h-screen flex-col">
+    <div className="group/page flex min-h-screen flex-col max-lg:has-data-bottom-bar:pb-17">
       {isDemo() && (
         <p className="border-b bg-panel text-sm text-dim">
           <span className="mx-auto block max-w-280 px-6 py-2">

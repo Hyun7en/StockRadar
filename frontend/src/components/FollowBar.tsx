@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { ProductModel } from '../api/products'
 import { ModelCells, ModelMenuButton } from './ModelCells'
 import { ModelPrice, ModelStock } from './ModelSummary'
 import { useMenu } from './useMenu'
+import { usePassed } from './usePassed'
 
 type Props = {
   name: string
@@ -18,15 +19,7 @@ type Props = {
  * 화면에 띄우므로 나오고 사라져도 본문이 밀리지 않고, 보이지 않을 때는 아예 없어서 Tab이나 화면 읽기 프로그램에도 걸리지 않는다.
  */
 export default function FollowBar(props: Props) {
-  const [passed, setPassed] = useState(false)
-  const end = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    // 위쪽은 헤더 높이(64px)만큼 줄이고, 아래쪽은 아주 넓혀서 화면 위로 지나간 때만 벗어난 것이 된다
-    const observer = new IntersectionObserver(([entry]) => setPassed(!entry.isIntersecting), { rootMargin: '-64px 0px 100000px 0px' })
-    observer.observe(end.current!)
-    return () => observer.disconnect()
-  }, [])
-
+  const { ref: end, passed } = usePassed<HTMLDivElement>()
   return (
     <>
       <div ref={end} />

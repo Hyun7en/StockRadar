@@ -6383,6 +6383,12 @@
             "items" : {
               "$ref" : "#/components/schemas/ProductResponseDto"
             }
+          },
+          "sellers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductResponseDto"
+            }
           }
         }
       },

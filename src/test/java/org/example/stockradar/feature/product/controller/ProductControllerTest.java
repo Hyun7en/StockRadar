@@ -83,17 +83,19 @@ class ProductControllerTest {
     }
 
     @Test
-    void 상세는_모델과_같은_모델의_다른_상품을_함께_준다() throws Exception {
+    void 상세는_모델과_다른_판매처와_다른_카드를_함께_준다() throws Exception {
         ProductResponseDto product = new ProductResponseDto(7L, 3L, "지포스 RTX 5070", 1, 912_000L, LocalDateTime.now(), "https://x/7", "예시몰 A");
         ProductResponseDto other = new ProductResponseDto(8L, 4L, "지포스 RTX 5070 B", 0, 950_000L, LocalDateTime.now(), "https://x/8", "예시몰 B");
+        ProductResponseDto seller = new ProductResponseDto(10L, 3L, "지포스 RTX 5070", 1, 930_000L, LocalDateTime.now(), "https://x/10", "예시몰 C");
         given(service.findDetail(7L)).willReturn(new ProductDetailDto(new ProductItemDto(product, null, List.of(100), true, null),
-                "rtx5070", "RTX 5070", List.of(other)));
+                "rtx5070", "RTX 5070", List.of(seller), List.of(other)));
         given(service.findDetail(9L)).willThrow(new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         mockMvc.perform(get("/api/v1/product-stores/7"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.item.product.productStoreId").value(7))
                 .andExpect(jsonPath("$.data.modelSlug").value("rtx5070"))
+                .andExpect(jsonPath("$.data.sellers[0].productStoreId").value(10))
                 .andExpect(jsonPath("$.data.others[0].productStoreId").value(8));
         mockMvc.perform(get("/api/v1/product-stores/9"))
                 .andExpect(status().isNotFound())
