@@ -288,7 +288,7 @@ class MemberWithdrawalServiceTest {
         assertThatThrownBy(() -> withdrawalService.withdraw(social.getMemberId(), "my-pw"))
                 .extracting("errorCode").isEqualTo(ErrorCode.IDENTITY_NOT_CONFIRMED);
         assertThat(PERSONAL.keySet()).allSatisfy(table -> assertThat(rows(table, social)).as(table).isOne());
-        verifyNoMail(me);
+        verifyNoMail(social);
 
         withdrawalService.withdraw(social.getMemberId(), null);
         assertThat(List.of(rows("member", social), rows("member", me))).containsExactly(0, 1);

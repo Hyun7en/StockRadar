@@ -47,8 +47,10 @@ public class OAuth2LoginFailureHandler implements AuthenticationFailureHandler {
         } else if (SocialLoginService.EMAIL_EXISTS.equals(code)) {
             response.sendRedirect(frontendUrl + "/login?error=" + SocialLoginService.EMAIL_EXISTS);
         } else if (SocialLoginService.REJOIN_BLOCKED.equals(code)) {
+            // 돌아온 주소의 error와 error_description도 이 오류로 들어오므로 날짜일 때만 붙인다
             String until = ((OAuth2AuthenticationException) exception).getError().getDescription();
-            response.sendRedirect(frontendUrl + "/signup/blocked?until=" + until);
+            boolean isDate = until != null && until.matches("\\d{4}-\\d{2}-\\d{2}");
+            response.sendRedirect(frontendUrl + "/signup/blocked" + (isDate ? "?until=" + until : ""));
         } else {
             response.sendRedirect(frontendUrl + LOGIN_ERROR_PATH);
         }
