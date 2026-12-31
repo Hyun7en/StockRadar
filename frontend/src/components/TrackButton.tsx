@@ -15,9 +15,11 @@ const ON = '알림 받는 중'
  * 알림 받기와 해제 (#247). 누르면 글자만 바뀌고 버튼 크기는 그대로여서 표의 줄이 움직이지 않는다.
  * 목록의 줄마다 있어 파란 바탕이 아니라 테두리 버튼이다 (ADR 0025).
  */
-export default function TrackButton({ product, tracking, className = smallOutlineButtonClass }: {
+export default function TrackButton({ product, tracking, seller, className = smallOutlineButtonClass }: {
   product: Product
   tracking: Tracking
+  /** 한 카드에 판매처가 여럿이면 어느 판매처의 버튼인지 이름으로 구분한다 (#354) */
+  seller?: string | null
   className?: string
 }) {
   const { productStoreId, productUrl } = product
@@ -55,7 +57,7 @@ export default function TrackButton({ product, tracking, className = smallOutlin
 
   return (
     <>
-      <button type="button" onClick={onClick} disabled={!tracking.ready || track.isPending || untrack.isPending} className={className}>
+      <button type="button" onClick={onClick} disabled={!tracking.ready || track.isPending || untrack.isPending} aria-label={seller ? `${seller} ${tracked ? ON : OFF}` : undefined} className={className}>
         {/* 두 글자를 겹쳐 두고 하나만 보이게 해서, 폭이 늘 긴 쪽에 맞는다 */}
         <span className="grid justify-items-center *:col-start-1 *:row-start-1">
           <span>{tracked ? ON : OFF}</span>

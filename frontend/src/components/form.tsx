@@ -86,6 +86,11 @@ const chip = 'inline-flex min-h-10 items-center whitespace-nowrap rounded-full b
 export const chipClass = `${chip} text-dim hover:border-mute hover:text-ink`
 export const selectedChipClass = `${chip} border-ink bg-ink text-page`
 
+const cell = 'flex flex-col rounded-lg border px-3.5 py-2.5 text-[15px] whitespace-nowrap'
+/** 이름과 값 두 줄짜리 고르기 칸 (상품 목록의 모델, #354) */
+export const cellClass = `${cell} bg-page hover:border-mute`
+export const selectedCellClass = `${cell} border-ink bg-ink text-page`
+
 /** 글 안의 링크와 글자처럼 보이는 버튼 (다시 시도, 가격 추이 등) */
 export const linkClass = 'underline decoration-mute underline-offset-4 hover:decoration-ink'
 const formLink = 'inline-flex min-h-11 items-center text-[15px] underline-offset-4 hover:underline'

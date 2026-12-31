@@ -21,6 +21,7 @@ export const item = (p: Product, restockedAt: string | null = null, dailyStock: 
   restockedAt,
   dailyStock,
   lowestIn90Days,
+  priceMonthAgo: null,
 })
 
 export const model = (slug: string, displayName: string, over: Partial<ProductModel> = {}): ProductModel => ({

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
 import { useMyInquirySummary } from '../api/inquiries'
@@ -8,6 +8,7 @@ import { linkClass } from './form'
 import Logo from './Logo'
 import NewAnswer, { NewAnswerDot } from './NewAnswer'
 import ThemeToggle from './ThemeToggle'
+import { useMenu } from './useMenu'
 
 const menu = [
   { to: '/products', label: '상품' },
@@ -162,40 +163,6 @@ function MyInquiriesLink({ newAnswers }: { newAnswers?: number }) {
       {!!newAnswers && <NewAnswer count={newAnswers} />}
     </Link>
   )
-}
-
-/** 여닫는 메뉴. 바깥을 누르거나, 초점이 밖으로 나가거나, Esc를 누르거나, 화면을 옮기면 닫힌다 */
-function useMenu() {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const { key } = useLocation()
-  const [shownKey, setShownKey] = useState(key)
-  if (key !== shownKey) {
-    setShownKey(key)
-    setOpen(false)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const onOutside = (e: Event) => {
-      if (!box.current!.contains(e.target as Node)) setOpen(false)
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      setOpen(false)
-      box.current!.querySelector('button')!.focus()
-    }
-    document.addEventListener('pointerdown', onOutside)
-    document.addEventListener('focusin', onOutside)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onOutside)
-      document.removeEventListener('focusin', onOutside)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
-
-  return { open, box, toggle: () => setOpen(!open) }
 }
 
 /** 내 숫자 네 개. 메뉴를 열 때마다 새로 받고, 받는 동안에는 전에 받은 숫자를 보여 준다 */

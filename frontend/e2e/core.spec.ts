@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { admin, expect, login, member, product, test } from './fixtures.ts'
 
-/** 모델별 목록에서 테스트 상품이 있는 줄 */
+/** 모델별 목록에서 테스트 상품의 카드 */
 const listRow = (page: Page) => page.getByRole('list', { name: '상품' }).getByRole('listitem').filter({ hasText: product })
 /** 삭제 버튼을 누른 뒤의 확인 창: 비밀번호 → "정말 지울까요?" → 지우기 (#261) */
 async function confirmDelete(page: Page, what: '글' | '댓글' | '답글', password: string) {
@@ -13,7 +13,7 @@ async function confirmDelete(page: Page, what: '글' | '댓글' | '답글', pass
   await sure.getByRole('button', { name: '지우기' }).click()
   await expect(sure).toHaveCount(0)
 }
-const modelLink = (page: Page) => page.getByRole('navigation', { name: '모델' }).getByRole('link', { name: 'RTX 5070', exact: true })
+const modelLink = (page: Page) => page.getByRole('navigation', { name: '모델' }).getByRole('link', { name: /^RTX 5070 (₩|품절)/ })
 
 test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다', async ({ page }) => {
   await page.goto('/')
@@ -28,7 +28,7 @@ test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다'
   await expect(row).toContainText('재고 있음')
   await expect(row).toContainText('890,000')
 
-  await row.getByRole('button', { name: '가격 추이' }).click()
+  await row.getByRole('link', { name: product }).click()
   await expect(page.locator('.recharts-line path').first()).toBeVisible()
 })
 
@@ -71,16 +71,16 @@ test('알림 받기를 누르면 내 상품에 나오고, 목표가를 정하고
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/products/rtx5070')
     const row = listRow(page)
-    const button = row.getByRole('button', { name: /^알림 받/ })
+    const button = row.getByRole('button', { name: /알림 받/ })
     await expect(button).toHaveText(/^알림 받기/)
     await button.scrollIntoViewIfNeeded()
     const before = [await row.boundingBox(), await button.boundingBox()]
     await button.click()
-    await expect(row.getByRole('button', { name: '알림 받는 중' })).toBeEnabled()
+    await expect(row.getByRole('button', { name: /알림 받는 중$/ })).toBeEnabled()
     expect([await row.boundingBox(), await button.boundingBox()]).toEqual(before)
     if (width === 1280) {
       await button.click()
-      await expect(row.getByRole('button', { name: '알림 받기' })).toBeEnabled()
+      await expect(row.getByRole('button', { name: /알림 받기$/ })).toBeEnabled()
     }
   }
 
@@ -158,8 +158,8 @@ test('목록에서 상품 상세로 가서 목표가를 저장하고, 돌아오�
   // 조금 내려서 조건을 바꿔도 보던 자리에 있다
   await page.evaluate(() => window.scrollTo(0, 150))
   await page.getByLabel('재고 있는 것만').check()
-  await page.getByLabel('순서').selectOption({ label: '가격 낮은 순' })
-  await expect(page).toHaveURL(/stock=1&sort=price$/)
+  await page.getByLabel('순서').selectOption({ label: '가격 많이 내린 순' })
+  await expect(page).toHaveURL(/stock=1&sort=drop$/)
   expect(await page.evaluate(() => window.scrollY)).toBe(150)
   await listRow(page).getByRole('link', { name: product }).click()
 
@@ -184,8 +184,55 @@ test('목록에서 상품 상세로 가서 목표가를 저장하고, 돌아오�
 
   await page.goBack()
   await expect(page.getByLabel('재고 있는 것만')).toBeChecked()
-  await expect(page.getByLabel('순서')).toHaveValue('price')
+  await expect(page.getByLabel('순서')).toHaveValue('drop')
   await expect(listRow(page)).toBeVisible()
+})
+
+test('요약이 지나가면 헤더 아래에 한 줄이 따라오고, 거기서 모델을 바꾸면 새 목록의 처음으로 간다 (#354)', async ({ page }) => {
+  // 상품을 40개로 늘려 긴 목록을 만든다. 그림과 순서는 보지 않는다
+  await page.route(/\/api\/v1\/products\?model=/, async (route) => {
+    const response = await route.fetch({ url: route.request().url().replace(/model=.*/, 'model=rtx5070') })
+    const body = await response.json()
+    const [first] = body.data
+    body.data = Array.from({ length: 40 }, (_, i) => ({ ...first, product: { ...first.product, productId: 1000 + i, productStoreId: 1000 + i, productName: `긴 목록 ${i + 1}` } }))
+    await route.fulfill({ response, json: body })
+  })
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 360, height: 740 }]) {
+    await page.setViewportSize(viewport)
+    await page.goto('/products/rtx5070')
+    const list = page.getByRole('list', { name: '상품' })
+    const bar = page.getByRole('region', { name: '보고 있는 모델' })
+    await expect(list.getByRole('heading')).toHaveCount(12)
+    await expect(bar).toHaveCount(0)
+
+    // 나올 때 본문이 밀리지 않는다
+    const height = () => page.evaluate(() => document.documentElement.scrollHeight)
+    const before = await height()
+    await page.evaluate(() => window.scrollTo(0, 1500))
+    await expect(bar).toBeVisible()
+    expect(await height()).toBe(before)
+    expect((await bar.boundingBox())!.y).toBe(64)
+
+    await bar.getByRole('button', { name: /모델 바꾸기$/ }).click()
+    await bar.getByRole('link', { name: /^RTX 5090 / }).click()
+    await expect(page).toHaveURL(/\/products\/rtx5090$/)
+    await expect(list.getByRole('heading')).toHaveCount(12)
+    // 첫 카드가 헤더(64)와 줄(57) 바로 아래에 온다
+    await expect.poll(async () => Math.round((await list.boundingBox())!.y)).toBe(136)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width)
+
+    // 더 보고, 상세에 갔다가 돌아와도 펼친 만큼 그대로다
+    await page.getByRole('button', { name: '더 보기' }).click()
+    await expect(page.getByRole('link', { name: '긴 목록 13' })).toBeFocused()
+    await expect(page).toHaveURL(/show=24$/)
+
+    // Tab으로 거꾸로 옮겨도 초점이 따라오는 줄 뒤에 숨지 않는다
+    for (let i = 0; i < 9; i++) {
+      await page.keyboard.press('Shift+Tab')
+      const top = await page.evaluate(() => document.activeElement!.getBoundingClientRect().top)
+      expect(top).toBeGreaterThanOrEqual(121)
+    }
+  }
 })
 
 test('상품 목록에서 비교로 가서 카드를 바꾸고, 휴대폰 폭에서도 세 칸이 나란하다 (#253)', async ({ page }) => {

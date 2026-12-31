@@ -15,6 +15,7 @@ import org.example.stockradar.feature.product.dto.ProductModelDto;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
 import org.example.stockradar.feature.product.dto.RestockBoardDto;
 import org.example.stockradar.feature.product.dto.StockChange;
+import org.example.stockradar.feature.product.service.PriceTimelineService.PriceSummary;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.springframework.stereotype.Service;
@@ -28,7 +29,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -128,23 +128,24 @@ public class ProductQueryService {
                 .sorted(latestRestock)
                 .limit(AVAILABLE_SIZE).toList();
         // 가격 기록은 90일을 읽으므로 화면에 나가는 상품만 본다
-        Set<Long> lowest = priceTimelineService.findLowest(Stream.concat(restocks.stream(), available.stream()).toList(), now);
-        return new RestockBoardDto(toItems(restocks, changes, lowest, now), toItems(available, changes, lowest, now));
+        Map<Long, PriceSummary> summaries = priceTimelineService.summarize(Stream.concat(restocks.stream(), available.stream()).toList(), now);
+        return new RestockBoardDto(toItems(restocks, changes, summaries, now), toItems(available, changes, summaries, now));
     }
 
     private static List<ProductItemDto> toItems(List<ProductResponseDto> products, Map<Long, List<StockChange>> changes,
-                                                Set<Long> lowest, LocalDateTime now) {
+                                                Map<Long, PriceSummary> summaries, LocalDateTime now) {
         return products.stream().map(p -> {
             List<StockChange> own = changes.getOrDefault(p.getProductStoreId(), List.of());
+            PriceSummary summary = summaries.getOrDefault(p.getProductStoreId(), new PriceSummary(false, null));
             return new ProductItemDto(p, StockTimelineService.lastRestock(own).orElse(null),
-                    StockTimelineService.dailyStock(own, now), lowest.contains(p.getProductStoreId()));
+                    StockTimelineService.dailyStock(own, now), summary.lowest(), summary.monthAgo());
         }).toList();
     }
 
     private List<ProductItemDto> toItems(List<ProductResponseDto> products) {
         LocalDateTime now = LocalDateTime.now();
         List<Long> ids = products.stream().map(ProductResponseDto::getProductStoreId).toList();
-        return toItems(products, stockTimelineService.findChanges(ids, now), priceTimelineService.findLowest(products, now), now);
+        return toItems(products, stockTimelineService.findChanges(ids, now), priceTimelineService.summarize(products, now), now);
     }
 
     @Transactional(readOnly = true)

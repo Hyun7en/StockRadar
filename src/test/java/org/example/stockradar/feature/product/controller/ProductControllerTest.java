@@ -45,7 +45,7 @@ class ProductControllerTest {
     void 모델별_API는_data에_목록을_담는다() throws Exception {
         given(service.findByModel(TrackedModel.RTX_5060_TI)).willReturn(List.of(
                 new ProductItemDto(new ProductResponseDto(7L, 3L, "지포스 RTX 5060 Ti", 1, 779_000L, LocalDateTime.now(), "https://x/7", "아이코다"),
-                        null, List.of(0, 100), true)));
+                        null, List.of(0, 100), true, 799_000L)));
 
         mockMvc.perform(get("/api/v1/products").param("model", "rtx5060ti"))
                 .andExpect(status().isOk())
@@ -54,7 +54,8 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.data[0].product.price").value(779000))
                 .andExpect(jsonPath("$.data[0].product.storeName").value("아이코다"))
                 .andExpect(jsonPath("$.data[0].dailyStock[1]").value(100))
-                .andExpect(jsonPath("$.data[0].lowestIn90Days").value(true));
+                .andExpect(jsonPath("$.data[0].lowestIn90Days").value(true))
+                .andExpect(jsonPath("$.data[0].priceMonthAgo").value(799000));
     }
 
     @Test
@@ -85,7 +86,7 @@ class ProductControllerTest {
     void 상세는_모델과_같은_모델의_다른_상품을_함께_준다() throws Exception {
         ProductResponseDto product = new ProductResponseDto(7L, 3L, "지포스 RTX 5070", 1, 912_000L, LocalDateTime.now(), "https://x/7", "예시몰 A");
         ProductResponseDto other = new ProductResponseDto(8L, 4L, "지포스 RTX 5070 B", 0, 950_000L, LocalDateTime.now(), "https://x/8", "예시몰 B");
-        given(service.findDetail(7L)).willReturn(new ProductDetailDto(new ProductItemDto(product, null, List.of(100), true),
+        given(service.findDetail(7L)).willReturn(new ProductDetailDto(new ProductItemDto(product, null, List.of(100), true, null),
                 "rtx5070", "RTX 5070", List.of(other)));
         given(service.findDetail(9L)).willThrow(new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
@@ -159,7 +160,7 @@ class ProductControllerTest {
         LocalDateTime restockedAt = LocalDateTime.of(2026, 12, 23, 9, 0);
         ProductResponseDto product = new ProductResponseDto(7L, 3L, "지포스 RTX 5070", 1, 912_000L, LocalDateTime.now(), "https://x/7", "예시몰 A");
         given(service.findRestocks()).willReturn(new RestockBoardDto(
-                List.of(new ProductItemDto(product, restockedAt, Arrays.asList(null, 0, 25), false)), List.of()));
+                List.of(new ProductItemDto(product, restockedAt, Arrays.asList(null, 0, 25), false, null)), List.of()));
 
         mockMvc.perform(get("/api/v1/restocks"))
                 .andExpect(status().isOk())

@@ -13,15 +13,15 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
-/** 가격 기록을 기간만큼 읽고, 지금 가격이 최근 90일 중 가장 싼지 정한다 (#249) */
+/** 가격 기록을 기간만큼 읽고, 지금 가격이 최근 90일 중 가장 싼지(#249)와 30일 전 가격(#354)을 정한다 */
 @Service
 @RequiredArgsConstructor
 public class PriceTimelineService {
 
     private static final int LOWEST_DAYS = 90;
+    private static final int MONTH_DAYS = 30;
 
     private final PriceHistoryRepository priceHistoryRepository;
 
@@ -39,16 +39,24 @@ public class PriceTimelineService {
         return changes;
     }
 
-    /** 이 중에서 지금 살 수 있고 가격이 최근 90일 중 가장 싼 상품의 번호 */
+    /** monthAgo: 30일 전에 유효하던 가격. 그때 기록이 없으면 null */
+    public record PriceSummary(boolean lowest, Long monthAgo) {
+    }
+
+    /** 지금 살 수 있고 가격을 아는 상품마다 지난 가격과 견준 것. 품절이거나 기록이 없는 상품은 넣지 않는다 */
     @Transactional(readOnly = true)
-    public Set<Long> findLowest(Collection<ProductResponseDto> products, LocalDateTime now) {
+    public Map<Long, PriceSummary> summarize(Collection<ProductResponseDto> products, LocalDateTime now) {
         LocalDateTime from = now.minusDays(LOWEST_DAYS);
         Map<Long, Long> prices = products.stream()
                 .filter(p -> ProductQueryService.isInStock(p) && p.getPrice() != null)
                 .collect(Collectors.toMap(ProductResponseDto::getProductStoreId, ProductResponseDto::getPrice, (a, b) -> a));
-        return findChangesSince(prices.keySet(), from).entrySet().stream()
-                .filter(e -> isLowest(prices.get(e.getKey()), e.getValue(), from))
-                .map(Map.Entry::getKey).collect(Collectors.toSet());
+        return findChangesSince(prices.keySet(), from).entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, e ->
+                new PriceSummary(isLowest(prices.get(e.getKey()), e.getValue(), from), priceAt(now.minusDays(MONTH_DAYS), e.getValue()))));
+    }
+
+    /** at에 유효하던 가격: at이거나 그보다 앞선 마지막 기록. changes는 오래된 순 */
+    static Long priceAt(LocalDateTime at, List<PriceChange> changes) {
+        return changes.stream().filter(change -> !change.recordedAt().isAfter(at)).reduce((earlier, later) -> later).map(PriceChange::price).orElse(null);
     }
 
     /**

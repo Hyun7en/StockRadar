@@ -28,7 +28,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -149,6 +151,33 @@ class ProductDetailTest {
             assertThat(item.lowestIn90Days()).isTrue();
         });
         assertThat(service.findRestocks().restocks()).singleElement().satisfies(item -> assertThat(item.lowestIn90Days()).isFalse());
+    }
+
+    @Test
+    void 지금_살_수_있는_상품의_30일_전_가격을_준다() {
+        Long dropped = priced("RTX 5070 내려감", 1, of(900_000, 840_000), 100, 10);
+        Long changedOften = priced("RTX 5070 30일 안에 여러 번 바뀜", 1, of(950_000, 900_000, 800_000, 870_000), 200, 40, 20, 10);
+        Long startedLater = priced("RTX 5070 기록이 그 뒤에 시작", 1, of(900_000, 850_000), 29, 10);
+        Long soldOut = priced("RTX 5070 지금 품절", 0, of(900_000, 850_000), 100, 10);
+        Long erased = product("RTX 5070 이력이 지워짐", "https://x/none", 850_000L, 1).getProductStoreId();
+        em.flush();
+        em.clear();
+
+        Map<Long, Long> monthAgo = new HashMap<>();
+        service.findByModel(TrackedModel.RTX_5070).forEach(item -> monthAgo.put(item.product().getProductStoreId(), item.priceMonthAgo()));
+
+        assertThat(monthAgo).containsEntry(dropped, 900_000L).containsEntry(changedOften, 900_000L)
+                .containsEntry(startedLater, null).containsEntry(soldOut, null).containsEntry(erased, null).hasSize(5);
+    }
+
+    @Test
+    void 정확히_30일_전에_바뀐_가격은_30일_전_가격이다() {
+        LocalDateTime at = now.minusDays(30);
+        PriceChange before = new PriceChange(1L, 900_000L, at.minusDays(1));
+
+        assertThat(PriceTimelineService.priceAt(at, List.of(before, new PriceChange(1L, 850_000L, at)))).isEqualTo(850_000L);
+        assertThat(PriceTimelineService.priceAt(at, List.of(before, new PriceChange(1L, 850_000L, at.plusSeconds(1))))).isEqualTo(900_000L);
+        assertThat(PriceTimelineService.priceAt(at, List.of(new PriceChange(1L, 850_000L, at.plusSeconds(1))))).isNull();
     }
 
     @Test

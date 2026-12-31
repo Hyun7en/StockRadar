@@ -166,6 +166,46 @@ describe('재고 기록', () => {
   })
 })
 
+describe('가격 추이', () => {
+  const url = (days: number) => `GET /api/v1/product-stores/7/history?days=${days}`
+  const changes = (over = {}) => history({
+    prices: [{ at: '2026-11-24T09:00:00', price: 480_000 }, { at: '2026-12-01T09:00:00', price: 430_000 }, { at: '2026-12-10T09:00:00', price: 450_000 }],
+    stocks: [{ at: '2026-11-24T09:00:00', inStock: true }],
+    ...over,
+  })
+
+  it('현재가, 최저가, 최고가와 최저가 대비 차이를 보여 준다', async () => {
+    open(guest, { [url(30)]: ok(changes()) })
+
+    expect(await screen.findByText('이 기간 최저가보다 ₩20,000 높습니다.')).toBeInTheDocument()
+    expect(screen.getByText('최저가').nextSibling).toHaveTextContent('₩430,000')
+    expect(screen.getByText('최고가').nextSibling).toHaveTextContent('₩480,000')
+  })
+
+  it('기간을 바꾸면 그 기간으로 다시 조회한다', async () => {
+    open(guest, { [url(30)]: ok(changes()), [url(365)]: ok(changes({ prices: [{ at: '2026-11-24T09:00:00', price: 450_000 }] })) })
+    await userEvent.click(await screen.findByRole('button', { name: '1년' }))
+
+    expect(await screen.findByText('이 기간에 가격 변동이 없습니다.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1년' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('품절이면 마지막 가격이라고 알리고 품절 기간을 표시한다', async () => {
+    open(guest, { [url(30)]: ok(changes({ stocks: [{ at: '2026-12-15T09:00:00', inStock: false }] })) })
+
+    expect(await screen.findByText('품절 전 마지막 가격')).toBeInTheDocument()
+    expect(screen.getByText('품절 기간')).toBeInTheDocument()
+  })
+
+  it('불러오지 못하면 다시 시도할 수 있다', async () => {
+    let calls = 0
+    open(guest, { [url(30)]: () => (calls++ === 0 ? { status: 500 } : ok(changes())) })
+    await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }))
+
+    expect(await screen.findByText('최고가')).toBeInTheDocument()
+  })
+})
+
 describe('목표가', () => {
   it('알림을 받지 않는 상품이면 한 번의 요청으로 등록까지 함께 한다', async () => {
     const { fetchMock } = open(member)
