@@ -213,6 +213,7 @@ function BoardRow({ board, list }: { board: Board; list: string }) {
           </button>
           {board.thumbnail && (
             <img
+              key={board.thumbnail}
               src={smallImageUrl(board.thumbnail)}
               alt=""
               loading="lazy"

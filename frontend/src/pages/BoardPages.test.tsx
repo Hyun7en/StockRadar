@@ -201,6 +201,52 @@ describe('게시글 목록', () => {
     expect(await screen.findByRole('heading', { name: '이 말머리의 글이 아직 없어요' })).toBeInTheDocument()
   })
 
+  it('글을 지우고 돌아온 목록에는 지운 글이 잠깐도 보이지 않는다 (#338)', async () => {
+    let boards = [board(1, { mine: true, thumbnail: 'abc' }), board(2)]
+    const fetchMock = renderApp('/boards?category=FREE', {
+      ...asMember,
+      'GET /api/v1/boards?page=0&category=FREE': () => ok(page(boards)),
+      'GET /api/v1/boards/1': ok(boards[0]),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([])),
+      [CHECK]: ok(null),
+      'DELETE /api/v1/boards/1': () => {
+        boards = [board(2)]
+        return ok(null)
+      },
+    })
+    await userEvent.click(await screen.findByRole('link', { name: '글 1' }))
+    await userEvent.click(await screen.findByRole('button', { name: '삭제' }))
+    await answer('글 삭제', '다음', 'right')
+
+    // 새 목록이 늦게 온다
+    const reply = fetchMock.getMockImplementation()!
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url.endsWith('category=FREE')) await held
+      return reply(url, init)
+    })
+    await answer('정말 지울까요?', '지우기')
+    expect(await screen.findByRole('heading', { name: '커뮤니티' })).toBeInTheDocument()
+    expect(document.querySelector('img')).toBeNull()
+    expect(screen.queryByRole('link', { name: '글 1' })).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByRole('link', { name: '글 2' })).toBeInTheDocument()
+  })
+
+  it('첫 사진이 바뀌면 못 불러온 앞 사진과 상관없이 새 사진이 보인다 (#338)', async () => {
+    let boards = [board(1, { thumbnail: 'old' })]
+    renderApp('/boards', { ...asGuest, 'GET /api/v1/boards?page=0': () => ok(page(boards)), 'GET /api/v1/boards?page=0&category=FREE': () => ok(page(boards)) })
+    await screen.findByRole('link', { name: '글 1' })
+    fireEvent.error(document.querySelector('img')!)
+    expect(document.querySelector('img')).not.toBeVisible()
+
+    boards = [board(1, { thumbnail: 'new' })]
+    await userEvent.click(screen.getByRole('button', { name: '자유' }))
+    await waitFor(() => expect(document.querySelector('img')).toHaveAttribute('src', '/api/v1/images/new/small'))
+    expect(document.querySelector('img')).toBeVisible()
+  })
+
   it('글쓰기는 보던 말머리와 모델을 넘긴다. 검색어와 쪽은 넘기지 않고, 없는 말머리는 뺀다 (#334)', async () => {
     renderApp('/boards?category=RESTOCK&model=rtx5070&keyword=rtx&page=1', {
       ...asGuest,
@@ -862,7 +908,7 @@ describe('게시글 상세', () => {
     await answer('글 삭제', '다음', 'pw')
 
     expect(await screen.findByText('이미 지워진 글입니다.')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: '질문' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(await screen.findByRole('group', { name: '말머리' })).getByRole('button', { name: '질문' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 

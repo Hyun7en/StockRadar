@@ -330,6 +330,8 @@ function useLeavePost() {
   const notify = useNotify()
   const list = useListPath()
   return (message: string) => {
+    // 받아 둔 목록은 버린다. 남겨 두면 지운 글이 새 목록이 올 때까지 보인다
+    client.removeQueries({ queryKey: ['boards'], type: 'inactive' })
     client.invalidateQueries({ queryKey: ['boards'] })
     notify(message)
     navigate(list, { replace: true })
