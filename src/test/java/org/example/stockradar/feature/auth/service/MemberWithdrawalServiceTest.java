@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.UserSnowflake;
 import net.dv8tion.jda.api.exceptions.HierarchyException;
 import org.example.stockradar.feature.auth.entity.Member;
@@ -372,15 +373,16 @@ class MemberWithdrawalServiceTest {
     @Test
     void 고르면_탈퇴가_저장된_뒤에_디스코드_서버에서_내보내고_실패해도_탈퇴된다() {
         linkDiscord();
-        UserSnowflake user = UserSnowflake.fromId("9" + me.getMemberCode());
+        Guild server = jda.getGuildById(SERVER);
+        CompletableFuture<Integer> leftWhenKicked = new CompletableFuture<>();
         willAnswer(invocation -> {
-            assertThat(rows("member", me)).isZero(); // 다른 연결에서 봐도 이미 지워졌다
+            leftWhenKicked.complete(rows("member", me)); // 다른 연결에서 본다
             throw new HierarchyException("서버 주인");
-        }).given(jda.getGuildById(SERVER)).kick(user);
+        }).given(server).kick(UserSnowflake.fromId("9" + me.getMemberCode()));
 
         withdrawalService.withdraw(me.getMemberId(), "my-pw", true);
 
-        verify(jda.getGuildById(SERVER)).kick(user);
+        assertThat(leftWhenKicked).succeedsWithin(Duration.ofSeconds(10)).isEqualTo(0);
         assertThat(rows("member", me)).isZero();
     }
 
@@ -390,7 +392,7 @@ class MemberWithdrawalServiceTest {
         withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
         withdrawalService.withdraw(other.getMemberId(), "my-pw", true); // 화면에는 없지만 값을 직접 보낸 경우
 
-        verifyNoInteractions(jda);
+        verify(jda, after(500).never()).getGuildById(SERVER); // 내보내기는 따로 도는 작업이라 잠시 지켜본다
     }
 
     @Test
@@ -400,7 +402,7 @@ class MemberWithdrawalServiceTest {
 
         assertThatThrownBy(() -> withdrawalService.withdraw(me.getMemberId(), "my-pw", true)).isInstanceOf(RedisConnectionFailureException.class);
 
-        verifyNoInteractions(jda);
+        verify(jda, after(500).never()).getGuildById(SERVER); // 내보내기는 따로 도는 작업이라 잠시 지켜본다
     }
 
     // --- 탈퇴와 관리자의 답변이 겹칠 때 (#366) ---
