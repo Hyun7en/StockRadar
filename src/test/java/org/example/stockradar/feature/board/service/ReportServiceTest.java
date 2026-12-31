@@ -9,6 +9,7 @@ import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
+import org.example.stockradar.feature.board.dto.HandledReportDto;
 import org.example.stockradar.feature.board.dto.ReportRequestDto;
 import org.example.stockradar.feature.board.dto.ReportedPostDto;
 import org.example.stockradar.feature.board.entity.ReportReason;
@@ -44,6 +45,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -145,6 +147,10 @@ class ReportServiceTest {
 
     private Page<ReportedPostDto> reports() {
         return reportService.findOpenReports(PageRequest.of(0, 10));
+    }
+
+    private Page<HandledReportDto> handled() {
+        return reportService.findHandledReports(PageRequest.of(0, 10));
     }
 
     private static ErrorCode code(Throwable e) {
@@ -419,6 +425,103 @@ class ReportServiceTest {
         assertThatThrownBy(() -> reportService.reportAsMember(board, spam(), me)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.ALREADY_REPORTED);
         reportService.reportAsGuest(board, spam(), "1.1.1.1");
         assertThat(reports().getContent()).singleElement().satisfies(r -> assertThat(r.reportCount()).isOne());
+    }
+
+    @Test
+    void 처리_완료_목록은_최근에_처리한_것부터_한_줄씩이고_이메일이_없다() {
+        Long commentId = comment(null, "신고된 댓글");
+        reportService.reportAsGuest(board, new ReportRequestDto(ReportReason.SPAM, "도배입니다", "a@test.com"), "1.1.1.1");
+        reportService.reportAsMember(board, new ReportRequestDto(ReportReason.ABUSE, null, "b@test.com"), me);
+        reportService.reportAsGuest(ReportTarget.comment(commentId), spam("c@test.com"), "1.1.1.1");
+        assertThat(handled().getContent()).isEmpty();
+
+        reportService.resolve(ReportTarget.comment(commentId), ReportResult.DELETED);
+        reportService.resolve(board, ReportResult.KEPT);
+
+        assertThat(handled().getTotalElements()).isEqualTo(2);
+        HandledReportDto first = handled().getContent().get(0);
+        assertThat(first.post().boardId()).isEqualTo(boardId);
+        assertThat(first.post().commentId()).isNull();
+        assertThat(first.post().reportCount()).isEqualTo(2);
+        assertThat(first.post().reasons()).extracting(ReportedPostDto.ReasonCount::reason).containsExactlyInAnyOrder(ReportReason.SPAM, ReportReason.ABUSE);
+        assertThat(first.post().details()).extracting(ReportedPostDto.Detail::text).containsExactly("도배입니다");
+        assertThat(first.post().recipientCount()).isZero();
+        assertThat(first).extracting(HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::boardDeleted)
+                .containsExactly(ReportResult.KEPT, false, false);
+        assertThat(first.handledAt()).isEqualTo(jdbc.queryForObject("SELECT MAX(resolved_at) FROM report WHERE board_id = ?", LocalDateTime.class, boardId));
+        HandledReportDto second = handled().getContent().get(1);
+        assertThat(second.post().content()).isEqualTo("신고된 댓글"); // 지운 댓글도 내용이 나온다
+        assertThat(second).extracting(HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::boardDeleted)
+                .containsExactly(ReportResult.DELETED, true, false);
+        assertThat(JsonMapper.builder().build().writeValueAsString(handled().getContent())).doesNotContain("@test.com");
+        verify(mailService, timeout(3000).times(3)).sendMail(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void 두_번_처리한_글은_한_줄이고_마지막_결과를_보여_주며_새_신고는_미처리에만_센다() {
+        Long later = newBoard("나중에 처리한 글");
+        reportService.reportAsMember(board, spam(), me);
+        reportService.reportAsMember(ReportTarget.board(later), spam(), me);
+        reportService.resolve(board, ReportResult.KEPT);
+        reportService.resolve(ReportTarget.board(later), ReportResult.KEPT);
+        reportService.reportAsGuest(board, new ReportRequestDto(ReportReason.ABUSE, null, null), "1.1.1.1");
+
+        // 처리한 뒤 다시 신고됐다: 양쪽에 나오고 서로의 신고를 세지 않는다
+        assertThat(handled().getContent()).extracting(h -> h.post().boardId(), h -> h.post().reportCount(), h -> h.post().reasons().get(0).reason())
+                .containsExactly(tuple(later, 1L, ReportReason.SPAM), tuple(boardId, 1L, ReportReason.SPAM));
+        assertThat(reports().getContent()).singleElement().satisfies(r -> {
+            assertThat(r.reportCount()).isOne();
+            assertThat(r.reasons()).containsExactly(new ReportedPostDto.ReasonCount(ReportReason.ABUSE, 1));
+        });
+
+        reportService.resolve(board, ReportResult.DELETED);
+
+        assertThat(reports().getContent()).isEmpty();
+        assertThat(handled().getContent()).extracting(h -> h.post().boardId(), h -> h.post().reportCount(), HandledReportDto::result)
+                .containsExactly(tuple(boardId, 2L, ReportResult.DELETED), tuple(later, 1L, ReportResult.KEPT));
+    }
+
+    @Test
+    void 글이_지워지면_함께_안_보이는_댓글도_처리_완료에_내용이_나온다() {
+        Long hidden = comment(null, "글과 함께 안 보이는 댓글");
+        Long kept = newBoard("문제없음 뒤에 지운 글");
+        reportService.reportAsMember(ReportTarget.comment(hidden), spam(), me);
+        reportService.reportAsMember(ReportTarget.board(kept), spam(), me);
+        reportService.resolve(ReportTarget.board(kept), ReportResult.KEPT);
+        boardService.deleteBoardByAdmin(kept);
+        assertThat(boardService.deleteBoard(boardId, "pw", author)).isTrue();
+
+        assertThat(handled().getContent()).extracting(h -> h.post().content(), h -> h.post().boardTitle(), HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::boardDeleted)
+                .containsExactly(tuple("글과 함께 안 보이는 댓글", "제목", ReportResult.DELETED, false, true),
+                        tuple("본문", "문제없음 뒤에 지운 글", ReportResult.KEPT, true, true));
+    }
+
+    @Test
+    void 처리_완료도_열_개씩_나누고_줄과_신고가_늘어도_쿼리_수가_같다() {
+        Statistics statistics = emf.unwrap(SessionFactory.class).getStatistics();
+        List<ReportTarget> targets = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            targets.add(ReportTarget.board(newBoard("글 " + i)));
+            targets.add(ReportTarget.comment(comment(null, "댓글 " + i)));
+        }
+        for (int i = 0; i < 12; i++) {
+            reportService.reportAsGuest(targets.get(i), spam(), "1.1.1." + i);
+            reportService.resolve(targets.get(i), ReportResult.KEPT);
+        }
+        statistics.clear();
+        assertThat(handled().getContent()).hasSize(10);
+        long before = statistics.getPrepareStatementCount();
+        assertThat(handled().getTotalElements()).isEqualTo(12);
+        assertThat(reportService.findHandledReports(PageRequest.of(1, 10)).getContent()).extracting(h -> h.post().boardTitle())
+                .containsExactly("제목", "글 0"); // 먼저 처리한 것이 끝 쪽에
+
+        for (int i = 0; i < 12; i++) {
+            reportService.reportAsGuest(targets.get(i), spam(), "2.2.2." + i);
+            reportService.resolve(targets.get(i), ReportResult.KEPT);
+        }
+        statistics.clear();
+        assertThat(handled().getTotalElements()).isEqualTo(12);
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(before);
     }
 
     @Test

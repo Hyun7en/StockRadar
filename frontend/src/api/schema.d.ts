@@ -288,6 +288,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reports/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 처리한 신고 목록 (최근에 처리한 순)
+         * @description 같은 글이나 댓글은 한 줄이고 마지막 결과를 준다. 지운 글과 댓글도 나온다
+         */
+        get: operations["getHandledReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/email-codes": {
         parameters: {
             query?: never;
@@ -1367,6 +1387,12 @@ export interface components {
             message: string;
             success: boolean;
         };
+        ApiResponsePageResponseHandledReportDto: {
+            data: components["schemas"]["PageResponseHandledReportDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponsePageResponseInterestProductResponseDto: {
             data: components["schemas"]["PageResponseInterestProductResponseDto"];
             errorCode: string;
@@ -1633,6 +1659,15 @@ export interface components {
         GuestIpResponse: {
             ip: string | null;
         };
+        HandledReportDto: {
+            boardDeleted: boolean;
+            deleted: boolean;
+            /** Format: date-time */
+            handledAt: string;
+            post: components["schemas"]["ReportedPostDto"];
+            /** @enum {string} */
+            result: "DELETED" | "KEPT";
+        };
         InquiryAnswerDto: {
             /** Format: date-time */
             answeredAt: string;
@@ -1847,6 +1882,19 @@ export interface components {
         };
         PageResponseCustomerInquiryProcessingResponseDto: {
             content: components["schemas"]["CustomerInquiryProcessingResponseDto"][];
+            first: boolean;
+            last: boolean;
+            /** Format: int32 */
+            number: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
+        PageResponseHandledReportDto: {
+            content: components["schemas"]["HandledReportDto"][];
             first: boolean;
             last: boolean;
             /** Format: int32 */
@@ -2791,6 +2839,46 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePageResponseReportedPostDto"];
+                };
+            };
+            /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 서버·외부 발송 오류 */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getHandledReports: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseHandledReportDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */

@@ -954,6 +954,59 @@
         "tags" : [ "관리자 신고" ]
       }
     },
+    "/api/v1/admin/reports/done" : {
+      "get" : {
+        "description" : "같은 글이나 댓글은 한 줄이고 마지막 결과를 준다. 지운 글과 댓글도 나온다",
+        "operationId" : "getHandledReports",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseHandledReportDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "처리한 신고 목록 (최근에 처리한 순)",
+        "tags" : [ "관리자 신고" ]
+      }
+    },
     "/api/v1/auth/email-codes" : {
       "post" : {
         "operationId" : "sendEmailCode",
@@ -4646,6 +4699,23 @@
           }
         }
       },
+      "ApiResponsePageResponseHandledReportDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseHandledReportDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponsePageResponseInterestProductResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -5317,6 +5387,28 @@
           }
         }
       },
+      "HandledReportDto" : {
+        "type" : "object",
+        "properties" : {
+          "boardDeleted" : {
+            "type" : "boolean"
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "handledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "post" : {
+            "$ref" : "#/components/schemas/ReportedPostDto"
+          },
+          "result" : {
+            "type" : "string",
+            "enum" : [ "DELETED", "KEPT" ]
+          }
+        }
+      },
       "InquiryAnswerDto" : {
         "type" : "object",
         "properties" : {
@@ -5856,6 +5948,39 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/CustomerInquiryProcessingResponseDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PageResponseHandledReportDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HandledReportDto"
             }
           },
           "first" : {

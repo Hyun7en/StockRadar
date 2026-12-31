@@ -339,6 +339,23 @@ class SecurityConfigTest {
     }
 
     @Test
+    void 신고_목록은_관리자만_본다() throws Exception {
+        given(sessions.getMemberId("admin")).willReturn("admin@test.com");
+        given(sessions.extendIfRemembered("admin")).willReturn(null);
+        given(members.findByMemberId("admin@test.com")).willReturn(new Member("admin@test.com", "pw", "운영", null, Role.ADMIN));
+        given(reportService.findHandledReports(PageRequest.of(0, 10))).willReturn(Page.empty(PageRequest.of(0, 10)));
+
+        for (String path : List.of("/api/v1/admin/reports", "/api/v1/admin/reports/done")) {
+            mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+            mockMvc.perform(get(path).cookie(SESSION)).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(reportService);
+
+        mockMvc.perform(get("/api/v1/admin/reports/done?page=-1").cookie(new Cookie("SESSION_ID", "admin")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
+    }
+
+    @Test
     void 신고는_누구나_하고_세션을_확인하지_못하면_503이다() throws Exception {
         String report = "{\"reason\":\"SPAM\"}";
         ReportRequestDto spam = new ReportRequestDto(ReportReason.SPAM, null, null);

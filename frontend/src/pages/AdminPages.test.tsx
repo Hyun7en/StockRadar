@@ -539,7 +539,7 @@ describe('관리자 신고 (#267)', () => {
 
   it('목록에서 고르면 내용과 이유별 개수를 보여 준다. 내용은 텍스트로만 그린다', async () => {
     open('/admin/reports')
-    expect(await screen.findByText('확인할 글과 댓글 3개')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '미처리 3' })).toBeInTheDocument()
     expect(row(/^글 3/)).toHaveTextContent('글 3신고 3건글광고·도배2026-12-23 10:00')
     expect(row(/^글 2/)).toHaveAttribute('href', '/admin/reports/comments/12')
     await userEvent.click(row(/^글 3/))
@@ -566,7 +566,7 @@ describe('관리자 신고 (#267)', () => {
     expect(screen.getByRole('region', { name: '신고 내용' })).toHaveFocus()
     expect(bodies(fetchMock, RESOLVE)).toEqual([{ result: 'KEPT' }])
     await waitFor(() => expect(calls(fetchMock, LIST)).toHaveLength(2))
-    expect(await screen.findByText('확인할 글과 댓글 2개')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '미처리 2' })).toBeInTheDocument()
     const rows = within(screen.getByRole('list', { name: '신고' })).getAllByRole('link')
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent('글 3문제없음')
@@ -584,7 +584,7 @@ describe('관리자 신고 (#267)', () => {
     button.focus()
 
     await act(async () => release())
-    expect(await screen.findByText('확인할 글과 댓글 2개')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '미처리 2' })).toBeInTheDocument()
     expect(button).toHaveFocus()
   })
 
@@ -674,7 +674,7 @@ describe('관리자 신고 (#267)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await waitFor(() => expect(calls(fetchMock, LIST)).toHaveLength(2))
     expect(row(/^글 3/)).toHaveTextContent('처리됨')
-    expect(await screen.findByText('확인할 글과 댓글 2개')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '미처리 2' })).toBeInTheDocument()
   })
 
   it('처리하지 못하면 이유를 보여 주고 다시 누를 수 있다', async () => {
@@ -682,7 +682,7 @@ describe('관리자 신고 (#267)', () => {
     await userEvent.click((await detail()).getByRole('button', { name: '문제없음' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('잠시 후 다시 시도해 주세요.')
     expect(screen.getByRole('button', { name: '문제없음' })).toBeEnabled()
-    expect(screen.getByText('확인할 글과 댓글 3개')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '미처리 3' })).toBeInTheDocument()
   })
 
   it('문제없음으로 끝낸 글이 다시 신고되면 다시 처리할 수 있다', async () => {
@@ -690,7 +690,7 @@ describe('관리자 신고 (#267)', () => {
     await userEvent.click((await detail()).getByRole('button', { name: '문제없음' }))
     expect(await screen.findByText('신고 1건', { selector: 'h3' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '문제없음' })).toBeInTheDocument()
-    expect(screen.getByText('확인할 글과 댓글 3개')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '미처리 3' })).toBeInTheDocument()
   })
 
   it('목록에 없는 신고의 주소로 열면 알려 준다', async () => {
@@ -713,11 +713,119 @@ describe('관리자 신고 (#267)', () => {
     expect(row(/^글 3/)).toHaveAttribute('href', '/admin/reports/boards/3?page=1')
     expect(screen.getByRole('link', { name: '목록으로' })).toHaveAttribute('href', '/admin/reports?page=1')
     await userEvent.click(shown.getByRole('button', { name: '문제없음' }))
-    expect(await screen.findByText('확인할 글과 댓글 10개')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '미처리 10' })).toBeInTheDocument()
     expect(row(/^글 3/)).toHaveTextContent('문제없음')
 
     await userEvent.click(screen.getByRole('button', { name: '1' }))
     await waitFor(() => expect(row(/^글 2/)).toBeInTheDocument())
     expect(screen.queryByRole('region', { name: '신고 내용' })).not.toBeInTheDocument()
+  })
+
+  it('처리한 뒤 다음 신고를 이어서 보고, 끝이면 알려 준다', async () => {
+    let left = [spam, rude]
+    renderApp('/admin/reports/boards/3', {
+      ...asAdmin,
+      [LIST]: () => ok(page(left)),
+      [RESOLVE]: () => ((left = [rude]), ok(null)),
+      'POST /api/v1/admin/comments/12/reports/resolve': () => ((left = []), ok(null)),
+    })
+    await userEvent.click((await detail()).getByRole('button', { name: '문제없음' }))
+    await userEvent.click(await screen.findByRole('link', { name: '다음 신고 보기' }))
+    expect(await screen.findByRole('heading', { name: '글 2' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '신고 내용' })).toHaveFocus()
+
+    await userEvent.click(screen.getByRole('button', { name: '문제없음' }))
+    expect(await screen.findByText('확인할 신고를 모두 처리했습니다.')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '미처리 0' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '다음 신고 보기' })).not.toBeInTheDocument()
+  })
+
+  it('이 쪽은 다 처리했지만 다른 쪽에 남았으면 첫 쪽으로 이어 준다', async () => {
+    let resolved = false
+    renderApp('/admin/reports/boards/3?page=1', {
+      ...asAdmin,
+      [LIST]: ok(page([rude], 0, 1, 10)),
+      'GET /api/v1/admin/reports?page=1': () => ok(resolved ? page([], 1, 1, 10) : page([spam], 1, 2, 11)),
+      [RESOLVE]: () => ((resolved = true), ok(null)),
+    })
+    await userEvent.click((await detail()).getByRole('button', { name: '문제없음' }))
+    expect(await screen.findByRole('link', { name: '남은 신고 보기' })).toHaveAttribute('href', '/admin/reports')
+  })
+
+  describe('처리 완료 탭 (#352)', () => {
+    const DONE = 'GET /api/v1/admin/reports/done?page='
+    const closed = (report: object, extra: object = {}) => ({ post: { ...report, recipientCount: 0 }, result: 'DELETED', handledAt: '2026-12-29T21:05:00', deleted: true, boardDeleted: true, ...extra })
+    const doneRow = async (name: RegExp) => within(await screen.findByRole('list', { name: '처리한 신고' })).findByRole('link', { name })
+    const openDone = (reports: unknown[], path = '/admin/reports?tab=done') =>
+      renderApp(path, { ...asAdmin, [LIST]: ok(page([post(1)])), [`${DONE}0`]: ok(page(reports)) })
+
+    it('탭을 누르면 결과와 처리한 때를 다시 볼 수 있고, 다시 처리하는 버튼은 없다', async () => {
+      renderApp('/admin/reports', { ...asAdmin, [LIST]: ok(page([post(1)])), [`${DONE}0`]: ok(page([closed(spam)])) })
+      await userEvent.click(await screen.findByRole('link', { name: '처리 완료' }))
+      expect(screen.getByRole('link', { name: '처리 완료' })).toHaveAttribute('aria-current', 'page')
+      expect(screen.getByRole('link', { name: '미처리 1' })).not.toHaveAttribute('aria-current')
+      const line = await doneRow(/^글 3/)
+      expect(line).toHaveTextContent('글 3지움글광고·도배2026-12-23 10:00')
+      expect(line).toHaveAttribute('href', '/admin/reports/boards/3?tab=done')
+      await userEvent.click(line)
+
+      const shown = await detail()
+      expect(shown.getByText('<b>싸게</b> 팝니다')).toBeInTheDocument()
+      expect(shown.getByText('글이 지워졌습니다.')).toBeInTheDocument()
+      expect(shown.getByText('2026-12-29 21:05에 처리')).toBeInTheDocument()
+      expect(shown.getByText('사진 2장')).toBeInTheDocument()
+      expect(shown.queryByRole('link', { name: /원래 글 보기/ })).not.toBeInTheDocument()
+      expect(shown.queryByRole('button')).not.toBeInTheDocument()
+      expect(shown.getByRole('link', { name: '목록으로' })).toHaveAttribute('href', '/admin/reports?tab=done')
+    })
+
+    it.each([
+      ['문제없음', closed(spam, { result: 'KEPT', deleted: false, boardDeleted: false }), 'boards/3', '문제없음', '문제없음으로 처리했습니다.', true],
+      ['문제없음 뒤에 지워진 글', closed(spam, { result: 'KEPT' }), 'boards/3', '문제없음', '문제없음으로 처리했습니다. 그 뒤에 글이 지워졌습니다.', false],
+      ['지운 댓글', closed(rude, { boardDeleted: false }), 'comments/12', '지움', '댓글이 지워졌습니다.', true],
+      ['글이 지워진 댓글', closed(rude, { deleted: false }), 'comments/12', '지움', '글이 지워져 댓글도 함께 보이지 않습니다.', false],
+    ])('%s의 결과와 원래 글 링크', async (_, report, path, status, message, original) => {
+      openDone([report], `/admin/reports/${path}?tab=done`)
+      const shown = await detail()
+      expect(shown.getByText(message)).toBeInTheDocument()
+      expect(await doneRow(/^글/)).toHaveTextContent(status)
+      expect(shown.queryAllByRole('link', { name: /원래 글 보기/ })).toHaveLength(original ? 1 : 0)
+    })
+
+    it('처리한 신고는 처리 완료 탭에 바로 나온다', async () => {
+      let resolved = false
+      renderApp('/admin/reports?tab=done', {
+        ...asAdmin,
+        [LIST]: () => ok(page(resolved ? [] : [spam])),
+        [`${DONE}0`]: () => ok(page(resolved ? [closed(spam)] : [])),
+        [RESOLVE]: () => ((resolved = true), ok(null)),
+      })
+      expect(await screen.findByText('처리한 신고가 없습니다.')).toBeInTheDocument()
+      await userEvent.click(await screen.findByRole('link', { name: '미처리 1' }))
+      await userEvent.click(await screen.findByRole('link', { name: /^글 3/ }))
+      await remove()
+      await screen.findByText(/^글을 지웠습니다/)
+      await userEvent.click(screen.getByRole('link', { name: '처리 완료' }))
+      expect(await doneRow(/^글 3/)).toHaveTextContent('지움')
+    })
+
+    it('쪽을 옮기고, 보던 쪽이 없어졌으면 남은 마지막 쪽으로 간다', async () => {
+      const fetchMock = renderApp('/admin/reports?tab=done&page=5', {
+        ...asAdmin,
+        [LIST]: ok(page([])),
+        [`${DONE}5`]: ok(page([], 5, 2, 12)),
+        [`${DONE}1`]: ok(page([closed(rude)], 1, 2, 12)),
+        [`${DONE}0`]: ok(page([closed(spam)], 0, 2, 12)),
+      })
+      expect(await doneRow(/^글 2/)).toHaveAttribute('href', '/admin/reports/comments/12?tab=done&page=1')
+      expect(calls(fetchMock, 'GET /api/v1/admin/reports?page=5')).toHaveLength(0)
+      await userEvent.click(screen.getByRole('button', { name: '1' }))
+      expect(await doneRow(/^글 3/)).toHaveAttribute('href', '/admin/reports/boards/3?tab=done')
+    })
+
+    it('이 쪽에 없는 신고의 주소로 열면 알려 준다', async () => {
+      openDone([closed(spam)], '/admin/reports/boards/99?tab=done')
+      expect(await screen.findByText('이 쪽에 없는 신고입니다.')).toBeInTheDocument()
+    })
   })
 })
