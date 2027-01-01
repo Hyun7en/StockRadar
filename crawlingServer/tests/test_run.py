@@ -61,7 +61,7 @@ def urls(messages):
     return [message["productUrl"] for message in messages]
 
 
-def test_모르는_상품은_보내지_않고_목록에는_넣는다(run):
+def test_모르는_제품은_보내지_않고_목록에는_넣는다(run):
     items = [item(1, True), item(2, None), item(3, False), item(4, None)]
     sent, warnings = run(collected(items))
 

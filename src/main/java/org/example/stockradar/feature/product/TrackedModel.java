@@ -29,7 +29,7 @@ public enum TrackedModel {
     RX_9060_XT("rx9060xt", "RX 9060 XT", new Spec(8, 150, 450), new Spec(16, 160, 450)),
     RX_7600("rx7600", "RX 7600", new Spec(8, 165, 550));
 
-    /** 상품 이름의 "16GB", "16G", "8 GB". "28Gbps", "GDDR7", "D6 G"는 용량이 아니다 */
+    /** 제품 이름의 "16GB", "16G", "8 GB". "28Gbps", "GDDR7", "D6 G"는 용량이 아니다 */
     private static final Pattern MEMORY = Pattern.compile("(?<![0-9D])([0-9]+)\\s*GB?(?![A-Za-z])", Pattern.CASE_INSENSITIVE);
 
     /** URL에 쓰는 이름. 예: /product/gpu/rtx5060ti */
@@ -74,7 +74,7 @@ public enum TrackedModel {
         return productName != null && namePattern.matcher(productName).find();
     }
 
-    /** 상품의 메모리 용량(GB). 용량이 둘인 모델은 상품 이름에서 읽고, 이름으로 하나를 고를 수 없으면 null */
+    /** 제품의 메모리 용량(GB). 용량이 둘인 모델은 제품 이름에서 읽고, 이름으로 하나를 고를 수 없으면 null */
     public Integer memoryOf(String productName) {
         if (memoryGb.size() == 1) {
             return memoryGb.get(0);

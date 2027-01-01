@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** 수집 직후 재고 변화를 확인하지 못한 상품(그사이 앱이 꺼졌거나 DB 오류)을 1분마다 다시 확인한다 (ADR 0015). 감지는 StockChangeService */
+/** 수집 직후 재고 변화를 확인하지 못한 제품(그사이 앱이 꺼졌거나 DB 오류)을 1분마다 다시 확인한다 (ADR 0015). 감지는 StockChangeService */
 @Component
 @Slf4j
 @RequiredArgsConstructor
@@ -31,7 +31,7 @@ public class StockChangeScheduler {
                 try {
                     stockChangeService.checkAndNotify(productStoreId);
                 } catch (Exception e) {
-                    log.error("판매처 상품 ID {} 재고 변화 확인 중 오류", productStoreId, e);
+                    log.error("판매처 제품 ID {} 재고 변화 확인 중 오류", productStoreId, e);
                 }
             }
         } finally {

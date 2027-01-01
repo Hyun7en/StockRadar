@@ -240,7 +240,7 @@ class GuestPostTest {
     }
 
     @Test
-    void 추적하지_않는_모델로_목록을_찾으면_상품_목록과_같은_404() {
+    void 추적하지_않는_모델로_목록을_찾으면_제품_목록과_같은_404() {
         assertThatThrownBy(() -> boardService.findBoards(null, "rtx4070", null, PageRequest.of(0, 10)))
                 .extracting(GuestPostTest::code).isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
     }

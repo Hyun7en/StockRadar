@@ -41,7 +41,7 @@ class ProductQueryServiceTest {
     }
 
     @Test
-    void 그_모델만_골라_재고있는_상품부터_가격순으로_정렬한다() {
+    void 그_모델만_골라_재고있는_제품부터_가격순으로_정렬한다() {
         given(repository.findDtosByProductNameContaining("5060")).willReturn(List.of(
                 dto(1, "지포스 RTX 5060 A", 0, null),         // 품절
                 dto(2, "지포스 RTX 5060 Ti B", 1, 600_000L),  // 다른 모델 (Ti)
@@ -54,7 +54,7 @@ class ProductQueryServiceTest {
     }
 
     @Test
-    void 두_시간_넘게_확인되지_않은_상품은_재고가_있어도_뒤로_간다() {
+    void 두_시간_넘게_확인되지_않은_제품은_재고가_있어도_뒤로_간다() {
         LocalDateTime now = LocalDateTime.now();
         given(repository.findDtosByProductNameContaining("5060")).willReturn(List.of(
                 new ProductResponseDto(1L, 1L, "지포스 RTX 5060 A", 1, 500_000L, now.minusHours(3), "https://x/1", "컴퓨존"),
@@ -109,7 +109,7 @@ class ProductQueryServiceTest {
     }
 
     @Test
-    void 없는_판매처_상품의_이력은_404() {
+    void 없는_판매처_제품의_이력은_404() {
         assertThatThrownBy(() -> service.findHistory(99L, 30))
                 .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PRODUCT_NOT_FOUND));
     }

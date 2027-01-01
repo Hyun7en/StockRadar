@@ -2,9 +2,9 @@
 """
 컴퓨존 그래픽카드 수집 (ADR 0006)
 
-- 목록 한 번으로 상품명·가격·재고를 얻는다. 상세 페이지는 링크용으로만 쓴다.
+- 목록 한 번으로 제품명·가격·재고를 얻는다. 상세 페이지는 링크용으로만 쓴다.
 - 응답은 CP949(EUC-KR) HTML.
-- 사실 정보(상품명, 가격, 재고, URL)만 다룬다. 이미지·설명은 가져오지 않는다.
+- 사실 정보(제품명, 가격, 재고, URL)만 다룬다. 이미지·설명은 가져오지 않는다.
 """
 import asyncio
 import logging
@@ -42,7 +42,7 @@ class ListingItem:
 
 @dataclass(frozen=True)
 class Collected:
-    """모델 하나의 수집 결과. complete는 목록을 끝까지 읽었다는 뜻이다 (여기 없는 상품 = 목록에서 사라진 상품, #150)"""
+    """모델 하나의 수집 결과. complete는 목록을 끝까지 읽었다는 뜻이다 (여기 없는 제품 = 목록에서 사라진 제품, #150)"""
     items: list
     complete: bool
 
@@ -72,13 +72,13 @@ def _to_int(price_text: Optional[str]) -> Optional[int]:
 
 
 def _is_coming(name_link, image_id: str) -> bool:
-    """그 상품 칸(상품명과 이미지를 함께 담은 가장 작은 요소)에 "입고예정"이 적혀 있는지"""
+    """그 제품 칸(제품명과 이미지를 함께 담은 가장 작은 요소)에 "입고예정"이 적혀 있는지"""
     block = next((parent for parent in name_link.parents if parent.find(id=image_id)), None)
     return block is not None and "입고예정" in block.get_text()
 
 
 def parse_list(html: str) -> List[ListingItem]:
-    """목록 HTML에서 상품을 뽑는다. 같은 상품 번호는 한 번만."""
+    """목록 HTML에서 제품을 뽑는다. 같은 제품 번호는 한 번만."""
     soup = BeautifulSoup(html, "html.parser")
     items, seen = [], set()
     for name_link in soup.select("a.prd_info_name.prdTxt"):
@@ -93,7 +93,7 @@ def parse_list(html: str) -> List[ListingItem]:
         if price_div is not None:
             price = _to_int(price_div.get("data-discountprice")) or _to_int(price_div.get("data-price"))
 
-        # 품절 표시는 상품 이미지 영역(prd_info_main_img_{번호})에 있다
+        # 품절 표시는 제품 이미지 영역(prd_info_main_img_{번호})에 있다
         image_id = f"prd_info_main_img_{product_no}"
         image_link = soup.find(id=image_id)
         sold_out = image_link is not None and image_link.find(class_="sold_out_dimmed") is not None
@@ -148,7 +148,7 @@ async def collect_model(session, model: str, max_pages: int = 5) -> Collected:
         page_items = await fetch_list(session, model, page)
         collected.extend(filter_model(page_items, model))
         if len(page_items) < PAGE_SIZE:
-            # 둘째 쪽부터 0건이면 응답이 잘못된 것일 수 있다. 상품 수가 60의 배수일 때도 목록을 보내지 않게 되지만 해가 없다
+            # 둘째 쪽부터 0건이면 응답이 잘못된 것일 수 있다. 제품 수가 60의 배수일 때도 목록을 보내지 않게 되지만 해가 없다
             reached_end = bool(page_items)
             break
     if not collected:

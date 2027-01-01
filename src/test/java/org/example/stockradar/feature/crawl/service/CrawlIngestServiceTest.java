@@ -63,7 +63,7 @@ class CrawlIngestServiceTest {
     }
 
     @Test
-    void 처음_받으면_판매처_상품과_가격_이력을_만든다() {
+    void 처음_받으면_판매처_제품과_가격_이력을_만든다() {
         service.ingest(message(URL, "[MSI] 지포스 RTX 5060 Ti  벤투스 8GB", true, 779_000L));
 
         ProductStore ps = stored(URL);
@@ -133,7 +133,7 @@ class CrawlIngestServiceTest {
     }
 
     @Test
-    void 같은_상품명은_하나의_상품으로_묶이고_판매처는_한_번만_만든다() {
+    void 같은_제품명은_하나의_제품으로_묶이고_판매처는_한_번만_만든다() {
         service.ingest(message(URL, "RTX 5060 Ti A", true, 779_000L));
         service.ingest(message(URL + "&dup=1", "RTX 5060 Ti A", true, 769_000L));
         em.flush();
@@ -144,7 +144,7 @@ class CrawlIngestServiceTest {
         assertThat(productStoreRepository.count()).isEqualTo(2);
     }
 
-    /** 재고 있음으로 알린 상품을 저장하고, 다른 상품만 있는 목록을 times번 받는다 */
+    /** 재고 있음으로 알린 제품을 저장하고, 다른 제품만 있는 목록을 times번 받는다 */
     private void vanish(int times) {
         service.ingest(message(URL, "[MSI] 지포스 RTX 5060 Ti 벤투스 8GB", true, 779_000L));
         stored(URL).setLastNotifiedAvailability(1);
@@ -178,7 +178,7 @@ class CrawlIngestServiceTest {
     }
 
     @Test
-    void 목록에_있는_상품과_다른_모델_다른_판매처_상품은_세지_않는다() {
+    void 목록에_있는_제품과_다른_모델_다른_판매처_제품은_세지_않는다() {
         service.ingest(message(URL, "[MSI] 지포스 RTX 5060 Ti 벤투스 8GB", true, 779_000L));
 
         snapshotService.countMissing(new CrawlSnapshotMessage("컴퓨존", "RTX 5060 Ti", List.of(URL)));

@@ -172,7 +172,7 @@ describe('내 제품 화면', () => {
 
 describe('목표가 (#162, #263)', () => {
   const put = 'PUT /api/v1/members/me/interests/1/target-price'
-  /** 저장한 목표가를 기억하는 서버. 상품 1은 첫 쪽, 11은 둘째 쪽에 있다 */
+  /** 저장한 목표가를 기억하는 서버. 제품 1은 첫 쪽, 11은 둘째 쪽에 있다 */
   function server(extra: Routes = {}) {
     let target: number | null = null
     return renderApp('/wishlist', routes({

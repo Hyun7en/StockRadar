@@ -40,7 +40,7 @@ export function useLatestNews() {
   })
 }
 
-/** 상품 상세에 보일 그 모델의 최신 뉴스 2개. 없어도 되는 칸이라 다시 시도하지 않는다 (#360) */
+/** 제품 상세에 보일 그 모델의 최신 뉴스 2개. 없어도 되는 칸이라 다시 시도하지 않는다 (#360) */
 export function useModelNews(slug: string) {
   return useQuery({ ...newsQuery(undefined, 0, slug), retry: false, select: ({ news }) => news.content.slice(0, 2) })
 }

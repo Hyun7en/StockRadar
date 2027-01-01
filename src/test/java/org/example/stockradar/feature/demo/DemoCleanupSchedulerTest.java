@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(DemoCleanupScheduler.class)
 class DemoCleanupSchedulerTest {
 
-    // crawlingServer/demo.py가 만드는 상품 주소와 같은 모양
+    // crawlingServer/demo.py가 만드는 제품 주소와 같은 모양
     private static final String FAST = "https://demo.example.com/about?item=rtx3050-fast";
     private static final String REGULAR = "https://demo.example.com/about?item=rtx3050-0-a";
 
@@ -57,7 +57,7 @@ class DemoCleanupSchedulerTest {
         member = em.persist(new Member("me@test.com", "", "나", null, Role.MEMBER));
     }
 
-    /** 10분 전에 재고 상태(notified)를 알린 상품을 minutesAgo분 전에 등록했다 */
+    /** 10분 전에 재고 상태(notified)를 알린 제품을 minutesAgo분 전에 등록했다 */
     private Long interest(String url, int notified, int minutesAgo) {
         ProductStore productStore = em.persist(ProductStore.builder().product(product).store(store).productUrl(url)
                 .availability(notified).lastUpdated(LocalDateTime.now())
@@ -73,7 +73,7 @@ class DemoCleanupSchedulerTest {
     }
 
     @Test
-    void 체험_상품은_재입고_알림을_보낸_등록만_해제한다() {
+    void 체험_제품은_재입고_알림을_보낸_등록만_해제한다() {
         interest(FAST, 1, 11);
         Long afterAlert = interest(FAST.replace("3050", "5060"), 1, 9);
         Long soldOutAlertOnly = interest(FAST.replace("3050", "5070"), 0, 11);

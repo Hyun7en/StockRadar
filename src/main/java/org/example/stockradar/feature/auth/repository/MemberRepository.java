@@ -16,7 +16,7 @@ import java.util.Optional;
 public interface MemberRepository extends JpaRepository<Member, Long> {
     Member findByMemberId(String memberId);
 
-    /** 내 상품, 내가 쓴 글, 내가 쓴 댓글 목록과 같은 조건으로 센다. freshSince보다 전에 확인한 재고는 목록에서 "확인 안 됨"이라 빼고 센다 (#322) */
+    /** 내 제품, 내가 쓴 글, 내가 쓴 댓글 목록과 같은 조건으로 센다. freshSince보다 전에 확인한 재고는 목록에서 "확인 안 됨"이라 빼고 센다 (#322) */
     @Query("SELECT new org.example.stockradar.feature.auth.dto.MemberCountsDto(" +
             "(SELECT COUNT(i) FROM InterestProduct i WHERE i.member = m), " +
             "(SELECT COUNT(i) FROM InterestProduct i WHERE i.member = m AND i.productStore.availability = 1 AND i.productStore.lastUpdated >= :freshSince), " +

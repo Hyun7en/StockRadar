@@ -48,11 +48,11 @@ public class CoolsmsService {
     }
 
     /**
-     * 관심 상품 등록 완료 알림 SMS를 전송합니다.
+     * 관심 제품 등록 완료 알림 SMS를 전송합니다.
      *
      * @param to          수신자 번호
-     * @param productName 등록된 상품 이름
-     * @param productUrl  등록된 상품 URL
+     * @param productName 등록된 제품 이름
+     * @param productUrl  등록된 제품 URL
      */
     public boolean sendRegistrationAlert(String to, String productName, String productUrl) {
         String messageContent = String.format(
@@ -65,8 +65,8 @@ public class CoolsmsService {
      * 재고 상태 변경 알림 SMS를 전송합니다.
      *
      * @param to          수신자 번호
-     * @param productName 변경된 상품 이름
-     * @param productUrl  변경된 상품 URL
+     * @param productName 변경된 제품 이름
+     * @param productUrl  변경된 제품 URL
      * @param stockStatus 현재 재고 상태 (예: '재고 있음', '재고 없음')
      */
     public boolean sendStockChangeAlert(String to, String productName, String productUrl, String stockStatus) {
@@ -81,8 +81,8 @@ public class CoolsmsService {
      *
      * @param notificationType 알림 유형
      * @param to               수신자 번호
-     * @param productName      상품 이름
-     * @param productUrl       상품 URL
+     * @param productName      제품 이름
+     * @param productUrl       제품 URL
      * @param stockStatus      재고 상태 (재고 변경 알림인 경우 사용, 등록 알림이면 빈 문자열)
      */
     public boolean sendSmsNotification(NotificationType notificationType, String to, String productName, String productUrl, String stockStatus) {

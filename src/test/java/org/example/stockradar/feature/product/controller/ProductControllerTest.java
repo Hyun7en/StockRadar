@@ -59,7 +59,7 @@ class ProductControllerTest {
     }
 
     @Test
-    void 판매_중인_상품이_없으면_빈_목록이다() throws Exception {
+    void 판매_중인_제품이_없으면_빈_목록이다() throws Exception {
         given(service.findByModel(TrackedModel.RTX_5070)).willReturn(List.of());
 
         mockMvc.perform(get("/api/v1/products").param("model", "rtx5070"))

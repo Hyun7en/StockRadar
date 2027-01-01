@@ -201,7 +201,7 @@ function Chevron({ open }: { open: boolean }) {
   )
 }
 
-/** 제품 메뉴의 줄들. 상품 상세에 있어도 그래픽카드가 굵다 */
+/** 제품 메뉴의 줄들. 제품 상세에 있어도 그래픽카드가 굵다 */
 function ProductLinks() {
   const { pathname } = useLocation()
   return products.map(({ to, label, screens }) => {

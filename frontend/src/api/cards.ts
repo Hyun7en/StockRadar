@@ -22,7 +22,7 @@ export const memoryChoices = (cards: ModelCard[], slug: string) => {
   return own.length > 1 ? own : []
 }
 
-/** 이 카드의 상품 목록. 용량이 둘인 모델은 용량까지 고른다 */
+/** 이 카드의 제품 목록. 용량이 둘인 모델은 용량까지 고른다 */
 export const cardProductsPath = (card: ModelCard, cards: ModelCard[]) =>
   `/products/${card.slug}${memoryChoices(cards, card.slug).length ? `?memory=${card.memoryGb}` : ''}`
 
@@ -42,7 +42,7 @@ export function bestValue(values: (number | null)[], pick: 'min' | 'max'): numbe
   return new Set(known).size < 2 ? null : Math[pick](...known)
 }
 
-/** 카드에는 상품 이름이 없어서 전력으로 그림의 크기를 고른다 */
+/** 카드에는 제품 이름이 없어서 전력으로 그림의 크기를 고른다 */
 export function modelCardKind({ powerWatts }: ModelCard): CardKind {
   if (powerWatts >= 300) return 'triple'
   return powerWatts <= 130 ? 'mini' : 'dual'

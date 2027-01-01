@@ -5,7 +5,7 @@ import lombok.*;
 
 import java.time.LocalDateTime;
 
-/** 아직 발행하지 않은 알림. 관심상품과 종류마다 하나만 있고, 발행하면 지운다 (ADR 0032) */
+/** 아직 발행하지 않은 알림. 관심 제품과 종류마다 하나만 있고, 발행하면 지운다 (ADR 0032) */
 @Entity
 @Getter
 @Builder

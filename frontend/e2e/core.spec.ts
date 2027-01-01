@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { admin, expect, login, member, product, test } from './fixtures.ts'
 
-/** 모델별 목록에서 테스트 상품의 카드 */
+/** 모델별 목록에서 테스트 제품의 카드 */
 const listRow = (page: Page) => page.getByRole('list', { name: '제품' }).getByRole('listitem').filter({ hasText: product })
 /** 삭제 버튼을 누른 뒤의 확인 창: 비밀번호 → "정말 지울까요?" → 지우기 (#261) */
 async function confirmDelete(page: Page, what: '글' | '댓글' | '답글', password: string) {
@@ -142,7 +142,7 @@ test('홈에서 지금 살 수 있는 제품과 모델별 시세를 보고 알�
   await expect(card).toHaveCount(0)
   await page.getByRole('button', { name: '이전 모델' }).click()
 
-  // 배너와 상품 칸의 버튼이 함께 바뀐다
+  // 배너와 제품 칸의 버튼이 함께 바뀐다
   const on = page.getByRole('button', { name: '알림 받는 중' })
   await banner.getByRole('button', { name: '알림 받기' }).click()
   await expect(on).toHaveCount(2)
@@ -174,7 +174,7 @@ test('목록에서 제품 상세로 가서 목표가를 저장하고, 돌아오�
   await expect(page.locator('.recharts-line path').first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 
-  // 알림을 받지 않던 상품이면 등록까지 함께 하고, 비우고 저장하면 목표가만 지운다
+  // 알림을 받지 않던 제품이면 등록까지 함께 하고, 비우고 저장하면 목표가만 지운다
   const box = page.getByRole('group', { name: '목표가' })
   const target = box.getByRole('textbox', { name: /목표가/ })
   await target.fill('800000')
@@ -212,7 +212,7 @@ test('목록에서 제품 상세로 가서 목표가를 저장하고, 돌아오�
 })
 
 test('요약이 지나가면 헤더 아래에 한 줄이 따라오고, 거기서 모델을 바꾸면 새 목록의 처음으로 간다 (#354)', async ({ page }) => {
-  // 상품을 40개로 늘려 긴 목록을 만든다. 그림과 순서는 보지 않는다
+  // 제품을 40개로 늘려 긴 목록을 만든다. 그림과 순서는 보지 않는다
   await page.route(/\/api\/v1\/products\?model=/, async (route) => {
     const response = await route.fetch({ url: route.request().url().replace(/model=.*/, 'model=rtx5070') })
     const body = await response.json()
@@ -282,7 +282,7 @@ test('제품 목록에서 비교로 가서 카드를 바꾸고, 휴대폰 폭에
 test('AI로 하고 싶은 것을 고르면 먼저 볼 카드를 보여 주고, 제품 목록에 갔다가 돌아와도 그대로다 (#253, #357)', async ({ page }) => {
   await page.goto('/')
   await openProductMenu(page, 'AI용 그래픽카드 고르기')
-  // seed.sh의 상품 하나(RTX 5070 12GB)만 재고가 있다
+  // seed.sh의 제품 하나(RTX 5070 12GB)만 재고가 있다
   await expect(page.getByRole('heading', { name: '이 카드를 먼저 보세요' })).toBeVisible()
   await expect(page.getByText('지금 살 수 있는 카드 중에 가장 쌉니다. 메모리는 빠듯합니다')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'RTX 5070', exact: true })).toBeVisible()

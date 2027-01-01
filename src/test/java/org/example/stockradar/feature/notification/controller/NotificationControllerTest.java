@@ -57,7 +57,7 @@ class NotificationControllerTest {
     }
 
     @Test
-    void 비로그인_관심상품_조회는_401() throws Exception {
+    void 비로그인_관심_제품_조회는_401() throws Exception {
         mockMvc.perform(get("/api/v1/members/me/interests"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
@@ -65,7 +65,7 @@ class NotificationControllerTest {
     }
 
     @Test
-    void 관심상품_등록은_201() throws Exception {
+    void 관심_제품_등록은_201() throws Exception {
         mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"productStoreId\":7}").principal(me))
                 .andExpect(status().isCreated())
@@ -74,7 +74,7 @@ class NotificationControllerTest {
     }
 
     @Test
-    void 관심상품_등록에_목표가를_함께_보낼_수_있고_0원_이하면_400() throws Exception {
+    void 관심_제품_등록에_목표가를_함께_보낼_수_있고_0원_이하면_400() throws Exception {
         mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"productStoreId\":7,\"targetPrice\":850000}").principal(me))
                 .andExpect(status().isCreated());
@@ -87,7 +87,7 @@ class NotificationControllerTest {
     }
 
     @Test
-    void 관심상품_등록에_판매처_상품_ID가_없으면_400() throws Exception {
+    void 관심_제품_등록에_판매처_제품_ID가_없으면_400() throws Exception {
         mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
                         .content("{}").principal(me))
                 .andExpect(status().isBadRequest())
@@ -96,7 +96,7 @@ class NotificationControllerTest {
     }
 
     @Test
-    void 관심상품_목록의_음수_페이지는_첫_페이지() throws Exception {
+    void 관심_제품_목록의_음수_페이지는_첫_페이지() throws Exception {
         given(interestProductService.getInterestProductsByMemberId(eq("me"), any())).willReturn(Page.empty());
 
         mockMvc.perform(get("/api/v1/members/me/interests").param("page", "-1").principal(me))
@@ -105,7 +105,7 @@ class NotificationControllerTest {
     }
 
     @Test
-    void 알림_받는_상품은_번호와_목표가만_준다() throws Exception {
+    void 알림_받는_제품은_번호와_목표가만_준다() throws Exception {
         given(interestProductService.getTrackedProducts("me")).willReturn(List.of(new TrackedProductDto(7L, 850_000L), new TrackedProductDto(8L, null)));
 
         mockMvc.perform(get("/api/v1/members/me/interests/summary").principal(me))
@@ -117,7 +117,7 @@ class NotificationControllerTest {
     }
 
     @Test
-    void 관심상품_삭제는_경로의_판매처_상품_ID로_지운다() throws Exception {
+    void 관심_제품_삭제는_경로의_판매처_제품_ID로_지운다() throws Exception {
         mockMvc.perform(delete("/api/v1/members/me/interests/7").principal(me))
                 .andExpect(status().isOk());
         verify(interestProductService).deleteInterestProduct(7L, "me");

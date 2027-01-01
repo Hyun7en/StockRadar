@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** 상품 API. 화면은 React(frontend/)에 있다 (ADR 0010) */
+/** 제품 API. 화면은 React(frontend/)에 있다 (ADR 0010) */
 @Tag(name = "제품", description = "추적 모델과 판매처별 재고·가격 (공개)")
 @RestController
 @RequiredArgsConstructor
@@ -58,7 +58,7 @@ public class ProductController {
         return ResponseEntity.ok(ApiResponse.ok(productQueryService.findRestocks()));
     }
 
-    /** 판매 중인 상품이 없으면 빈 목록을 돌려준다 (화면에서 '판매 중인 상품 없음' 표시) */
+    /** 판매 중인 제품이 없으면 빈 목록을 돌려준다 (화면에서 '판매 중인 제품 없음' 표시) */
     @Operation(summary = "모델별 판매처 재고·가격과 최근 14일 재고")
     @GetMapping("/api/v1/products")
     public ResponseEntity<ApiResponse<List<ProductItemDto>>> gpuProducts(@RequestParam("model") String slug) {

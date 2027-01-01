@@ -96,7 +96,7 @@ export const chipClass = `${chip} text-dim hover:border-mute hover:text-ink`
 export const selectedChipClass = `${chip} border-ink bg-ink text-page`
 
 const cell = 'flex flex-col rounded-lg border px-3.5 py-2.5 text-[15px] whitespace-nowrap'
-/** 이름과 값 두 줄짜리 고르기 칸 (상품 목록의 모델, #354) */
+/** 이름과 값 두 줄짜리 고르기 칸 (제품 목록의 모델, #354) */
 export const cellClass = `${cell} bg-page hover:border-mute`
 export const selectedCellClass = `${cell} border-ink bg-ink text-page`
 

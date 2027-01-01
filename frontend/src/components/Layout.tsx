@@ -12,7 +12,7 @@ export default function Layout() {
   const { pathname, state } = useLocation()
   const navigationType = useNavigationType()
 
-  // 긴 목록의 아래쪽에서 상품을 눌러도 새 화면은 위에서 시작한다. 뒤로 가기는 브라우저가 있던 자리로 되돌린다.
+  // 긴 목록의 아래쪽에서 제품을 눌러도 새 화면은 위에서 시작한다. 뒤로 가기는 브라우저가 있던 자리로 되돌린다.
   // 목록의 조건처럼 경로는 같고 물음표 뒤만 바뀌거나, 옆의 목록에서 고르는 링크(keepScroll)면 그대로 둔다
   const shownPath = useRef(pathname)
   useEffect(() => {

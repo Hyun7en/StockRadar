@@ -10,7 +10,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 상품은 알림을 모른다. 재고가 바뀌면 StockChangedEvent로 알리기만 한다 (#313, ADR 0032) */
+/** 제품은 알림을 모른다. 재고가 바뀌면 StockChangedEvent로 알리기만 한다 (#313, ADR 0032) */
 class ProductDependencyTest {
 
     @Test

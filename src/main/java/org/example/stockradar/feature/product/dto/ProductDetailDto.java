@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /**
- * 판매처 상품 하나의 상세 (#249).
+ * 판매처 제품 하나의 상세 (#249).
  *
  * @param modelSlug 추적 모델이 아니면 null (modelName도 같다)
  * @param sellers   같은 카드를 파는 다른 판매처. 재고 있는 것부터 싼 순서 (#356)

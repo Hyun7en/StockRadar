@@ -62,7 +62,7 @@ class HistoryCleanupSchedulerTest {
     }
 
     @Test
-    void V4는_이미_있는_상품의_재고를_첫_기록으로_남긴다() throws Exception {
+    void V4는_이미_있는_제품의_재고를_첫_기록으로_남긴다() throws Exception {
         try (MySQLContainer old = new MySQLContainer("mysql:8.4")) {
             old.start();
             var flyway = Flyway.configure().dataSource(old.getJdbcUrl(), old.getUsername(), old.getPassword());

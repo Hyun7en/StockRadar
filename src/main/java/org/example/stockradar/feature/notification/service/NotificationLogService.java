@@ -56,7 +56,7 @@ public class NotificationLogService {
 
     private void record(NotificationEvent event, NotificationChannel channel, NotificationStatus status, String errorMessage) {
         if (event.getMemberCode() == null || event.getProductStoreId() == null || event.getNotificationType() == null) {
-            log.warn("발송 이력 건너뜀: 회원, 판매처 상품 또는 알림 유형 정보 없음 (interestProductId={}, channel={})",
+            log.warn("발송 이력 건너뜀: 회원, 판매처 제품 또는 알림 유형 정보 없음 (interestProductId={}, channel={})",
                     event.getInterestProductId(), channel);
             return;
         }

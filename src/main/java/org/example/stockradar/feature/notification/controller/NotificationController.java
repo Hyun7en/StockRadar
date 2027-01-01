@@ -46,8 +46,8 @@ public class NotificationController {
     private final MemberRepository memberRepository;
 
     /*
-     * 관심 상품 등록 + 알림 전송
-     * 예시: 사용자가 관심 상품을 등록하면 해당 정보를 저장하고,
+     * 관심 제품 등록 + 알림 전송
+     * 예시: 사용자가 관심 제품을 등록하면 해당 정보를 저장하고,
      * 등록 완료 후 알림 이벤트를 생성하여 선택된 채널로 알림을 발송합니다.
      */
     @Operation(summary = "관심 제품 등록 (등록 알림 메일 발송)")
@@ -58,14 +58,14 @@ public class NotificationController {
 
         // 현재 로그인한 회원 정보 조회
         Member member = memberRepository.findByMemberId(memberId);
-        // 관심 상품 등록. 등록 알림은 함께 저장되고 곧 발행된다 (ADR 0032)
+        // 관심 제품 등록. 등록 알림은 함께 저장되고 곧 발행된다 (ADR 0032)
         interestProductService.registerInterestProduct(request, member);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(null, "관심 제품 등록 및 알림 전송 요청 완료"));
     }
 
     /*
-     * 관심 상품 조회
-     * 예시: 특정 회원의 관심 상품 목록을 조회합니다.
+     * 관심 제품 조회
+     * 예시: 특정 회원의 관심 제품 목록을 조회합니다.
      */
     @Operation(summary = "내 관심 제품 목록")
     @GetMapping("/interests")
@@ -90,8 +90,8 @@ public class NotificationController {
     }
 
     /*
-     * 관심 상품 삭제
-     * 발송 이력(notification_log)은 판매처 상품 기준이라 함께 지우지 않습니다.
+     * 관심 제품 삭제
+     * 발송 이력(notification_log)은 판매처 제품 기준이라 함께 지우지 않습니다.
      */
     @Operation(summary = "관심 제품 삭제")
     @DeleteMapping("/interests/{productStoreId}")

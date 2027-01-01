@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
  * @author Hyun7en
  */
 
-//관심 상품
+//관심 제품
 @Entity
 @Getter
 @Builder
@@ -24,12 +24,12 @@ public class InterestProduct {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 관심 상품 등록 사용자
+    // 관심 제품 등록 사용자
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "member_code", nullable = false)
     private Member member;
 
-    // 판매처별 상품 (특정 판매처의 특정 상품을 추적)
+    // 판매처별 제품 (특정 판매처의 특정 제품을 추적)
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "product_store_id", nullable = false)
     private ProductStore productStore;

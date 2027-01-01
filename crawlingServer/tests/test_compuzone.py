@@ -12,7 +12,7 @@ import json  # noqa: E402
 SAMPLE = (pathlib.Path(__file__).parent / "fixtures" / "compuzone_list_sample.html").read_bytes().decode("cp949")
 
 
-def test_목록에서_상품번호_이름_가격_재고를_읽는다():
+def test_목록에서_제품번호_이름_가격_재고를_읽는다():
     items = {item.product_no: item for item in compuzone.parse_list(SAMPLE)}
 
     assert set(items) == {"1234579", "1353723", "1242692"}
@@ -23,7 +23,7 @@ def test_목록에서_상품번호_이름_가격_재고를_읽는다():
     assert ti.url == "https://www.compuzone.co.kr/product/product_detail.htm?ProductNo=1234579"
 
 
-def test_품절_상품은_재고_없음이고_가격이_없다():
+def test_품절_제품은_재고_없음이고_가격이_없다():
     sold_out = next(item for item in compuzone.parse_list(SAMPLE) if item.product_no == "1242692")
 
     assert sold_out.in_stock is False
@@ -35,7 +35,7 @@ def test_품절_표시가_없는데_가격도_없으면_품절이_아니라_모�
     items = {item.product_no: item for item in compuzone.parse_list(SAMPLE.replace("data-pricetable", "data-newtable"))}
 
     assert items["1234579"].in_stock is None and items["1353723"].in_stock is None
-    assert items["1242692"].in_stock is False  # 품절 표시가 있는 상품
+    assert items["1242692"].in_stock is False  # 품절 표시가 있는 제품
 
 
 def test_품절_표시_없이_입고예정만_있어도_재고_없음이다():
@@ -47,7 +47,7 @@ def test_품절_표시_없이_입고예정만_있어도_재고_없음이다():
     assert items["1234579"].in_stock is True and items["1353723"].in_stock is True
 
 
-def test_다른_상품의_입고예정으로_품절을_판단하지_않는다():
+def test_다른_제품의_입고예정으로_품절을_판단하지_않는다():
     items = {item.product_no: item for item in compuzone.parse_list(
         SAMPLE.replace('<span class="sold_out_dimmed">품절</span>', "").replace("data-pricetable", "data-newtable"))}
 

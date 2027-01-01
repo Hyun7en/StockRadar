@@ -12,7 +12,7 @@ const PriceChart = lazy(() =>
 
 const formatDate = (time: number) => new Date(time).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })
 
-/** 판매처 상품 하나의 가격 추이: 기간 선택, 현재가·최저가·최고가, 그래프, 변동 내역 */
+/** 판매처 제품 하나의 가격 추이: 기간 선택, 현재가·최저가·최고가, 그래프, 변동 내역 */
 export default function PriceHistoryPanel({ productStoreId }: { productStoreId: number }) {
   const [days, setDays] = useState(PERIODS[0].days)
   const { data, error, refetch, isPlaceholderData } = useProductHistory(productStoreId, days)

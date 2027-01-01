@@ -34,7 +34,7 @@ public class NotificationOutboxService {
     public void onStockChanged(StockChangedEvent change) {
         List<InterestProduct> interests = interestProductRepository.findForUpdateByProductStoreId(change.productStoreId());
         if (interests.isEmpty()) {
-            log.info("판매처 상품 ID {} 에 대해 관심 상품 등록된 사용자가 없습니다.", change.productStoreId());
+            log.info("판매처 제품 ID {} 에 대해 관심 제품 등록된 사용자가 없습니다.", change.productStoreId());
             return;
         }
         save(NotificationType.STOCK_CHANGE, interests, change.availability());
@@ -52,7 +52,7 @@ public class NotificationOutboxService {
 
     /** 아직 발행하지 않은 같은 종류의 알림은 새 알림으로 바꾼다. 재고가 여러 번 바뀌어도 마지막 것만 나간다 */
     private void save(NotificationType type, List<InterestProduct> interests, Integer availability) {
-        // 없는 줄을 DELETE하면 그 사이가 잠겨 다른 상품의 저장과 데드락이 날 수 있으므로 있을 때만 지운다
+        // 없는 줄을 DELETE하면 그 사이가 잠겨 다른 제품의 저장과 데드락이 날 수 있으므로 있을 때만 지운다
         List<Long> old = outboxRepository.findIds(type, interests.stream().map(InterestProduct::getId).toList());
         if (!old.isEmpty()) {
             outboxRepository.deleteByIds(old);

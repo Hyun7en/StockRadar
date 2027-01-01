@@ -25,7 +25,7 @@ public class PriceTimelineService {
 
     private final PriceHistoryRepository priceHistoryRepository;
 
-    /** 상품마다 from부터의 기록과 그 직전 기록 하나를 오래된 순으로 준다. 이력이 없는 상품은 넣지 않는다 */
+    /** 제품마다 from부터의 기록과 그 직전 기록 하나를 오래된 순으로 준다. 이력이 없는 제품은 넣지 않는다 */
     @Transactional(readOnly = true)
     public Map<Long, List<PriceChange>> findChangesSince(Collection<Long> productStoreIds, LocalDateTime from) {
         if (productStoreIds.isEmpty()) {
@@ -43,7 +43,7 @@ public class PriceTimelineService {
     public record PriceSummary(boolean lowest, Long monthAgo) {
     }
 
-    /** 지금 살 수 있고 가격을 아는 상품마다 지난 가격과 견준 것. 품절이거나 기록이 없는 상품은 넣지 않는다 */
+    /** 지금 살 수 있고 가격을 아는 제품마다 지난 가격과 견준 것. 품절이거나 기록이 없는 제품은 넣지 않는다 */
     @Transactional(readOnly = true)
     public Map<Long, PriceSummary> summarize(Collection<ProductResponseDto> products, LocalDateTime now) {
         LocalDateTime from = now.minusDays(LOWEST_DAYS);

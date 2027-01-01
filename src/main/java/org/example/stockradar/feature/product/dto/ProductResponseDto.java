@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 public class ProductResponseDto {
-    /** 판매처별 상품 ID (관심상품 등록 단위) */
+    /** 판매처별 제품 ID (관심 제품 등록 단위) */
     private Long productStoreId;
     @Schema(nullable = true)
     private String productName;
@@ -34,7 +34,7 @@ public class ProductResponseDto {
     /** 판매처 이름 (출처 표시용, ADR 0006) */
     @Schema(nullable = true)
     private String storeName;
-    /** 메모리 용량(GB). 추적 모델이 아니거나 상품 이름으로 알 수 없으면 null (#251) */
+    /** 메모리 용량(GB). 추적 모델이 아니거나 제품 이름으로 알 수 없으면 null (#251) */
     @Schema(nullable = true)
     private Integer memoryGb;
 

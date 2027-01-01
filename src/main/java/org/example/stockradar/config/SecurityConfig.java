@@ -75,7 +75,7 @@ public class SecurityConfig {
                         ).permitAll()
                         // 회원가입
                         .requestMatchers(HttpMethod.POST, "/api/v1/members").permitAll()
-                        // 상품·게시판·댓글·뉴스 조회는 공개. 사진은 지우지 않은 글에 붙은 것만 서비스가 내준다 (#275)
+                        // 제품·게시판·댓글·뉴스 조회는 공개. 사진은 지우지 않은 글에 붙은 것만 서비스가 내준다 (#275)
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/products", "/api/v1/product-models", "/api/v1/product-models/cards", "/api/v1/product-models/price-trends",
                                 "/api/v1/restocks",

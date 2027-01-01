@@ -36,7 +36,7 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
- * 모델별 판매처 상품 조회 (기존 모델별 서비스 3종을 대체)
+ * 모델별 판매처 제품 조회 (기존 모델별 서비스 3종을 대체)
  */
 @Service
 @RequiredArgsConstructor
@@ -45,14 +45,14 @@ public class ProductQueryService {
     /** 이력 보관 기간과 같다 (ADR 0013) */
     private static final int MAX_HISTORY_DAYS = 365;
 
-    /** 홈에 보여 줄 상품 수 */
+    /** 홈에 보여 줄 제품 수 */
     private static final int BOARD_SIZE = 10;
     private static final int AVAILABLE_SIZE = 4;
 
     /** 상세에 보여 줄 같은 모델의 다른 카드 수 */
     private static final int OTHER_CARDS_SIZE = 3;
 
-    /** 재고 있는 상품 먼저(확인 안 된 상품은 뒤로), 그 안에서 가격 낮은 순. 가격 없는(품절) 상품은 뒤로 */
+    /** 재고 있는 제품 먼저(확인 안 된 제품은 뒤로), 그 안에서 가격 낮은 순. 가격 없는(품절) 제품은 뒤로 */
     private static final Comparator<ProductResponseDto> DISPLAY_ORDER = Comparator
             .comparing((ProductResponseDto p) -> !isInStock(p))
             .thenComparing(ProductResponseDto::getPrice, Comparator.nullsLast(Comparator.naturalOrder()));
@@ -61,17 +61,17 @@ public class ProductQueryService {
     private final StockTimelineService stockTimelineService;
     private final PriceTimelineService priceTimelineService;
 
-    /** 오래 확인되지 않은 상품은 마지막 재고를 믿을 수 없다 (#142) */
+    /** 오래 확인되지 않은 제품은 마지막 재고를 믿을 수 없다 (#142) */
     static boolean isInStock(ProductResponseDto product) {
         return product.getAvailability() != null && product.getAvailability() > 0 && !product.isStale();
     }
 
-    /** 5분마다 재고가 바뀌는 체험 상품(ADR 0020)을 뺀 상품. 넣으면 재입고 목록의 맨 위와 시세를 늘 차지한다 */
+    /** 5분마다 재고가 바뀌는 체험 제품(ADR 0020)을 뺀 제품. 넣으면 재입고 목록의 맨 위와 시세를 늘 차지한다 */
     private List<ProductResponseDto> findRealProducts() {
         return productStoreRepository.findDtosByProductUrlNotLike(DemoCleanupScheduler.TRIAL_PRODUCT_URL);
     }
 
-    /** 추적 모델마다 지금 재고가 있는 상품 수와 최저가. 체험 상품은 세지 않는다 (#247) */
+    /** 추적 모델마다 지금 재고가 있는 제품 수와 최저가. 체험 제품은 세지 않는다 (#247) */
     @Transactional(readOnly = true)
     public List<ProductModelDto> findModels() {
         List<ProductResponseDto> inStock = findInStock();
@@ -81,7 +81,7 @@ public class ProductQueryService {
         }).toList();
     }
 
-    /** 카드(모델 + 메모리 용량)마다 사양과 지금 재고·최저가. 용량을 모르는 상품은 어느 카드에도 넣지 않는다 (#253) */
+    /** 카드(모델 + 메모리 용량)마다 사양과 지금 재고·최저가. 용량을 모르는 제품은 어느 카드에도 넣지 않는다 (#253) */
     @Transactional(readOnly = true)
     public List<ModelCardDto> findCards() {
         List<ProductResponseDto> inStock = findInStock();
@@ -101,7 +101,7 @@ public class ProductQueryService {
                 .filter(price -> price != null && price > 0).min(Comparator.naturalOrder()).orElse(null);
     }
 
-    /** 최근 14일에 다시 들어온 상품과 지금 살 수 있는 상품 */
+    /** 최근 14일에 다시 들어온 제품과 지금 살 수 있는 제품 */
     @Transactional(readOnly = true)
     public RestockBoardDto findRestocks() {
         LocalDateTime now = LocalDateTime.now();
@@ -129,7 +129,7 @@ public class ProductQueryService {
                         .limit(1))
                 .sorted(latestRestock)
                 .limit(AVAILABLE_SIZE).toList();
-        // 가격 기록은 90일을 읽으므로 화면에 나가는 상품만 본다
+        // 가격 기록은 90일을 읽으므로 화면에 나가는 제품만 본다
         Map<Long, PriceSummary> summaries = priceTimelineService.summarize(Stream.concat(restocks.stream(), available.stream()).toList(), now);
         return new RestockBoardDto(toItems(restocks, changes, summaries, now), toItems(available, changes, summaries, now));
     }
@@ -158,7 +158,7 @@ public class ProductQueryService {
                 .toList());
     }
 
-    /** 상품 하나와 같은 카드의 다른 판매처, 같은 모델의 다른 카드 (#249, #356). 체험 상품은 둘 다 넣지 않는다 */
+    /** 제품 하나와 같은 카드의 다른 판매처, 같은 모델의 다른 카드 (#249, #356). 체험 제품은 둘 다 넣지 않는다 */
     @Transactional(readOnly = true)
     public ProductDetailDto findDetail(Long productStoreId) {
         ProductResponseDto product = productStoreRepository.findDtoById(productStoreId)
