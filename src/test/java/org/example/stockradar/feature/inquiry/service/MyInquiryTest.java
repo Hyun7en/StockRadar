@@ -33,6 +33,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mysql.MySQLContainer;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -91,6 +92,19 @@ class MyInquiryTest {
         Long inquiryId = ask(me, ALERT);
         answer(inquiryId);
         return inquiryId;
+    }
+
+    /** 답변 메일의 결과는 다른 스레드가 늦게 적는다. 앞 테스트의 것까지 모두 적을 때까지 기다린다 (#403) */
+    private void awaitMailResults() {
+        long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (sendingMails() > 0 && System.nanoTime() < until) {
+            Thread.onSpinWait();
+        }
+        assertThat(sendingMails()).isZero();
+    }
+
+    private int sendingMails() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM inquiry_processing WHERE mail_status = 'SENDING'", Integer.class);
     }
 
     private MyInquiryDto mine(Long inquiryId) {
@@ -192,6 +206,7 @@ class MyInquiryTest {
         answer(alerts.get(1));
         answer(price);
         service.readAnswer(price, me);
+        awaitMailResults(); // 쿼리 수는 모든 스레드의 것을 센다
         Statistics statistics = emf.unwrap(SessionFactory.class).getStatistics();
 
         long start = statistics.getPrepareStatementCount();
