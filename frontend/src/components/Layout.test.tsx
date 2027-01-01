@@ -26,20 +26,26 @@ describe('레이아웃 메뉴', () => {
     renderAt('/', { memberId: null, role: 'GUEST' })
 
     expect(await screen.findByRole('link', { name: '로그인' })).toBeInTheDocument()
-    expect(within(screen.getByRole('banner')).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['어두운 화면으로', '전체 메뉴'])
+    expect(within(screen.getByRole('banner')).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([null, '어두운 화면으로', '전체 메뉴'])
   })
 
-  it('메뉴는 넷이고, 홈은 로고로 간다. 고객문의는 푸터에만 있다 (#322)', async () => {
+  it('메뉴는 제품, 뉴스, 커뮤니티 셋이고, 홈은 로고로 간다. 고객문의는 푸터에만 있다 (#322, #388)', async () => {
     renderAt('/ai', { memberId: null, role: 'GUEST' })
 
-    const menu = within(await screen.findByRole('navigation', { name: '메뉴' })).getAllByRole('link')
-    expect(menu.map((link) => [link.textContent!.trim(), link.getAttribute('href')])).toEqual([
-      ['상품', '/products'],
-      ['AI용 추천', '/ai'],
+    const menu = within(await screen.findByRole('navigation', { name: '메뉴' }))
+    const links = () => menu.getAllByRole('link').map((link) => [link.textContent!.trim(), link.getAttribute('href')])
+    expect(links()).toEqual([
       ['뉴스', '/news'],
       ['커뮤니티', '/boards'],
     ])
-    expect(menu[1]).toHaveAttribute('aria-current', 'page')
+    await userEvent.click(menu.getByRole('button', { name: '제품' }))
+    expect(links()).toEqual([
+      ['그래픽카드', '/products'],
+      ['모델 비교', '/compare'],
+      ['AI용 그래픽카드 고르기', '/ai'],
+      ['뉴스', '/news'],
+      ['커뮤니티', '/boards'],
+    ])
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'StockRadar 홈' })).toHaveAttribute('href', '/')
   })
 
@@ -61,6 +67,60 @@ describe('푸터', () => {
       ['개인정보 처리방침', '/privacy'],
       ['고객문의', '/inquiry'],
     ])
+  })
+})
+
+describe('제품 메뉴 (#388)', () => {
+  const asGuest: Routes = { ...homeRoutes }
+  const header = () => within(screen.getByRole('banner'))
+  const current = (name: string) => header().getByRole('link', { name }).getAttribute('aria-current')
+
+  it.each([
+    ['/products/nope', '그래픽카드'],
+    ['/product-stores/nope', '그래픽카드'],
+    ['/compare', '모델 비교'],
+    ['/ai', 'AI용 그래픽카드 고르기'],
+  ])('%s에 있으면 제품과 펼친 목록의 %s만 지금 화면이다. 휴대폰에서는 처음부터 펼쳐져 있다', async (path, label) => {
+    renderApp(path, asGuest)
+    const button = await header().findByRole('button', { name: '제품' })
+    expect(button).toHaveAttribute('aria-current', 'page')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(button)
+    for (const name of ['그래픽카드', '모델 비교', 'AI용 그래픽카드 고르기']) expect(current(name)).toBe(name === label ? 'page' : null)
+
+    await userEvent.click(screen.getByRole('button', { name: '전체 메뉴' })) // 바깥이라 PC의 것은 닫힌다
+    expect(header().getAllByRole('button', { name: '제품' })[1]).toHaveAttribute('aria-expanded', 'true')
+    expect(current(label)).toBe('page')
+  })
+
+  it('휴대폰에서 다른 화면에 있으면 접혀 있고, 누르면 그 자리에서 펼쳐지고, 고르면 메뉴가 닫힌다', async () => {
+    renderApp('/', asGuest)
+    await userEvent.click(await screen.findByRole('button', { name: '전체 메뉴' }))
+    const row = header().getAllByRole('button', { name: '제품' })[1]
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(row).not.toHaveAttribute('aria-current')
+    expect(header().queryByRole('link', { name: '모델 비교' })).not.toBeInTheDocument()
+    await userEvent.click(row)
+    expect(screen.getByRole('button', { name: '전체 메뉴' })).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(header().getByRole('link', { name: '모델 비교' }))
+    expect(screen.getByRole('button', { name: '전체 메뉴' })).toHaveAttribute('aria-expanded', 'false')
+    expect(header().getByRole('button', { name: '제품' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('마우스를 올려도 열리지 않고, 누르면 열리고 Esc와 바깥 누르기로 닫힌다', async () => {
+    renderApp('/', asGuest)
+    const button = await header().findByRole('button', { name: '제품' })
+    await userEvent.hover(button)
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).toHaveFocus()
+    await userEvent.click(button)
+    await userEvent.click(screen.getByRole('contentinfo'))
+    expect(button).toHaveAttribute('aria-expanded', 'false')
   })
 })
 
@@ -135,14 +195,14 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
     expect(header().queryByRole('link', { name: '로그아웃' })).not.toBeInTheDocument()
   })
 
-  it('휴대폰 메뉴에는 숫자, 홈까지 다섯 메뉴, 관리자, 화면 전환, 로그아웃이 있다', async () => {
+  it('휴대폰 메뉴에는 숫자, 홈까지 네 메뉴, 관리자, 화면 전환, 로그아웃이 있다', async () => {
     renderApp('/', as('ADMIN'))
     expect(await header().findByRole('link', { name: '관리자' })).toHaveAttribute('href', '/admin/inquiries') // 넓은 화면의 것
     await userEvent.click(screen.getByRole('button', { name: '전체 메뉴' }))
     await header().findByRole('link', { name: '4 알림 받는 상품' })
-    expect(links().slice(-13).map(([text]) => text)).toEqual([
+    expect(links().slice(-11).map(([text]) => text)).toEqual([
       '내 정보', '4 알림 받는 상품', '2 지금 재고 있음', '12 내 글', '0 내 댓글',
-      '내 문의', '홈', '상품', 'AI용 추천', '뉴스', '커뮤니티', '관리자', '로그아웃',
+      '내 문의', '홈', '뉴스', '커뮤니티', '관리자', '로그아웃',
     ])
     expect(header().getByRole('link', { name: '홈' })).toHaveAttribute('aria-current', 'page')
     expect(header().getAllByRole('button', { name: '어두운 화면으로' })).toHaveLength(2)
@@ -152,7 +212,7 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
     const fetchMock = renderApp('/', { ...homeRoutes })
     expect(await header().findByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login')
     await userEvent.click(screen.getByRole('button', { name: '전체 메뉴' }))
-    expect(links().slice(-5).map(([text]) => text)).toEqual(['홈', '상품', 'AI용 추천', '뉴스', '커뮤니티'])
+    expect(links().slice(-3).map(([text]) => text)).toEqual(['홈', '뉴스', '커뮤니티'])
     expect(header().queryByRole('link', { name: '로그아웃' })).not.toBeInTheDocument()
     expect(asked(fetchMock)).toBe(0)
     expect(fetchMock.mock.calls.filter(([url]) => url.includes('/inquiries'))).toHaveLength(0)
