@@ -7,6 +7,7 @@ import org.example.stockradar.feature.inquiry.dto.MyInquiryDto;
 import org.example.stockradar.feature.inquiry.dto.MyInquiryEditDto;
 import org.example.stockradar.feature.inquiry.dto.MyInquirySummaryDto;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
+import org.example.stockradar.feature.inquiry.entity.InquiryStatus;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.feature.auth.entity.Member;
@@ -41,7 +42,7 @@ public class CustomerInquiryService {
                 .inquiryTitle(requestDto.getTitle().strip())
                 .inquiryCategory(requestDto.getCategory())
                 .inquiryContent(requestDto.getContent())
-                .inquiryStatus(0)
+                .inquiryStatus(InquiryStatus.WAITING)
                 .member(member) // 회원 정보 설정
                 .build();
         return CustomerInquiryResponseDto.builder()
@@ -90,7 +91,7 @@ public class CustomerInquiryService {
 
     private CustomerInquiry lockWaiting(Long inquiryId, String memberId) {
         CustomerInquiry inquiry = lockMine(inquiryId, memberId);
-        if (inquiry.getInquiryStatus() != 0) {
+        if (inquiry.getInquiryStatus() != InquiryStatus.WAITING) {
             throw new BusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED);
         }
         return inquiry;

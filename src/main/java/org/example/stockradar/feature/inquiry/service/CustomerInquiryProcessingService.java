@@ -9,6 +9,7 @@ import org.example.stockradar.feature.inquiry.dto.InquiryCountsDto;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiryProcessing;
 import org.example.stockradar.feature.inquiry.entity.InquiryMailStatus;
+import org.example.stockradar.feature.inquiry.entity.InquiryStatus;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.feature.inquiry.service.InquiryAnswerMailer.AnswerMail;
@@ -40,8 +41,7 @@ public class CustomerInquiryProcessingService {
     // 문의자(member)를 지연 로딩하므로 트랜잭션 안에서 읽는다 (#129: open-in-view 끔)
     @Transactional(readOnly = true)
     public List<CustomerInquiryProcessingResponseDto> getInquiryList() {
-        // 상태가 0인 미처리 문의만 조회
-        return customerInquiryRepository.findByInquiryStatus(0).stream()
+        return customerInquiryRepository.findByInquiryStatus(InquiryStatus.WAITING).stream()
                 .map(inquiry -> toDto(inquiry, null).inquiryContent(null).build())
                 .toList();
     }
@@ -55,7 +55,7 @@ public class CustomerInquiryProcessingService {
 
     @Transactional(readOnly = true)
     public long countWaiting() {
-        return customerInquiryRepository.countByInquiryStatus(0);
+        return customerInquiryRepository.countByInquiryStatus(InquiryStatus.WAITING);
     }
 
     @Transactional(readOnly = true)
@@ -76,8 +76,8 @@ public class CustomerInquiryProcessingService {
     public CustomerInquiryProcessingResponseDto processInquiry(Long inquiryId, CustomerInquiryProcessingRequestDto requestDto) {
         CustomerInquiry inquiry = lock(inquiryId);
 
-        // 0 = 미처리. 답변은 문의당 하나라 (inquiry_processing.inquiry_id UNIQUE) 두 번째 답변은 막는다
-        if (inquiry.getInquiryStatus() != 0) {
+        // 답변은 문의당 하나라 (inquiry_processing.inquiry_id UNIQUE) 두 번째 답변은 막는다
+        if (inquiry.getInquiryStatus() != InquiryStatus.WAITING) {
             throw new BusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED);
         }
         // 답변을 쓰는 사이 문의가 바뀌었으면 고친 문의를 보고 다시 답하게 한다 (#342)
@@ -85,8 +85,7 @@ public class CustomerInquiryProcessingService {
             throw new BusinessException(ErrorCode.INQUIRY_CHANGED);
         }
 
-        // 문의 상태 업데이트 (1 = 처리 완료 상태로 변경)
-        inquiry.setInquiryStatus(1);
+        inquiry.setInquiryStatus(InquiryStatus.ANSWERED);
 
         CustomerInquiryProcessing processing = processingRepository.save(CustomerInquiryProcessing.builder()
                 .processingContent(requestDto.getProcessingContent())
@@ -154,7 +153,7 @@ public class CustomerInquiryProcessingService {
                 .inquiryTitle(inquiry.getInquiryTitle())
                 .inquiryContent(inquiry.getInquiryContent())
                 .inquiryCategory(inquiry.getInquiryCategory())
-                .inquiryStatus(inquiry.getInquiryStatus())
+                .inquiryStatus(inquiry.getInquiryStatus().getCode())
                 .createdAt(inquiry.getCreatedAt())
                 .updatedAt(inquiry.getUpdatedAt())
                 .memberEmail(inquiry.getMember() != null ? inquiry.getMember().getMemberId() : "Unknown")

@@ -1,6 +1,7 @@
 package org.example.stockradar.feature.inquiry.service;
 
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
+import org.example.stockradar.feature.inquiry.entity.InquiryStatus;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
@@ -30,7 +31,7 @@ class CustomerInquiryProcessingServiceTest {
             inquiries, processings, events);
     private final CustomerInquiryProcessingRequestDto answer = new CustomerInquiryProcessingRequestDto("내용", null);
 
-    private CustomerInquiry inquiry(int status) {
+    private CustomerInquiry inquiry(InquiryStatus status) {
         Member member = new Member("user@test.com", "hashed", "문의자", null, Role.MEMBER);
         CustomerInquiry inquiry = CustomerInquiry.builder().inquiryId(1L).inquiryStatus(status).member(member).build();
         given(inquiries.findForUpdate(1L)).willReturn(Optional.of(inquiry));
@@ -39,12 +40,12 @@ class CustomerInquiryProcessingServiceTest {
 
     @Test
     void 답변하면_처리완료로_바꾸고_문의자에게_보낼_메일을_맡긴다() {
-        CustomerInquiry inquiry = inquiry(0);
+        CustomerInquiry inquiry = inquiry(InquiryStatus.WAITING);
         given(processings.save(any())).willAnswer(call -> call.getArgument(0));
 
         service.processInquiry(1L, answer);
 
-        assertThat(inquiry.getInquiryStatus()).isEqualTo(1);
+        assertThat(inquiry.getInquiryStatus()).isEqualTo(InquiryStatus.ANSWERED);
         verify(processings).save(any());
         ArgumentCaptor<AnswerMail> mail = ArgumentCaptor.forClass(AnswerMail.class);
         verify(events).publishEvent(mail.capture());
@@ -54,7 +55,7 @@ class CustomerInquiryProcessingServiceTest {
 
     @Test
     void 이미_답변한_문의는_409() {
-        inquiry(1);
+        inquiry(InquiryStatus.ANSWERED);
 
         assertThatThrownBy(() -> service.processInquiry(1L, answer))
                 .isInstanceOf(BusinessException.class)
