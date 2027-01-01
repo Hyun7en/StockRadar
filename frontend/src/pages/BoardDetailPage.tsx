@@ -21,7 +21,7 @@ import {
   type Comment,
   type CreatedComment,
 } from '../api/boards'
-import { isLoginNeeded, isServerDown } from '../api/client'
+import { isLoginNeeded, isServerDown, writeErrorMessage } from '../api/client'
 import { useProductModels } from '../api/products'
 import { PostTime, PostTitle, WrittenTime } from '../components/board'
 import { PopularBox, SameModelBox, sideClass } from '../components/BoardSide'
@@ -771,7 +771,7 @@ function CommentForm({
           className={`${inputClass} block w-full`}
         />
       </label>
-      {add.error && <Notice kind="error">{add.error.message}</Notice>}
+      {add.error && <Notice kind="error">{writeErrorMessage(add.error)}</Notice>}
       <div className="flex items-center justify-end gap-2">
         <span className="mr-auto text-sm tabular-nums text-dim">{content.length} / 225</span>
         {onCancel && (

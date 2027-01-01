@@ -115,6 +115,7 @@ function Featured({ news }: { news: News }) {
             <NewsSource news={news} />
           </span>
         </div>
+        {news.model && news.modelName && <ModelRow slug={news.model} name={news.modelName} />}
       </div>
       {/* 휴대폰에서는 그림이 위에 온다. 장식이라 읽는 순서와 상관없다 */}
       <div className="max-md:order-first">

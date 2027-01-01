@@ -37,6 +37,11 @@ export function isLoginNeeded(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401 && error.errorCode !== LOGIN_FAILED
 }
 
+/** 글이나 댓글을 저장하지 못한 이유. 쓰다가 로그인이 풀렸으면 할 일을 말한다. 서버는 비회원 칸까지 함께 말하는데 회원이 쓰는 화면에는 그 칸이 없다 (#387) */
+export function writeErrorMessage(error: Error): string {
+  return isLoginNeeded(error) ? '로그인이 풀렸습니다. 새 탭에서 로그인한 뒤 다시 눌러 주세요.' : error.message
+}
+
 /** 다른 창이나 다른 사람이 먼저 처리했거나 지웠다 */
 export function isAlreadyDone(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 409)

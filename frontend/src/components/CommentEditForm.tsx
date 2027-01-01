@@ -1,6 +1,6 @@
 import type { Ref } from 'react'
 import { useEditComment } from '../api/boards'
-import { isAlreadyDone } from '../api/client'
+import { isAlreadyDone, writeErrorMessage } from '../api/client'
 import { inputClass, Notice, outlineButtonClass } from './form'
 import type { CommentDraft } from './writePassword'
 
@@ -46,7 +46,7 @@ export default function CommentEditForm({ boardId, commentId, what, saved, draft
         }}
         className={`${inputClass} block w-full bg-page`}
       />
-      {edit.error && !isAlreadyDone(edit.error) && <Notice kind="error">{edit.error.message}</Notice>}
+      {edit.error && !isAlreadyDone(edit.error) && <Notice kind="error">{writeErrorMessage(edit.error)}</Notice>}
       <div className="flex items-center justify-end gap-2">
         <span className="mr-auto text-sm tabular-nums text-dim">{draft.content.length} / 225</span>
         <button type="button" disabled={edit.isPending} onClick={onCancel} className={`${outlineButtonClass} border-transparent text-dim`}>
