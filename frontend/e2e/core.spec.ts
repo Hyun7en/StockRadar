@@ -17,7 +17,7 @@ async function confirmDelete(page: Page, what: '글' | '댓글' | '답글', pass
 async function openProductMenu(page: Page, name: string) {
   const menu = page.getByRole('navigation', { name: '메뉴' })
   await menu.getByRole('button', { name: '제품' }).click()
-  await menu.getByRole('link', { name }).click()
+  await menu.getByRole('link', { name, exact: true }).click()
 }
 const modelLink = (page: Page) => page.getByRole('navigation', { name: '모델' }).getByRole('link', { name: /^RTX 5070 (₩|품절)/ })
 
