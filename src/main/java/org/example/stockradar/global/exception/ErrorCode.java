@@ -36,10 +36,10 @@ public enum ErrorCode {
     INQUIRY_NOT_FOUND(404, "ERR-014", "문의 없음", "취소했거나 없는 문의입니다."),
     BOARD_NOT_FOUND(404, "ERR-019", "게시글 없음", "게시글을 찾을 수 없습니다."),
     COMMENT_NOT_FOUND(404, "ERR-020", "댓글 없음", "댓글을 찾을 수 없습니다."),
-    INTEREST_PRODUCT_NOT_FOUND(404, "ERR-021", "관심 상품 없음", "관심 상품을 찾을 수 없습니다."),
+    INTEREST_PRODUCT_NOT_FOUND(404, "ERR-021", "관심 제품 없음", "관심 제품을 찾을 수 없습니다."),
     IMAGE_NOT_FOUND(404, "ERR-048", "사진 없음", "사진을 찾을 수 없습니다."),
     NEWS_NOT_FOUND(404, "ERR-044", "뉴스 없음", "이미 지운 뉴스입니다."),
-    PRODUCT_NOT_FOUND(404, "ERR-205", "상품 없음", "상품을 조회 할수 없습니다."),
+    PRODUCT_NOT_FOUND(404, "ERR-205", "제품 없음", "제품을 조회 할수 없습니다."),
 
     // 405 Method Not Allowed
     METHOD_NOT_ALLOWED(405, "ERR-037", "지원하지 않는 요청", "이 주소에서 지원하지 않는 요청 방식입니다."),
@@ -53,7 +53,7 @@ public enum ErrorCode {
     // 409 Conflict
     DUPLICATE_MEMBER(409, "ERR-022", "중복 회원", "이미 존재하는 이메일입니다."),
     DUPLICATE_NICKNAME(409, "ERR-034", "중복 닉네임", "이미 쓰고 있는 닉네임입니다. 다른 닉네임을 써 주세요."),
-    DUPLICATE_INTEREST_PRODUCT(409, "ERR-023", "중복 관심 상품", "이미 관심 상품으로 등록되어 있습니다."),
+    DUPLICATE_INTEREST_PRODUCT(409, "ERR-023", "중복 관심 제품", "이미 관심 제품으로 등록되어 있습니다."),
     INQUIRY_ALREADY_ANSWERED(409, "ERR-029", "답변 완료 문의", "이미 답변한 문의입니다."),
     INQUIRY_CHANGED(409, "ERR-053", "고친 문의", "답변을 쓰는 사이 문의한 사람이 문의를 고쳤습니다. 고친 문의를 보고 답변해 주세요."),
     INQUIRY_MAIL_NOT_FAILED(409, "ERR-052", "다시 보낼 수 없는 메일", "보내지 못한 답변 메일만 다시 보낼 수 있습니다."),

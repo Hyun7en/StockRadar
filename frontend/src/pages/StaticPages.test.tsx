@@ -163,7 +163,7 @@ describe('이용약관과 개인정보 처리방침 (#281)', () => {
     vi.stubEnv('PROD', true)
     renderApp('/terms', asGuest)
     const main = within(await screen.findByRole('main'))
-    expect((await main.findAllByRole('listitem'))[0]).toHaveTextContent('상품, 판매처, 가격, 재고는 모두 예시')
+    expect((await main.findAllByRole('listitem'))[0]).toHaveTextContent('제품, 판매처, 가격, 재고는 모두 예시')
     expect(main.queryByText(/판매처의 지금 값/)).not.toBeInTheDocument()
   })
 })

@@ -57,15 +57,15 @@ describe('내 문의 (#342)', () => {
       [`GET ${URL}/summary`]: summary([2, 1], [4, 0]),
     }))
     const chips = within(await screen.findByRole('navigation', { name: '분류' }))
-    expect(chips.getAllByRole('link').map((chip) => chip.textContent!.trim())).toEqual(['전체', '상품과 가격 새 답변', '커뮤니티'])
+    expect(chips.getAllByRole('link').map((chip) => chip.textContent!.trim())).toEqual(['전체', '제품과 가격 새 답변', '커뮤니티'])
     expect(chips.getByRole('link', { name: '전체' })).toHaveAttribute('aria-current', 'page')
 
-    await userEvent.click(chips.getByRole('link', { name: /상품과 가격/ }))
+    await userEvent.click(chips.getByRole('link', { name: /제품과 가격/ }))
     expect(await screen.findByRole('heading', { name: '보낸 문의 11개' })).toBeInTheDocument()
     vi.stubGlobal('scrollTo', vi.fn())
     await userEvent.click(screen.getByRole('button', { name: '2' }))
-    expect(await row(/^문의 1 상품과 가격/)).toBeInTheDocument()
-    expect(chips.getByRole('link', { name: /상품과 가격/ })).toHaveAttribute('aria-current', 'page')
+    expect(await row(/^문의 1 제품과 가격/)).toBeInTheDocument()
+    expect(chips.getByRole('link', { name: /제품과 가격/ })).toHaveAttribute('aria-current', 'page')
   })
 
   it.each(['?category=3', '?category=9', '?category=abc'])('문의가 없는 분류의 주소(%s)는 전체를 보여 준다', async (search) => {

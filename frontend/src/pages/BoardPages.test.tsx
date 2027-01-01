@@ -455,7 +455,7 @@ describe('이 글의 모델 (#255)', () => {
       ...models,
     })
 
-  it('재고 수와 최저가를 보여 주고 상품 목록으로 간다', async () => {
+  it('재고 수와 최저가를 보여 주고 제품 목록으로 간다', async () => {
     openPost(withModels)
 
     const box = await screen.findByRole('link', { name: /이 글의 모델/ })
@@ -543,20 +543,20 @@ describe('인기글 (#257)', () => {
 })
 
 describe('옆 칸 (#338)', () => {
-  const restocks = [1, 2, 3, 4, 5].map((id) => item(product(id, `상품 ${id}`, { price: id === 2 ? null : 900_000 }), new Date().toISOString()))
+  const restocks = [1, 2, 3, 4, 5].map((id) => item(product(id, `제품 ${id}`, { price: id === 2 ? null : 900_000 }), new Date().toISOString()))
 
-  it('목록에는 다시 들어온 상품 4개와 많이 이야기하는 모델이 있다', async () => {
+  it('목록에는 다시 들어온 제품 4개와 많이 이야기하는 모델이 있다', async () => {
     renderApp('/boards', {
       ...asGuest,
       'GET /api/v1/restocks': ok({ restocks, available: [] }),
       'GET /api/v1/boards/models': ok([{ model: 'rtx5070', displayName: 'RTX 5070', boardCount: 6 }]),
     })
 
-    expect(await screen.findByRole('link', { name: '상품 1' })).toHaveAttribute('href', '/product-stores/1')
-    const rows = within(screen.getByRole('list', { name: '방금 다시 들어온 상품' })).getAllByRole('listitem')
+    expect(await screen.findByRole('link', { name: '제품 1' })).toHaveAttribute('href', '/product-stores/1')
+    const rows = within(screen.getByRole('list', { name: '방금 다시 들어온 제품' })).getAllByRole('listitem')
     expect(rows).toHaveLength(4)
-    expect(rows[0]).toHaveTextContent('상품 1예시몰 A, ₩900,000방금')
-    expect(rows[1]).toHaveTextContent('상품 2예시몰 A방금')
+    expect(rows[0]).toHaveTextContent('제품 1예시몰 A, ₩900,000방금')
+    expect(rows[1]).toHaveTextContent('제품 2예시몰 A방금')
     expect(await screen.findByRole('link', { name: 'RTX 5070' })).toHaveAttribute('href', '/boards?model=rtx5070')
     expect(screen.getByRole('list', { name: '많이 이야기하는 모델' })).toHaveTextContent('RTX 5070글 6개')
   })

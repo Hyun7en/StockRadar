@@ -35,7 +35,7 @@ export default function WithdrawPage() {
           <h2 className="text-lg font-semibold">지워집니다</h2>
           <ul className="list-disc pl-5 text-[15px] text-dim">
             <li>이메일, 비밀번호, 닉네임, 휴대폰 번호, 소셜 계정 연결</li>
-            <li>알림 받는 상품과 목표가, 알림 설정과 발송 기록</li>
+            <li>알림 받는 제품과 목표가, 알림 설정과 발송 기록</li>
             <li>고객문의와 답변 (기다리던 답변도 받을 수 없습니다)</li>
           </ul>
         </section>

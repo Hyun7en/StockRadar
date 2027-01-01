@@ -118,7 +118,7 @@ describe('관리자 문의', () => {
     expect(within(screen.getByRole('list', { name: '문의' })).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(
       [6, 5, 4].map((id) => `/admin/inquiries/${id}`),
     )
-    expect(link).toHaveTextContent('문의 5미처리상품과 가격user5@test.com2026-12-03 09:30')
+    expect(link).toHaveTextContent('문의 5미처리제품과 가격user5@test.com2026-12-03 09:30')
     await waitFor(() => expect(tab('미처리 3')).toHaveAttribute('aria-current', 'page'))
     expect(tab('처리 완료')).not.toHaveAttribute('aria-current')
     expect(screen.queryByText(/메일 못 보냄/)).not.toBeInTheDocument()

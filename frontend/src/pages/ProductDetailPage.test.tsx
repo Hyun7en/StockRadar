@@ -63,7 +63,7 @@ async function save(digits: string) {
 }
 const click = async (name: string) => userEvent.click(await (await target()).findByRole('button', { name }))
 
-it('상품의 지금 상태와 같은 모델의 다른 카드를 보여 준다', async () => {
+it('제품의 지금 상태와 같은 모델의 다른 카드를 보여 준다', async () => {
   open(guest)
 
   expect(await screen.findByRole('heading', { name: '지포스 RTX 5070 화이트' })).toBeInTheDocument()
@@ -134,7 +134,7 @@ describe('화면 아래의 줄 (#356)', () => {
       disconnect() {}
     })
   })
-  const bar = () => screen.queryByRole('region', { name: '보고 있는 상품' })
+  const bar = () => screen.queryByRole('region', { name: '보고 있는 제품' })
 
   it('상자가 지나간 동안에만 있고, 가격과 재고, 알림, 판매처로 가는 버튼이 있다', async () => {
     const { fetchMock } = open(member)
@@ -155,7 +155,7 @@ describe('화면 아래의 줄 (#356)', () => {
   })
 })
 
-it('추적하지 않는 모델이면 모델 링크와 다른 상품이 없다', async () => {
+it('추적하지 않는 모델이면 모델 링크와 다른 제품이 없다', async () => {
   open(guest, { 'GET /api/v1/product-stores/7': ok(detail({ modelSlug: null, modelName: null, others: [] })) })
 
   await screen.findByRole('heading', { name: '지포스 RTX 5070 화이트' })
@@ -169,11 +169,11 @@ it.each([
 ])('%s이면 안내하고 목록으로 보낸다', async (_, id, status) => {
   renderApp(`/product-stores/${id}`, {
     'GET /api/v1/auth/me': ok(guest),
-    [`GET /api/v1/product-stores/${id}`]: fail(status, 'ERR-205', '상품을 찾을 수 없습니다.'),
+    [`GET /api/v1/product-stores/${id}`]: fail(status, 'ERR-205', '제품을 찾을 수 없습니다.'),
   })
 
-  expect(await screen.findByText('없는 상품이에요')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: '상품 보기' })).toHaveAttribute('href', '/products')
+  expect(await screen.findByText('없는 제품이에요')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: '제품 보기' })).toHaveAttribute('href', '/products')
 })
 
 describe('모델 이야기 (#255)', () => {
@@ -305,7 +305,7 @@ describe('가격 추이', () => {
 describe('목표가', () => {
   const at900 = [{ productStoreId: 7, targetPrice: 900_000 }]
 
-  it('알림을 받지 않는 상품이면 한 번의 요청으로 등록까지 함께 하고, 저장한 값을 보여 준다', async () => {
+  it('알림을 받지 않는 제품이면 한 번의 요청으로 등록까지 함께 하고, 저장한 값을 보여 준다', async () => {
     const { fetchMock } = open(member)
 
     await save('900000')
@@ -404,7 +404,7 @@ describe('목표가', () => {
     expect((await target()).queryByRole('button', { name: '취소' })).not.toBeInTheDocument()
   })
 
-  it('배포된 사이트의 체험 상품이면 자동으로 해제된다고 함께 알린다', async () => {
+  it('배포된 사이트의 체험 제품이면 자동으로 해제된다고 함께 알린다', async () => {
     vi.stubEnv('PROD', true)
     open(member, { 'GET /api/v1/product-stores/7': ok(detail({ item: item({ ...white, productUrl: 'https://demo/about?item=rtx5070-fast' }) })) })
 
@@ -413,7 +413,7 @@ describe('목표가', () => {
     expect(await screen.findByText(/재고가 들어오면 한 번 알리고 자동으로 해제합니다\./)).toBeInTheDocument()
   })
 
-  it('비로그인이면 로그인으로 갔다가 이 상품으로 돌아온다', async () => {
+  it('비로그인이면 로그인으로 갔다가 이 제품으로 돌아온다', async () => {
     const { fetchMock } = open(guest, { 'POST /api/v1/auth/login': ok(member) })
 
     await save('900000')

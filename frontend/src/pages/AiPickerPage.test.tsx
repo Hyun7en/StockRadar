@@ -25,7 +25,7 @@ it('처음에는 글쓰기를 똑똑하게 하는 카드 하나를 까닭과 함
   const first = screen.getByRole('heading', { name: 'RX 9060 XT 16GB' }).parentElement!
   expect(first).toHaveTextContent('넉넉한 카드 중에 가장 쌉니다RX 9060 XT 16GB₩549,000재고 3개이 작업에 약 11GB를 씁니다. 5GB가 남습니다.')
   expect(first).toHaveTextContent('라데온은 프로그램에 따라 설정이 더 필요할 수 있습니다.')
-  expect(within(first).getByRole('link', { name: 'RX 9060 XT 16GB 상품 보기' })).toHaveAttribute('href', '/products/rx9060xt?memory=16')
+  expect(within(first).getByRole('link', { name: 'RX 9060 XT 16GB 제품 보기' })).toHaveAttribute('href', '/products/rx9060xt?memory=16')
 
   expect(screen.getByRole('link', { name: /^지포스로 고르면/ })).toHaveTextContent('RTX 5060 Ti 16GB₩699,000재고 2개5GB 남음')
   // 메모리가 더 큰 RTX 5090은 품절이라 그 칸을 그리지 않는다
@@ -34,7 +34,7 @@ it('처음에는 글쓰기를 똑똑하게 하는 카드 하나를 까닭과 함
   expect(list[0]).toHaveTextContent('RX 907016GB 중 5GB 남음₩869,000재고 2개')
   expect(list[4]).toHaveTextContent('RTX 507012GB 중 1GB 남음, 빠듯함₩910,000')
   // 품절이면 가격 대신 품절
-  expect(list[5]).toHaveTextContent('RTX 509032GB 중 21GB 남음품절상품 보기')
+  expect(list[5]).toHaveTextContent('RTX 509032GB 중 21GB 남음품절제품 보기')
   expect(screen.getByText(/대략의 값이고 프로그램과 설정에 따라 다릅니다/)).toBeInTheDocument()
 })
 
@@ -47,7 +47,7 @@ it('고른 용도, 수준, 재고 조건은 주소에 남고, 맞는 카드가 �
   await userEvent.click(screen.getByRole('button', { name: /원본 그대로/ }))
   // 품절인 카드는 알림을 받으러 갈 수 있게 남긴다
   expect(await rows('맞는 카드')).toHaveLength(1)
-  expect(screen.getByText(/상품 보기에서 재입고 알림을 받을 수 있습니다/)).toBeInTheDocument()
+  expect(screen.getByText(/제품 보기에서 재입고 알림을 받을 수 있습니다/)).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: '이 카드를 먼저 보세요' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('checkbox', { name: '재고 있는 것만' }))
 

@@ -6,7 +6,7 @@ import { api, isAlreadyDone, type Page, type Schemas } from './client'
 /** 문의 분류 (CustomerInquiryUserRequestDto.category). 이름은 여기에만 있다. 자주 묻는 질문도 같은 이름으로 나눈다 */
 export const INQUIRY_CATEGORIES = {
   1: '알림',
-  2: '상품과 가격',
+  2: '제품과 가격',
   3: '계정',
   4: '커뮤니티',
   5: '기타',

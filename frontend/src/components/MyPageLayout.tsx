@@ -5,7 +5,7 @@ import NewAnswer, { NewAnswerDot } from './NewAnswer'
 const INQUIRIES = '/profile/inquiries'
 
 const MENU = [
-  { to: '/wishlist', label: '내 상품' },
+  { to: '/wishlist', label: '내 제품' },
   { to: '/profile/posts', label: '내 글' },
   { to: '/profile/comments', label: '내 댓글' },
   { to: INQUIRIES, label: '내 문의' },

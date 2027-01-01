@@ -83,7 +83,7 @@ function Hero({ tracking }: { tracking: Tracking }) {
             <>
               {isPending && <div className="h-21" />}
               <Link to="/products" className={buttonClass}>
-                상품 보기
+                제품 보기
               </Link>
             </>
           )}
@@ -238,11 +238,11 @@ function Restocks() {
   const { data, error } = useRestocks()
   return (
     <section>
-      <h2 className={`mb-3.5 leading-11 ${heading}`}>최근 다시 들어온 상품</h2>
+      <h2 className={`mb-3.5 leading-11 ${heading}`}>최근 다시 들어온 제품</h2>
       {error ? (
         <LoadError error={error} small />
       ) : data?.restocks.length === 0 ? (
-        <Empty>최근 14일 동안 다시 들어온 상품이 없습니다.</Empty>
+        <Empty>최근 14일 동안 다시 들어온 제품이 없습니다.</Empty>
       ) : (
         <ul className="divide-y border-t">
           {data ? (
@@ -287,11 +287,11 @@ function Available({ tracking }: { tracking: Tracking }) {
   const { data, error } = useRestocks()
   return (
     <section>
-      <SectionTitle title="지금 살 수 있는 상품" to="/products" />
+      <SectionTitle title="지금 살 수 있는 제품" to="/products" />
       {error ? (
         <LoadError error={error} small />
       ) : data?.available.length === 0 ? (
-        <Empty>지금 재고가 있는 상품이 없습니다. 상품 화면에서 알림 받기를 누르면 들어올 때 알려 드립니다.</Empty>
+        <Empty>지금 재고가 있는 제품이 없습니다. 제품 화면에서 알림 받기를 누르면 들어올 때 알려 드립니다.</Empty>
       ) : (
         <ul className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-5">
           {data ? (

@@ -33,7 +33,7 @@ public class OpenApiConfig {
                         .title("StockRadar API")
                         .version("v0")
                         .description("""
-                                PC 부품 판매처별 재고·가격 조회와 관심상품 알림 API.
+                                PC 부품 판매처별 재고·가격 조회와 관심 제품 알림 API.
                                 모든 JSON 응답은 { success, data, message, errorCode } 형식이다 (ADR 0001).
                                 자물쇠 표시가 있는 API는 로그인 후 발급되는 SESSION_ID 쿠키로 인증한다. 없으면 401."""))
                 .components(new Components()

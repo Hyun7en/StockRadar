@@ -222,7 +222,7 @@ function BoardModelCard({ slug }: { slug: string }) {
           </p>
         )}
         <Link to={`/products/${slug}`} className={`${outlineButtonClass} mt-3 w-full`}>
-          상품 보기
+          제품 보기
         </Link>
       </div>
     </section>

@@ -60,7 +60,7 @@ public class MemberApiController {
         return ResponseEntity.ok(ApiResponse.ok(memberService.getProfile(requireLogin(authentication))));
     }
 
-    @Operation(summary = "내 상품, 글, 댓글 수 (헤더 메뉴)")
+    @Operation(summary = "내 제품, 글, 댓글 수 (헤더 메뉴)")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @GetMapping("/me/counts")
     public ResponseEntity<ApiResponse<MemberCountsDto>> myCounts(Authentication authentication) {

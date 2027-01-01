@@ -56,7 +56,7 @@ public class CoolsmsService {
      */
     public boolean sendRegistrationAlert(String to, String productName, String productUrl) {
         String messageContent = String.format(
-                "관심 상품 등록 완료\n상품: %s\n상품 URL: %s",
+                "관심 제품 등록 완료\n제품: %s\n제품 URL: %s",
                 productName, productUrl);
         return sendSms(to, messageContent);
     }
@@ -71,7 +71,7 @@ public class CoolsmsService {
      */
     public boolean sendStockChangeAlert(String to, String productName, String productUrl, String stockStatus) {
         String messageContent = String.format(
-                "재고 상태 변경 알림\n상품: %s\n상품 URL: %s\n현재 재고 상태: %s",
+                "재고 상태 변경 알림\n제품: %s\n제품 URL: %s\n현재 재고 상태: %s",
                 productName, productUrl, stockStatus);
         return sendSms(to, messageContent);
     }
@@ -89,9 +89,9 @@ public class CoolsmsService {
         return switch (notificationType) {
             case STOCK_CHANGE -> sendStockChangeAlert(to, productName, productUrl, stockStatus);
             case TARGET_PRICE -> sendSms(to, String.format(
-                    "목표가 도달 알림\n상품: %s\n상품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
+                    "목표가 도달 알림\n제품: %s\n제품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
             case RESTOCK_AT_TARGET -> sendSms(to, String.format(
-                    "목표가 이하로 다시 들어왔습니다\n상품: %s\n상품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
+                    "목표가 이하로 다시 들어왔습니다\n제품: %s\n제품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
             case REGISTRATION -> sendRegistrationAlert(to, productName, productUrl);
         };
     }
