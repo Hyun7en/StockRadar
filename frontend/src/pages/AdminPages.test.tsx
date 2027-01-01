@@ -540,7 +540,7 @@ describe('관리자 신고 (#267)', () => {
     return dialog
   }
 
-  it('마지막 신고를 처리하면 헤더의 캐릭터가 평소 얼굴로 돌아온다 (#389)', async () => {
+  it('마지막 신고를 처리하면 헤더의 캐릭터가 평소 얼굴로 돌아오고 ☰의 점도 사라진다 (#389)', async () => {
     let left = [spam]
     renderApp('/admin/reports/boards/3', {
       ...asAdmin,
@@ -549,8 +549,10 @@ describe('관리자 신고 (#267)', () => {
       [RESOLVE]: () => ((left = []), ok(null)),
     })
     expect(await screen.findByRole('link', { name: '관리자 화면, 처리할 문의나 신고 있음' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '전체 메뉴, 처리할 문의나 신고 있음' })).toBeInTheDocument()
     await userEvent.click((await detail()).getByRole('button', { name: '문제없음' }))
     expect(await screen.findByRole('link', { name: '관리자 화면' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '전체 메뉴' }).querySelector('span')).toBeNull()
   })
 
   it('목록에서 고르면 내용과 이유별 개수를 보여 준다. 내용은 텍스트로만 그린다', async () => {
