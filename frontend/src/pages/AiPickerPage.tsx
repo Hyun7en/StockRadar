@@ -93,7 +93,7 @@ export default function AiPickerPage() {
           picked.rest.every((card) => card.inStockCount === 0) && (
             <p className="break-keep text-dim">
               맞는 카드가 지금은 모두 품절입니다.{' '}
-              {onlyInStock ? '"재고 있는 것만"을 끄면 알림을 받을 카드를 고를 수 있습니다.' : '상품 보기에서 재입고 알림을 받을 수 있습니다.'}
+              {onlyInStock ? '"재고 있는 것만"을 끄면 알림을 받을 카드를 고를 수 있습니다.' : '제품 보기에서 재입고 알림을 받을 수 있습니다.'}
             </p>
           )
         )}
@@ -149,8 +149,8 @@ function FirstCard({ card, reason, level, cards }: CardProps & { reason: string 
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
-          <Link to={cardProductsPath(card, cards)} aria-label={`${card.name} 상품 보기`} className={`${buttonClass} max-sm:w-full`}>
-            상품 보기
+          <Link to={cardProductsPath(card, cards)} aria-label={`${card.name} 제품 보기`} className={`${buttonClass} max-sm:w-full`}>
+            제품 보기
           </Link>
           {isRadeon(card) && <p className="text-sm break-keep text-dim">라데온은 프로그램에 따라 설정이 더 필요할 수 있습니다.</p>}
         </div>
@@ -193,10 +193,10 @@ function CardRow({ card, level, cards }: CardProps) {
       <p className="text-sm font-semibold">{card.inStockCount > 0 && <ModelStock model={card} />}</p>
       <Link
         to={cardProductsPath(card, cards)}
-        aria-label={`${card.name} 상품 보기`}
+        aria-label={`${card.name} 제품 보기`}
         className={`inline-flex items-center text-sm max-md:absolute max-md:inset-0 md:min-h-11 ${linkClass}`}
       >
-        <span className="max-md:sr-only">상품 보기</span>
+        <span className="max-md:sr-only">제품 보기</span>
       </Link>
     </li>
   )

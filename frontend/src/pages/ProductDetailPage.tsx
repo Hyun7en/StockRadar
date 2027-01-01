@@ -32,11 +32,11 @@ export default function ProductDetailPage() {
     return (
       <Guide
         expression="find"
-        title="없는 상품이에요"
+        title="없는 제품이에요"
         description="판매가 끝나 지워졌을 수 있어요."
         action={
           <Link to="/products" className={buttonClass}>
-            상품 보기
+            제품 보기
           </Link>
         }
       />
@@ -187,7 +187,7 @@ function BuyBox({ item: { product, lowestIn90Days }, tracking, sellers }: { item
 function BottomBar({ product, tracking }: { product: Product; tracking: Tracking }) {
   const stock = stockLabel(product)
   return (
-    <section aria-label="보고 있는 상품" data-bottom-bar className="fixed inset-x-0 bottom-0 z-10 flex min-h-17 items-center gap-2.5 border-t border-mute bg-page px-6 lg:hidden">
+    <section aria-label="보고 있는 제품" data-bottom-bar className="fixed inset-x-0 bottom-0 z-10 flex min-h-17 items-center gap-2.5 border-t border-mute bg-page px-6 lg:hidden">
       <div className="min-w-0 flex-1 leading-snug font-semibold">
         {product.price && stock.text !== '품절' && <p className="tabular-nums">{formatWon(product.price)}</p>}
         <p className={`text-sm ${stock.className}`}>{stock.text}</p>

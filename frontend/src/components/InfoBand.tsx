@@ -56,8 +56,8 @@ function TrialBand() {
     <div className={trial ? undefined : 'invisible'}>
       <BandView
         title="알림이 어떻게 오는지 궁금하다면"
-        text="5분마다 재고가 바뀌는 체험 상품으로 바로 받아 볼 수 있어요."
-        action="체험 상품 보기"
+        text="5분마다 재고가 바뀌는 체험 제품으로 바로 받아 볼 수 있어요."
+        action="체험 제품 보기"
         to={trial ? `/product-stores/${trial.product.productStoreId}` : '/products'}
       />
     </div>

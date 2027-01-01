@@ -34,7 +34,7 @@ describe('테크 뉴스 (#271)', () => {
     expect(await screen.findByRole('article')).toHaveTextContent(`가이드큰 기사${text}원문 보기 (새 탭)예시 매체 A, 2020년 3월 2일`)
   })
 
-  it('관련 모델의 지금 최저가와 재고를 보여 주고, 누르면 그 모델의 상품 목록으로 간다', async () => {
+  it('관련 모델의 지금 최저가와 재고를 보여 주고, 누르면 그 모델의 제품 목록으로 간다', async () => {
     renderApp('/news', {
       ...guest,
       'GET /api/v1/news?page=0': ok({

@@ -959,7 +959,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 내 상품, 글, 댓글 수 (헤더 메뉴) */
+        /** 내 제품, 글, 댓글 수 (헤더 메뉴) */
         get: operations["myCounts"];
         put?: never;
         post?: never;
@@ -1057,10 +1057,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 내 관심상품 목록 */
+        /** 내 관심 제품 목록 */
         get: operations["getInterestProducts"];
         put?: never;
-        /** 관심상품 등록 (등록 알림 메일 발송) */
+        /** 관심 제품 등록 (등록 알림 메일 발송) */
         post: operations["registerInterestProduct"];
         delete?: never;
         options?: never;
@@ -1075,7 +1075,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 내가 알림 받는 상품의 번호와 목표가 (전부) */
+        /** 내가 알림 받는 제품의 번호와 목표가 (전부) */
         get: operations["getTrackedProducts"];
         put?: never;
         post?: never;
@@ -1095,7 +1095,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** 관심상품 삭제 */
+        /** 관심 제품 삭제 */
         delete: operations["deleteInterestProduct"];
         options?: never;
         head?: never;
@@ -1110,7 +1110,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 관심상품 목표가 설정 (null이면 끔) */
+        /** 관심 제품 목표가 설정 (null이면 끔) */
         put: operations["changeTargetPrice"];
         post?: never;
         delete?: never;
@@ -1324,7 +1324,7 @@ export interface paths {
         };
         /**
          * 모델별 최근 30일 시세
-         * @description 하루마다 그날 재고가 있던 상품의 최저가 30개(오늘이 마지막). 종일 품절이거나 기록 전이면 null
+         * @description 하루마다 그날 재고가 있던 제품의 최저가 30개(오늘이 마지막). 종일 품절이거나 기록 전이면 null
          */
         get: operations["priceTrends"];
         put?: never;
@@ -1342,7 +1342,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 판매처 상품 상세와 같은 모델의 다른 상품 */
+        /** 판매처 제품 상세와 같은 모델의 다른 제품 */
         get: operations["product"];
         put?: never;
         post?: never;
@@ -1360,7 +1360,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 판매처 상품의 가격·재고 변화
+         * 판매처 제품의 가격·재고 변화
          * @description 최근 days일(1~365). 바뀐 시점만 오래된 순으로 준다
          */
         get: operations["history"];
@@ -1397,7 +1397,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 최근 14일에 다시 들어온 상품과 지금 살 수 있는 상품
+         * 최근 14일에 다시 들어온 제품과 지금 살 수 있는 제품
          * @description restocks는 최대 10개, available은 모델마다 가장 싼 것 하나씩 최대 4개
          */
         get: operations["restocks"];

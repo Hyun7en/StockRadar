@@ -63,7 +63,7 @@ export default function ProductModelPage() {
         description="주소를 다시 확인하거나 다른 모델을 둘러보세요."
         action={
           <Link to="/products" className={buttonClass}>
-            상품 보기
+            제품 보기
           </Link>
         }
       />
@@ -147,7 +147,7 @@ export default function ProductModelPage() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[15px]">
         <div className="flex w-full items-center justify-between gap-4 md:mr-auto md:w-auto">
           <p className="text-dim">
-            {shown && `상품 ${shown.length}개`}
+            {shown && `제품 ${shown.length}개`}
             {checkedAt && `, ${timeAgo(checkedAt)} 확인`}
           </p>
           <button type="button" onClick={refresh} disabled={isFetching} className={smallOutlineButtonClass}>
@@ -181,10 +181,10 @@ export default function ProductModelPage() {
         ) : (
           <p className="py-10 break-keep text-dim">
             {!items?.length
-              ? '판매 중인 상품이 없습니다.'
+              ? '판매 중인 제품이 없습니다.'
               : onlyInStock
                 ? '지금은 모두 품절입니다. "재고 있는 것만"을 끄고 알림을 받아 보세요.'
-                : `${memory}GB 상품이 없습니다.`}
+                : `${memory}GB 제품이 없습니다.`}
           </p>
         )}
       </div>
@@ -315,7 +315,7 @@ function ProductList({ cards, show, sort, onMore }: { cards: ProductItem[][]; sh
 
   return (
     <>
-      <ul ref={list} aria-label="상품" className={gridClass}>
+      <ul ref={list} aria-label="제품" className={gridClass}>
         {cards.slice(0, show).map((sellers) => (
           <ProductCard key={sellers[0].product.productId} sellers={sellers} sort={sort} tracking={tracking} />
         ))}
@@ -333,7 +333,7 @@ function ProductList({ cards, show, sort, onMore }: { cards: ProductItem[][]; sh
             더 보기
           </button>
         )}
-        <p>{cards.length > show ? `${cards.length}개 중 ${show}개를 봤습니다.` : `상품 ${cards.length}개를 모두 봤습니다.`}</p>
+        <p>{cards.length > show ? `${cards.length}개 중 ${show}개를 봤습니다.` : `제품 ${cards.length}개를 모두 봤습니다.`}</p>
       </div>
       <p className="mt-7 text-sm break-keep text-dim">작은 막대는 최근 14일 재고입니다. 오른쪽 끝이 오늘이고, 재고가 있던 시간만큼 찹니다.</p>
     </>

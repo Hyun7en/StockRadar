@@ -21,7 +21,7 @@ const minutesAgo = (minutes: number) => {
 const soldOutAgain = item(product(1, 'RTX 5060 듀얼팬', { availability: 0 }), minutesAgo(5), [...Array(13).fill(0), 20])
 const back = item(product(2, 'RTX 5070 화이트', { price: 951_000 }), minutesAgo(12), [null, null, ...Array(4).fill(0), ...Array(8).fill(100)])
 
-it('배너에는 가장 최근에 다시 들어왔고 지금도 재고가 있는 상품이 나온다', async () => {
+it('배너에는 가장 최근에 다시 들어왔고 지금도 재고가 있는 제품이 나온다', async () => {
   open(restocks([soldOutAgain, back]))
 
   const hero = await section(/기다리던 그래픽카드/)
@@ -39,21 +39,21 @@ it('들어온 지 1분이 안 됐으면 "방금 다시 들어왔어요"라고 �
   expect(await hero.findByText('방금 다시 들어왔어요')).toBeInTheDocument()
 })
 
-it('다시 들어온 상품이 모두 품절이면 지금 살 수 있는 상품을, 그것도 없으면 상품 보기만 보여 준다', async () => {
+it('다시 들어온 제품이 모두 품절이면 지금 살 수 있는 제품을, 그것도 없으면 제품 보기만 보여 준다', async () => {
   open(restocks([soldOutAgain], [item(product(3, 'RTX 3050 미니'))]))
   const hero = await section(/기다리던 그래픽카드/)
   expect(await hero.findByText('RTX 3050 미니')).toBeInTheDocument()
   expect(hero.getByText('지금 살 수 있어요')).toBeInTheDocument()
-  expect(hero.queryByRole('link', { name: '상품 보기' })).not.toBeInTheDocument()
+  expect(hero.queryByRole('link', { name: '제품 보기' })).not.toBeInTheDocument()
 })
 
-it('상품이 하나도 없으면 칸마다 없다고 알린다', async () => {
+it('제품이 하나도 없으면 칸마다 없다고 알린다', async () => {
   open()
 
-  expect(await screen.findByText('최근 14일 동안 다시 들어온 상품이 없습니다.')).toBeInTheDocument()
-  expect(screen.getByText(/지금 재고가 있는 상품이 없습니다\./)).toBeInTheDocument()
+  expect(await screen.findByText('최근 14일 동안 다시 들어온 제품이 없습니다.')).toBeInTheDocument()
+  expect(screen.getByText(/지금 재고가 있는 제품이 없습니다\./)).toBeInTheDocument()
   expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: '상품 보기' })).toHaveAttribute('href', '/products')
+  expect(screen.getByRole('link', { name: '제품 보기' })).toHaveAttribute('href', '/products')
   expect(screen.getByRole('link', { name: 'AI용 그래픽카드 고르기' })).toHaveAttribute('href', '/ai')
   expect(screen.queryByRole('button', { name: '알림 받기' })).not.toBeInTheDocument()
 })
@@ -111,10 +111,10 @@ it('모델이 많으면 4개씩 넘기고, 처음과 끝에서는 버튼을 막�
   expect(shown()).toEqual(['/products/m9'])
 })
 
-it('최근 다시 들어온 상품은 6개까지이고, 다시 품절된 것도 알려 준다', async () => {
-  open(restocks([soldOutAgain, ...Array.from({ length: 7 }, (_, i) => item(product(10 + i, `상품${i}`), minutesAgo(60)))]))
+it('최근 다시 들어온 제품은 6개까지이고, 다시 품절된 것도 알려 준다', async () => {
+  open(restocks([soldOutAgain, ...Array.from({ length: 7 }, (_, i) => item(product(10 + i, `제품${i}`), minutesAgo(60)))]))
 
-  const list = await section('최근 다시 들어온 상품')
+  const list = await section('최근 다시 들어온 제품')
   await list.findByText('RTX 5060 듀얼팬')
   const rows = list.getAllByRole('listitem')
   expect(rows).toHaveLength(6)
@@ -125,10 +125,10 @@ it('최근 다시 들어온 상품은 6개까지이고, 다시 품절된 것도 
   expect(within(rows[1]).getByText('재고 있음')).toBeInTheDocument()
 })
 
-it('지금 살 수 있는 상품은 상세로 연결하고, 90일 중 가장 싼 것에만 표시한다', async () => {
+it('지금 살 수 있는 제품은 상세로 연결하고, 90일 중 가장 싼 것에만 표시한다', async () => {
   open(restocks([], [item(product(3, 'RTX 3050 미니'), null, undefined, true), item(product(4, 'RTX 5060 듀얼팬'))]))
 
-  const list = await section('지금 살 수 있는 상품')
+  const list = await section('지금 살 수 있는 제품')
   expect(await list.findByRole('link', { name: 'RTX 3050 미니' })).toHaveAttribute('href', '/product-stores/3')
   const rows = list.getAllByRole('listitem')
   expect(within(rows[0]).getByText('90일 최저가')).toBeInTheDocument()
@@ -190,10 +190,10 @@ it('한 칸을 불러오지 못해도 나머지 칸은 보인다', async () => {
   expect(card).toHaveTextContent('₩900,000부터')
   expect(await screen.findByText('아직 게시글이 없습니다.')).toBeInTheDocument()
   expect(await screen.findAllByText('재입고를 불러오지 못했습니다.')).toHaveLength(2)
-  expect(screen.getByRole('link', { name: '상품 보기' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: '제품 보기' })).toBeInTheDocument()
 })
 
-it('같은 상품이 배너와 목록에 함께 있으면, 한쪽에서 눌러도 둘 다 "알림 받는 중"이 된다', async () => {
+it('같은 제품이 배너와 목록에 함께 있으면, 한쪽에서 눌러도 둘 다 "알림 받는 중"이 된다', async () => {
   let interests: unknown[] = []
   const fetchMock = open({
     ...restocks([back], [back]),

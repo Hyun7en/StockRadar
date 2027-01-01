@@ -252,7 +252,7 @@ function MyInquiriesLink({ newAnswers }: { newAnswers?: number }) {
 function Counts() {
   const { data, isError } = useCounts()
   const tiles = [
-    { to: '/wishlist', label: '알림 받는 상품', count: data?.tracked },
+    { to: '/wishlist', label: '알림 받는 제품', count: data?.tracked },
     { to: '/wishlist', label: '지금 재고 있음', count: data?.inStock, accent: true },
     { to: '/profile/posts', label: '내 글', count: data?.boards },
     { to: '/profile/comments', label: '내 댓글', count: data?.comments },

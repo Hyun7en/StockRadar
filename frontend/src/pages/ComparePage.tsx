@@ -26,7 +26,7 @@ export default function ComparePage() {
         <p className="min-h-screen text-dim">불러오는 중…</p>
       )}
       <p className="text-sm break-keep text-dim">
-        전력과 권장 파워는 기준 모델 값입니다. 카드 길이는 상품마다 달라서 판매처에서 확인해 주세요.
+        전력과 권장 파워는 기준 모델 값입니다. 카드 길이는 제품마다 달라서 판매처에서 확인해 주세요.
       </p>
     </section>
   )
@@ -87,11 +87,11 @@ function CompareTable({ cards }: { cards: ModelCard[] }) {
             </td>
           ))}
         </Row>
-        <Row title="상품 목록" titleHidden>
+        <Row title="제품 목록" titleHidden>
           {picked.map((card, i) => (
             <td key={i} className={cell}>
-              <Link to={cardProductsPath(card, cards)} aria-label={`${card.name} 상품 보기`} className={`${outlineButtonClass} w-full max-sm:px-1!`}>
-                상품 보기
+              <Link to={cardProductsPath(card, cards)} aria-label={`${card.name} 제품 보기`} className={`${outlineButtonClass} w-full max-sm:px-1!`}>
+                제품 보기
               </Link>
             </td>
           ))}

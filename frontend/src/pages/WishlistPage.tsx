@@ -37,15 +37,15 @@ export default function WishlistPage() {
     <div className="space-y-7">
       <ChannelForm />
       <MyList
-        title="알림 받는 상품"
+        title="알림 받는 제품"
         query={interests}
-        empty={{ text: '알림 받는 상품이 없습니다. 상품에서 알림 받기를 누르면 여기에 모입니다.', to: '/products', action: '상품 보기' }}
+        empty={{ text: '알림 받는 제품이 없습니다. 제품에서 알림 받기를 누르면 여기에 모입니다.', to: '/products', action: '제품 보기' }}
         itemKey={(item) => item.productStoreId}
         Row={InterestRow}
       />
       <div className="space-y-1 text-sm break-keep text-dim">
         <p>목표가를 정하면 재고가 있고 그 가격 이하가 되었을 때 한 번 알려 드립니다. 비우고 저장하면 꺼집니다.</p>
-        {isDemo() && <p>"5분마다 재고 변경" 상품은 재고가 들어왔다고 한 번 알린 뒤 자동으로 해제됩니다.</p>}
+        {isDemo() && <p>"5분마다 재고 변경" 제품은 재고가 들어왔다고 한 번 알린 뒤 자동으로 해제됩니다.</p>}
       </div>
     </div>
   )

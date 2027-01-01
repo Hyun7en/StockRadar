@@ -12,7 +12,7 @@ afterEach(() => {
 
 const AI = 'AI용 그래픽카드 고르기'
 const RESTOCK = '재입고 제보하기'
-const TRIAL = '체험 상품 보기'
+const TRIAL = '체험 제품 보기'
 const trial = item(product(9, 'RTX 5060 체험', { productUrl: 'https://demo/about?item=rtx5060-fast' }))
 const post = { boardId: 1, boardTitle: '글 1', content: '본문', category: 'FREE', model: null, viewCount: 0, commentCount: 0, likeCount: 0, liked: false, createdAt: '2026-12-02T10:15:30', updatedAt: null, nickname: '작성자', mine: false, guest: false }
 const routes: Routes = {
@@ -40,13 +40,13 @@ it('공개 사이트에서는 홈과 커뮤니티를 열 때마다 셋이 차례
   await band('/boards', AI)
 })
 
-it('체험 상품을 못 찾으면 첫 번째 배너가 나온다', async () => {
+it('체험 제품을 못 찾으면 첫 번째 배너가 나온다', async () => {
   vi.stubEnv('PROD', true)
   localStorage.setItem('info-band', '2')
   await band('/', AI, { 'GET /api/v1/products?model=rtx5060': ok([]) })
 })
 
-it('개발 화면에는 체험 상품 배너가 없다', async () => {
+it('개발 화면에는 체험 제품 배너가 없다', async () => {
   await band('/', AI)
   await band('/', RESTOCK)
   await band('/', AI)

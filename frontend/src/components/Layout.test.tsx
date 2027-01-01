@@ -178,9 +178,9 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
 
     await userEvent.click(nickname)
     expect(nickname).toHaveAttribute('aria-expanded', 'true')
-    expect(await header().findByRole('link', { name: '4 알림 받는 상품' })).toBeInTheDocument()
+    expect(await header().findByRole('link', { name: '4 알림 받는 제품' })).toBeInTheDocument()
     expect(links().slice(-7)).toEqual([
-      ['4 알림 받는 상품', '/wishlist'],
+      ['4 알림 받는 제품', '/wishlist'],
       ['2 지금 재고 있음', '/wishlist'],
       ['12 내 글', '/profile/posts'],
       ['0 내 댓글', '/profile/comments'],
@@ -202,7 +202,7 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
   it('숫자를 받지 못해도 메뉴는 쓸 수 있다', async () => {
     renderApp('/', { ...as('MEMBER'), [COUNTS]: { status: 500 } })
     await userEvent.click(await screen.findByRole('button', { name: '레이더' }))
-    expect(await header().findByRole('link', { name: '– 알림 받는 상품' })).toHaveAttribute('href', '/wishlist')
+    expect(await header().findByRole('link', { name: '– 알림 받는 제품' })).toHaveAttribute('href', '/wishlist')
   })
 
   it.each(['레이더', '전체 메뉴'])('%s 메뉴는 Esc, 바깥 누르기, 화면 옮기기로 닫힌다', async (name) => {
@@ -233,9 +233,9 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
     renderApp('/', as('ADMIN'))
     expect(await header().findByRole('link', { name: '관리자 화면' })).toHaveAttribute('href', '/admin/inquiries') // 넓은 화면의 것
     await userEvent.click(screen.getByRole('button', { name: '전체 메뉴' }))
-    await header().findByRole('link', { name: '4 알림 받는 상품' })
+    await header().findByRole('link', { name: '4 알림 받는 제품' })
     expect(links().slice(-11).map(([text]) => text)).toEqual([
-      '내 정보', '4 알림 받는 상품', '2 지금 재고 있음', '12 내 글', '0 내 댓글',
+      '내 정보', '4 알림 받는 제품', '2 지금 재고 있음', '12 내 글', '0 내 댓글',
       '내 문의', '홈', '뉴스', '커뮤니티', '관리자 화면', '로그아웃',
     ])
     expect(header().getByRole('link', { name: '홈' })).toHaveAttribute('aria-current', 'page')

@@ -8,12 +8,12 @@ const EXAMPLE_DAYS = [100, 100, 93, 7, 93, 7, 100, 100, 93, 0, 7, 100, 93, 60]
 
 /** 공개 사이트는 문자를 보내지 않는다 (ADR 0021) */
 const steps = () => [
-  { title: '상품 고르기', body: '모델을 고르고 원하는 상품에서 알림 받기를 누릅니다.' },
+  { title: '제품 고르기', body: '모델을 고르고 원하는 제품에서 알림 받기를 누릅니다.' },
   {
     title: '받을 곳 정하기',
     body: `${isDemo() ? '이메일이나 디스코드 DM' : '이메일, 문자, 디스코드 DM'}으로 받습니다. 목표가도 정할 수 있습니다.`,
   },
-  { title: '알림이 오면 바로 확인', body: '알림에 있는 링크를 누르면 판매처의 상품 페이지가 열립니다.' },
+  { title: '알림이 오면 바로 확인', body: '알림에 있는 링크를 누르면 판매처의 제품 페이지가 열립니다.' },
 ]
 
 /** 서비스 소개 (/about) */
@@ -59,11 +59,11 @@ export default function AboutPage() {
           <h2 className="text-lg font-semibold">예시 데이터 안내</h2>
           <div className="space-y-2 text-dim">
             <p>
-              이 사이트의 판매처, 상품, 가격, 재고는 모두 만들어 낸 예시입니다. 실제 서비스라면 상품 이름을 눌렀을 때 이 화면 대신
-              판매처의 상품 페이지가 열립니다.
+              이 사이트의 판매처, 제품, 가격, 재고는 모두 만들어 낸 예시입니다. 실제 서비스라면 제품 이름을 눌렀을 때 이 화면 대신
+              판매처의 제품 페이지가 열립니다.
             </p>
             <p>
-              이름에 "5분마다 재고 변경"이 있는 상품의 알림 받기를 누르면 10분쯤 안에 재고 알림을 받아 볼 수 있습니다. 재고가 들어왔다고
+              이름에 "5분마다 재고 변경"이 있는 제품의 알림 받기를 누르면 10분쯤 안에 재고 알림을 받아 볼 수 있습니다. 재고가 들어왔다고
               한 번 알린 뒤 자동으로 해제됩니다.
             </p>
             <p>
@@ -75,7 +75,7 @@ export default function AboutPage() {
       )}
       <div className="flex flex-wrap gap-2.5">
         <Link to="/products" className={buttonClass}>
-          상품 보기
+          제품 보기
         </Link>
         <Link to="/inquiry" className={outlineButtonClass}>
           문의하기

@@ -88,7 +88,7 @@ describe('폼을 쓰다 로그인이 끝났을 때 (#226)', () => {
     expect(screen.queryByRole('status', { name: '로그인 필요' })).not.toBeInTheDocument()
   })
 
-  it('상품 화면의 알림 받기가 401이라 로그인 화면으로 갔다가 돌아와도 나오지 않는다', async () => {
+  it('제품 화면의 알림 받기가 401이라 로그인 화면으로 갔다가 돌아와도 나오지 않는다', async () => {
     renderApp(
       '/products/rtx5060',
       {

@@ -31,7 +31,7 @@ it('가장 좋은 값은 비교할 값이 모두 같거나 하나뿐이면 없�
   expect(bestValue([null, null, 700], 'min')).toBeNull()
 })
 
-it('상품 목록 주소는 용량이 둘인 모델에만 용량을 붙인다', () => {
+it('제품 목록 주소는 용량이 둘인 모델에만 용량을 붙인다', () => {
   const path = (name: string) => cardProductsPath(cards.find((c) => c.name === name)!, cards)
   expect(path('RTX 5070')).toBe('/products/rtx5070')
   expect(path('RTX 5060 Ti 16GB')).toBe('/products/rtx5060ti?memory=16')
