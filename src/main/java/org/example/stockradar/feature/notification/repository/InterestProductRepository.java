@@ -44,10 +44,6 @@ public interface InterestProductRepository extends JpaRepository<InterestProduct
     @Query("SELECT ip FROM InterestProduct ip WHERE ip.member.memberId = :memberId AND ip.productStore.productStoreId = :productStoreId")
     Optional<InterestProduct> findForUpdate(@Param("memberId") String memberId, @Param("productStoreId") Long productStoreId);
 
-    // 트랜잭션 밖(스케줄러)에서 회원 정보를 읽으므로 member를 함께 조회한다
-    @Query("SELECT ip FROM InterestProduct ip JOIN FETCH ip.member WHERE ip.productStore.productStoreId = :productStoreId")
-    List<InterestProduct> findWithMemberByProductStoreId(@Param("productStoreId") Long productStoreId);
-
     /** 재고 알림을 받을 관심 제품. 알림을 저장하는 동안 지워지거나, 지우는 쪽과 잠그는 순서가 엇갈려 데드락이 나지 않게 잠근다 (#313) */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT ip FROM InterestProduct ip WHERE ip.productStore.productStoreId = :productStoreId")
