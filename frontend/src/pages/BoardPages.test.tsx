@@ -67,6 +67,9 @@ const asAdmin: Routes = {
 const calls = (fetchMock: ReturnType<typeof renderApp>, key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${url}` === key)
 const CHECK = 'POST /api/v1/boards/1/password-check'
+/** 비로그인인데 비회원 닉네임과 비밀번호도 없을 때의 서버 응답 */
+const loginOrGuest = fail(401, 'ERR-002', '로그인하거나 닉네임과 비밀번호를 넣어 주세요.')
+const LOGIN_AGAIN = '로그인이 풀렸습니다. 새 탭에서 로그인한 뒤 다시 눌러 주세요.'
 const CHECK_COMMENT = 'POST /api/v1/comments/1/password-check'
 /** 이 비밀번호만 맞다고 답한다 */
 const onlyRight = (init?: RequestInit) =>
@@ -1465,6 +1468,7 @@ describe('댓글과 답글 고치기 (#344)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('잠시 후 다시 시도해 주세요.')
     await save()
     expect(await screen.findByRole('status', { name: '로그인 필요' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(LOGIN_AGAIN)
     expect(field()).toHaveValue('고친 댓글')
     await save()
     await waitFor(() => expect(screen.queryByRole('form', { name: '댓글 수정' })).not.toBeInTheDocument())
@@ -1825,7 +1829,7 @@ describe('비회원 글·댓글 (#230)', () => {
     const fetchMock = renderApp('/boards/new', {
       'GET /api/v1/auth/me': () => ok(me),
       'GET /api/v1/members/me': { status: 401 },
-      'POST /api/v1/boards': { status: 401 },
+      'POST /api/v1/boards': loginOrGuest,
     })
 
     await userEvent.type(await screen.findByLabelText('제목'), '쓰던 제목')
@@ -1834,6 +1838,7 @@ describe('비회원 글·댓글 (#230)', () => {
     await userEvent.click(screen.getByRole('button', { name: '올리기' }))
 
     expect(await screen.findByRole('status', { name: '로그인 필요' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(LOGIN_AGAIN) // 이 화면에 없는 닉네임과 비밀번호 칸을 말하지 않는다 (#387)
     expect(bodyOf(fetchMock, 'POST /api/v1/boards')).toEqual({ category: 'FREE', model: null, boardTitle: '쓰던 제목', content: '쓰던 내용', imageIds: [] })
 
     // 끊겼던 인터넷이 다시 연결돼 me를 다시 받았더니 비로그인이다 (메뉴가 로그인으로 바뀐다)
@@ -1844,6 +1849,31 @@ describe('비회원 글·댓글 (#230)', () => {
     expect(screen.queryByRole('group', { name: '비회원으로 쓰기' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('제목')).toHaveValue('쓰던 제목')
     expect(screen.getByLabelText('내용')).toHaveValue('쓰던 내용')
+  })
+
+  it('회원이 글을 고치다 로그인이 풀리면 다시 로그인하라고 한다 (#387)', async () => {
+    renderApp('/boards/1/edit', { ...asMember, 'GET /api/v1/boards/1': ok(board(1, { mine: true })), 'PUT /api/v1/boards/1': fail(401, 'ERR-002', '로그인 해주세요.') })
+    await userEvent.type(await screen.findByLabelText('제목'), ' 고침')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(LOGIN_AGAIN)
+    expect(screen.getByLabelText('제목')).toHaveValue('글 1 고침')
+  })
+
+  it.each(['댓글', '답글'])('회원이 %s을 쓰다 로그인이 풀리면 다시 로그인하라고 한다 (#387)', async (what) => {
+    renderApp('/boards/1', {
+      ...asMember,
+      'GET /api/v1/boards/1': ok(board(1, { commentCount: 1 })),
+      'GET /api/v1/boards/1/comments?page=0': ok(page([comment(1)])),
+      'POST /api/v1/boards/1/comments': loginOrGuest,
+    })
+    if (what === '답글') await userEvent.click(await screen.findByRole('button', { name: '답글 쓰기' }))
+    const form = within(await screen.findByRole('form', { name: `${what} 쓰기` }))
+    await userEvent.type(form.getByRole('textbox'), '쓰던 말')
+    await userEvent.click(form.getByRole('button', { name: what === '답글' ? '답글 올리기' : '댓글 쓰기' }))
+
+    expect(await form.findByRole('alert')).toHaveTextContent(LOGIN_AGAIN)
+    expect(form.getByRole('textbox')).toHaveDisplayValue(/쓰던 말$/)
   })
 
   it('비로그인으로 회원 글 수정 화면을 열면 로그인 화면으로 가고, 로그인하면 돌아와 고친다', async () => {
