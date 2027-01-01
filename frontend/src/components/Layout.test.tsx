@@ -85,8 +85,25 @@ describe('헤더의 관리자 캐릭터 (#389)', () => {
     expect(link).toHaveAttribute('href', '/admin/inquiries')
     expect(link).toHaveAttribute('title', BUSY)
     expect(link).not.toHaveAttribute('aria-current')
-    await userEvent.click(screen.getByRole('button', { name: '전체 메뉴' }))
+    await userEvent.click(screen.getByRole('button', { name: '전체 메뉴, 처리할 문의나 신고 있음' }))
     expect(header().getAllByRole('link', { name: BUSY })).toHaveLength(2)
+  })
+
+  it.each([
+    ['ADMIN', 0, 0, '전체 메뉴', 0],
+    ['ADMIN', 1, 0, '전체 메뉴, 처리할 문의나 신고 있음', 1],
+    ['ADMIN', 0, 2, '전체 메뉴, 새 답변 있음', 1],
+    ['ADMIN', 1, 2, '전체 메뉴, 새 답변 있음, 처리할 문의나 신고 있음', 1],
+    ['MEMBER', 1, 2, '전체 메뉴, 새 답변 있음', 1],
+  ])('%s, 처리할 것 %i, 새 답변 %i이면 휴대폰 ☰의 이름은 "%s"이고 점은 %i개다', async (role, reports, newAnswers, name, dots) => {
+    renderApp('/', {
+      ...as(role),
+      [TODO]: ok({ inquiries: 0, reports }),
+      'GET /api/v1/members/me/inquiries/summary': ok({ newAnswers, categories: [] }),
+    })
+    await header().findByRole('button', { name: newAnswers ? '레이더 새 답변' : '레이더' })
+    const button = await header().findByRole('button', { name })
+    expect(button.querySelectorAll('span')).toHaveLength(dots)
   })
 
   it('처리할 것이 없거나 수를 받지 못하면 평소 이름이다', async () => {
