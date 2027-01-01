@@ -45,7 +45,7 @@ cd frontend && npm run gen:api   # 백엔드 DTO 변경 후: openapi.json → sr
 - **예외**: `throw new BusinessException(ErrorCode.XXX[, "메시지"])`만 쓴다. 새 상황이면 `global/exception/ErrorCode`에 고유 코드를 추가한다. `ResponseStatusException`, `RuntimeException` 직접 사용, `catch (Exception e)`로 다른 코드로 바꿔 던지기 금지. 빈 `catch`로 예외를 삼키지 말 것 (최소한 로그).
 - **JSON 응답**: `ResponseEntity<ApiResponse<T>>` (`global/response/ApiResponse`). 성공 `ApiResponse.ok(data[, message])`, 실패는 예외로 던지면 `GlobalExceptionHandler`가 `{success:false, message, errorCode}`로 만든다. 프론트 JS는 성공 데이터를 `body.data`에서 읽는다.
 - **스키마**: Flyway(`src/main/resources/db/migration`)가 관리, 앱은 `ddl-auto: validate`. 이미 적용된 `V*.sql`은 수정하지 말고 새 버전 파일을 추가한다. 엔티티를 바꾸면 마이그레이션도 같이 바꾸고 `ProductStoreRepositoryTest`(Testcontainers)로 검증.
-- **상품 모델**: `product`(모델) 1 ─ N `product_store`(판매처별 URL·재고·현재가) 1 ─ N `price_history`·`stock_history`(바뀔 때만 기록, 1년 보관, ADR 0013). 관심상품과 알림은 `product_store` 단위 (`productStoreId`).
+- **제품 모델**: `product`(모델) 1 ─ N `product_store`(판매처별 URL·재고·현재가) 1 ─ N `price_history`·`stock_history`(바뀔 때만 기록, 1년 보관, ADR 0013). 관심 제품과 알림은 `product_store` 단위 (`productStoreId`).
 - **프론트 API 타입**: 손으로 쓰지 않고 생성된 `Schemas['DTO이름']`(`frontend/src/api/client.ts`)을 쓴다. 응답 DTO를 바꾸면 `./gradlew test`(OpenApiSpecTest가 `frontend/openapi.json`을 다시 씀) → `npm run gen:api` → 두 파일을 함께 커밋. null이 올 수 있는 응답 필드는 `@Schema(nullable = true)`를 단다 (없으면 TS에서 non-null로 생성됨).
 - **트랜잭션 밖(스케줄러·@Async)에서 지연 로딩 금지**: 필요한 연관은 fetch join으로 조회한다 (예: `InterestProductRepository.findWithMemberByProductStoreId`).
 - 로그에 이메일·전화번호·토큰 같은 개인정보를 남기지 않는다.
@@ -59,8 +59,8 @@ org.example.stockradar
 └── feature/
     ├── auth/          회원, 로그인(Redis 세션, ADR 0019), OAuth2, SMS 인증
     ├── crawl/         크롤러 결과(Kafka) 수신·저장 입구만 (ADR 0012)
-    ├── product/       상품 도메인: 엔티티(Product, ProductStore, PriceHistory 등), 재고 변화 감지·스케줄러, 상품 API(TrackedModel). 화면은 frontend/src/pages/Product*
-    ├── notification/  관심상품, 알림 설정, 채널별 Kafka 토픽으로 발송·이력 기록
+    ├── product/       제품 도메인: 엔티티(Product, ProductStore, PriceHistory 등), 재고 변화 감지·스케줄러, 제품 API(TrackedModel). 화면은 frontend/src/pages/Product*
+    ├── notification/  관심 제품, 알림 설정, 채널별 Kafka 토픽으로 발송·이력 기록
     ├── board/         게시판·댓글
     ├── inquiry/       고객문의 접수와 관리자 답변
     ├── news/          테크 뉴스: 기사 링크와 직접 쓴 소개만 (ADR 0028)
