@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
+import { useAdminTodo } from '../api/admin'
 import { isLoggedIn, useMe } from '../api/auth'
 import { useMyInquirySummary } from '../api/inquiries'
 import { useCounts } from '../api/members'
 import { changeTheme, currentTheme, type Theme } from '../theme'
+import AdminFace from './AdminFace'
 import { linkClass } from './form'
 import Logo from './Logo'
 import NewAnswer, { NewAnswerDot } from './NewAnswer'
@@ -37,6 +39,11 @@ export default function Header() {
 
   const member = isLoggedIn(me) ? me : undefined
   const newAnswers = useMyInquirySummary({ enabled: !!member }).data?.newAnswers
+  const isAdmin = member?.role === 'ADMIN'
+  const { data: todo } = useAdminTodo({ enabled: isAdmin })
+  const hasTodo = !!(todo?.inquiries || todo?.reports)
+  const adminName = hasTodo ? '관리자 화면, 처리할 문의나 신고 있음' : '관리자 화면'
+  const allName = ['전체 메뉴', newAnswers && '새 답변 있음', hasTodo && '처리할 문의나 신고 있음'].filter(Boolean).join(', ')
   const inProducts = products.some((item) => item.screens.test(pathname))
   const inAdmin = pathname.startsWith('/admin/')
   // 내 정보의 화면들(/wishlist, /profile...)과 탈퇴 화면 (#263)
@@ -77,9 +84,15 @@ export default function Header() {
           ))}
         </nav>
         <div className="ml-auto flex min-w-0 items-center gap-x-7 max-md:gap-x-1">
-          {member?.role === 'ADMIN' && (
-            <Link to="/admin/inquiries" aria-current={inAdmin ? 'page' : undefined} className={`${barLink({ isActive: inAdmin })} max-md:hidden`}>
-              관리자
+          {isAdmin && (
+            <Link
+              to="/admin/inquiries"
+              aria-label={adminName}
+              title={adminName}
+              aria-current={inAdmin ? 'page' : undefined}
+              className={`grid size-11 shrink-0 place-items-center rounded-xl border-[1.5px] max-md:hidden ${inAdmin ? 'border-accent bg-panel' : 'border-transparent'}`}
+            >
+              <AdminFace surprised={hasTodo} className="size-9" />
             </Link>
           )}
           {member && (
@@ -125,11 +138,11 @@ export default function Header() {
             <ThemeToggle theme={theme} onChange={changeTo} />
           </span>
           <div ref={all.box} className="md:hidden">
-            <button type="button" aria-label={newAnswers ? '전체 메뉴, 새 답변 있음' : '전체 메뉴'} aria-expanded={all.open} onClick={all.toggle} className="relative grid size-11 place-items-center">
+            <button type="button" aria-label={allName} aria-expanded={all.open} onClick={all.toggle} className="relative grid size-11 place-items-center">
               <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 stroke-current" strokeWidth="2" strokeLinecap="round">
                 <path d={all.open ? 'M6 6L18 18M18 6L6 18' : 'M4 7H20M4 12H20M4 17H20'} />
               </svg>
-              {!!newAnswers && <span aria-hidden="true" className="absolute top-2 right-1.5 size-1.75 rounded-full bg-accent" />}
+              {(!!newAnswers || hasTodo) && <span aria-hidden="true" className="absolute top-2 right-1.5 size-1.75 rounded-full bg-accent" />}
             </button>
             {all.open && (
               <div className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-mute bg-page px-6 pt-2 pb-4 text-[15px]">
@@ -159,9 +172,10 @@ export default function Header() {
                   ))}
                 </nav>
                 <div className="mt-2 border-t pt-2">
-                  {member?.role === 'ADMIN' && (
-                    <Link to="/admin/inquiries" aria-current={inAdmin ? 'page' : undefined} className={rowLink({ isActive: inAdmin })}>
-                      관리자
+                  {isAdmin && (
+                    <Link to="/admin/inquiries" aria-label={adminName} aria-current={inAdmin ? 'page' : undefined} className={`${rowLink({ isActive: inAdmin })} gap-2.5`}>
+                      <AdminFace surprised={hasTodo} className="size-7.5" />
+                      관리자 화면
                     </Link>
                   )}
                   <ThemeToggle row theme={theme} onChange={changeTo} />

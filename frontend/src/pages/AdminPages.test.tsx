@@ -34,7 +34,7 @@ describe('관리자 메뉴와 권한 (#267)', () => {
     const fetchMock = renderApp(path, asMember)
     expect(await screen.findByRole('alert')).toHaveTextContent('여기는 관리자만 들어올 수 있어요')
     expect(fetchMock.mock.calls.filter(([url]) => url.includes('/admin/'))).toHaveLength(0)
-    expect(screen.queryByRole('link', { name: '관리자' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^관리자/ })).not.toBeInTheDocument()
   })
 
   it('비로그인이면 로그인 화면으로 간다', async () => {
@@ -58,7 +58,7 @@ describe('관리자 메뉴와 권한 (#267)', () => {
     expect(await screen.findByText('확인할 신고가 없습니다.')).toBeInTheDocument()
     expect(tabs.getByRole('link', { name: '신고' })).toHaveAttribute('aria-current', 'page')
     expect(tabs.getByRole('link', { name: '문의' })).not.toHaveAttribute('aria-current')
-    expect(screen.getByRole('link', { name: '관리자' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: '관리자 화면' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('button', { name: '지기' })).not.toHaveAttribute('aria-current')
   })
 
@@ -192,6 +192,7 @@ describe('관리자 문의', () => {
       ...asAdmin,
       'GET /api/v1/admin/inquiries': () => ok(waiting.map((id) => inquiry(id))),
       'GET /api/v1/admin/inquiries/counts': () => counts(waiting.length),
+      'GET /api/v1/admin/todo': () => ok({ inquiries: waiting.length, reports: 0 }),
       ...Object.fromEntries(
         [4, 6].flatMap((id) => [
           [`GET /api/v1/admin/inquiries/${id}`, () => ok(waiting.includes(id) ? inquiry(id) : closed(id, 'SENT'))],
@@ -203,9 +204,11 @@ describe('관리자 문의', () => {
     await userEvent.click(await screen.findByRole('link', { name: '다음 문의 보기' }))
     expect(await screen.findByRole('heading', { name: '문의 6' })).toBeInTheDocument()
 
+    expect(screen.getByRole('link', { name: '관리자 화면, 처리할 문의나 신고 있음' })).toBeInTheDocument()
     await userEvent.click((await write('여섯')).getByRole('button', { name: '답변 보내기' }))
     expect(await screen.findByText('답변할 문의를 모두 처리했습니다.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '다음 문의 보기' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '관리자 화면' })).toBeInTheDocument() // 헤더의 캐릭터도 평소 얼굴로 (#389)
   })
 
   it('보내는 동안 "보내는 중…"이고, 다른 문의에 다녀와도 다시 보낼 수 없으며, 끝나면 완료로 바뀐다', async () => {
@@ -536,6 +539,21 @@ describe('관리자 신고 (#267)', () => {
     await userEvent.click(dialog.getByRole('button', { name: '지우기' }))
     return dialog
   }
+
+  it('마지막 신고를 처리하면 헤더의 캐릭터가 평소 얼굴로 돌아오고 ☰의 점도 사라진다 (#389)', async () => {
+    let left = [spam]
+    renderApp('/admin/reports/boards/3', {
+      ...asAdmin,
+      [LIST]: () => ok(page(left)),
+      'GET /api/v1/admin/todo': () => ok({ inquiries: 0, reports: left.length }),
+      [RESOLVE]: () => ((left = []), ok(null)),
+    })
+    expect(await screen.findByRole('link', { name: '관리자 화면, 처리할 문의나 신고 있음' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '전체 메뉴, 처리할 문의나 신고 있음' })).toBeInTheDocument()
+    await userEvent.click((await detail()).getByRole('button', { name: '문제없음' }))
+    expect(await screen.findByRole('link', { name: '관리자 화면' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '전체 메뉴' }).querySelector('span')).toBeNull()
+  })
 
   it('목록에서 고르면 내용과 이유별 개수를 보여 준다. 내용은 텍스트로만 그린다', async () => {
     open('/admin/reports')

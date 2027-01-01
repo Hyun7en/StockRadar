@@ -1,4 +1,5 @@
 import { keepPreviousData, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { refreshAdminTodo } from './admin'
 import type { WriteKind } from './boards'
 import { api, type Page, type Schemas } from './client'
 
@@ -68,6 +69,7 @@ export function useResolveReport(kind: WriteKind, id: number) {
       api<null>(`/api/v1/admin/${kind}/${id}/reports/resolve`, { method: 'POST', body: JSON.stringify({ result }) }),
     onSettled: (_data, _error, result) => {
       client.invalidateQueries({ queryKey: LISTS })
+      refreshAdminTodo(client)
       if (result === 'DELETED') client.invalidateQueries({ predicate: isCommunity })
     },
   })

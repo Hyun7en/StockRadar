@@ -1527,11 +1527,13 @@ describe('댓글과 답글 고치기 (#344)', () => {
 
 describe('관리자 삭제 (#205)', () => {
   it('관리자는 남의 글을 비밀번호 없이 한 번 더 확인하고 지운 뒤 목록으로 간다', async () => {
+    let reports = 1
     const fetchMock = renderApp('/boards/1', {
       ...asAdmin,
+      'GET /api/v1/admin/todo': () => ok({ inquiries: 0, reports }),
       'GET /api/v1/boards/1': ok(board(1)),
       'GET /api/v1/boards/1/comments?page=0': ok(page([])),
-      'DELETE /api/v1/admin/boards/1': ok(null),
+      'DELETE /api/v1/admin/boards/1': () => ((reports = 0), ok(null)),
       'GET /api/v1/boards?page=0': ok(page([])),
     })
 
@@ -1545,12 +1547,14 @@ describe('관리자 삭제 (#205)', () => {
 
     expect(await screen.findByText('아직 글이 없어요')).toBeInTheDocument()
     expect(calls(fetchMock, 'DELETE /api/v1/admin/boards/1')).toHaveLength(1)
+    expect(await screen.findByRole('link', { name: '관리자 화면' })).toBeInTheDocument() // 글의 신고도 끝나 헤더의 수를 다시 받는다 (#389)
   })
 
   it('관리자는 남의 댓글을 지우고, 댓글 수가 준다', async () => {
     let comments = [comment(1), comment(2)]
     const fetchMock = renderApp('/boards/1', {
       ...asAdmin,
+      'GET /api/v1/admin/todo': () => ok({ inquiries: 0, reports: comments.length - 1 }),
       'GET /api/v1/boards/1': ok(board(1, { commentCount: 2 })),
       'GET /api/v1/boards/1/comments?page=0': () => ok(page(comments)),
       'DELETE /api/v1/admin/comments/1': () => {
@@ -1567,6 +1571,7 @@ describe('관리자 삭제 (#205)', () => {
     expect(await screen.findByRole('heading', { name: '댓글 1' })).toBeInTheDocument()
     await vi.waitFor(() => expect(screen.queryByText('댓글 내용 1')).not.toBeInTheDocument())
     expect(calls(fetchMock, 'DELETE /api/v1/admin/comments/1')).toHaveLength(1)
+    expect(await screen.findByRole('link', { name: '관리자 화면' })).toBeInTheDocument()
   })
 
   it('관리자 자신의 글에는 관리자 삭제 대신 작성자 수정·삭제가 나온다', async () => {

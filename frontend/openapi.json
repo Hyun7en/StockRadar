@@ -13,6 +13,9 @@
     "description" : "문의 목록·상세·답변 (ADMIN 권한 필요)",
     "name" : "관리자 문의"
   }, {
+    "description" : "처리할 문의와 신고의 수 (ADMIN 권한 필요)",
+    "name" : "관리자 할 일"
+  }, {
     "description" : "올리기는 회원만, 보기는 공개. 글에 붙이는 것은 글 작성·수정의 imageIds로 한다",
     "name" : "게시판 사진"
   }, {
@@ -1231,6 +1234,48 @@
         } ],
         "summary" : "처리한 신고와 관리자가 지운 글과 댓글 (최근에 처리한 순)",
         "tags" : [ "관리자 신고" ]
+      }
+    },
+    "/api/v1/admin/todo" : {
+      "get" : {
+        "operationId" : "getTodo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminTodoDto"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "4XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429)"
+          },
+          "5XX" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description" : "서버·외부 발송 오류"
+          }
+        },
+        "security" : [ {
+          "cookieAuth" : [ ]
+        } ],
+        "summary" : "답하지 않은 문의와 처리하지 않은 신고의 수",
+        "tags" : [ "관리자 할 일" ]
       }
     },
     "/api/v1/auth/email-codes" : {
@@ -4794,6 +4839,36 @@
   },
   "components" : {
     "schemas" : {
+      "AdminTodoDto" : {
+        "type" : "object",
+        "properties" : {
+          "inquiries" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reports" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ApiResponseAdminTodoDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AdminTodoDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseBoardImageDto" : {
         "type" : "object",
         "properties" : {

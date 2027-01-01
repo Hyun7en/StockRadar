@@ -139,6 +139,12 @@ public class ReportService {
         return toDtos(reportRepository.findOpenGroups(pageable), line -> line.resolvedAt() == null, ReportService::toDto);
     }
 
+    /** 처리할 신고가 있는 글과 댓글의 수. 위 목록의 줄 수와 같다 */
+    @Transactional(readOnly = true)
+    public long countOpenTargets() {
+        return reportRepository.countOpenTargets();
+    }
+
     /** 처리한 신고(#352)와 관리자가 신고 없이 지운 글과 댓글(#353)을 대상마다 묶은 목록. 최근에 처리하거나 지운 것부터 */
     @Transactional(readOnly = true)
     public Page<HandledReportDto> findHandledReports(Pageable pageable) {

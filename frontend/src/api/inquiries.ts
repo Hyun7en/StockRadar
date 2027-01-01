@@ -1,5 +1,6 @@
 import { keepPreviousData, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
+import { refreshAdminTodo } from './admin'
 import { api, isAlreadyDone, type Page, type Schemas } from './client'
 
 /** 문의 분류 (CustomerInquiryUserRequestDto.category). 이름은 여기에만 있다. 자주 묻는 질문도 같은 이름으로 나눈다 */
@@ -193,11 +194,13 @@ function useInquiryUpdate(inquiryId: number) {
     onSuccess: (inquiry: AdminInquiry) => {
       client.setQueryData(detailKey(inquiryId), inquiry)
       client.invalidateQueries({ queryKey: LISTS })
+      refreshAdminTodo(client)
     },
     onError: (e: Error) => {
       if (!isAlreadyDone(e)) return
       client.invalidateQueries({ queryKey: LISTS })
       client.invalidateQueries({ queryKey: detailKey(inquiryId) })
+      refreshAdminTodo(client)
     },
   }
 }
