@@ -373,6 +373,7 @@ class ReportServiceTest {
         assertThat(reports().getContent()).hasSize(10);
         long before = statistics.getPrepareStatementCount();
         assertThat(reports().getTotalElements()).isEqualTo(12);
+        assertThat(reportService.countOpenTargets()).isEqualTo(12);
         assertThat(reportService.findOpenReports(PageRequest.of(1, 10)).getContent()).hasSize(2)
                 .extracting(ReportedPostDto::boardTitle).containsExactly("제목", "글 0");
 

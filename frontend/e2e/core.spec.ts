@@ -744,7 +744,7 @@ test('관리자가 문의에 답변하고, 신고된 글을 지웠다가 되살�
   await page.goto('/login')
   await login(page, admin)
   await page.getByRole('button', { name: '전체 메뉴' }).click()
-  await page.getByRole('link', { name: '관리자', exact: true }).click()
+  await page.getByRole('link', { name: '관리자 화면, 처리할 문의나 신고 있음' }).click()
   const inquiry = page.getByRole('link', { name: `E2E 문의 ${at}` })
   // 제목 글자가 아니라 줄의 빈 곳을 눌러도 열린다
   await inquiry.click({ position: { x: 5, y: 5 } })

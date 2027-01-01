@@ -1,6 +1,7 @@
 package org.example.stockradar.config;
 
 import jakarta.servlet.http.Cookie;
+import org.example.stockradar.feature.admin.controller.AdminTodoController;
 import org.example.stockradar.feature.auth.accesslog.AdminAccessLog;
 import org.example.stockradar.feature.auth.accesslog.AdminAccessLogRepository;
 import org.example.stockradar.feature.auth.controller.AuthApiController;
@@ -102,7 +103,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, WithdrawalIdentityController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class, CustomerInquiryProcessingController.class, MyInquiryController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, WithdrawalIdentityController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class, CustomerInquiryProcessingController.class, MyInquiryController.class, AdminTodoController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.discord.client-id=test",
@@ -402,6 +403,22 @@ class SecurityConfigTest {
 
         mockMvc.perform(get("/api/v1/admin/reports/done?page=-1").cookie(new Cookie("SESSION_ID", "admin")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
+    }
+
+    @Test
+    void 처리할_문의와_신고의_수는_관리자만_본다() throws Exception {
+        given(sessions.getMemberId("admin")).willReturn("admin@test.com");
+        given(sessions.extendIfRemembered("admin")).willReturn(null);
+        given(members.findByMemberId("admin@test.com")).willReturn(new Member("admin@test.com", "pw", "운영", null, Role.ADMIN));
+        given(inquiryService.countWaiting()).willReturn(2L);
+        given(reportService.countOpenTargets()).willReturn(3L);
+
+        mockMvc.perform(get("/api/v1/admin/todo")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/admin/todo").cookie(SESSION)).andExpect(status().isForbidden());
+        verifyNoInteractions(inquiryService, reportService);
+
+        mockMvc.perform(get("/api/v1/admin/todo").cookie(new Cookie("SESSION_ID", "admin"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.inquiries").value(2)).andExpect(jsonPath("$.data.reports").value(3));
     }
 
     @Test

@@ -54,8 +54,13 @@ public class CustomerInquiryProcessingService {
     }
 
     @Transactional(readOnly = true)
+    public long countWaiting() {
+        return customerInquiryRepository.countByInquiryStatus(0);
+    }
+
+    @Transactional(readOnly = true)
     public InquiryCountsDto getCounts() {
-        return new InquiryCountsDto(customerInquiryRepository.countByInquiryStatus(0),
+        return new InquiryCountsDto(countWaiting(),
                 processingRepository.countMailFailed(sendingSince(LocalDateTime.now())));
     }
 

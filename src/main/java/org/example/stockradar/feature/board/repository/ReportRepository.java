@@ -43,12 +43,18 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
             "WHERE c.board_id = :boardId AND r.resolved_at IS NULL FOR UPDATE", nativeQuery = true)
     List<Report> findOpenByCommentsOf(@Param("boardId") Long boardId);
 
+    String COUNT_OPEN_TARGETS = "SELECT COUNT(DISTINCT r.boardId) + COUNT(DISTINCT r.commentId) FROM Report r WHERE r.resolvedAt IS NULL";
+
     /** 처리하지 않은 신고를 대상마다 묶은 것. 최근에 신고된 대상부터 */
     @Query(value = "SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Group(" +
             "r.boardId, r.commentId, COUNT(DISTINCT r.email)) " +
             "FROM Report r WHERE r.resolvedAt IS NULL GROUP BY r.boardId, r.commentId ORDER BY MAX(r.createdAt) DESC, MAX(r.reportId) DESC",
-            countQuery = "SELECT COUNT(DISTINCT r.boardId) + COUNT(DISTINCT r.commentId) FROM Report r WHERE r.resolvedAt IS NULL")
+            countQuery = COUNT_OPEN_TARGETS)
     Page<Group> findOpenGroups(Pageable pageable);
+
+    /** 처리할 신고가 있는 글과 댓글의 수 */
+    @Query(COUNT_OPEN_TARGETS)
+    long countOpenTargets();
 
     /** 처리한 신고(#352)와 관리자가 지워 둔 글과 댓글(#353). 신고하지 않고 지운 것도 나온다 */
     String HANDLED = "FROM (SELECT board_id, comment_id, resolved_at AS handled_at FROM report WHERE resolved_at IS NOT NULL " +

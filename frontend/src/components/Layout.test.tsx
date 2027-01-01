@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -67,6 +67,40 @@ describe('푸터', () => {
       ['개인정보 처리방침', '/privacy'],
       ['고객문의', '/inquiry'],
     ])
+  })
+})
+
+describe('헤더의 관리자 캐릭터 (#389)', () => {
+  const TODO = 'GET /api/v1/admin/todo'
+  const BUSY = '관리자 화면, 처리할 문의나 신고 있음'
+  const as = (role: string): Routes => ({ ...homeRoutes, 'GET /api/v1/auth/me': ok({ memberId: 'user1@test.com', nickname: '레이더', role }) })
+  const header = () => within(screen.getByRole('banner'))
+
+  it.each([
+    { inquiries: 1, reports: 0 },
+    { inquiries: 0, reports: 1 },
+  ])('처리할 것이 있으면 이름과 얼굴로 알린다 %o', async (todo) => {
+    renderApp('/', { ...as('ADMIN'), [TODO]: ok(todo) })
+    const link = await header().findByRole('link', { name: BUSY })
+    expect(link).toHaveAttribute('href', '/admin/inquiries')
+    expect(link).toHaveAttribute('title', BUSY)
+    expect(link).not.toHaveAttribute('aria-current')
+    await userEvent.click(screen.getByRole('button', { name: '전체 메뉴' }))
+    expect(header().getAllByRole('link', { name: BUSY })).toHaveLength(2)
+  })
+
+  it('처리할 것이 없거나 수를 받지 못하면 평소 이름이다', async () => {
+    const fetchMock = renderApp('/', { ...as('ADMIN'), [TODO]: ok({ inquiries: 0, reports: 0 }) })
+    expect(await header().findByRole('link', { name: '관리자 화면' })).toHaveAttribute('title', '관리자 화면')
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === '/api/v1/admin/todo')).toHaveLength(1))
+    expect(header().queryByRole('link', { name: BUSY })).not.toBeInTheDocument()
+  })
+
+  it.each(['MEMBER', 'GUEST'])('%s에게는 보이지 않고 수도 받지 않는다', async (role) => {
+    const fetchMock = renderApp('/', role === 'GUEST' ? { ...homeRoutes } : as(role))
+    await header().findByRole(role === 'GUEST' ? 'link' : 'button', { name: role === 'GUEST' ? '로그인' : '레이더' })
+    expect(header().queryByRole('link', { name: /^관리자/ })).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([url]) => url.includes('/admin/'))).toHaveLength(0)
   })
 })
 
@@ -139,7 +173,7 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
     expect(nickname).toHaveAttribute('aria-expanded', 'false')
     expect(nickname).not.toHaveAttribute('aria-current')
     expect(header().queryByRole('link', { name: '로그인' })).not.toBeInTheDocument()
-    expect(header().queryByRole('link', { name: '관리자' })).not.toBeInTheDocument()
+    expect(header().queryByRole('link', { name: /^관리자/ })).not.toBeInTheDocument()
     expect(asked(fetchMock)).toBe(0)
 
     await userEvent.click(nickname)
@@ -197,12 +231,12 @@ describe('닉네임 메뉴와 휴대폰 메뉴 (#322)', () => {
 
   it('휴대폰 메뉴에는 숫자, 홈까지 네 메뉴, 관리자, 화면 전환, 로그아웃이 있다', async () => {
     renderApp('/', as('ADMIN'))
-    expect(await header().findByRole('link', { name: '관리자' })).toHaveAttribute('href', '/admin/inquiries') // 넓은 화면의 것
+    expect(await header().findByRole('link', { name: '관리자 화면' })).toHaveAttribute('href', '/admin/inquiries') // 넓은 화면의 것
     await userEvent.click(screen.getByRole('button', { name: '전체 메뉴' }))
     await header().findByRole('link', { name: '4 알림 받는 상품' })
     expect(links().slice(-11).map(([text]) => text)).toEqual([
       '내 정보', '4 알림 받는 상품', '2 지금 재고 있음', '12 내 글', '0 내 댓글',
-      '내 문의', '홈', '뉴스', '커뮤니티', '관리자', '로그아웃',
+      '내 문의', '홈', '뉴스', '커뮤니티', '관리자 화면', '로그아웃',
     ])
     expect(header().getByRole('link', { name: '홈' })).toHaveAttribute('aria-current', 'page')
     expect(header().getAllByRole('button', { name: '어두운 화면으로' })).toHaveLength(2)
