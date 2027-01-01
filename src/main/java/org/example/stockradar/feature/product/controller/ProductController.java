@@ -24,8 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** 상품 API. 화면은 React(frontend/)에 있다 (ADR 0010) */
-@Tag(name = "상품", description = "추적 모델과 판매처별 재고·가격 (공개)")
+/** 제품 API. 화면은 React(frontend/)에 있다 (ADR 0010) */
+@Tag(name = "제품", description = "추적 모델과 판매처별 재고·가격 (공개)")
 @RestController
 @RequiredArgsConstructor
 public class ProductController {
@@ -46,19 +46,19 @@ public class ProductController {
         return ResponseEntity.ok(ApiResponse.ok(productQueryService.findCards()));
     }
 
-    @Operation(summary = "모델별 최근 30일 시세", description = "하루마다 그날 재고가 있던 상품의 최저가 30개(오늘이 마지막). 종일 품절이거나 기록 전이면 null")
+    @Operation(summary = "모델별 최근 30일 시세", description = "하루마다 그날 재고가 있던 제품의 최저가 30개(오늘이 마지막). 종일 품절이거나 기록 전이면 null")
     @GetMapping("/api/v1/product-models/price-trends")
     public ResponseEntity<ApiResponse<List<ModelPriceTrendDto>>> priceTrends() {
         return ResponseEntity.ok(ApiResponse.ok(modelPriceTrendService.findTrends()));
     }
 
-    @Operation(summary = "최근 14일에 다시 들어온 상품과 지금 살 수 있는 상품", description = "restocks는 최대 10개, available은 모델마다 가장 싼 것 하나씩 최대 4개")
+    @Operation(summary = "최근 14일에 다시 들어온 제품과 지금 살 수 있는 제품", description = "restocks는 최대 10개, available은 모델마다 가장 싼 것 하나씩 최대 4개")
     @GetMapping("/api/v1/restocks")
     public ResponseEntity<ApiResponse<RestockBoardDto>> restocks() {
         return ResponseEntity.ok(ApiResponse.ok(productQueryService.findRestocks()));
     }
 
-    /** 판매 중인 상품이 없으면 빈 목록을 돌려준다 (화면에서 '판매 중인 상품 없음' 표시) */
+    /** 판매 중인 제품이 없으면 빈 목록을 돌려준다 (화면에서 '판매 중인 제품 없음' 표시) */
     @Operation(summary = "모델별 판매처 재고·가격과 최근 14일 재고")
     @GetMapping("/api/v1/products")
     public ResponseEntity<ApiResponse<List<ProductItemDto>>> gpuProducts(@RequestParam("model") String slug) {
@@ -67,13 +67,13 @@ public class ProductController {
         return ResponseEntity.ok(ApiResponse.ok(productQueryService.findByModel(model)));
     }
 
-    @Operation(summary = "판매처 상품 상세와 같은 모델의 다른 상품")
+    @Operation(summary = "판매처 제품 상세와 같은 모델의 다른 제품")
     @GetMapping("/api/v1/product-stores/{productStoreId}")
     public ResponseEntity<ApiResponse<ProductDetailDto>> product(@PathVariable Long productStoreId) {
         return ResponseEntity.ok(ApiResponse.ok(productQueryService.findDetail(productStoreId)));
     }
 
-    @Operation(summary = "판매처 상품의 가격·재고 변화", description = "최근 days일(1~365). 바뀐 시점만 오래된 순으로 준다")
+    @Operation(summary = "판매처 제품의 가격·재고 변화", description = "최근 days일(1~365). 바뀐 시점만 오래된 순으로 준다")
     @GetMapping("/api/v1/product-stores/{productStoreId}/history")
     public ResponseEntity<ApiResponse<ProductHistoryDto>> history(@PathVariable Long productStoreId,
                                                                   @RequestParam(defaultValue = "30") int days) {

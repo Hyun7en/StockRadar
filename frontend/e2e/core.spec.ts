@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test'
 import { admin, expect, login, member, product, test } from './fixtures.ts'
 
-/** 모델별 목록에서 테스트 상품의 카드 */
-const listRow = (page: Page) => page.getByRole('list', { name: '상품' }).getByRole('listitem').filter({ hasText: product })
+/** 모델별 목록에서 테스트 제품의 카드 */
+const listRow = (page: Page) => page.getByRole('list', { name: '제품' }).getByRole('listitem').filter({ hasText: product })
 /** 삭제 버튼을 누른 뒤의 확인 창: 비밀번호 → "정말 지울까요?" → 지우기 (#261) */
 async function confirmDelete(page: Page, what: '글' | '댓글' | '답글', password: string) {
   const ask = page.getByRole('dialog', { name: `${what} 삭제`, exact: true })
@@ -13,11 +13,17 @@ async function confirmDelete(page: Page, what: '글' | '댓글' | '답글', pass
   await sure.getByRole('button', { name: '지우기' }).click()
   await expect(sure).toHaveCount(0)
 }
+/** 헤더의 제품을 눌러 펼친 목록에서 고른다 (#388) */
+async function openProductMenu(page: Page, name: string) {
+  const menu = page.getByRole('navigation', { name: '메뉴' })
+  await menu.getByRole('button', { name: '제품' }).click()
+  await menu.getByRole('link', { name, exact: true }).click()
+}
 const modelLink = (page: Page) => page.getByRole('navigation', { name: '모델' }).getByRole('link', { name: /^RTX 5070 (₩|품절)/ })
 
-test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다', async ({ page }) => {
+test('제품 목록에서 모델을 골라 재고와 가격 그래프를 본다', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('navigation').getByRole('link', { name: '상품', exact: true }).click()
+  await openProductMenu(page, '그래픽카드')
   // 첫 모델이 열리고, 모델을 골라 바꾼다 (#249)
   await expect(page).toHaveURL(/\/products\/.+/)
   await modelLink(page).click()
@@ -32,7 +38,7 @@ test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다'
   await expect(page.locator('.recharts-line path').first()).toBeVisible()
 })
 
-test('비로그인으로 내 상품을 열면 로그인한 뒤 그 화면으로 돌아오고, 로그아웃하면 홈으로 간다', async ({ page }) => {
+test('비로그인으로 내 제품을 열면 로그인한 뒤 그 화면으로 돌아오고, 로그아웃하면 홈으로 간다', async ({ page }) => {
   await page.goto('/wishlist')
   await expect(page).toHaveURL(/\/login$/)
   await login(page)
@@ -45,7 +51,7 @@ test('비로그인으로 내 상품을 열면 로그인한 뒤 그 화면으로 
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/wishlist')
     const before = await tabs.boundingBox()
-    for (const [name, url] of [['내 글', '/profile/posts'], ['내 댓글', '/profile/comments'], ['회원 정보', '/profile'], ['내 상품', '/wishlist']]) {
+    for (const [name, url] of [['내 글', '/profile/posts'], ['내 댓글', '/profile/comments'], ['회원 정보', '/profile'], ['내 제품', '/wishlist']]) {
       await tabs.getByRole('link', { name }).click()
       await expect(page).toHaveURL(new RegExp(`${url}$`))
       await expect(tabs.locator('[aria-current=page]')).toHaveText(name)
@@ -62,7 +68,7 @@ test('비로그인으로 내 상품을 열면 로그인한 뒤 그 화면으로 
   await expect(page).toHaveURL(/:\d+\/$/)
 })
 
-test('알림 받기를 누르면 내 상품에 나오고, 목표가를 정하고 알림을 끈다', async ({ page }) => {
+test('알림 받기를 누르면 내 제품에 나오고, 목표가를 정하고 알림을 끈다', async ({ page }) => {
   await page.goto('/login')
   await login(page)
 
@@ -85,7 +91,7 @@ test('알림 받기를 누르면 내 상품에 나오고, 목표가를 정하고
   }
 
   await page.getByRole('button', { name: '전체 메뉴' }).click()
-  await page.getByRole('link', { name: /알림 받는 상품$/ }).click()
+  await page.getByRole('link', { name: /알림 받는 제품$/ }).click()
   const row = page.getByRole('listitem').filter({ hasText: product })
   await expect(row).toContainText('890,000')
   await expect(row.getByRole('img', { name: /재고 있음, 지금 재고 있음$/ })).toBeVisible()
@@ -113,10 +119,10 @@ test('알림 받기를 누르면 내 상품에 나오고, 목표가를 정하고
   await row.getByRole('button', { name: /알림 끄기$/ }).click()
   await page.getByRole('dialog', { name: '알림을 끌까요?' }).getByRole('button', { name: '알림 끄기' }).click()
   await expect(row).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: /^알림 받는 상품 \d+개$/ })).toBeFocused()
+  await expect(page.getByRole('heading', { name: /^알림 받는 제품 \d+개$/ })).toBeFocused()
 })
 
-test('홈에서 지금 살 수 있는 상품과 모델별 시세를 보고 알림을 받는다 (#247)', async ({ page }) => {
+test('홈에서 지금 살 수 있는 제품과 모델별 시세를 보고 알림을 받는다 (#247)', async ({ page }) => {
   await page.goto('/login')
   await login(page)
   await page.goto('/')
@@ -136,7 +142,7 @@ test('홈에서 지금 살 수 있는 상품과 모델별 시세를 보고 알�
   await expect(card).toHaveCount(0)
   await page.getByRole('button', { name: '이전 모델' }).click()
 
-  // 배너와 상품 칸의 버튼이 함께 바뀐다
+  // 배너와 제품 칸의 버튼이 함께 바뀐다
   const on = page.getByRole('button', { name: '알림 받는 중' })
   await banner.getByRole('button', { name: '알림 받기' }).click()
   await expect(on).toHaveCount(2)
@@ -149,7 +155,7 @@ test('홈에서 지금 살 수 있는 상품과 모델별 시세를 보고 알�
   await expect(listRow(page)).toBeVisible()
 })
 
-test('목록에서 상품 상세로 가서 목표가를 저장하고, 돌아오면 고른 조건이 그대로다 (#249)', async ({ page }) => {
+test('목록에서 제품 상세로 가서 목표가를 저장하고, 돌아오면 고른 조건이 그대로다 (#249)', async ({ page }) => {
   await page.goto('/login')
   await login(page)
   await page.setViewportSize({ width: 360, height: 800 })
@@ -168,7 +174,7 @@ test('목록에서 상품 상세로 가서 목표가를 저장하고, 돌아오�
   await expect(page.locator('.recharts-line path').first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 
-  // 알림을 받지 않던 상품이면 등록까지 함께 하고, 비우고 저장하면 목표가만 지운다
+  // 알림을 받지 않던 제품이면 등록까지 함께 하고, 비우고 저장하면 목표가만 지운다
   const box = page.getByRole('group', { name: '목표가' })
   const target = box.getByRole('textbox', { name: /목표가/ })
   await target.fill('800000')
@@ -185,7 +191,7 @@ test('목록에서 상품 상세로 가서 목표가를 저장하고, 돌아오�
   await expect(box.getByRole('status')).toContainText('목표가를 지웠습니다.')
 
   // 상자가 지나가면 화면 아래에 한 줄이 붙고, 맨 위로 버튼과 푸터를 가리지 않는다 (#356)
-  const bar = page.getByRole('region', { name: '보고 있는 상품' })
+  const bar = page.getByRole('region', { name: '보고 있는 제품' })
   await expect(bar).toHaveCount(0)
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await expect(bar).toBeVisible()
@@ -206,7 +212,7 @@ test('목록에서 상품 상세로 가서 목표가를 저장하고, 돌아오�
 })
 
 test('요약이 지나가면 헤더 아래에 한 줄이 따라오고, 거기서 모델을 바꾸면 새 목록의 처음으로 간다 (#354)', async ({ page }) => {
-  // 상품을 40개로 늘려 긴 목록을 만든다. 그림과 순서는 보지 않는다
+  // 제품을 40개로 늘려 긴 목록을 만든다. 그림과 순서는 보지 않는다
   await page.route(/\/api\/v1\/products\?model=/, async (route) => {
     const response = await route.fetch({ url: route.request().url().replace(/model=.*/, 'model=rtx5070') })
     const body = await response.json()
@@ -217,7 +223,7 @@ test('요약이 지나가면 헤더 아래에 한 줄이 따라오고, 거기서
   for (const viewport of [{ width: 1280, height: 800 }, { width: 360, height: 740 }]) {
     await page.setViewportSize(viewport)
     await page.goto('/products/rtx5070')
-    const list = page.getByRole('list', { name: '상품' })
+    const list = page.getByRole('list', { name: '제품' })
     const bar = page.getByRole('region', { name: '보고 있는 모델' })
     await expect(list.getByRole('heading')).toHaveCount(12)
     await expect(bar).toHaveCount(0)
@@ -252,7 +258,7 @@ test('요약이 지나가면 헤더 아래에 한 줄이 따라오고, 거기서
   }
 })
 
-test('상품 목록에서 비교로 가서 카드를 바꾸고, 휴대폰 폭에서도 세 칸이 나란하다 (#253)', async ({ page }) => {
+test('제품 목록에서 비교로 가서 카드를 바꾸고, 휴대폰 폭에서도 세 칸이 나란하다 (#253)', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/products/rtx5070')
   await page.getByRole('link', { name: '모델 비교하기' }).click()
@@ -269,14 +275,14 @@ test('상품 목록에서 비교로 가서 카드를 바꾸고, 휴대폰 폭에
   expect(new Set(tops).size).toBe(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 
-  await table.getByRole('link', { name: 'RTX 5070 상품 보기' }).click()
+  await table.getByRole('link', { name: 'RTX 5070 제품 보기' }).click()
   await expect(listRow(page)).toBeVisible()
 })
 
-test('AI로 하고 싶은 것을 고르면 먼저 볼 카드를 보여 주고, 상품 목록에 갔다가 돌아와도 그대로다 (#253, #357)', async ({ page }) => {
+test('AI로 하고 싶은 것을 고르면 먼저 볼 카드를 보여 주고, 제품 목록에 갔다가 돌아와도 그대로다 (#253, #357)', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('navigation', { name: '메뉴' }).getByRole('link', { name: 'AI용 추천' }).click()
-  // seed.sh의 상품 하나(RTX 5070 12GB)만 재고가 있다
+  await openProductMenu(page, 'AI용 그래픽카드 고르기')
+  // seed.sh의 제품 하나(RTX 5070 12GB)만 재고가 있다
   await expect(page.getByRole('heading', { name: '이 카드를 먼저 보세요' })).toBeVisible()
   await expect(page.getByText('지금 살 수 있는 카드 중에 가장 쌉니다. 메모리는 빠듯합니다')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'RTX 5070', exact: true })).toBeVisible()
@@ -284,7 +290,7 @@ test('AI로 하고 싶은 것을 고르면 먼저 볼 카드를 보여 주고, �
   await page.getByRole('button', { name: '그림 만들기' }).click()
   await page.getByRole('button', { name: /선명하게/ }).click()
   await expect(page.getByText('맞는 카드가 지금은 모두 품절입니다.')).toBeVisible()
-  await page.getByRole('list', { name: '맞는 카드' }).getByRole('link', { name: 'RTX 5060 Ti 16GB 상품 보기' }).click()
+  await page.getByRole('list', { name: '맞는 카드' }).getByRole('link', { name: 'RTX 5060 Ti 16GB 제품 보기' }).click()
   await expect(page).toHaveURL(/\/products\/rtx5060ti\?memory=16$/)
   await expect(page.getByLabel('메모리')).toHaveValue('16')
 
@@ -310,7 +316,7 @@ test('글을 쓰고 댓글을 달고 검색한 뒤 지운다', async ({ page }) 
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
 
   // 넓은 화면에서는 옆 칸에, 좁은 화면에서는 글 아래에 있다 (#338)
-  await expect(page.getByRole('link', { name: '상품 보기' })).toHaveAttribute('href', '/products/rtx5070')
+  await expect(page.getByRole('link', { name: '제품 보기' })).toHaveAttribute('href', '/products/rtx5070')
 
   await page.getByRole('textbox', { name: /댓글 쓰기$/ }).fill('댓글입니다')
   await page.getByRole('button', { name: '댓글 쓰기' }).click()
@@ -738,7 +744,7 @@ test('관리자가 문의에 답변하고, 신고된 글을 지웠다가 되살�
   await page.goto('/login')
   await login(page, admin)
   await page.getByRole('button', { name: '전체 메뉴' }).click()
-  await page.getByRole('link', { name: '관리자', exact: true }).click()
+  await page.getByRole('link', { name: '관리자 화면, 처리할 문의나 신고 있음' }).click()
   const inquiry = page.getByRole('link', { name: `E2E 문의 ${at}` })
   // 제목 글자가 아니라 줄의 빈 곳을 눌러도 열린다
   await inquiry.click({ position: { x: 5, y: 5 } })

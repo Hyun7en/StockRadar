@@ -18,6 +18,6 @@ def test_추적_모델이_앱과_같다():
 
 
 @pytest.mark.parametrize("case", SHARED["names"], ids=lambda case: case["name"])
-def test_상품_이름은_한_모델에만_맞는다(case):
+def test_제품_이름은_한_모델에만_맞는다(case):
     matched = [model for model in TRACKED_MODELS if model_pattern(model).search(case["name"])]
     assert matched == ([case["model"]] if case["model"] else [])

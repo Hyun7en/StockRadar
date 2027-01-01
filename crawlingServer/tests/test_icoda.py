@@ -14,7 +14,7 @@ SEARCH_PAGE = (FIXTURES / "icoda_search_sample.html").read_text(encoding="utf-8"
 FETCH = json.loads((FIXTURES / "icoda_fetch_sample.json").read_text(encoding="utf-8"))
 
 
-def test_검색_페이지에서_상품번호_목록을_꺼낸다():
+def test_검색_페이지에서_제품번호_목록을_꺼낸다():
     assert icoda.parse_spno(SEARCH_PAGE) == "1618858,1630390,1630381,1616896,1618084"
     assert icoda.parse_spno("<html>검색결과가 없습니다</html>") is None
     assert icoda.parse_spno('"spno":""') is None
@@ -30,10 +30,10 @@ def test_목록_요청은_그래픽카드_카테고리와_페이지를_담는다
     assert icoda.build_search_url("RTX 5060 Ti") == "https://www1.icoda.co.kr/list/search/RTX%205060%20Ti"
 
 
-def test_목록에서_상품명_가격_재고를_읽는다():
+def test_목록에서_제품명_가격_재고를_읽는다():
     items = {item.product_no: item for item in icoda.parse_fetch(FETCH)}
 
-    # 같은 상품번호가 두 번 와도 한 번만
+    # 같은 제품번호가 두 번 와도 한 번만
     assert list(items) == ["1616935", "1614217", "1616323", "1614772", "1616890"]
     on_sale = items["1616935"]
     assert on_sale.name == "MSI 지포스 RTX 5060 쉐도우 2X OC D7 8GB 그래픽카드"

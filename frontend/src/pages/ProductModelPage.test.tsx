@@ -31,8 +31,8 @@ function routes(me: unknown, extra: Routes = {}): Routes {
   }
 }
 
-/** 상품 카드. 카드 안의 판매처 줄은 빼고 센다 */
-const rows = async () => Array.from((await screen.findByRole('list', { name: '상품' })).children as HTMLCollectionOf<HTMLElement>)
+/** 제품 카드. 카드 안의 판매처 줄은 빼고 센다 */
+const rows = async () => Array.from((await screen.findByRole('list', { name: '제품' })).children as HTMLCollectionOf<HTMLElement>)
 const nameLink = (row: HTMLElement) => within(within(row).getByRole('heading')).getByRole('link')
 const names = async () => (await rows()).map((row) => nameLink(row).textContent)
 const sellers = (row: HTMLElement) => within(row).getAllByRole('listitem')
@@ -57,7 +57,7 @@ async function clickFirstTrackButton() {
   await userEvent.click(button)
 }
 
-describe('모델별 상품 화면', () => {
+describe('모델별 제품 화면', () => {
   it('카드마다 판매처, 14일 재고, 가격을 보여 주고 이름은 상세로 간다', async () => {
     renderApp('/products/rtx5060', routes(guest, {
       'GET /api/v1/products?model=rtx5060': ok([item(inStock, null, [...Array(13).fill(0), 60], true), products[1]]),
@@ -91,7 +91,7 @@ describe('모델별 상품 화면', () => {
 
     const [card, ...others] = await rows()
     expect(others).toHaveLength(0)
-    expect(screen.getByText(/^상품 1개, /)).toBeInTheDocument()
+    expect(screen.getByText(/^제품 1개, /)).toBeInTheDocument()
     expect(within(card).getByText('8GB, 판매처 4곳')).toBeInTheDocument()
     expect(nameLink(card)).toHaveAttribute('href', '/product-stores/13') // 살 수 있는 곳 중 가장 싼 곳
     expect(sellers(card).map((s) => s.querySelector('p')!.textContent)).toEqual(['₩450,000 재고 있음', '₩470,000 재고 있음', '가격 정보 없음 재고 있음', '₩440,000 품절'])
@@ -111,7 +111,7 @@ describe('모델별 상품 화면', () => {
   })
 
   it('모델 요약은 홈과 같은 값(모델 목록과 시세)을 쓴다', async () => {
-    // 체험 상품처럼 목록에는 더 싼 상품이 있어도 요약은 서버가 준 최저가를 보여 준다
+    // 체험 제품처럼 목록에는 더 싼 제품이 있어도 요약은 서버가 준 최저가를 보여 준다
     renderApp('/products/rtx5060', routes(guest, {
       'GET /api/v1/products?model=rtx5060': ok([item(product(13, '체험', { price: 300_000 })), ...products]),
     }))
@@ -137,7 +137,9 @@ describe('모델별 상품 화면', () => {
       'GET /api/v1/products?model=rtx3050': ok([item(product(1, '지포스 RTX 3050 A'))]),
     }), <Back />)
 
-    await userEvent.click(within(screen.getByRole('navigation', { name: '메뉴' })).getByRole('link', { name: '상품' }))
+    const menu = within(screen.getByRole('navigation', { name: '메뉴' }))
+    await userEvent.click(menu.getByRole('button', { name: '제품' }))
+    await userEvent.click(menu.getByRole('link', { name: '그래픽카드' }))
     expect(await names()).toEqual(['지포스 RTX 3050 A'])
     expect(screen.getByRole('heading', { name: '그래픽카드' })).toBeInTheDocument()
 
@@ -148,8 +150,8 @@ describe('모델별 상품 화면', () => {
   describe('조건, 순서, 더 보기', () => {
     // 재고 있는 것 25개(비싼 것부터 번호가 크다), 품절 1개
     const many = [
-      ...Array.from({ length: 25 }, (_, i) => item(product(100 + i, `상품${i + 1}`, { price: 500_000 + i * 1000 }))),
-      item(product(200, '품절 상품', { availability: 0, price: 100_000 })),
+      ...Array.from({ length: 25 }, (_, i) => item(product(100 + i, `제품${i + 1}`, { price: 500_000 + i * 1000 }))),
+      item(product(200, '품절 제품', { availability: 0, price: 100_000 })),
     ]
     const list = { 'GET /api/v1/products?model=rtx5060': ok(many), 'GET /api/v1/product-stores/100': { status: 500 }, 'GET /api/v1/product-stores/112': { status: 500 } }
     const more = () => screen.queryByRole('button', { name: '더 보기' })
@@ -158,19 +160,19 @@ describe('모델별 상품 화면', () => {
       renderApp('/products/rtx5060', routes(guest, list))
 
       expect(await names()).toHaveLength(12)
-      expect(screen.getByText(/^상품 26개, .+ 확인$/)).toBeInTheDocument()
+      expect(screen.getByText(/^제품 26개, .+ 확인$/)).toBeInTheDocument()
       expect(screen.getByText('26개 중 12개를 봤습니다.')).toBeInTheDocument()
       await userEvent.click(more()!)
       expect(await names()).toHaveLength(24)
-      expect(screen.getByRole('link', { name: '상품13' })).toHaveFocus()
+      expect(screen.getByRole('link', { name: '제품13' })).toHaveFocus()
 
       await userEvent.click(more()!)
-      expect((await names()).slice(24)).toEqual(['상품25', '품절 상품'])
-      expect(screen.getByText('상품 26개를 모두 봤습니다.')).toBeInTheDocument()
+      expect((await names()).slice(24)).toEqual(['제품25', '품절 제품'])
+      expect(screen.getByText('제품 26개를 모두 봤습니다.')).toBeInTheDocument()
       expect(more()).not.toBeInTheDocument()
 
       await userEvent.click(screen.getByLabelText('재고 있는 것만'))
-      expect(screen.getByText(/^상품 25개, /)).toBeInTheDocument()
+      expect(screen.getByText(/^제품 25개, /)).toBeInTheDocument()
       expect(await names()).toHaveLength(12)
 
       await userEvent.click(more()!)
@@ -186,8 +188,8 @@ describe('모델별 상품 화면', () => {
       expect(screen.getByLabelText('순서')).toHaveValue('recent')
       await userEvent.click(more()!)
 
-      await userEvent.click(screen.getByRole('link', { name: '상품13' }))
-      expect(screen.queryByRole('list', { name: '상품' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('link', { name: '제품13' }))
+      expect(screen.queryByRole('list', { name: '제품' })).not.toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: '브라우저 뒤로' }))
       expect(await names()).toHaveLength(24)
       expect(screen.getByLabelText('순서')).toHaveValue('recent')
@@ -268,11 +270,11 @@ describe('모델별 상품 화면', () => {
 
         await userEvent.selectOptions(await screen.findByLabelText('메모리'), '16GB')
         expect(await names()).toEqual(sixteens.slice(0, 12).map((i) => i.product.productName))
-        expect(screen.getByText(/^상품 13개/)).toBeInTheDocument()
+        expect(screen.getByText(/^제품 13개/)).toBeInTheDocument()
         expect(screen.getByRole('link', { name: '모델 비교하기' })).toHaveAttribute('href', '/compare?card=rtx5060ti-16')
 
         await userEvent.selectOptions(screen.getByLabelText('메모리'), '전체')
-        expect(screen.getByText(/^상품 15개/)).toBeInTheDocument()
+        expect(screen.getByText(/^제품 15개/)).toBeInTheDocument()
       })
 
       describe('위의 요약도 그 용량의 값이다 (#288)', () => {
@@ -370,13 +372,13 @@ describe('모델별 상품 화면', () => {
         expect(screen.getByRole('link', { name: '모델 비교하기' })).toHaveAttribute('href', '/compare?card=rtx5060')
       })
 
-      it('그 용량의 상품이 없으면 품절이라고 하지 않는다', async () => {
+      it('그 용량의 제품이 없으면 품절이라고 하지 않는다', async () => {
         renderApp('/products/rtx5060ti?memory=8', routes(guest, { ...both, 'GET /api/v1/products?model=rtx5060ti': ok(sixteens) }))
-        expect(await screen.findByText('8GB 상품이 없습니다.')).toBeInTheDocument()
+        expect(await screen.findByText('8GB 제품이 없습니다.')).toBeInTheDocument()
       })
     })
 
-    it('재고 있는 상품이 없으면 조건을 끄라고 안내한다', async () => {
+    it('재고 있는 제품이 없으면 조건을 끄라고 안내한다', async () => {
       renderApp('/products/rtx5060?stock=1', routes(guest, { 'GET /api/v1/products?model=rtx5060': ok([products[1]]) }))
 
       expect(await screen.findByText(/지금은 모두 품절입니다\./)).toBeInTheDocument()
@@ -404,7 +406,7 @@ describe('모델별 상품 화면', () => {
       'GET /api/v1/products?model=rtx5060': ok([item({ ...inStock, lastUpdated: local }), item({ ...soldOut, lastUpdated: '2026-12-01T09:00:00' })]),
     }))
 
-    expect(await screen.findByText('상품 2개, 12분 전 확인')).toBeInTheDocument()
+    expect(await screen.findByText('제품 2개, 12분 전 확인')).toBeInTheDocument()
     fetchMock.mockClear()
     await userEvent.click(screen.getByRole('button', { name: '새로고침' }))
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
@@ -412,7 +414,7 @@ describe('모델별 상품 화면', () => {
     ])
   })
 
-  it('오래 확인되지 않은 상품은 확인 안 됨으로 보이고, 살 수 있는 상품이 없으면 모두 품절이다 (#142)', async () => {
+  it('오래 확인되지 않은 제품은 확인 안 됨으로 보이고, 살 수 있는 제품이 없으면 모두 품절이다 (#142)', async () => {
     renderApp('/products/rtx5060', routes(guest, {
       'GET /api/v1/products?model=rtx5060': ok([item({ ...inStock, stale: true })]),
       'GET /api/v1/product-models': ok([models[0], model('rtx5060', 'RTX 5060', { inStockCount: 0, lowestPrice: null })]),
@@ -490,7 +492,7 @@ describe('모델별 상품 화면', () => {
       expect(screen.queryByRole('navigation', { name: '모델 바꾸기' })).not.toBeInTheDocument()
       expect(within(await findBar()).getByRole('button', { name: 'RTX 3050, 모델 바꾸기' })).toHaveFocus()
       expect(intoView).toHaveBeenCalledTimes(1)
-      expect(intoView.mock.contexts[0]).toContainElement(screen.getByRole('list', { name: '상품' }))
+      expect(intoView.mock.contexts[0]).toContainElement(screen.getByRole('list', { name: '제품' }))
       expect(scrollTo).not.toHaveBeenCalled()
 
       await userEvent.click(within(await findBar()).getByLabelText('재고 있는 것만')) // 조건을 바꿔도 다시 옮기지 않는다
@@ -517,10 +519,10 @@ describe('모델별 상품 화면', () => {
     })
   })
 
-  it('판매 중인 상품이 없으면 안내한다', async () => {
+  it('판매 중인 제품이 없으면 안내한다', async () => {
     renderApp('/products/rtx5060', routes(guest, { 'GET /api/v1/products?model=rtx5060': ok([]) }))
 
-    expect(await screen.findByText('판매 중인 상품이 없습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('판매 중인 제품이 없습니다.')).toBeInTheDocument()
   })
 
   it('추적하지 않는 모델은 안내 후 목록으로 보낸다', async () => {
@@ -529,7 +531,7 @@ describe('모델별 상품 화면', () => {
     }))
 
     expect(await screen.findByText('아직 다루지 않는 그래픽카드예요')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '상품 보기' })).toHaveAttribute('href', '/products')
+    expect(screen.getByRole('link', { name: '제품 보기' })).toHaveAttribute('href', '/products')
   })
 
   it('비로그인은 알림 받기를 누르면 등록 요청 없이 로그인 화면으로 가고, 로그인하면 돌아온다', async () => {
@@ -552,7 +554,7 @@ describe('모델별 상품 화면', () => {
     expect(screen.getByRole('button', { name: '레이더' })).toBeInTheDocument()
   })
 
-  it('회원은 내 상품에 넣고, 캐릭터가 알려 준다 (#355)', async () => {
+  it('회원은 내 제품에 넣고, 캐릭터가 알려 준다 (#355)', async () => {
     let sent: unknown
     renderApp('/products/rtx5060', routes(member, {
       'POST /api/v1/members/me/interests': (init) => {
@@ -569,14 +571,14 @@ describe('모델별 상품 화면', () => {
     expect(sent).toEqual({ productStoreId: 11 })
   })
 
-  it('배포된 사이트에서 체험 상품을 등록하면 자동으로 해제된다고 바로 알려 준다 (#201)', async () => {
+  it('배포된 사이트에서 체험 제품을 등록하면 자동으로 해제된다고 바로 알려 준다 (#201)', async () => {
     vi.stubEnv('PROD', true)
     renderApp('/products/rtx5060', routes(member, {
       'GET /api/v1/products?model=rtx5060': ok([item({ ...inStock, productUrl: 'https://demo/about?item=rtx5060-fast' }), products[1]]),
       'POST /api/v1/members/me/interests': { status: 201, body: { success: true, data: null } },
     }))
 
-    // 요약에서 빠진 상품이라 재고가 있어도 맨 뒤에 있다
+    // 요약에서 빠진 제품이라 재고가 있어도 맨 뒤에 있다
     const [normal, trial] = (await rows()).map((row) => within(row).getByRole('button', { name: '예시몰 A 알림 받기' }))
     await waitFor(() => expect(trial).toBeEnabled())
     await userEvent.click(trial)
@@ -588,17 +590,17 @@ describe('모델별 상품 화면', () => {
     expect(screen.getByText('재고가 바뀌면 알려 드릴게요')).toBeVisible()
   })
 
-  it('이미 등록한 상품은 서버 메시지를 보여 준다', async () => {
+  it('이미 등록한 제품은 서버 메시지를 보여 준다', async () => {
     renderApp('/products/rtx5060', routes(member, {
-      'POST /api/v1/members/me/interests': fail(409, 'ERR-023', '이미 관심 상품으로 등록되어 있습니다.'),
+      'POST /api/v1/members/me/interests': fail(409, 'ERR-023', '이미 관심 제품으로 등록되어 있습니다.'),
     }))
 
     await clickFirstTrackButton()
 
-    expect(await screen.findByText('이미 관심 상품으로 등록되어 있습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('이미 관심 제품으로 등록되어 있습니다.')).toBeInTheDocument()
   })
 
-  it('이미 받는 상품은 처음부터 "알림 받는 중"이고, 다시 누르면 해제한다 (#247)', async () => {
+  it('이미 받는 제품은 처음부터 "알림 받는 중"이고, 다시 누르면 해제한다 (#247)', async () => {
     let interests = [{ productStoreId: 11, targetPrice: null }]
     const fetchMock = renderApp('/products/rtx5060', routes(member, {
       'GET /api/v1/members/me/interests/summary': () => ok(interests),
@@ -615,7 +617,7 @@ describe('모델별 상품 화면', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1)
   })
 
-  it('목표가를 정해 둔 상품은 목표가도 지워진다고 확인한 뒤에만 해제한다 (#247)', async () => {
+  it('목표가를 정해 둔 제품은 목표가도 지워진다고 확인한 뒤에만 해제한다 (#247)', async () => {
     let interests = [{ productStoreId: 11, targetPrice: 430000 }]
     const fetchMock = renderApp('/products/rtx5060', routes(member, {
       'GET /api/v1/members/me/interests/summary': () => ok(interests),
@@ -643,16 +645,16 @@ describe('모델별 상품 화면', () => {
     let interests = [{ productStoreId: 11, targetPrice: null }]
     renderApp('/products/rtx5060', routes(member, {
       'GET /api/v1/members/me/interests/summary': () => ok(interests),
-      // 체험 상품처럼 그사이 서버가 이미 해제했다
+      // 체험 제품처럼 그사이 서버가 이미 해제했다
       'DELETE /api/v1/members/me/interests/11': () => {
         interests = []
-        return fail(404, 'ERR-024', '관심 상품을 찾을 수 없습니다.')
+        return fail(404, 'ERR-024', '관심 제품을 찾을 수 없습니다.')
       },
     }))
 
     await userEvent.click(await screen.findByRole('button', { name: '예시몰 A 알림 받는 중' }))
 
-    expect(await screen.findByText('관심 상품을 찾을 수 없습니다.')).not.toHaveClass('sr-only')
+    expect(await screen.findByText('관심 제품을 찾을 수 없습니다.')).not.toHaveClass('sr-only')
     expect(document.querySelector('[data-notice] svg')).not.toBeInTheDocument() // 오류는 캐릭터가 말하지 않는다 (#355)
     expect(await screen.findAllByRole('button', { name: '예시몰 A 알림 받기' })).toHaveLength(2)
   })

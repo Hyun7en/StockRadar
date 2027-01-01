@@ -22,7 +22,7 @@ import { usePassed } from '../components/usePassed'
 const RECORDS = 5
 const POSTS = 5
 
-/** 판매처 상품 하나의 상세 (#249) */
+/** 판매처 제품 하나의 상세 (#249) */
 export default function ProductDetailPage() {
   const { productStoreId = '' } = useParams()
   const { data, error } = useProduct(productStoreId)
@@ -32,11 +32,11 @@ export default function ProductDetailPage() {
     return (
       <Guide
         expression="find"
-        title="없는 상품이에요"
+        title="없는 제품이에요"
         description="판매가 끝나 지워졌을 수 있어요."
         action={
           <Link to="/products" className={buttonClass}>
-            상품 보기
+            제품 보기
           </Link>
         }
       />
@@ -55,7 +55,7 @@ export default function ProductDetailPage() {
       </div>
     )
   }
-  // key: 같은 화면에서 다른 상품으로 옮기면 입력하던 목표가와 고른 기간을 남기지 않는다
+  // key: 같은 화면에서 다른 제품으로 옮기면 입력하던 목표가와 고른 기간을 남기지 않는다
   return <Detail key={productStoreId} detail={data} />
 }
 
@@ -187,7 +187,7 @@ function BuyBox({ item: { product, lowestIn90Days }, tracking, sellers }: { item
 function BottomBar({ product, tracking }: { product: Product; tracking: Tracking }) {
   const stock = stockLabel(product)
   return (
-    <section aria-label="보고 있는 상품" data-bottom-bar className="fixed inset-x-0 bottom-0 z-10 flex min-h-17 items-center gap-2.5 border-t border-mute bg-page px-6 lg:hidden">
+    <section aria-label="보고 있는 제품" data-bottom-bar className="fixed inset-x-0 bottom-0 z-10 flex min-h-17 items-center gap-2.5 border-t border-mute bg-page px-6 lg:hidden">
       <div className="min-w-0 flex-1 leading-snug font-semibold">
         {product.price && stock.text !== '품절' && <p className="tabular-nums">{formatWon(product.price)}</p>}
         <p className={`text-sm ${stock.className}`}>{stock.text}</p>

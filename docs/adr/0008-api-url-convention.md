@@ -7,7 +7,7 @@
 ## 맥락
 - URL에 동사가 들어가고(`/notification/register`, `/board/delete`, `/comment/insert`), 삭제·수정도 모두 `POST`다.
 - 화면(Thymeleaf)과 JSON API가 같은 컨트롤러·접두사에 섞여 있어 어느 것이 API인지 URL만으로 알 수 없다 (`/product/gpu/{slug}`는 화면, `/product/api/gpu/{slug}`는 JSON).
-- 같은 자원이 여러 이름으로 불린다: 관심상품은 `/notification/*`, 관리자 문의는 `/customerInquiryprocessing/api/*`.
+- 같은 자원이 여러 이름으로 불린다: 관심 제품은 `/notification/*`, 관리자 문의는 `/customerInquiryprocessing/api/*`.
 - Step 7에서 React로 바꾸면 모든 화면이 JSON API를 쓴다. 그 전에 기준 URL이 필요하다.
 
 ## 결정
@@ -42,12 +42,12 @@
 | `GET /profile` (화면) | `GET /api/v1/members/me` | |
 | `POST /profile/update` (폼) | `PATCH /api/v1/members/me` | |
 
-**상품**
+**제품**
 | 현재 | 목표 | 비고 |
 |---|---|---|
 | `GET /product/api/gpu/{slug}` | `GET /api/v1/products?model={slug}` | 판매처별 목록 |
 
-**관심상품·알림 설정**
+**관심 제품·알림 설정**
 | 현재 | 목표 | 비고 |
 |---|---|---|
 | `POST /notification/register` | `POST /api/v1/members/me/interests` | 본문 `productStoreId`, 201 |
@@ -81,7 +81,7 @@
 
 ### 전환 방식 (2026-12-01 결정)
 1. **전환 시점**: 지금 JSON 엔드포인트 16개만 먼저 옮기고 화면 JS의 fetch URL을 같이 고친다. 폼·redirect 엔드포인트(로그인, 회원가입, 게시글 작성·수정, 프로필 수정, 문의 처리 등)는 어차피 JSON으로 다시 써야 하므로 Step 7(React)에서 옮긴다.
-2. **상품 조회**: `GET /api/v1/products?model={slug}`(검색형). 이후 판매처·가격대 필터를 쿼리로 붙인다. `GET /api/v1/models/{slug}/products`(모델 하위 자원)는 고르지 않았다.
+2. **제품 조회**: `GET /api/v1/products?model={slug}`(검색형). 이후 판매처·가격대 필터를 쿼리로 붙인다. `GET /api/v1/models/{slug}/products`(모델 하위 자원)는 고르지 않았다.
 3. **버전 접두사**: `/v1`을 유지한다. 외부 공개 API는 아니지만, 프론트와 배포 시점이 달라질 때 옛 경로를 잠시 함께 둘 수 있다.
 
 전환 결과 (#56): JSON 엔드포인트 16개를 위 표대로 옮겼다 (`/customerInquiry/api/check`는 `/api/v1/auth/me`로 합쳐 15개). 게시글·댓글 삭제의 확인용 비밀번호는 `DELETE` 요청 본문(`{"password": "..."}`)으로 받는다.

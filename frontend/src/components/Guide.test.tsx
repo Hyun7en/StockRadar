@@ -44,7 +44,7 @@ describe('서버에 연결하지 못했을 때 (#326)', () => {
 
     expect(await screen.findByText('서버에 연결하지 못했습니다.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: DOWN })).not.toBeInTheDocument()
-    expect(await screen.findByText('최근 14일 동안 다시 들어온 상품이 없습니다.')).toBeInTheDocument()
+    expect(await screen.findByText('최근 14일 동안 다시 들어온 제품이 없습니다.')).toBeInTheDocument()
 
     down = false
     await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))

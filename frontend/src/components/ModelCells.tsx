@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { formatWon, type ProductModel } from '../api/products'
 import { cellClass, selectedCellClass } from './form'
 
-/** 모델 12개와 저마다의 최저가. 상품 목록의 위쪽과 따라오는 줄이 함께 쓴다 (#354). 모델을 바꿔도 조건과 순서는 둔다 */
+/** 모델 12개와 저마다의 최저가. 제품 목록의 위쪽과 따라오는 줄이 함께 쓴다 (#354). 모델을 바꿔도 조건과 순서는 둔다 */
 export function ModelCells({ models, slug, search, state, onPick }: {
   models?: ProductModel[]
   slug: string

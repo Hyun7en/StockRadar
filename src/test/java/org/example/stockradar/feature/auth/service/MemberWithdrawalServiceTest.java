@@ -135,11 +135,11 @@ class MemberWithdrawalServiceTest {
         commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content(content).build(), author.getMemberId());
     }
 
-    /** 관심상품, 알림 설정·발송 기록, 답변까지 달린 문의를 하나씩 만든다 */
+    /** 관심 제품, 알림 설정·발송 기록, 답변까지 달린 문의를 하나씩 만든다 */
     private void personalData(Member member) {
         Long code = member.getMemberCode();
         jdbc.update("INSERT IGNORE INTO store (store_id, store_name) VALUES (1, '판매처')");
-        jdbc.update("INSERT IGNORE INTO product (product_id, product_name, model_name) VALUES (1, '상품', 'model')");
+        jdbc.update("INSERT IGNORE INTO product (product_id, product_name, model_name) VALUES (1, '제품', 'model')");
         jdbc.update("INSERT IGNORE INTO product_store (product_store_id, product_id, store_id, product_url, availability, last_updated) VALUES (1, 1, 1, 'https://example.com/1', 1, NOW(6))");
         jdbc.update("INSERT INTO interest_products (member_code, product_store_id) VALUES (?, 1)", code);
         jdbc.update("INSERT INTO notification_outbox (event_id, interest_product_id, type, availability, created_at) SELECT UUID(), id, 'STOCK_CHANGE', 1, NOW(6) FROM interest_products WHERE member_code = ?", code);

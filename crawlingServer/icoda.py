@@ -2,10 +2,10 @@
 """
 아이코다 그래픽카드 수집 (ADR 0006, #40)
 
-- 검색 페이지(GET /list/search/{검색어})의 스크립트에 검색 결과 상품번호 목록(spno)이 들어 있다.
+- 검색 페이지(GET /list/search/{검색어})의 스크립트에 검색 결과 제품번호 목록(spno)이 들어 있다.
 - 실제 목록은 페이지가 보내는 POST /list/fetch(JSON)로 받는다. spno가 없으면 결과가 비어 있다.
 - 그래픽카드 카테고리(100031)만 요청해 조립PC·노트북·완제품이 섞이지 않게 한다.
-- 사실 정보(상품명, 가격, 재고, URL)만 다룬다. 이미지·설명은 가져오지 않는다.
+- 사실 정보(제품명, 가격, 재고, URL)만 다룬다. 이미지·설명은 가져오지 않는다.
 """
 import asyncio
 import html
@@ -25,7 +25,7 @@ STORE_NAME = "아이코다"
 CATEGORY_NAME = "GraphicsCard"
 
 GPU_CATEGORY_NO = 100031  # 컴퓨터 부품 > 그래픽카드
-PAGE_SIZE = 60  # 서버가 정한 한 페이지 상품 수
+PAGE_SIZE = 60  # 서버가 정한 한 페이지 제품 수
 SORT_POPULAR = "100"  # 판매인기순 (페이지 기본값)
 IN_STOCK_STATE = "판매중"
 OUT_OF_STOCK_STATES = ("품절", "출시예정")
@@ -48,7 +48,7 @@ def build_search_url(keyword: str) -> str:
 
 
 def parse_spno(page_html: str) -> Optional[str]:
-    """검색 페이지 스크립트에서 상품번호 목록("spno":"1,2,3")을 꺼낸다."""
+    """검색 페이지 스크립트에서 제품번호 목록("spno":"1,2,3")을 꺼낸다."""
     match = re.search(r'"spno"\s*:\s*"([0-9,]*)"', page_html)
     return match.group(1) if match and match.group(1) else None
 
@@ -76,14 +76,14 @@ def _to_int(price_text) -> Optional[int]:
 
 
 def parse_fetch(data: dict) -> List[ListingItem]:
-    """/list/fetch 응답에서 상품을 뽑는다. 같은 상품번호는 한 번만."""
+    """/list/fetch 응답에서 제품을 뽑는다. 같은 제품번호는 한 번만."""
     items, seen = [], set()
     for row in data.get("list") or []:
         product_no = str(row.get("pno") or "")
         if not product_no or product_no in seen:
             continue
         seen.add(product_no)
-        # 상품명: 검색어 강조용 <span>을 지우고 앞의 "상품번호-"를 뗀다 (리스트그룹의 상품명은 옵션 이름이다)
+        # 제품명: 검색어 강조용 <span>을 지우고 앞의 "제품번호-"를 뗀다 (리스트그룹의 상품명은 옵션 이름이다)
         name = html.unescape(re.sub(r"<[^>]+>", "", row.get("상품명", "")))
         name = re.sub(rf"^\s*{product_no}-", "", name)
         # 가격: 첫 번째 옵션의 상품금액. 출시예정 등 가격이 없으면 "0"
@@ -140,7 +140,7 @@ async def collect_model(session, model: str, max_pages: int = 5) -> Collected:
         data = await fetch_page(session, model, spno, page)
         page_items = parse_fetch(data)
         collected.extend(filter_model(page_items, model))
-        # 전체 수를 모르거나 빈 쪽이 오면 끝까지 읽었는지 알 수 없다. 같은 상품이 두 번 올 수 있어 상품이 아니라 줄 수를 센다
+        # 전체 수를 모르거나 빈 쪽이 오면 끝까지 읽었는지 알 수 없다. 같은 제품이 두 번 올 수 있어 제품이 아니라 줄 수를 센다
         rows = data.get("list") or []
         total = _to_int(data.get("total"))
         read += len(rows)

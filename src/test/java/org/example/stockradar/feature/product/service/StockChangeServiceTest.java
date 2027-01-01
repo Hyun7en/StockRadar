@@ -36,7 +36,7 @@ class StockChangeServiceTest {
     }
 
     @Test
-    void 처음_보는_상품은_알림_없이_현재_재고만_기억한다() {
+    void 처음_보는_제품은_알림_없이_현재_재고만_기억한다() {
         ProductStore ps = productStore(null, 1);
 
         assertThat(service.checkAndNotify(7L)).isFalse();

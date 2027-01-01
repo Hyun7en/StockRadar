@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 관심상품이 목표가 이하가 되면 알린다 (#162). 수집 결과를 저장한 직후마다 부른다.
+ * 관심 제품이 목표가 이하가 되면 알린다 (#162). 수집 결과를 저장한 직후마다 부른다.
  * 목표가 이하인 동안에는 한 번만 알리고, 목표가보다 오르면 다음에 내려올 때 다시 알린다.
  * 보낼 알림과 알린 시각을 한 트랜잭션으로 저장한다. 발행은 NotificationOutboxPublisher가 한다 (ADR 0032).
  */
@@ -46,7 +46,7 @@ public class TargetPriceService {
             } else if (interestProduct.getTargetNotifiedAt() == null) {
                 notificationOutboxService.saveTargetPrice(interestProduct);
                 interestProduct.markTargetNotified();
-                log.info("목표가 알림: 판매처 상품 ID {}, 관심상품 ID {}", productStoreId, interestProduct.getId());
+                log.info("목표가 알림: 판매처 제품 ID {}, 관심 제품 ID {}", productStoreId, interestProduct.getId());
             }
         }
     }

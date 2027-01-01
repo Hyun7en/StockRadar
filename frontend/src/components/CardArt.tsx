@@ -1,7 +1,7 @@
 import type { CardKind } from '../api/products'
 
 /*
- * 직접 그린 그래픽카드 그림. 판매처의 상품 사진은 쓰지 않는다 (ADR 0006).
+ * 직접 그린 그래픽카드 그림. 판매처의 제품 사진은 쓰지 않는다 (ADR 0006).
  * 색은 index.css의 --card-* 변수라 밝은 화면·어두운 화면을 따라 바뀐다.
  */
 
@@ -67,7 +67,7 @@ const TILES: Record<CardKind, { width: number; fans: number }> = {
   mini: { width: 132, fans: 1 },
 }
 
-/** 상품 칸의 작은 그림. 상품 이름이 옆에 있으므로 장식이다 */
+/** 제품 칸의 작은 그림. 제품 이름이 옆에 있으므로 장식이다 */
 export function CardTile({ kind }: { kind: CardKind }) {
   return (
     <svg viewBox="0 0 260 156" aria-hidden="true" className="block h-auto w-full">

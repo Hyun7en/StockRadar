@@ -23,7 +23,7 @@ class TrackedModelTest {
     record Model(String name, List<Integer> memoryGb) {
     }
 
-    /** @param model 맞는 모델. 추적하지 않는 상품이면 null */
+    /** @param model 맞는 모델. 추적하지 않는 제품이면 null */
     record Name(String name, String model, Integer memoryGb) {
     }
 
@@ -39,7 +39,7 @@ class TrackedModelTest {
 
     @ParameterizedTest
     @MethodSource("names")
-    void 상품_이름은_한_모델에만_맞는다(Name name) {
+    void 제품_이름은_한_모델에만_맞는다(Name name) {
         assertThat(Arrays.stream(TrackedModel.values()).filter(m -> m.matches(name.name())).map(TrackedModel::getDisplayName))
                 .isEqualTo(name.model() == null ? List.of() : List.of(name.model()));
     }

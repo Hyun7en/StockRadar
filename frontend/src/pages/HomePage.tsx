@@ -35,7 +35,7 @@ const POSTS = 5
 /** 인기글이 이보다 적으면 칸이 비어 보여 새 글을 보여 준다 (#257) */
 const MIN_POPULAR = 3
 
-/** 홈 (#247): 배너, 모델별 시세, 최근 다시 들어온 상품, 지금 살 수 있는 상품, 안내 배너, 테크 뉴스, 커뮤니티 인기글이나 새 글. 칸마다 따로 불러와 하나가 실패해도 나머지는 보이고, 서버가 꺼졌으면 안내를 한 번만 보여 준다 (#326) */
+/** 홈 (#247): 배너, 모델별 시세, 최근 다시 들어온 제품, 지금 살 수 있는 제품, 안내 배너, 테크 뉴스, 커뮤니티 인기글이나 새 글. 칸마다 따로 불러와 하나가 실패해도 나머지는 보이고, 서버가 꺼졌으면 안내를 한 번만 보여 준다 (#326) */
 export default function HomePage() {
   const tracking = useTracking()
   const { error: modelsError } = useProductModels()
@@ -63,7 +63,7 @@ export default function HomePage() {
   )
 }
 
-/** 가장 최근에 다시 들어왔고 지금도 재고가 있는 상품. 없으면 지금 살 수 있는 상품의 첫 번째 */
+/** 가장 최근에 다시 들어왔고 지금도 재고가 있는 제품. 없으면 지금 살 수 있는 제품의 첫 번째 */
 function Hero({ tracking }: { tracking: Tracking }) {
   const { data, isPending } = useRestocks()
   const item = data && (data.restocks.find((r) => isInStock(r.product)) ?? data.available[0])
@@ -79,11 +79,11 @@ function Hero({ tracking }: { tracking: Tracking }) {
           {item ? (
             <HeroProduct item={item} tracking={tracking} />
           ) : (
-            // 불러오는 동안에는 상품 설명 자리를 비워 두고, 보여 줄 상품이 없으면 버튼만 둔다
+            // 불러오는 동안에는 제품 설명 자리를 비워 두고, 보여 줄 제품이 없으면 버튼만 둔다
             <>
               {isPending && <div className="h-21" />}
               <Link to="/products" className={buttonClass}>
-                상품 보기
+                제품 보기
               </Link>
             </>
           )}
@@ -238,11 +238,11 @@ function Restocks() {
   const { data, error } = useRestocks()
   return (
     <section>
-      <h2 className={`mb-3.5 leading-11 ${heading}`}>최근 다시 들어온 상품</h2>
+      <h2 className={`mb-3.5 leading-11 ${heading}`}>최근 다시 들어온 제품</h2>
       {error ? (
         <LoadError error={error} small />
       ) : data?.restocks.length === 0 ? (
-        <Empty>최근 14일 동안 다시 들어온 상품이 없습니다.</Empty>
+        <Empty>최근 14일 동안 다시 들어온 제품이 없습니다.</Empty>
       ) : (
         <ul className="divide-y border-t">
           {data ? (
@@ -258,7 +258,7 @@ function Restocks() {
 
 function RestockRow({ item: { product, restockedAt, dailyStock } }: { item: ProductItem }) {
   const stock = stockLabel(product)
-  // 들어왔다가 다시 빠진 상품
+  // 들어왔다가 다시 빠진 제품
   const text = stock.text === '품절' ? '다시 품절' : stock.text
   return (
     <li className="space-y-2 py-3">
@@ -287,11 +287,11 @@ function Available({ tracking }: { tracking: Tracking }) {
   const { data, error } = useRestocks()
   return (
     <section>
-      <SectionTitle title="지금 살 수 있는 상품" to="/products" />
+      <SectionTitle title="지금 살 수 있는 제품" to="/products" />
       {error ? (
         <LoadError error={error} small />
       ) : data?.available.length === 0 ? (
-        <Empty>지금 재고가 있는 상품이 없습니다. 상품 화면에서 알림 받기를 누르면 들어올 때 알려 드립니다.</Empty>
+        <Empty>지금 재고가 있는 제품이 없습니다. 제품 화면에서 알림 받기를 누르면 들어올 때 알려 드립니다.</Empty>
       ) : (
         <ul className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-5">
           {data ? (

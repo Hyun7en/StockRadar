@@ -30,7 +30,7 @@ function savedTurn() {
   }
 }
 
-/** 안내 배너 (#253, #365). 볼 때마다 하나씩 차례로 나오고, 보는 동안에는 바뀌지 않는다. 체험 상품 안내는 공개 사이트에만 있다 */
+/** 안내 배너 (#253, #365). 볼 때마다 하나씩 차례로 나오고, 보는 동안에는 바뀌지 않는다. 체험 제품 안내는 공개 사이트에만 있다 */
 export default function InfoBand() {
   const [turn] = useState(savedTurn)
   useEffect(() => {
@@ -44,10 +44,10 @@ export default function InfoBand() {
   return <BandView {...(turn === 1 ? RESTOCK : AI)} />
 }
 
-/** 체험 상품이 있는 모델 (crawlingServer/demo.py) */
+/** 체험 제품이 있는 모델 (crawlingServer/demo.py) */
 const TRIAL_MODEL = 'rtx5060'
 
-/** 5분마다 재고가 바뀌는 체험 상품의 안내 (#201). 상품을 받는 동안에는 자리만 두고, 없으면 첫 번째 배너를 보여 준다 */
+/** 5분마다 재고가 바뀌는 체험 제품의 안내 (#201). 제품을 받는 동안에는 자리만 두고, 없으면 첫 번째 배너를 보여 준다 */
 function TrialBand() {
   const { data, isPending } = useProducts(TRIAL_MODEL)
   const trial = data?.find((item) => isTrialProduct(item.product.productUrl))
@@ -56,8 +56,8 @@ function TrialBand() {
     <div className={trial ? undefined : 'invisible'}>
       <BandView
         title="알림이 어떻게 오는지 궁금하다면"
-        text="5분마다 재고가 바뀌는 체험 상품으로 바로 받아 볼 수 있어요."
-        action="체험 상품 보기"
+        text="5분마다 재고가 바뀌는 체험 제품으로 바로 받아 볼 수 있어요."
+        action="체험 제품 보기"
         to={trial ? `/product-stores/${trial.product.productStoreId}` : '/products'}
       />
     </div>

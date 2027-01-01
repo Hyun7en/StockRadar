@@ -3,6 +3,7 @@ import { useEffect, useId, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { isLoggedIn, useMe } from '../api/auth'
 import { CATEGORIES, CATEGORY_NAMES, useBoard, useCreateBoard, usePasswordCheck, useUpdateBoard, type Board, type BoardImage, type BoardInput } from '../api/boards'
+import { writeErrorMessage } from '../api/client'
 import { useProfile } from '../api/members'
 import { useProductModels } from '../api/products'
 import { buttonClass, chipClass, Field, hintClass, inputClass, labelClass, linkClass, Notice, outlineButtonClass, selectedChipClass } from '../components/form'
@@ -37,7 +38,7 @@ export function BoardWritePage() {
       initial={{ category: CATEGORIES.find((c) => c === params.get('category')) ?? 'FREE', model: params.get('model'), boardTitle: '', content: '' }}
       images={asGuest ? undefined : []}
       pending={create.isPending}
-      error={create.error?.message}
+      error={create.error && writeErrorMessage(create.error)}
       cancelTo="/boards"
       onSubmit={(input) =>
         create.mutate(input, { onSuccess: ({ boardId }) => navigate(`/boards/${boardId}`, { replace: true }) })
@@ -129,7 +130,7 @@ function BoardEditing({ board, confirmWrites }: { board: Board; confirmWrites: b
       // 사진 목록을 받지 못했으면 칸을 두지 않고 보내지도 않는다. 모르고 떼는 일이 없다
       images={board.guest ? undefined : (board.images ?? undefined)}
       pending={update.isPending}
-      error={update.error?.message}
+      error={update.error && writeErrorMessage(update.error)}
       cancelTo={backTo}
       cancelState={backState}
       onSubmit={(input) =>
@@ -168,7 +169,7 @@ function BoardForm({
   /** 지금 붙은 사진. 없으면(비회원 글) 사진 칸이 없고 imageIds를 보내지 않는다 (#277) */
   images?: BoardImage[]
   pending: boolean
-  error?: string
+  error: string | null
   cancelTo: string
   /** 글 화면이 기억하던 목록 주소를 돌려준다 */
   cancelState?: unknown

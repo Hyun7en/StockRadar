@@ -33,7 +33,7 @@ public class StockTimelineService {
         return findChangesSince(productStoreIds, firstDay(now).atStartOfDay());
     }
 
-    /** 상품마다 14일 재고 띠. 상품이 여럿이어도 한 번에 읽는다 (#263) */
+    /** 제품마다 14일 재고 띠. 제품이 여럿이어도 한 번에 읽는다 (#263) */
     @Transactional(readOnly = true)
     public Map<Long, List<Integer>> findDailyStock(Collection<Long> productStoreIds, LocalDateTime now) {
         Map<Long, List<StockChange>> changes = findChanges(productStoreIds, now);
@@ -43,8 +43,8 @@ public class StockTimelineService {
     }
 
     /**
-     * 상품마다 from부터의 기록과 그 직전 기록 하나를 오래된 순으로 준다. 직전 기록은 기간을 시작할 때의 재고다.
-     * 이력 전체를 읽지 않는다: 5분마다 바뀌는 체험 상품은 1년에 10만 줄이 넘는다.
+     * 제품마다 from부터의 기록과 그 직전 기록 하나를 오래된 순으로 준다. 직전 기록은 기간을 시작할 때의 재고다.
+     * 이력 전체를 읽지 않는다: 5분마다 바뀌는 체험 제품은 1년에 10만 줄이 넘는다.
      */
     @Transactional(readOnly = true)
     public Map<Long, List<StockChange>> findChangesSince(Collection<Long> productStoreIds, LocalDateTime from) {
@@ -57,7 +57,7 @@ public class StockTimelineService {
         stockHistoryRepository.findSince(productStoreIds, from)
                 .forEach(change -> changes.computeIfAbsent(change.productStoreId(), id -> new ArrayList<>()).add(change));
 
-        // 1년 넘게 그대로라 이력이 지워진 상품(ADR 0013)은 지금 재고가 기간 내내 이어진 것으로 본다
+        // 1년 넘게 그대로라 이력이 지워진 제품(ADR 0013)은 지금 재고가 기간 내내 이어진 것으로 본다
         List<Long> withoutHistory = productStoreIds.stream().filter(id -> !changes.containsKey(id)).toList();
         if (!withoutHistory.isEmpty()) {
             for (ProductStore ps : productStoreRepository.findAllById(withoutHistory)) {

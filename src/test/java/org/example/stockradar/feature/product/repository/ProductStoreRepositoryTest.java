@@ -77,7 +77,7 @@ class ProductStoreRepositoryTest {
     }
 
     @Test
-    void 한_상품에_판매처_N개가_붙는다() {
+    void 한_제품에_판매처_N개가_붙는다() {
         List<ProductStore> all = productStoreRepository.findAll();
 
         assertThat(all).hasSize(3);
@@ -107,7 +107,7 @@ class ProductStoreRepositoryTest {
     }
 
     @Test
-    void 관심상품은_판매처_단위이고_회원당_한번만_등록된다() {
+    void 관심_제품은_판매처_단위이고_회원당_한번만_등록된다() {
         Member member = memberRepository.save(new Member("u@test.com", "pw", "유저", null, Role.MEMBER));
         ProductStore ps = em.find(ProductStore.class, storeA.getProductStoreId());
         interestProductRepository.saveAndFlush(InterestProduct.builder().member(member).productStore(ps).build());
@@ -120,7 +120,7 @@ class ProductStoreRepositoryTest {
     }
 
     @Test
-    void 알림_받는_상품은_내_것만_목표가와_함께_준다() {
+    void 알림_받는_제품은_내_것만_목표가와_함께_준다() {
         Member me = memberRepository.save(new Member("me@test.com", "pw", "나", null, Role.MEMBER));
         Member other = memberRepository.save(new Member("other@test.com", "pw", "남", null, Role.MEMBER));
         ProductStore a = em.find(ProductStore.class, storeA.getProductStoreId());
@@ -144,7 +144,7 @@ class ProductStoreRepositoryTest {
     }
 
     @Test
-    void 스케줄러용_관심상품_조회는_회원을_함께_가져온다() {
+    void 스케줄러용_관심_제품_조회는_회원을_함께_가져온다() {
         Member member = memberRepository.save(new Member("u2@test.com", "pw", "유저", null, Role.MEMBER));
         ProductStore ps = em.find(ProductStore.class, storeA.getProductStoreId());
         interestProductRepository.saveAndFlush(InterestProduct.builder().member(member).productStore(ps).build());
@@ -174,7 +174,7 @@ class ProductStoreRepositoryTest {
     }
 
     @Test
-    void 알린_재고와_현재_재고가_다른_상품만_재시도_대상이다() {
+    void 알린_재고와_현재_재고가_다른_제품만_재시도_대상이다() {
         productStoreRepository.findAll().forEach(ps -> ps.setLastNotifiedAvailability(ps.getAvailability()));
         em.flush();
         assertThat(productStoreRepository.findIdsWithStockChange()).isEmpty();

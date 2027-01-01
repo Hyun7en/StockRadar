@@ -4,10 +4,10 @@ import { api, type Schemas } from './client'
 
 export type ProductModel = Schemas['ProductModelDto']
 
-/** 판매처별 상품. 품절이면 price가 null일 수 있다 */
+/** 판매처별 제품. 품절이면 price가 null일 수 있다 */
 export type Product = Schemas['ProductResponseDto']
 
-/** 상품과 최근 14일의 하루별 재고 비율, 다시 들어온 시각, 90일 최저가 여부 (#235, #249) */
+/** 제품과 최근 14일의 하루별 재고 비율, 다시 들어온 시각, 90일 최저가 여부 (#235, #249) */
 export type ProductItem = Schemas['ProductItemDto']
 
 export type PriceTrend = Schemas['ModelPriceTrendDto']
@@ -32,7 +32,7 @@ export function usePriceTrends() {
 export const priceTrend = (trends: PriceTrend[] | undefined, slug: string, memoryGb: number | null = null) =>
   trends?.find((t) => t.slug === slug && t.memoryGb === memoryGb)
 
-/** 최근 14일에 다시 들어온 상품과 지금 살 수 있는 상품 (#235, #247) */
+/** 최근 14일에 다시 들어온 제품과 지금 살 수 있는 제품 (#235, #247) */
 export function useRestocks() {
   return useQuery({
     queryKey: ['restocks'],
@@ -48,7 +48,7 @@ export function useProducts(slug: string) {
   })
 }
 
-/** 상품 상세와 같은 모델의 다른 상품 (#249) */
+/** 제품 상세와 같은 모델의 다른 제품 (#249) */
 export function useProduct(productStoreId: string) {
   return useQuery({
     queryKey: ['product', productStoreId],
@@ -56,7 +56,7 @@ export function useProduct(productStoreId: string) {
   })
 }
 
-/** 화면에 보여 줄 재고. 오래 확인되지 않은 상품은 마지막 재고를 믿을 수 없다 (#142) */
+/** 화면에 보여 줄 재고. 오래 확인되지 않은 제품은 마지막 재고를 믿을 수 없다 (#142) */
 export function stockLabel(p: { availability: number | null; stale: boolean }) {
   if (p.stale) return { text: '확인 안 됨', className: 'text-dim' }
   return (p.availability ?? 0) > 0
@@ -79,9 +79,9 @@ export const priceDrop = ({ product, priceMonthAgo }: ProductItem) => (priceMont
 /**
  * 목록의 조건과 순서 (#354). 같은 카드(productId)를 파는 판매처를 하나로 묶고, 묶음 안은 재고 있는 것부터 싼 순서다.
  * - 재고 있는 판매처가 하나도 없는 카드는 뒤에 두고, "재고 있는 것만"이면 뺀다.
- * - 체험 상품은 모델 요약에서 빠지므로, 요약보다 싼 값이 맨 위에 나오지 않게 늘 맨 뒤에 둔다.
+ * - 체험 제품은 모델 요약에서 빠지므로, 요약보다 싼 값이 맨 위에 나오지 않게 늘 맨 뒤에 둔다.
  * - 들어온 때나 30일 전 가격을 모르는 카드는 아는 카드 뒤에 둔다. 같으면 싼 것부터다.
- * - 용량을 고르면 용량을 모르는 상품은 빠진다.
+ * - 용량을 고르면 용량을 모르는 제품은 빠진다.
  */
 export function arrange(items: ProductItem[], onlyInStock: boolean, sort: ListSort, memoryGb: number | null = null): ProductItem[][] {
   const groups = new Map<number, ProductItem[]>()
@@ -153,7 +153,7 @@ export const trendArea = (line: string) => line.replace(/M(\d+)[^M]*/g, (part, x
 
 export type CardKind = 'dual' | 'triple' | 'white' | 'mini'
 
-/** 상품 이름으로 고르는 카드 그림. 판매처 사진은 쓰지 않는다 (ADR 0006) */
+/** 제품 이름으로 고르는 카드 그림. 판매처 사진은 쓰지 않는다 (ADR 0006) */
 export function cardKind(productName: string | null): CardKind {
   const name = productName ?? ''
   if (/화이트|white/i.test(name)) return 'white'

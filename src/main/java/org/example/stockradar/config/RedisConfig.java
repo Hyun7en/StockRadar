@@ -12,7 +12,7 @@ import java.time.Duration;
 
 /**
  * Redis 연결. 문자열 키·값(인증번호, 비밀번호 재설정 토큰 등)은 Spring Boot의 StringRedisTemplate을 쓴다.
- * (상품 캐시용 RedisTemplate<String,Object>·cacheManager는 읽는 곳이 없어 #47에서 제거)
+ * (제품 캐시용 RedisTemplate<String,Object>·cacheManager는 읽는 곳이 없어 #47에서 제거)
  */
 @Configuration
 public class RedisConfig {

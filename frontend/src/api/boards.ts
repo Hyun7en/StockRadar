@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
+import { refreshAdminTodo } from './admin'
 import { api, isLoginNeeded, type Page, type Schemas } from './client'
 
 /** 게시글. mine: 내가 쓴 글인지 (서버가 계산, 작성자 이메일은 오지 않는다) */
@@ -203,7 +204,10 @@ export function useAdminDeleteBoard(boardId: number) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: () => api<null>(`/api/v1/admin/boards/${boardId}`, { method: 'DELETE' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['boards'] }),
+    onSuccess: () => {
+      refreshAdminTodo(client)
+      return client.invalidateQueries({ queryKey: ['boards'] })
+    },
   })
 }
 
@@ -297,10 +301,14 @@ export function useGuestIp(kind: WriteKind, id: number, enabled: boolean) {
 }
 
 export function useAdminDeleteComment(boardId: number) {
+  const client = useQueryClient()
   const changed = useCommentChanged(boardId)
   return useMutation({
     mutationFn: (commentId: number) => api<null>(`/api/v1/admin/comments/${commentId}`, { method: 'DELETE' }),
-    onSuccess: () => changed(-1),
+    onSuccess: () => {
+      refreshAdminTodo(client)
+      return changed(-1)
+    },
   })
 }
 

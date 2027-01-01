@@ -65,7 +65,7 @@ export const trend = (slug: string, over: Partial<PriceTrend> = {}): PriceTrend 
 
 export const boardPage = (content: unknown[]) => ({ content, number: 0, size: 10, totalElements: content.length, totalPages: 1, first: true, last: true })
 
-/** 홈이 부르는 조회. 비로그인, 상품과 글이 없는 상태 */
+/** 홈이 부르는 조회. 비로그인, 제품과 글이 없는 상태 */
 export const homeRoutes: Routes = {
   'GET /api/v1/auth/me': ok({ memberId: null, role: 'GUEST' }),
   'GET /api/v1/product-models': ok([]),

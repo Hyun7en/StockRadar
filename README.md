@@ -3,7 +3,7 @@
 ![Code Size](https://img.shields.io/github/languages/code-size/Hyun7en/StockRadar)
 ![Repo Size](https://img.shields.io/github/repo-size/Hyun7en/StockRadar)
 
-PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여 주고, 관심상품의 재고가 바뀌면 이메일·SMS·Discord로 알려 주는 서비스입니다.
+PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여 주고, 관심 제품의 재고가 바뀌면 이메일·SMS·Discord로 알려 주는 서비스입니다.
 
 ## 프로젝트 이력
 
@@ -30,7 +30,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 [브라우저] ── React (frontend/)
      │           /api, /oauth2 요청은 같은 주소로 보내고 프록시가 백엔드로 넘김 (ADR 0010)
      └──────── Spring Boot 4.2 (REST API, 인증)
-                 ├── MySQL 8.4    상품·판매처·회원·게시판 (스키마는 Flyway)
+                 ├── MySQL 8.4    제품·판매처·회원·게시판 (스키마는 Flyway)
                  ├── Redis        세션, 인증번호, rate limit
                  ├── Kafka        크롤링 결과 (crawl-results), 알림 (notification-email / -sms / -discord)
                  └── 외부 서비스  Gmail SMTP, CoolSMS, Discord 봇, OAuth2(구글·디스코드)
@@ -38,7 +38,7 @@ PC 부품(그래픽카드 등)의 판매처별 재고와 가격을 모아 보여
 [크롤러 (crawlingServer, Python)] ── 컴퓨존·아이코다 수집 → Kafka(crawl-results) → Spring Boot가 저장
 ```
 
-상품 데이터 모델은 `product`(판매처와 무관한 모델) 1 ─ N `product_store`(판매처별 URL·재고·현재가) 1 ─ N `price_history`입니다. 배경은 [ADR 0002](docs/adr/0002-product-store-model.md)에 있습니다.
+제품 데이터 모델은 `product`(판매처와 무관한 모델) 1 ─ N `product_store`(판매처별 URL·재고·현재가) 1 ─ N `price_history`입니다. 배경은 [ADR 0002](docs/adr/0002-product-store-model.md)에 있습니다.
 
 | 영역 | 기술 |
 |---|---|
@@ -99,7 +99,7 @@ export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3307/stockradar?serverTimez
 - 주소: http://localhost:8099 (JSON API만 제공. 화면은 4번의 프론트에서 봅니다)
 - API 문서(Swagger UI): http://localhost:8099/swagger-ui.html — local 프로필에서만 켜짐. 인증이 필요한 API는 같은 브라우저에서 로그인한 뒤 "Try it out"
 - 프로필은 기본 `local`입니다. 운영은 OS 환경변수 `SPRING_PROFILES_ACTIVE=prod`로 지정합니다.
-- 처음 실행하면 Flyway가 빈 DB에 스키마(`V1__init.sql`)를 만듭니다. 상품은 크롤러가 넣기 전까지 비어 있습니다.
+- 처음 실행하면 Flyway가 빈 DB에 스키마(`V1__init.sql`)를 만듭니다. 제품은 크롤러가 넣기 전까지 비어 있습니다.
 - `bootTestRun`은 테스트 클래스패스의 `src/test/java/localrun/LocalRunApplication.java`를 실행합니다. 운영 빌드에는 포함되지 않습니다.
 
 ### 4. 프론트 실행 (React)
@@ -149,7 +149,7 @@ cd crawlingServer
 cp .env.example .env          # CRAWLER_KAFKA_BOOTSTRAP_SERVERS (기본 localhost:9092)
 pip install -r requirements.txt
 python coroutine.py           # 컴퓨존·아이코다에서 추적 모델 수집 → Kafka 전송 (1회 실행, 앱이 켜져 있어야 저장됨)
-python demo.py                # 판매처에 접속하지 않고 예시 상품을 1분마다 전송 (공개 서버와 같음, Ctrl+C로 종료)
+python demo.py                # 판매처에 접속하지 않고 예시 제품을 1분마다 전송 (공개 서버와 같음, Ctrl+C로 종료)
 pip install -r requirements-dev.txt && python -m pytest tests   # 테스트
 ```
 
@@ -157,8 +157,8 @@ pip install -r requirements-dev.txt && python -m pytest tests   # 테스트
 - 목록을 받는 방법과 파싱은 `compuzone.py`, Kafka 메시지 형식은 `messages.py`에 있습니다. 요청 사이에는 3초 간격을 둡니다.
 - 크롤러는 DB에 직접 쓰지 않습니다. Spring Boot의 `CrawlResultConsumer` → `CrawlIngestService`가 저장하고, 저장 직후 `StockChangeService`가 재고 변화를 감지해 알립니다. 보낼 알림은 DB(`notification_outbox`)에 먼저 적고 `NotificationOutboxPublisher`가 5초마다 Kafka에 발행합니다. 발행에 실패하면 다음 회차에 다시 보냅니다.
 - 공개 서버는 실제 크롤러를 돌리지 않고 `demo.py`의 예시 데이터로 운영합니다. 이유는 [ADR 0020](docs/adr/0020-public-demo-data.md)에 있습니다.
-- 품절 상품은 가격이 표시되지 않아, 재고만 0으로 바꾸고 직전 가격을 유지합니다.
-- 품절 표시도 가격도 없으면 품절로 보지 않고 결과를 보내지 않습니다. 화면 구조가 바뀌었을 때 모든 상품이 품절로 저장되지 않게 하려는 것이고, 로그에 경고가 남습니다.
+- 품절 제품은 가격이 표시되지 않아, 재고만 0으로 바꾸고 직전 가격을 유지합니다.
+- 품절 표시도 가격도 없으면 품절로 보지 않고 결과를 보내지 않습니다. 화면 구조가 바뀌었을 때 모든 제품이 품절로 저장되지 않게 하려는 것이고, 로그에 경고가 남습니다.
 
 ## 브랜치 규칙
 

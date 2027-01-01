@@ -35,7 +35,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** 상품 목록과 상세에 쓰는 조회를 실제 MySQL로 확인한다 (#249, Docker 필요) */
+/** 제품 목록과 상세에 쓰는 조회를 실제 MySQL로 확인한다 (#249, Docker 필요) */
 @Testcontainers
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -66,7 +66,7 @@ class ProductDetailTest {
                 .availability(availability).currentPrice(price).lastUpdated(now).build());
     }
 
-    /** 오래된 것부터 daysAgo일 전에 가격이 바뀐 상품. 마지막 값이 지금 가격이다 */
+    /** 오래된 것부터 daysAgo일 전에 가격이 바뀐 제품. 마지막 값이 지금 가격이다 */
     private Long priced(String name, int availability, long[] prices, int... daysAgo) {
         ProductStore ps = product(name, "https://x/" + name, prices[prices.length - 1], availability);
         for (int i = 0; i < daysAgo.length; i++) {
@@ -148,7 +148,7 @@ class ProductDetailTest {
 
         assertThat(service.findByModel(TrackedModel.RTX_5070)).filteredOn(ProductItemDto::lowestIn90Days)
                 .extracting(item -> item.product().getProductStoreId()).containsExactlyInAnyOrder(dropped, backToLowest, lowerBefore);
-        // 홈도 같은 값을 준다. 가장 싼 상품은 최저가이고, 다시 들어온 상품은 품절 때 더 쌌다
+        // 홈도 같은 값을 준다. 가장 싼 제품은 최저가이고, 다시 들어온 제품은 품절 때 더 쌌다
         assertThat(service.findRestocks().available()).singleElement().satisfies(item -> {
             assertThat(item.product().getProductStoreId()).isEqualTo(dropped);
             assertThat(item.lowestIn90Days()).isTrue();
@@ -157,7 +157,7 @@ class ProductDetailTest {
     }
 
     @Test
-    void 지금_살_수_있는_상품의_30일_전_가격을_준다() {
+    void 지금_살_수_있는_제품의_30일_전_가격을_준다() {
         Long dropped = priced("RTX 5070 내려감", 1, of(900_000, 840_000), 100, 10);
         Long changedOften = priced("RTX 5070 30일 안에 여러 번 바뀜", 1, of(950_000, 900_000, 800_000, 870_000), 200, 40, 20, 10);
         Long startedLater = priced("RTX 5070 기록이 그 뒤에 시작", 1, of(900_000, 850_000), 29, 10);
@@ -193,7 +193,7 @@ class ProductDetailTest {
     }
 
     @Test
-    void 목록은_상품마다_14일_재고와_다시_들어온_시각을_준다() {
+    void 목록은_제품마다_14일_재고와_다시_들어온_시각을_준다() {
         ProductStore back = product("지포스 RTX 5070 A", "https://x/1", 900_000L, 1);
         stock(back, 0, now.minusDays(20));
         stock(back, 1, now.minusDays(3));
@@ -214,7 +214,7 @@ class ProductDetailTest {
 
     @Test
     void 상세는_같은_모델의_다른_카드를_재고_있는_것부터_싼_순서로_세_개_준다() {
-        Long id = product("지포스 RTX 5060 이 상품", "https://x/1", 400_000L, 1).getProductStoreId();
+        Long id = product("지포스 RTX 5060 이 제품", "https://x/1", 400_000L, 1).getProductStoreId();
         Long soldOut = product("지포스 RTX 5060 품절", "https://x/2", 410_000L, 0).getProductStoreId();
         product("지포스 RTX 5060 품절 비쌈", "https://x/3", 490_000L, 0);
         Long expensive = product("지포스 RTX 5060 비쌈", "https://x/4", 480_000L, 1).getProductStoreId();
@@ -226,7 +226,7 @@ class ProductDetailTest {
 
         ProductDetailDto detail = service.findDetail(id);
 
-        assertThat(detail.item().product().getProductName()).isEqualTo("지포스 RTX 5060 이 상품");
+        assertThat(detail.item().product().getProductName()).isEqualTo("지포스 RTX 5060 이 제품");
         assertThat(detail.item().product().getStoreName()).isEqualTo("예시몰 A");
         assertThat(detail.item().dailyStock()).hasSize(14);
         assertThat(detail.modelSlug()).isEqualTo("rtx5060");
@@ -258,7 +258,7 @@ class ProductDetailTest {
     }
 
     @Test
-    void 추적하지_않는_모델이면_모델과_다른_상품이_없고_없는_번호는_404() {
+    void 추적하지_않는_모델이면_모델과_다른_제품이_없고_없는_번호는_404() {
         Long id = product("지포스 RTX 4060", "https://x/1", 400_000L, 1).getProductStoreId();
         em.flush();
 

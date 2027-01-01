@@ -16,7 +16,7 @@ const PREVIEW = 150
 
 /**
  * 커뮤니티 목록. 말머리, 모델, 검색어, 쪽은 주소(?category=QUESTION&model=rtx5070&keyword=&page=)에 둬서
- * 글을 보다가 돌아오거나 뒤로 가도 그대로다. 모델은 상품 상세의 "모두 보기"로 들어온다 (#255)
+ * 글을 보다가 돌아오거나 뒤로 가도 그대로다. 모델은 제품 상세의 "모두 보기"로 들어온다 (#255)
  */
 export default function BoardListPage() {
   const [params, setParams] = useSearchParams()

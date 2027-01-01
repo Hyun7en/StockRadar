@@ -126,7 +126,7 @@ class NotificationLogServiceTest {
     }
 
     @Test
-    void 회원이나_판매처_상품이나_유형을_모르면_남기지_않는다() {
+    void 회원이나_판매처_제품이나_유형을_모르면_남기지_않는다() {
         NotificationEvent noStore = event(NotificationType.STOCK_CHANGE);
         noStore.setProductStoreId(null);
         NotificationEvent noMember = event(NotificationType.STOCK_CHANGE);

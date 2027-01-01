@@ -24,13 +24,13 @@ def listings_of(model):
     return [listing for listing in demo.LISTINGS if model_pattern(model).search(listing.name)]
 
 
-def test_모델마다_예시몰_두_곳의_상품이_있고_모든_상품이_한_모델에_들어간다():
+def test_모델마다_예시몰_두_곳의_제품이_있고_모든_제품이_한_모델에_들어간다():
     for model in TRACKED_MODELS:
         assert {listing.store for listing in listings_of(model)} == {"예시몰 A", "예시몰 B"}
     assert sum(len(listings_of(model)) for model in TRACKED_MODELS) == len(demo.LISTINGS)
 
 
-def test_재고가_자주_바뀌는_상품은_네_모델에만_하나씩_있다():
+def test_재고가_자주_바뀌는_제품은_네_모델에만_하나씩_있다():
     """5분마다 기록이 쌓여, 모델이 늘어도 늘리지 않는다 (#251)"""
     assert [listing.code for listing in FAST] == ["rtx5070-fast", "rtx5060ti-fast", "rtx5060-fast", "rtx3050-fast"]
 
@@ -64,12 +64,12 @@ def test_이름과_링크에_실제_판매처가_없고_링크는_겹치지_않�
         assert listing.url.startswith(f"{demo.SITE_URL}/about?item=")
 
 
-def test_자주_바뀌는_상품만_주소가_fast로_끝난다():
+def test_자주_바뀌는_제품만_주소가_fast로_끝난다():
     """앱의 DemoCleanupScheduler가 이 주소로 찾아 재입고 알림을 보낸 관심 등록을 해제하고, 화면도 이 주소로 안내를 띄운다 (#201)"""
     assert all(listing.fast == listing.url.endswith("-fast") for listing in demo.LISTINGS)
 
 
-def test_자주_바뀌는_상품은_5분마다_재고가_뒤집힌다():
+def test_자주_바뀌는_제품은_5분마다_재고가_뒤집힌다():
     for listing in FAST:
         states = [demo.state(listing, NOW + timedelta(minutes=5 * i)).in_stock for i in range(6)]
         assert states in ([True, False] * 3, [False, True] * 3)
@@ -119,7 +119,7 @@ class FakeSession:
         return Response()
 
 
-def test_저장된_상품의_주소를_모델마다_상품_목록_API에서_읽는다():
+def test_저장된_제품의_주소를_모델마다_제품_목록_API에서_읽는다():
     def reply(model):
         return {"success": True, "data": [{"product": {"productUrl": f"https://demo/{model}"}, "dailyStock": []}]}
 
@@ -128,7 +128,7 @@ def test_저장된_상품의_주소를_모델마다_상품_목록_API에서_읽�
     assert asyncio.run(demo.saved_urls(FakeSession(lambda _: {"success": True, "data": []}))) == set()
 
 
-def test_상품_목록_API의_응답에_demo가_읽는_주소가_있다():
+def test_제품_목록_API의_응답에_demo가_읽는_주소가_있다():
     """앱의 응답 모양(openapi.json)이 바뀌면 예시 데이터 전송이 멈추므로 여기서 먼저 알게 한다 (#249)"""
     openapi = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "openapi.json"
     spec = json.loads(openapi.read_text(encoding="utf-8"))

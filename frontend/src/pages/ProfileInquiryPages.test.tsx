@@ -494,7 +494,7 @@ describe('고객문의', () => {
     await userEvent.click(list.getByText('디스코드 DM이 안 와요'))
     expect(list.getByText('StockRadar 봇과 같은 디스코드 서버에 있어야 받을 수 있습니다.')).toBeVisible()
     await userEvent.click(list.getByText('재입고 알림이 안 와요'))
-    expect(list.getByRole('link', { name: '내 상품' })).toHaveAttribute('href', '/wishlist')
+    expect(list.getByRole('link', { name: '내 제품' })).toHaveAttribute('href', '/wishlist')
   })
 
   it('분류를 고르면 그 분류의 질문만 보인다', async () => {
@@ -510,14 +510,14 @@ describe('고객문의', () => {
     expect(list.getAllByRole('listitem').length).toBeGreaterThan(1)
   })
 
-  it.each([true, false])('체험 상품과 예시 데이터 질문은 배포한 사이트에서만 나온다: %s', async (shown) => {
+  it.each([true, false])('체험 제품과 예시 데이터 질문은 배포한 사이트에서만 나온다: %s', async (shown) => {
     vi.stubEnv('PROD', shown)
     renderApp('/inquiry', guest)
 
     await screen.findByText('재입고 알림이 안 와요')
     expect(!!screen.queryByText('알림이 한 번 오고 꺼졌어요')).toBe(shown)
     expect(!!screen.queryByText('보이는 가격이 실제 가격인가요?')).toBe(shown)
-    expect(!!screen.queryByRole('button', { name: '상품과 가격' })).toBe(shown)
+    expect(!!screen.queryByRole('button', { name: '제품과 가격' })).toBe(shown)
   })
 
   it('문의하기는 로그인해야 쓰고, 로그인하면 돌아온다', async () => {
@@ -563,7 +563,7 @@ describe('고객문의', () => {
       await new Promise<void>((resolve) => (release = resolve))
       return Response.json({ success: true, data: { inquiryId: 12 } })
     })
-    await userEvent.selectOptions(await screen.findByLabelText('분류'), '상품과 가격')
+    await userEvent.selectOptions(await screen.findByLabelText('분류'), '제품과 가격')
     await userEvent.type(screen.getByLabelText('제목'), '제목')
     await userEvent.type(screen.getByLabelText('내용'), '내용')
     await userEvent.dblClick(screen.getByRole('button', { name: '문의하기' }))

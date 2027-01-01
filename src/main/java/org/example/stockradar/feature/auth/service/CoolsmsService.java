@@ -48,15 +48,15 @@ public class CoolsmsService {
     }
 
     /**
-     * 관심 상품 등록 완료 알림 SMS를 전송합니다.
+     * 관심 제품 등록 완료 알림 SMS를 전송합니다.
      *
      * @param to          수신자 번호
-     * @param productName 등록된 상품 이름
-     * @param productUrl  등록된 상품 URL
+     * @param productName 등록된 제품 이름
+     * @param productUrl  등록된 제품 URL
      */
     public boolean sendRegistrationAlert(String to, String productName, String productUrl) {
         String messageContent = String.format(
-                "관심 상품 등록 완료\n상품: %s\n상품 URL: %s",
+                "관심 제품 등록 완료\n제품: %s\n제품 URL: %s",
                 productName, productUrl);
         return sendSms(to, messageContent);
     }
@@ -65,13 +65,13 @@ public class CoolsmsService {
      * 재고 상태 변경 알림 SMS를 전송합니다.
      *
      * @param to          수신자 번호
-     * @param productName 변경된 상품 이름
-     * @param productUrl  변경된 상품 URL
+     * @param productName 변경된 제품 이름
+     * @param productUrl  변경된 제품 URL
      * @param stockStatus 현재 재고 상태 (예: '재고 있음', '재고 없음')
      */
     public boolean sendStockChangeAlert(String to, String productName, String productUrl, String stockStatus) {
         String messageContent = String.format(
-                "재고 상태 변경 알림\n상품: %s\n상품 URL: %s\n현재 재고 상태: %s",
+                "재고 상태 변경 알림\n제품: %s\n제품 URL: %s\n현재 재고 상태: %s",
                 productName, productUrl, stockStatus);
         return sendSms(to, messageContent);
     }
@@ -81,17 +81,17 @@ public class CoolsmsService {
      *
      * @param notificationType 알림 유형
      * @param to               수신자 번호
-     * @param productName      상품 이름
-     * @param productUrl       상품 URL
+     * @param productName      제품 이름
+     * @param productUrl       제품 URL
      * @param stockStatus      재고 상태 (재고 변경 알림인 경우 사용, 등록 알림이면 빈 문자열)
      */
     public boolean sendSmsNotification(NotificationType notificationType, String to, String productName, String productUrl, String stockStatus) {
         return switch (notificationType) {
             case STOCK_CHANGE -> sendStockChangeAlert(to, productName, productUrl, stockStatus);
             case TARGET_PRICE -> sendSms(to, String.format(
-                    "목표가 도달 알림\n상품: %s\n상품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
+                    "목표가 도달 알림\n제품: %s\n제품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
             case RESTOCK_AT_TARGET -> sendSms(to, String.format(
-                    "목표가 이하로 다시 들어왔습니다\n상품: %s\n상품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
+                    "목표가 이하로 다시 들어왔습니다\n제품: %s\n제품 URL: %s\n현재 가격: %s", productName, productUrl, stockStatus));
             case REGISTRATION -> sendRegistrationAlert(to, productName, productUrl);
         };
     }

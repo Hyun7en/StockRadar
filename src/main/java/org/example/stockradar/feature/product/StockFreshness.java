@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 
 /**
  * 재고 정보가 아직 믿을 만한지 판단한다 (#142).
- * 판매처 목록에서 사라졌거나 크롤러가 멈춘 상품은 갱신되지 않아 마지막 재고가 그대로 남는다.
+ * 판매처 목록에서 사라졌거나 크롤러가 멈춘 제품은 갱신되지 않아 마지막 재고가 그대로 남는다.
  */
 public final class StockFreshness {
 

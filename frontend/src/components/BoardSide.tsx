@@ -70,7 +70,7 @@ export function PopularBox({ except, list, className }: { except?: number; list?
 export function RestockBox() {
   const { data, isError } = useRestocks()
   return (
-    <SideBox title="방금 다시 들어온 상품" items={orEmpty({ data: data?.restocks.slice(0, 4), isError })} count={4} rowHeight="h-17">
+    <SideBox title="방금 다시 들어온 제품" items={orEmpty({ data: data?.restocks.slice(0, 4), isError })} count={4} rowHeight="h-17">
       {({ product, restockedAt }: ProductItem) => (
         <li key={product.productStoreId} className="space-y-0.5 py-3">
           <Link to={`/product-stores/${product.productStoreId}`} className={`block ${sideLink}`}>

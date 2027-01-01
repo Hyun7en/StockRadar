@@ -74,12 +74,12 @@ describe('arrange (#354)', () => {
     expect(ids(arrange(items, true, 'price'))).toEqual([[11, 12]])
   })
 
-  it('용량을 고르면 그 용량만 남고, 모르는 상품은 빠진다', () => {
+  it('용량을 고르면 그 용량만 남고, 모르는 제품은 빠진다', () => {
     const items = [seller(1, 11, { memoryGb: 16 }), seller(2, 21, { memoryGb: 8 }), seller(3, 31)]
     expect(ids(arrange(items, false, 'price', 16))).toEqual([[11]])
   })
 
-  it.each(['price', 'recent', 'drop'] as const)('배포된 사이트의 체험 상품은 %s에서도 품절 카드보다 뒤다', (sort) => {
+  it.each(['price', 'recent', 'drop'] as const)('배포된 사이트의 체험 제품은 %s에서도 품절 카드보다 뒤다', (sort) => {
     vi.stubEnv('PROD', true)
     const trial = seller(9, 91, { price: 100, productUrl: 'https://demo/about?item=rtx5060-fast' }, { restockedAt: '2026-12-24T09:00:00', priceMonthAgo: 900 })
     expect(ids(arrange([trial, seller(1, 11), seller(2, 21, { availability: 0 })], false, sort))).toEqual([[11], [21], [91]])
@@ -116,7 +116,7 @@ describe('trendPath', () => {
   })
 })
 
-it('카드 그림은 상품 이름으로 고른다', () => {
+it('카드 그림은 제품 이름으로 고른다', () => {
   expect(cardKind('[예시] 지포스 RTX 5070 화이트')).toBe('white')
   expect(cardKind('지포스 RTX 5070 트리플팬')).toBe('triple')
   expect(cardKind('지포스 RTX 3050 미니')).toBe('mini')

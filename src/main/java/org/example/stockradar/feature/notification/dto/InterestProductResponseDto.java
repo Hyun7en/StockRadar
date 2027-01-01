@@ -34,7 +34,7 @@ public class InterestProductResponseDto {
     /** 목표가. 정하지 않았으면 null (#162) */
     @Schema(nullable = true)
     private Long targetPrice;
-    /** 최근 14일(오늘이 마지막)의 하루별 재고 비율 0~100. 기록 전인 날은 null. 상품 목록의 재고 띠와 같다 (#263) */
+    /** 최근 14일(오늘이 마지막)의 하루별 재고 비율 0~100. 기록 전인 날은 null. 제품 목록의 재고 띠와 같다 (#263) */
     @ArraySchema(schema = @Schema(nullable = true))
     private List<Integer> dailyStock;
 

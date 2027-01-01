@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-/** 크롤러가 보낸 모델별 상품 목록(crawl-snapshots)을 받아 사라진 상품을 센다. 오류 처리는 CrawlResultConsumer와 같다 */
+/** 크롤러가 보낸 모델별 제품 목록(crawl-snapshots)을 받아 사라진 제품을 센다. 오류 처리는 CrawlResultConsumer와 같다 */
 @Slf4j
 @Component
 @RequiredArgsConstructor

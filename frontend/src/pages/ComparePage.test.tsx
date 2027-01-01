@@ -35,7 +35,7 @@ it('처음에는 세 카드의 가격, 사양, AI로 할 수 있는 일을 나�
   expect(await values('AI로 할 수 있는 일')).toEqual(['긴 글쓰기(빠듯해요), 작은 그림', '긴 글쓰기, 선명한 그림', '긴 글쓰기, 선명한 그림'])
   // 화면 읽기 프로그램에서 열 제목이 카드 이름이다
   expect(screen.getAllByRole('columnheader').slice(0, 3).map((th) => th.querySelector('span > span')?.textContent)).toEqual(picked())
-  expect(screen.getByRole('link', { name: 'RTX 5060 Ti 16GB 상품 보기' })).toHaveAttribute('href', '/products/rtx5060ti?memory=16')
+  expect(screen.getByRole('link', { name: 'RTX 5060 Ti 16GB 제품 보기' })).toHaveAttribute('href', '/products/rtx5060ti?memory=16')
 })
 
 it('카드를 바꾸면 주소에 남고, 다른 칸에 있는 카드는 고를 수 없다', async () => {

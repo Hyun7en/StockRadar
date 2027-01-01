@@ -34,7 +34,7 @@ describe('테크 뉴스 (#271)', () => {
     expect(await screen.findByRole('article')).toHaveTextContent(`가이드큰 기사${text}원문 보기 (새 탭)예시 매체 A, 2020년 3월 2일`)
   })
 
-  it('관련 모델의 지금 최저가와 재고를 보여 주고, 누르면 그 모델의 상품 목록으로 간다', async () => {
+  it('관련 모델의 지금 최저가와 재고를 보여 주고, 누르면 그 모델의 제품 목록으로 간다', async () => {
     renderApp('/news', {
       ...guest,
       'GET /api/v1/news?page=0': ok({
@@ -52,6 +52,25 @@ describe('테크 뉴스 (#271)', () => {
     expect(within(cards[0]).getByRole('link', { name: /^RTX 5070/ })).toHaveAttribute('href', '/products/rtx5070')
     expect(cards[1]).toHaveTextContent('RTX 5080품절')
     for (const card of cards.slice(2)) expect(within(card).getAllByRole('link')).toHaveLength(1)
+  })
+
+  it('큰 칸에도 관련 모델의 지금 최저가와 재고를 보여 주고, 관련 모델이 없으면 두지 않는다 (#387)', async () => {
+    let featured = { ...big, model: 'rtx5070', modelName: 'RTX 5070' as string | null }
+    renderApp('/news', {
+      ...guest,
+      'GET /api/v1/news?page=0': () => ok({ featured, news: page([]) }),
+      'GET /api/v1/news?page=0&category=AI': () => ok({ featured, news: page([]) }),
+      'GET /api/v1/product-models': ok([model('rtx5070', 'RTX 5070', { lowestPrice: 841_000, inStockCount: 4 })]),
+    })
+    const card = await screen.findByRole('article')
+    await waitFor(() => expect(card).toHaveTextContent('RTX 5070₩841,000부터재고 4개'))
+    const row = within(card).getByRole('link', { name: /^RTX 5070/ })
+    expect(row).toHaveAttribute('href', '/products/rtx5070')
+    expect(row.parentElement!.closest('a')).toBeNull()
+
+    featured = { ...big, model: 'gtx1080', modelName: null } // 추적 모델에서 빠졌다
+    await userEvent.click(screen.getByRole('button', { name: 'AI' }))
+    await waitFor(() => expect(within(screen.getByRole('article')).getAllByRole('link')).toHaveLength(1))
   })
 
   it('큰 칸과 목록을 보여 주고, 링크는 기사로 새 탭에서 연다', async () => {

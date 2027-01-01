@@ -115,6 +115,7 @@ function Featured({ news }: { news: News }) {
             <NewsSource news={news} />
           </span>
         </div>
+        {news.model && news.modelName && <ModelRow slug={news.model} name={news.modelName} />}
       </div>
       {/* 휴대폰에서는 그림이 위에 온다. 장식이라 읽는 순서와 상관없다 */}
       <div className="max-md:order-first">
@@ -145,7 +146,7 @@ function NewsCard({ news }: { news: News }) {
   )
 }
 
-/** 관련 모델의 지금 최저가와 재고. 홈, 상품 목록과 같은 값을 쓴다 */
+/** 관련 모델의 지금 최저가와 재고. 홈, 제품 목록과 같은 값을 쓴다 */
 function ModelRow({ slug, name }: { slug: string; name: string }) {
   const { data: models } = useProductModels()
   const model = models?.find((m) => m.slug === slug)

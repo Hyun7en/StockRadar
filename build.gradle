@@ -72,7 +72,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-kafka'
     constraints {
         // kafka-clients 4.4.0이 가져오는 버전의 보안 경고 때문에 둔다. kafka-clients가 이 버전 이상을 가져오면 지운다 (#301)
-        runtimeOnly 'at.yawk.lz4:lz4-java:1.17.0'
+        runtimeOnly 'at.yawk.lz4:lz4-java:1.17.1'
         runtimeOnly 'org.xerial.snappy:snappy-java:1.1.10.9'
     }
 
