@@ -85,7 +85,7 @@ public class CustomerInquiryProcessingService {
             throw new BusinessException(ErrorCode.INQUIRY_CHANGED);
         }
 
-        inquiry.setInquiryStatus(InquiryStatus.ANSWERED);
+        inquiry.markAnswered();
 
         CustomerInquiryProcessing processing = processingRepository.save(CustomerInquiryProcessing.builder()
                 .processingContent(requestDto.getProcessingContent())

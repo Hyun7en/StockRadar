@@ -69,7 +69,7 @@ public class MemberService {
             phoneVerificationService.consumeVerified(phone);
         }
         nicknameService.change(member, request.nickname());
-        member.setMemberPhone(phone);
+        member.changePhone(phone);
         return toProfile(member);
     }
 
@@ -78,7 +78,7 @@ public class MemberService {
     public void changePassword(String memberId, String currentPassword, String newPassword, String currentSessionId) {
         Member member = findMember(memberId);
         confirmPassword(member, currentPassword);
-        member.setMemberPw(passwordEncoder.encode(newPassword));
+        member.changePassword(passwordEncoder.encode(newPassword));
         loginSessionService.deleteOtherSessions(memberId, currentSessionId);
     }
 
@@ -92,7 +92,7 @@ public class MemberService {
     public void createPassword(String memberId, String code, String newPassword, String currentSessionId) {
         Member member = findWithoutPassword(memberId);
         emailVerificationService.useMemberCode(MemberCodePurpose.CREATE_PASSWORD, member.getMemberId(), code);
-        member.setMemberPw(passwordEncoder.encode(newPassword));
+        member.changePassword(passwordEncoder.encode(newPassword));
         loginSessionService.deleteOtherSessions(memberId, currentSessionId);
     }
 
@@ -117,7 +117,7 @@ public class MemberService {
         if (!enabled && member.isConfirmWrites()) {
             confirmPassword(member, password == null ? "" : password);
         }
-        member.setConfirmWrites(enabled);
+        member.changeConfirmWrites(enabled);
         return toProfile(member);
     }
 

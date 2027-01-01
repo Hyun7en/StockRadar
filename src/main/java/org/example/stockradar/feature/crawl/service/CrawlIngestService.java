@@ -74,18 +74,7 @@ public class CrawlIngestService {
         } else {
             previousPrice = productStore.getCurrentPrice();
             previousAvailability = productStore.getAvailability();
-            productStore.setProduct(product);
-            productStore.setStore(store);
-            productStore.setAvailability(availability);
-            if (message.price() != null) {
-                productStore.setCurrentPrice(message.price());
-            }
-            productStore.setLastUpdated(crawledAt);
-            // lastNotifiedAvailability가 null이면 아직 기준 상태가 없는 제품이라 그대로 둔다
-            if (productStore.isVanished() && message.inStock() && productStore.getLastNotifiedAvailability() != null) {
-                productStore.setLastNotifiedAvailability(0);
-            }
-            productStore.setMissingCount(0);
+            productStore.applyCrawl(product, store, availability, message.price(), crawledAt);
         }
 
         if (shouldRecordPrice(previousPrice, message.price())) {

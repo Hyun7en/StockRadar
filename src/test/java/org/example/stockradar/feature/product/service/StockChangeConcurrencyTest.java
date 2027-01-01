@@ -117,7 +117,7 @@ class StockChangeConcurrencyTest {
         tx.executeWithoutResult(status -> {
             ProductStore ingesting = productStoreRepository.findById(id).orElseThrow();
             CompletableFuture.supplyAsync(() -> service.checkAndNotify(id)).join();
-            ingesting.setCurrentPrice(890_000L);
+            ingesting.applyCrawl(ingesting.getProduct(), ingesting.getStore(), ingesting.getAvailability(), 890_000L, ingesting.getLastUpdated());
         });
 
         ProductStore saved = productStoreRepository.findById(id).orElseThrow();

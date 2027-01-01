@@ -76,9 +76,8 @@ public class CustomerInquiryService {
     @Transactional
     public MyInquiryDto editInquiry(Long inquiryId, MyInquiryEditDto requestDto, String memberId) {
         CustomerInquiry inquiry = lockWaiting(inquiryId, memberId);
-        inquiry.setInquiryTitle(requestDto.title().strip());
-        inquiry.setInquiryContent(requestDto.content());
-        inquiry.setUpdatedAt(LocalDateTime.now().truncatedTo(ChronoUnit.MICROS)); // DB에 남는 자리까지
+        inquiry.edit(requestDto.title().strip(), requestDto.content(),
+                LocalDateTime.now().truncatedTo(ChronoUnit.MICROS)); // DB에 남는 자리까지
         repository.flush();
         return repository.findDto(inquiryId);
     }

@@ -137,7 +137,7 @@ class ProductDetailTest {
         priced("RTX 5070 지금 품절", 0, of(900_000, 850_000), 100, 10);
         product("RTX 5070 이력이 지워짐", "https://x/none", 850_000L, 1);
         ProductStore stale = em.find(ProductStore.class, priced("RTX 5070 확인 안 됨", 1, of(900_000, 850_000), 100, 10));
-        stale.setLastUpdated(now.minusHours(3));
+        stale.applyCrawl(stale.getProduct(), stale.getStore(), stale.getAvailability(), null, now.minusHours(3));
         // 품절이던 때에만 더 쌌어도 그래프에는 그 가격이 보인다
         ProductStore soldOutCheaper = em.find(ProductStore.class, priced("RTX 5070 품절 때 더 쌌음", 1, of(900_000, 800_000, 850_000), 100, 50, 10));
         stock(soldOutCheaper, 1, now.minusDays(100));

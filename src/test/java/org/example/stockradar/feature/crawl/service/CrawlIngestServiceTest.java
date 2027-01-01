@@ -147,7 +147,7 @@ class CrawlIngestServiceTest {
     /** 재고 있음으로 알린 제품을 저장하고, 다른 제품만 있는 목록을 times번 받는다 */
     private void vanish(int times) {
         service.ingest(message(URL, "[MSI] 지포스 RTX 5060 Ti 벤투스 8GB", true, 779_000L));
-        stored(URL).setLastNotifiedAvailability(1);
+        stored(URL).startTracking();
         for (int i = 0; i < times; i++) {
             snapshotService.countMissing(new CrawlSnapshotMessage("컴퓨존", "RTX 5060 Ti", List.of("https://other")));
         }

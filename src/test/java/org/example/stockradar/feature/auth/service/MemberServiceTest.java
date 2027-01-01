@@ -158,7 +158,7 @@ class MemberServiceTest {
     @Test
     void 내_닉네임은_대소문자만_바꿀_수_있다() {
         Member member = existing();
-        member.setNickname("radar");
+        member.changeNickname("radar", null);
         given(memberRepository.existsByNickname("Radar")).willReturn(true); // DB는 대소문자를 구분하지 않아 내 닉네임이 찾아진다
 
         service.updateProfile("me@test.com", new ProfileUpdateRequest("Radar", "01011112222"));
@@ -171,7 +171,7 @@ class MemberServiceTest {
     @Test
     void 닉네임을_바꾼_지_30일이_안_되면_거절하고_번호_인증도_그대로_남는다() {
         Member member = existing();
-        member.setNicknameChangedAt(LocalDateTime.now().minusDays(29));
+        member.changeNickname(member.getNickname(), LocalDateTime.now().minusDays(29));
 
         assertThatThrownBy(() -> service.updateProfile("me@test.com", new ProfileUpdateRequest("새이름", "01033334444")))
                 .hasMessageMatching(".* \\d{4}년 \\d{1,2}월 \\d{1,2}일부터 다시 바꿀 수 있습니다\\.")
@@ -184,7 +184,7 @@ class MemberServiceTest {
     void 닉네임을_바꾼_지_30일이_안_돼도_번호만_고치는_것은_된다() {
         Member member = existing();
         LocalDateTime changedAt = LocalDateTime.now().minusDays(1);
-        member.setNicknameChangedAt(changedAt);
+        member.changeNickname(member.getNickname(), changedAt);
 
         service.updateProfile("me@test.com", new ProfileUpdateRequest("나", null));
 

@@ -68,12 +68,16 @@ class TargetPriceServiceTest {
     /** 수집으로 가격·재고가 바뀐 뒤 확인한다 */
     private void collected(long price, int availability) {
         ProductStore ps = em.find(ProductStore.class, id);
-        ps.setCurrentPrice(price);
-        ps.setAvailability(availability);
+        ps.applyCrawl(ps.getProduct(), ps.getStore(), availability, price, ps.getLastUpdated());
         em.flush();
         service.checkAndNotify(id);
         em.flush();
         em.clear();
+    }
+
+    private void lastCrawledAt(LocalDateTime at) {
+        ProductStore ps = em.find(ProductStore.class, id);
+        ps.applyCrawl(ps.getProduct(), ps.getStore(), ps.getAvailability(), null, at);
     }
 
     private void verifySent(int times) {
@@ -120,11 +124,11 @@ class TargetPriceServiceTest {
     @Test
     void 오래된_수집_결과는_알리지_않고_새로_수집되면_알린다() {
         interestProductService.changeTargetPrice(id, MEMBER, 850_000L);
-        em.find(ProductStore.class, id).setLastUpdated(LocalDateTime.now().minusMinutes(11));
+        lastCrawledAt(LocalDateTime.now().minusMinutes(11));
         collected(840_000, 1);
         verifySent(0);
 
-        em.find(ProductStore.class, id).setLastUpdated(LocalDateTime.now());
+        lastCrawledAt(LocalDateTime.now());
         collected(840_000, 1);
         verifySent(1);
     }
