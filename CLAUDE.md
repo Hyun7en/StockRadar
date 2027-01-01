@@ -64,6 +64,7 @@ org.example.stockradar
     ├── board/         게시판·댓글
     ├── inquiry/       고객문의 접수와 관리자 답변
     ├── news/          테크 뉴스: 기사 링크와 직접 쓴 소개만 (ADR 0028)
+    ├── admin/         여러 기능에 걸친 관리자 API만 (처리할 문의·신고 수). 기능별 관리자 API는 각 기능 폴더에 둔다
     └── demo/          공개 서버(예시 데이터)에서만 켜지는 자동 정리 (app.demo.enabled, ADR 0020)
 
 frontend/src                React (ADR 0010)
