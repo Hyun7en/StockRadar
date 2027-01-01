@@ -24,8 +24,8 @@ public class DiscordService {
      *
      * @param notificationType 알림 유형
      * @param userId           디스코드 사용자 ID
-     * @param productName      상품 이름
-     * @param productUrl       상품 URL
+     * @param productName      제품 이름
+     * @param productUrl       제품 URL
      * @param stockStatus      재고 상태 (재고 변경 알림인 경우 사용, 등록 알림이면 빈 문자열)
      */
     public void sendDirectMessageNotification(NotificationType notificationType, String userId, String productName, String productUrl, String stockStatus) {
@@ -38,26 +38,26 @@ public class DiscordService {
         sendDirectMessage(userId, messageContent);
     }
 
-    /** 관심 상품 등록 완료 DM 내용 */
+    /** 관심 제품 등록 완료 DM 내용 */
     static String registrationMessage(String productName, String productUrl) {
-        return String.format("**관심 상품 등록 완료**\n상품: **%s**\nURL: <%s>", productName, productUrl);
+        return String.format("**관심 제품 등록 완료**\n제품: **%s**\nURL: <%s>", productName, productUrl);
     }
 
     /** 재고 상태 변경 DM 내용 (stockStatus 예: '재고 있음', '재고 없음') */
     static String stockChangeMessage(String productName, String productUrl, String stockStatus) {
-        return String.format("**재고 상태 변경 알림**\n상품: **%s**\nURL: <%s>\n현재 재고: **%s**",
+        return String.format("**재고 상태 변경 알림**\n제품: **%s**\nURL: <%s>\n현재 재고: **%s**",
                 productName, productUrl, stockStatus);
     }
 
     /** 목표가 도달 DM 내용 (priceText 예: '850,000원 (목표가 860,000원)') */
     static String targetPriceMessage(String productName, String productUrl, String priceText) {
-        return String.format("**목표가 도달 알림**\n상품: **%s**\nURL: <%s>\n현재 가격: **%s**",
+        return String.format("**목표가 도달 알림**\n제품: **%s**\nURL: <%s>\n현재 가격: **%s**",
                 productName, productUrl, priceText);
     }
 
-    /** 목표가 이하로 다시 들어온 상품의 DM 내용 (priceText는 목표가 도달과 같다) */
+    /** 목표가 이하로 다시 들어온 제품의 DM 내용 (priceText는 목표가 도달과 같다) */
     static String restockAtTargetMessage(String productName, String productUrl, String priceText) {
-        return String.format("**목표가 이하로 다시 들어왔습니다**\n상품: **%s**\nURL: <%s>\n현재 가격: **%s**",
+        return String.format("**목표가 이하로 다시 들어왔습니다**\n제품: **%s**\nURL: <%s>\n현재 가격: **%s**",
                 productName, productUrl, priceText);
     }
 
