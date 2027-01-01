@@ -80,7 +80,7 @@ class EmailTemplateTest {
             "TARGET_PRICE | 850,000원 (목표가 860,000원) | [StockRadar] 목표가 도달: RTX 5070 · 850,000원 (목표가 860,000원)",
             "RESTOCK_AT_TARGET | 850,000원 (목표가 860,000원) | [StockRadar] 목표가 이하로 재입고: RTX 5070 · 850,000원 (목표가 860,000원)",
             "REGISTRATION | '' | [StockRadar] 관심 제품 등록: RTX 5070"})
-    void 메일_제목에_알림_종류와_상품이_보인다(NotificationType type, String status, String subject) throws Exception {
+    void 메일_제목에_알림_종류와_제품이_보인다(NotificationType type, String status, String subject) throws Exception {
         given(mailSender.createMimeMessage()).willReturn(new MimeMessage((Session) null));
 
         assertThat(emailService.sendEmailNotification("me@test.com", type, "RTX 5070", "https://shop.test/p", status)).isTrue();

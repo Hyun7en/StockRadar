@@ -53,22 +53,22 @@ async def main():
                     known = [item for item in items if item.in_stock is not None]
                     in_stock = sum(1 for item in known if item.in_stock)
                     logger.info("%s '%s' %d건 (재고 있음 %d, 품절 %d)", store.STORE_NAME, model, len(items), in_stock, len(known) - in_stock)
-                    # 모르는 상품을 품절로 보내면 잘못된 품절 알림이 간다. 보내지 않으면 앱에서 직전 값이 남다가 "확인 안 됨"이 된다 (#269)
+                    # 모르는 제품을 품절로 보내면 잘못된 품절 알림이 간다. 보내지 않으면 앱에서 직전 값이 남다가 "확인 안 됨"이 된다 (#269)
                     if len(known) < len(items):
-                        logger.warning("%s '%s' 재고를 알 수 없는 상품 %d건은 보내지 않음: 페이지 구조가 바뀌었을 수 있음",
+                        logger.warning("%s '%s' 재고를 알 수 없는 제품 %d건은 보내지 않음: 페이지 구조가 바뀌었을 수 있음",
                                        store.STORE_NAME, model, len(items) - len(known))
                     for item in known:
                         message = messages.to_message(item, store.STORE_NAME, store.CATEGORY_NAME)
-                        # 키를 상품 URL로 두어 같은 상품의 메시지가 순서대로 처리되게 한다
+                        # 키를 제품 URL로 두어 같은 제품의 메시지가 순서대로 처리되게 한다
                         await producer.send_and_wait(CRAWL_RESULTS_TOPIC, value=message, key=item.url)
                         sent += 1
-                    # 재고를 모르는 상품도 목록에는 있으므로 함께 넣는다.
-                    # 일부만 읽은 목록을 보내면 못 읽은 상품이 사라진 것으로 보이므로, 끝까지 읽었을 때만 보낸다 (#150)
+                    # 재고를 모르는 제품도 목록에는 있으므로 함께 넣는다.
+                    # 일부만 읽은 목록을 보내면 못 읽은 제품이 사라진 것으로 보이므로, 끝까지 읽었을 때만 보낸다 (#150)
                     if collected.complete:
                         snapshot = messages.to_snapshot(items, store.STORE_NAME, model)
                         await producer.send_and_wait(CRAWL_SNAPSHOTS_TOPIC, value=snapshot, key=store.STORE_NAME)
                     else:
-                        logger.warning("%s '%s' 목록을 끝까지 읽지 못해 사라진 상품 확인을 건너뜀", store.STORE_NAME, model)
+                        logger.warning("%s '%s' 목록을 끝까지 읽지 못해 사라진 제품 확인을 건너뜀", store.STORE_NAME, model)
     finally:
         await producer.stop()
 

@@ -19,7 +19,7 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
- * 모델별 최근 30일 시세 (#247). 하루마다 그날 재고가 있던 상품의 최저가를 구한다.
+ * 모델별 최근 30일 시세 (#247). 하루마다 그날 재고가 있던 제품의 최저가를 구한다.
  * 날짜는 StockTimelineService와 같이 서버 시간대(한국 시간)의 자정으로 나눈다.
  */
 @Service
@@ -34,8 +34,8 @@ public class ModelPriceTrendService {
     private final StockTimelineService stockTimelineService;
 
     /**
-     * 모델마다 전체 하나, 용량이 둘인 모델은 용량마다 하나씩 더 (#288). 용량을 모르는 상품은 전체에만 넣는다.
-     * 5분마다 재고가 바뀌는 체험 상품(ADR 0020)은 뺀다
+     * 모델마다 전체 하나, 용량이 둘인 모델은 용량마다 하나씩 더 (#288). 용량을 모르는 제품은 전체에만 넣는다.
+     * 5분마다 재고가 바뀌는 체험 제품(ADR 0020)은 뺀다
      */
     @Transactional(readOnly = true)
     public List<ModelPriceTrendDto> findTrends() {
@@ -64,11 +64,11 @@ public class ModelPriceTrendService {
                                             Map<Long, List<StockChange>> stocks, Map<Long, List<PriceChange>> prices, LocalDateTime now) {
         Long[] daily = new Long[DAYS];
         for (ProductResponseDto p : own) {
-            // 오래 확인되지 않은 상품은 마지막으로 확인한 때까지만 안다 (#142)
+            // 오래 확인되지 않은 제품은 마지막으로 확인한 때까지만 안다 (#142)
             addLowest(daily, stocks.getOrDefault(p.getProductStoreId(), List.of()),
                     prices.getOrDefault(p.getProductStoreId(), List.of()), p.isStale() ? p.getLastUpdated() : now, now);
         }
-        // 오늘 싼 상품이 품절되면 지금 최저가가 하루 최저가보다 높다. "지금 가격"이 최고가를 넘지 않게 함께 넣는다
+        // 오늘 싼 제품이 품절되면 지금 최저가가 하루 최저가보다 높다. "지금 가격"이 최고가를 넘지 않게 함께 넣는다
         Stream<Long> current = own.stream().filter(ProductQueryService::isInStock).map(ProductResponseDto::getPrice)
                 .filter(price -> price != null && price > 0).min(Comparator.naturalOrder()).stream();
         LongSummaryStatistics range = Stream.concat(Arrays.stream(daily).filter(Objects::nonNull), current)
@@ -77,7 +77,7 @@ public class ModelPriceTrendService {
         return new ModelPriceTrendDto(model.getSlug(), memoryGb, known ? range.getMin() : null, known ? range.getMax() : null, Arrays.asList(daily));
     }
 
-    /** 상품마다 from부터의 기록과 그 직전 기록 하나. 1년 넘게 그대로라 이력이 지워진 상품(ADR 0013)은 현재가가 이어진 것으로 본다 */
+    /** 제품마다 from부터의 기록과 그 직전 기록 하나. 1년 넘게 그대로라 이력이 지워진 제품(ADR 0013)은 현재가가 이어진 것으로 본다 */
     private Map<Long, List<PriceChange>> findPriceChanges(List<ProductResponseDto> products, LocalDateTime from) {
         Map<Long, List<PriceChange>> changes = priceTimelineService
                 .findChangesSince(products.stream().map(ProductResponseDto::getProductStoreId).toList(), from);
@@ -89,7 +89,7 @@ public class ModelPriceTrendService {
         return changes;
     }
 
-    /** 상품 하나의 재고가 있던 때의 가격을 하루 최저가에 넣는다. 기록은 오래된 순이고, 바뀐 값은 다음 기록까지 이어진다 */
+    /** 제품 하나의 재고가 있던 때의 가격을 하루 최저가에 넣는다. 기록은 오래된 순이고, 바뀐 값은 다음 기록까지 이어진다 */
     static void addLowest(Long[] daily, List<StockChange> stocks, List<PriceChange> prices, LocalDateTime knownUntil, LocalDateTime now) {
         LocalDate firstDay = firstDay(now);
         LocalDateTime from = firstDay.atStartOfDay();

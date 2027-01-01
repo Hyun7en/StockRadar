@@ -15,7 +15,7 @@ public interface PriceHistoryRepository extends JpaRepository<PriceHistory, Long
 
     List<PriceHistory> findByProductStore_ProductStoreIdOrderByRecordedAtAsc(Long productStoreId);
 
-    /** 상품마다 from 직전의 기록 하나 (StockHistoryRepository#findLastBefore와 같은 방법) */
+    /** 제품마다 from 직전의 기록 하나 (StockHistoryRepository#findLastBefore와 같은 방법) */
     @Query("SELECT new org.example.stockradar.feature.product.dto.PriceChange(ph.productStore.productStoreId, ph.price, ph.recordedAt) " +
             "FROM (SELECT h.productStore.productStoreId AS productStoreId, MAX(h.recordedAt) AS lastAt FROM PriceHistory h " +
             "WHERE h.productStore.productStoreId IN :ids AND h.recordedAt < :from GROUP BY h.productStore.productStoreId) l " +
@@ -23,7 +23,7 @@ public interface PriceHistoryRepository extends JpaRepository<PriceHistory, Long
             "ORDER BY ph.priceHistoryId")
     List<PriceChange> findLastBefore(@Param("ids") Collection<Long> ids, @Param("from") LocalDateTime from);
 
-    /** from부터의 기록, 상품마다 오래된 순 */
+    /** from부터의 기록, 제품마다 오래된 순 */
     @Query("SELECT new org.example.stockradar.feature.product.dto.PriceChange(ph.productStore.productStoreId, ph.price, ph.recordedAt) " +
             "FROM PriceHistory ph WHERE ph.productStore.productStoreId IN :ids AND ph.recordedAt >= :from " +
             "ORDER BY ph.productStore.productStoreId, ph.recordedAt, ph.priceHistoryId")

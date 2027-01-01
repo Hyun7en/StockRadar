@@ -27,7 +27,7 @@ export type Tracking = {
   /** 로그인했는지, 무엇을 받는지 알게 됐는지. 그 전에는 버튼을 누를 수 없다 */
   ready: boolean
   loggedIn: boolean
-  /** 알림 받는 상품 번호 → 목표가 (정하지 않았으면 null) */
+  /** 알림 받는 제품 번호 → 목표가 (정하지 않았으면 null) */
   targets: Map<number, number | null>
 }
 
@@ -44,7 +44,7 @@ export function useTracking(): Tracking {
   return { ready: !mePending && !(loggedIn && isPending), loggedIn, targets }
 }
 
-/** 관심상품 등록 (재고가 바뀌면 알림). 목표가를 함께 정할 수 있고, 거절되면 등록도 되지 않는다 */
+/** 관심 제품 등록 (재고가 바뀌면 알림). 목표가를 함께 정할 수 있고, 거절되면 등록도 되지 않는다 */
 export function useTrackProduct() {
   const client = useQueryClient()
   return useMutation({
@@ -52,7 +52,7 @@ export function useTrackProduct() {
       api<null>('/api/v1/members/me/interests', { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (_, { productStoreId, targetPrice = null }) => {
       client.setQueryData<Tracked[]>(SUMMARY, (old) => [...(old ?? []), { productStoreId, targetPrice }])
-      return client.invalidateQueries({ queryKey: ['interests'] }) // 내 상품 화면이 새 목록을 받도록
+      return client.invalidateQueries({ queryKey: ['interests'] }) // 내 제품 화면이 새 목록을 받도록
     },
     // 다른 곳에서 이미 등록했거나 해제됐을 수 있다. 버튼이 실제 상태를 보이게 다시 받는다
     onError: () => client.invalidateQueries({ queryKey: SUMMARY }),

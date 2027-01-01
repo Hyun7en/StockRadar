@@ -1,10 +1,10 @@
 # demo.py
 """
 공개 서버에서 실제 크롤러(coroutine.py) 대신 돌리는 예시 데이터 (ADR 0020).
-판매처에 접속하지 않고, 만들어 낸 상품의 재고와 가격을 크롤러와 같은 형식으로 Kafka에 보낸다.
+판매처에 접속하지 않고, 만들어 낸 제품의 재고와 가격을 크롤러와 같은 형식으로 Kafka에 보낸다.
 저장, 재고 변화 감지, 알림은 Spring Boot가 실제 수집 결과와 똑같이 처리한다.
 
-재고와 가격은 상품과 시각만으로 정해진다. 따로 저장하는 것이 없어 다시 켜도 값이 이어진다.
+재고와 가격은 제품과 시각만으로 정해진다. 따로 저장하는 것이 없어 다시 켜도 값이 이어진다.
 """
 import asyncio
 import logging
@@ -21,7 +21,7 @@ import messages
 from config import CRAWL_RESULTS_TOPIC, KAFKA_BOOTSTRAP_SERVERS
 from targets import TRACKED_MODELS
 
-SITE_URL = os.getenv("DEMO_SITE_URL", "http://localhost:5173")  # 상품 링크는 우리 사이트의 설명으로 연결한다
+SITE_URL = os.getenv("DEMO_SITE_URL", "http://localhost:5173")  # 제품 링크는 우리 사이트의 설명으로 연결한다
 API_URL = os.getenv("DEMO_API_URL", "http://localhost:8099")
 
 CATEGORY_NAME = "GraphicsCard"
@@ -44,7 +44,7 @@ BASE_PRICES = {
 VARIANTS = ["듀얼팬", "트리플팬", "화이트"]
 SMALL_VARIANTS = ["듀얼팬", "미니", "화이트"]
 SMALL_MODELS = {"RTX 5050", "RTX 3050", "RX 9060 XT"}
-# 체험 상품은 5분마다 기록이 쌓여(한 해에 상품 하나당 약 10만 줄) 모든 모델에 두지 않는다 (ADR 0026)
+# 체험 제품은 5분마다 기록이 쌓여(한 해에 제품 하나당 약 10만 줄) 모든 모델에 두지 않는다 (ADR 0026)
 FAST_MODELS = {"RTX 5070", "RTX 5060 Ti", "RTX 5060", "RTX 3050"}
 
 SEND_INTERVAL_SECONDS = 60
@@ -62,8 +62,8 @@ class Listing:
     store: str
     name: str
     base_price: int
-    offset: int  # 모든 상품이 한꺼번에 바뀌지 않도록 바뀌는 시각을 어긋나게 한다 (분)
-    fast: bool = False  # 재고 알림을 바로 확인할 수 있는 상품. 코드가 -fast로 끝나야 앱이 재입고 알림을 한 번 보낸 뒤 관심 등록을 해제한다 (DemoCleanupScheduler)
+    offset: int  # 모든 제품이 한꺼번에 바뀌지 않도록 바뀌는 시각을 어긋나게 한다 (분)
+    fast: bool = False  # 재고 알림을 바로 확인할 수 있는 제품. 코드가 -fast로 끝나야 앱이 재입고 알림을 한 번 보낸 뒤 관심 등록을 해제한다 (DemoCleanupScheduler)
 
     @property
     def url(self) -> str:
@@ -132,7 +132,7 @@ async def send(producer, listing, item, when):
 
 
 async def saved_urls(session) -> set:
-    """앱이 저장한 상품의 주소. 앱이 아직 뜨는 중이면 빈 값"""
+    """앱이 저장한 제품의 주소. 앱이 아직 뜨는 중이면 빈 값"""
     urls = set()
     try:
         for model in TRACKED_MODELS:
@@ -147,11 +147,11 @@ async def saved_urls(session) -> set:
 
 
 async def fill_history(producer):
-    """처음 켰을 때만 지난 이력을 보낸다. 이미 저장된 상품이 있으면 두 번 쌓이므로 보내지 않는다"""
+    """처음 켰을 때만 지난 이력을 보낸다. 이미 저장된 제품이 있으면 두 번 쌓이므로 보내지 않는다"""
     fast = [listing for listing in LISTINGS if listing.fast]
     regular = [listing for listing in LISTINGS if not listing.fast]
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
-        # 앱이 토픽을 받기 시작하기 전에 보낸 메시지는 사라진다. 이력이 없는 상품으로 저장되는 것부터 확인한다
+        # 앱이 토픽을 받기 시작하기 전에 보낸 메시지는 사라진다. 이력이 없는 제품으로 저장되는 것부터 확인한다
         while not {listing.url for listing in fast} <= (saved := await saved_urls(session)):
             now = datetime.now(timezone.utc)
             for listing in fast:
@@ -178,7 +178,7 @@ async def main():
     await producer.start()
     try:
         await fill_history(producer)
-        logger.info("예시 상품 %d개를 %d초마다 전송", len(LISTINGS), SEND_INTERVAL_SECONDS)
+        logger.info("예시 제품 %d개를 %d초마다 전송", len(LISTINGS), SEND_INTERVAL_SECONDS)
         while True:
             now = datetime.now(timezone.utc)
             for listing in LISTINGS:

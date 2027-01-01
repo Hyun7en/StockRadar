@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 /**
- * 판매처와 무관한 상품(모델) 단위. 판매처별 가격·재고는 {@link ProductStore}가 가진다.
+ * 판매처와 무관한 제품(모델) 단위. 판매처별 가격·재고는 {@link ProductStore}가 가진다.
  */
 @Getter
 @Setter
@@ -23,7 +23,7 @@ public class Product {
     @Column(name = "product_name", nullable = false)
     private String productName;
 
-    /** 판매처가 달라도 같은 상품을 묶는 기준 */
+    /** 판매처가 달라도 같은 제품을 묶는 기준 */
     @Column(name = "model_name", nullable = false, unique = true)
     private String modelName;
 

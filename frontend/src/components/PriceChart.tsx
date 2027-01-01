@@ -21,7 +21,7 @@ function formatTick(time: number, span: number) {
   return span > 200 * DAY ? `${String(d.getFullYear()).slice(2)}.${d.getMonth() + 1}` : monthDay
 }
 
-/** 판매처 상품 하나의 가격 계단선. 회색 배경은 품절이던 기간 */
+/** 판매처 제품 하나의 가격 계단선. 회색 배경은 품절이던 기간 */
 export default function PriceChart({ timeline }: { timeline: TimelinePoint[] }) {
   const first = timeline[0]
   const last = timeline[timeline.length - 1]

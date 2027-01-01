@@ -15,8 +15,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * 판매처 목록에 없는 상품의 연속 횟수를 센다 (ADR 0014).
- * 다시 수집되면 CrawlIngestService가 0으로 되돌리고, 사라졌던 상품이면 재입고로 다룬다.
+ * 판매처 목록에 없는 제품의 연속 횟수를 센다 (ADR 0014).
+ * 다시 수집되면 CrawlIngestService가 0으로 되돌리고, 사라졌던 제품이면 재입고로 다룬다.
  */
 @Slf4j
 @Service
@@ -40,7 +40,7 @@ public class CrawlSnapshotService {
                 .toList();
         if (!missing.isEmpty()) {
             productStoreRepository.increaseMissingCount(missing);
-            log.info("{} '{}' 목록에 없는 상품 {}개", message.store(), message.model(), missing.size());
+            log.info("{} '{}' 목록에 없는 제품 {}개", message.store(), message.model(), missing.size());
         }
     }
 }

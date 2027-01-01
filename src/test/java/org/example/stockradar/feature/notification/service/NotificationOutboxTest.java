@@ -81,7 +81,7 @@ class NotificationOutboxTest {
     private NotificationOutboxPublisher publisher;
     private Long productStoreId;
 
-    /** 품절로 알린 뒤 재고가 들어온 상품. 900,000원 */
+    /** 품절로 알린 뒤 재고가 들어온 제품. 900,000원 */
     @BeforeEach
     void setUp() {
         jdbc.update("DELETE FROM notification_outbox");
@@ -374,7 +374,7 @@ class NotificationOutboxTest {
     }
 
     @Test
-    void 목표가를_알린_상품이_품절됐다가_목표가_이하로_다시_들어와도_하나다() {
+    void 목표가를_알린_제품이_품절됐다가_목표가_이하로_다시_들어와도_하나다() {
         interested(950_000L);
         product(ps -> ps.setLastNotifiedAvailability(1));
         collected(1, 900_000);
@@ -432,7 +432,7 @@ class NotificationOutboxTest {
     }
 
     @Test
-    void 관심상품을_지우면_보낼_알림도_사라진다() {
+    void 관심_제품을_지우면_보낼_알림도_사라진다() {
         Member member = interested(null);
         stockChangeService.checkAndNotify(productStoreId);
 
@@ -560,13 +560,13 @@ class NotificationOutboxTest {
     }
 
     @Test
-    void 알림을_저장하는_사이_관심상품을_지워도_둘_다_실패하지_않는다() {
+    void 알림을_저장하는_사이_관심_제품을_지워도_둘_다_실패하지_않는다() {
         Member a = interested(null);
         Member b = interested(null);
         stockChangeService.checkAndNotify(productStoreId);
         List<CompletableFuture<Void>> removal = new ArrayList<>();
         NotificationOutboxRepository slow = mock(NotificationOutboxRepository.class, delegatesTo(outboxRepository));
-        // 전 줄을 지운 뒤 새 줄을 넣기 전에 회원이 관심상품을 지운다. 잠그는 순서가 다르면 여기서 데드락이 난다
+        // 전 줄을 지운 뒤 새 줄을 넣기 전에 회원이 관심 제품을 지운다. 잠그는 순서가 다르면 여기서 데드락이 난다
         willAnswer(call -> {
             outboxRepository.deleteByIds(call.getArgument(0));
             removal.add(removeInterest(a));
@@ -582,7 +582,7 @@ class NotificationOutboxTest {
     }
 
     @Test
-    void 관심상품을_지우는_중이면_기다렸다가_남은_회원의_알림만_저장한다() {
+    void 관심_제품을_지우는_중이면_기다렸다가_남은_회원의_알림만_저장한다() {
         Member a = interested(null);
         Member b = interested(null);
 

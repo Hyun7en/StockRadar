@@ -72,7 +72,7 @@ def test_아이코다는_전체_수를_모르거나_빈_쪽이_오면_끝까지_
 
 
 def test_아이코다는_전체_수만큼_읽으면_멈춘다(monkeypatch):
-    # 같은 상품이 두 번 와도 전체 수는 줄 수로 센다
+    # 같은 제품이 두 번 와도 전체 수는 줄 수로 센다
     result, requested = collect_icoda_pages(monkeypatch, [{"total": "62", "list": rows(1, 60)}, {"total": "62", "list": rows(60, 2)}])
 
     assert result.complete is True

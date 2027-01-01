@@ -7,7 +7,7 @@ import Pagination from './Pagination'
 import { isTyping } from './typing'
 
 /**
- * 내 정보의 목록 (내 상품, 내 글, 내 댓글, 내 문의, #263): 불러오기, 비었을 때, 쪽 번호가 같다.
+ * 내 정보의 목록 (내 제품, 내 글, 내 댓글, 내 문의, #263): 불러오기, 비었을 때, 쪽 번호가 같다.
  * 쪽은 주소(?page=)에 있어 글을 보거나 고치고 돌아와도 그 쪽이다.
  */
 export default function MyList<T>({ title, action, filter, query, empty, itemKey, Row }: {

@@ -48,7 +48,7 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
             try {
                 authenticate(sessionId, response);
             } catch (DataAccessException e) {
-                // 상품과 글 조회까지 막지 않도록 비로그인으로 이어 간다
+                // 제품과 글 조회까지 막지 않도록 비로그인으로 이어 간다
                 log.warn("세션을 확인하지 못해 비로그인으로 처리: {}", e.getClass().getSimpleName());
                 request.setAttribute(SESSION_UNKNOWN, true);
             }

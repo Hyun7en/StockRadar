@@ -22,7 +22,7 @@ import { usePassed } from '../components/usePassed'
 const RECORDS = 5
 const POSTS = 5
 
-/** 판매처 상품 하나의 상세 (#249) */
+/** 판매처 제품 하나의 상세 (#249) */
 export default function ProductDetailPage() {
   const { productStoreId = '' } = useParams()
   const { data, error } = useProduct(productStoreId)
@@ -55,7 +55,7 @@ export default function ProductDetailPage() {
       </div>
     )
   }
-  // key: 같은 화면에서 다른 상품으로 옮기면 입력하던 목표가와 고른 기간을 남기지 않는다
+  // key: 같은 화면에서 다른 제품으로 옮기면 입력하던 목표가와 고른 기간을 남기지 않는다
   return <Detail key={productStoreId} detail={data} />
 }
 

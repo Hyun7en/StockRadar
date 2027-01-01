@@ -51,7 +51,7 @@ class TargetPriceServiceTest {
     private Long id;
     private Long memberCode;
 
-    /** 재고 있고 900,000원인 상품을 관심 등록한 상태 */
+    /** 재고 있고 900,000원인 제품을 관심 등록한 상태 */
     @BeforeEach
     void setUp() {
         Category category = em.persist(Category.builder().categoryName("GPU").build());
@@ -152,7 +152,7 @@ class TargetPriceServiceTest {
     }
 
     @Test
-    void 다른_회원의_관심상품은_바꿀_수_없다() {
+    void 다른_회원의_관심_제품은_바꿀_수_없다() {
         assertThatThrownBy(() -> interestProductService.changeTargetPrice(id, "other@test.com", 1L))
                 .isInstanceOf(BusinessException.class);
     }
@@ -180,7 +180,7 @@ class TargetPriceServiceTest {
     }
 
     @Test
-    void 이미_등록한_상품이면_목표가를_함께_보내도_바꾸지_않는다() {
+    void 이미_등록한_제품이면_목표가를_함께_보내도_바꾸지_않는다() {
         Member member = em.getEntityManager().createQuery("SELECT m FROM Member m WHERE m.memberId = :id", Member.class)
                 .setParameter("id", MEMBER).getSingleResult();
 

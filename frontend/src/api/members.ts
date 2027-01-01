@@ -18,7 +18,7 @@ export function useProfile({ enabled = true } = {}) {
   })
 }
 
-/** 헤더 메뉴에 보이는 내 상품, 글, 댓글 수 (#322) */
+/** 헤더 메뉴에 보이는 내 제품, 글, 댓글 수 (#322) */
 export function useCounts() {
   return useQuery({ queryKey: ['counts'], queryFn: () => api<Schemas['MemberCountsDto']>('/api/v1/members/me/counts') })
 }

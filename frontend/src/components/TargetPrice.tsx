@@ -9,7 +9,7 @@ import { inputClass, outlineButtonClass, PriceInput } from './form'
 /** 저장한 결과. 그 뒤에 목표가가 달라지면 맞지 않는 말이 되므로 그때의 목표가를 함께 둔다 */
 type Result = { text: string; error?: boolean; target?: number | null }
 
-/** 상품 상세의 목표가 (#249, #356). 알림을 받지 않는 상품이면 저장할 때 등록까지 함께 한다 */
+/** 제품 상세의 목표가 (#249, #356). 알림을 받지 않는 제품이면 저장할 때 등록까지 함께 한다 */
 export default function TargetPrice({ product, tracking }: { product: Product; tracking: Tracking }) {
   const { productStoreId, productUrl } = product
   const track = useTrackProduct()

@@ -146,7 +146,7 @@ function NewsCard({ news }: { news: News }) {
   )
 }
 
-/** 관련 모델의 지금 최저가와 재고. 홈, 상품 목록과 같은 값을 쓴다 */
+/** 관련 모델의 지금 최저가와 재고. 홈, 제품 목록과 같은 값을 쓴다 */
 function ModelRow({ slug, name }: { slug: string; name: string }) {
   const { data: models } = useProductModels()
   const model = models?.find((m) => m.slug === slug)

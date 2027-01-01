@@ -22,7 +22,7 @@ import StockStrip from '../components/StockStrip'
 import { isDemo } from '../demo'
 import { targetDrafts } from '../targetDrafts'
 
-/** 내 상품: 알림 받을 곳과 알림 받는 상품 (#263) */
+/** 내 제품: 알림 받을 곳과 알림 받는 제품 (#263) */
 export default function WishlistPage() {
   const interests = useInterests(usePageParam())
 

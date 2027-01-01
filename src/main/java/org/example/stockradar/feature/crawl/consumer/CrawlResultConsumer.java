@@ -47,12 +47,12 @@ public class CrawlResultConsumer {
             stockChangeService.checkAndNotify(productStoreId);
         } catch (Exception e) {
             // 저장은 이미 끝났으므로 메시지를 다시 처리하지 않는다. 알림은 StockChangeScheduler가 다시 시도한다
-            log.error("판매처 상품 ID {} 재고 변화 알림 실패, 다음 주기에 다시 시도", productStoreId, e);
+            log.error("판매처 제품 ID {} 재고 변화 알림 실패, 다음 주기에 다시 시도", productStoreId, e);
         }
         try {
             targetPriceService.checkAndNotify(productStoreId);
         } catch (Exception e) {
-            log.error("판매처 상품 ID {} 목표가 알림 실패, 다음 수집 때 다시 시도", productStoreId, e);
+            log.error("판매처 제품 ID {} 목표가 알림 실패, 다음 수집 때 다시 시도", productStoreId, e);
         }
     }
 }

@@ -27,7 +27,7 @@ public class EmailService {
      *
      * @param notificationType 알림 유형
      * @param productName      제품 이름
-     * @param interestProductUrl 등록된 상품 URL
+     * @param interestProductUrl 등록된 제품 URL
      * @param stockStatus      재고 상태 (재고 변경 알림인 경우 사용, 등록 알림일 경우 빈 문자열)
      * @return 최종 이메일 본문 (HTML)
      */
@@ -71,7 +71,7 @@ public class EmailService {
      * @param to                수신자 이메일 주소
      * @param notificationType  알림 유형
      * @param productName       제품 이름
-     * @param interestProductUrl 등록된 상품 URL
+     * @param interestProductUrl 등록된 제품 URL
      * @param stockStatus       재고 상태 (재고 변경 알림인 경우 사용, 등록 알림일 경우 빈 문자열)
      * @return 전송 성공 여부
      */
@@ -80,7 +80,7 @@ public class EmailService {
         return sendHtmlEmail(to, subject(notificationType, productName, stockStatus), htmlContent);
     }
 
-    /** 받은편지함에서 열지 않고도 알아보게 알림 종류와 상품을 제목에 넣는다 (#220) */
+    /** 받은편지함에서 열지 않고도 알아보게 알림 종류와 제품을 제목에 넣는다 (#220) */
     static String subject(NotificationType notificationType, String productName, String stockStatus) {
         return switch (notificationType) {
             case STOCK_CHANGE -> String.format("[StockRadar] 재고 변경: %s · %s", productName, stockStatus);

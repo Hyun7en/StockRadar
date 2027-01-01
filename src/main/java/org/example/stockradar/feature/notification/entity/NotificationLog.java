@@ -8,9 +8,9 @@ import org.example.stockradar.feature.product.entity.ProductStore;
 import java.time.LocalDateTime;
 
 /**
- * 알림 발송 이력: 누구에게, 어떤 판매처 상품 건으로, 어느 채널로, 성공했는지.
+ * 알림 발송 이력: 누구에게, 어떤 판매처 제품 건으로, 어느 채널로, 성공했는지.
  * (기존 notifications + member_notifications + notification_logs 통합)
- * 관심상품을 삭제해도 이력은 남도록 interest_products 대신 product_store를 참조한다.
+ * 관심 제품을 삭제해도 이력은 남도록 interest_products 대신 product_store를 참조한다.
  */
 @Entity
 @Getter

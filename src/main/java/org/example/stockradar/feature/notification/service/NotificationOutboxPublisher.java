@@ -89,7 +89,7 @@ public class NotificationOutboxPublisher {
                 .build();
     }
 
-    /** 목표가 이하로 다시 들어온 상품은 재고와 목표가를 한 번에 알린다. 저장할 때가 아니라 지금 가격으로 정한다 (#324) */
+    /** 목표가 이하로 다시 들어온 제품은 재고와 목표가를 한 번에 알린다. 저장할 때가 아니라 지금 가격으로 정한다 (#324) */
     private NotificationType typeToSend(NotificationOutbox outbox) {
         return outbox.getType() == NotificationType.STOCK_CHANGE && outbox.getAvailability() == 1 && outbox.getInterestProduct().isBuyableAtTarget()
                 ? NotificationType.RESTOCK_AT_TARGET : outbox.getType();

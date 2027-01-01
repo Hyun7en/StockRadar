@@ -26,7 +26,7 @@ import java.util.Map;
  * @author Hyun7en
  */
 
-//관심 상품 관련 로직 service
+//관심 제품 관련 로직 service
 @Service
 @RequiredArgsConstructor
 public class InterestProductService {
@@ -36,14 +36,14 @@ public class InterestProductService {
     private final StockTimelineService stockTimelineService;
     private final NotificationOutboxService notificationOutboxService;
 
-    //관심상품 추가. 목표가를 함께 정할 수 있고, 받을 수 없는 목표가면 등록하지 않는다 (#249)
+    //관심 제품 추가. 목표가를 함께 정할 수 있고, 받을 수 없는 목표가면 등록하지 않는다 (#249)
     @Transactional(rollbackFor = Exception.class)
     public Long registerInterestProduct(InterestProductRequestDto request, Member member) {
-        // 판매처 상품 조회
+        // 판매처 제품 조회
         ProductStore productStore = productStoreRepository.findById(request.getProductStoreId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
-        // 이미 등록된 관심 상품이 있는지 확인
+        // 이미 등록된 관심 제품이 있는지 확인
         boolean exists = interestProductRepository.existsByMemberAndProductStore(member, productStore);
         if (exists) {
             // 이미 등록된 경우, 별도의 예외를 던지거나 그냥 등록되지 않았다는 메시지를 반환할 수 있음
@@ -59,17 +59,17 @@ public class InterestProductService {
                 .targetPrice(request.getTargetPrice())
                 .build();
 
-        // 관심 상품 저장
+        // 관심 제품 저장
         InterestProduct saved = interestProductRepository.save(interestProduct);
 
         // 등록 확인 메일
         notificationOutboxService.saveRegistration(saved);
 
-        // 저장된 관심 상품의 ID 반환
+        // 저장된 관심 제품의 ID 반환
         return saved.getId();
     }
 
-    //관심상품 조회
+    //관심 제품 조회
     @Transactional(readOnly = true)
     public Page<InterestProductResponseDto> getInterestProductsByMemberId(String memberId, Pageable pageable) {
         Page<InterestProduct> interests = interestProductRepository.findByMember_MemberId(memberId, pageable);
@@ -93,7 +93,7 @@ public class InterestProductService {
         });
     }
 
-    /** 알림 받는 상품 전부의 번호와 목표가. 페이지로 나누지 않는다 (#247) */
+    /** 알림 받는 제품 전부의 번호와 목표가. 페이지로 나누지 않는다 (#247) */
     @Transactional(readOnly = true)
     public List<TrackedProductDto> getTrackedProducts(String memberId) {
         return interestProductRepository.findTrackedProducts(memberId);
@@ -117,7 +117,7 @@ public class InterestProductService {
         }
     }
 
-    //관심상품 삭제
+    //관심 제품 삭제
     @Transactional(rollbackFor = Exception.class)
     public Long deleteInterestProduct(Long productStoreId, String memberId) {
         InterestProduct interestProduct = interestProductRepository

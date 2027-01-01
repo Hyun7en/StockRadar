@@ -35,7 +35,7 @@ import TrackButton from '../components/TrackButton'
 const STEP = 12
 
 /**
- * 모델별 상품 목록 (#249, #354). /products는 첫 모델로 보낸다.
+ * 모델별 제품 목록 (#249, #354). /products는 첫 모델로 보낸다.
  * 조건, 순서, 몇 개까지 펼쳤는지는 주소(?stock=1&memory=16&sort=recent&show=24)에 둬서 상세에 갔다가 돌아와도 그대로다.
  */
 export default function ProductModelPage() {
@@ -226,7 +226,7 @@ function ModelPicker({ name, models, slug, search }: { name?: string; models?: P
 }
 
 /**
- * 재고 수, 지금 최저가, 30일 시세. 홈과 같은 API 값이라 숫자가 늘 같고, 체험 상품은 빠진다. 불러오는 동안에도 같은 자리를 둔다.
+ * 재고 수, 지금 최저가, 30일 시세. 홈과 같은 API 값이라 숫자가 늘 같고, 체험 제품은 빠진다. 불러오는 동안에도 같은 자리를 둔다.
  * 용량을 고르면(memoryGb) 모두 그 용량의 값이다 (#288)
  */
 function Summary({ name, model, slug, memoryGb }: { name?: string; model?: Pick<ProductModel, 'inStockCount' | 'lowestPrice'>; slug: string; memoryGb?: number }) {

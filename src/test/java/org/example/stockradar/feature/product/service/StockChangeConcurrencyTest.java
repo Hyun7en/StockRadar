@@ -52,7 +52,7 @@ class StockChangeConcurrencyTest {
 
     private Long id;
 
-    /** 품절로 알린 뒤 재고가 들어온 상품과 관심 회원 한 명 */
+    /** 품절로 알린 뒤 재고가 들어온 제품과 관심 회원 한 명 */
     @BeforeEach
     void setUp() {
         String key = String.valueOf(System.nanoTime());

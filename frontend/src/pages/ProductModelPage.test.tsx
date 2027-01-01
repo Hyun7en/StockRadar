@@ -31,7 +31,7 @@ function routes(me: unknown, extra: Routes = {}): Routes {
   }
 }
 
-/** 상품 카드. 카드 안의 판매처 줄은 빼고 센다 */
+/** 제품 카드. 카드 안의 판매처 줄은 빼고 센다 */
 const rows = async () => Array.from((await screen.findByRole('list', { name: '제품' })).children as HTMLCollectionOf<HTMLElement>)
 const nameLink = (row: HTMLElement) => within(within(row).getByRole('heading')).getByRole('link')
 const names = async () => (await rows()).map((row) => nameLink(row).textContent)
@@ -111,7 +111,7 @@ describe('모델별 제품 화면', () => {
   })
 
   it('모델 요약은 홈과 같은 값(모델 목록과 시세)을 쓴다', async () => {
-    // 체험 상품처럼 목록에는 더 싼 상품이 있어도 요약은 서버가 준 최저가를 보여 준다
+    // 체험 제품처럼 목록에는 더 싼 제품이 있어도 요약은 서버가 준 최저가를 보여 준다
     renderApp('/products/rtx5060', routes(guest, {
       'GET /api/v1/products?model=rtx5060': ok([item(product(13, '체험', { price: 300_000 })), ...products]),
     }))
@@ -578,7 +578,7 @@ describe('모델별 제품 화면', () => {
       'POST /api/v1/members/me/interests': { status: 201, body: { success: true, data: null } },
     }))
 
-    // 요약에서 빠진 상품이라 재고가 있어도 맨 뒤에 있다
+    // 요약에서 빠진 제품이라 재고가 있어도 맨 뒤에 있다
     const [normal, trial] = (await rows()).map((row) => within(row).getByRole('button', { name: '예시몰 A 알림 받기' }))
     await waitFor(() => expect(trial).toBeEnabled())
     await userEvent.click(trial)
@@ -645,7 +645,7 @@ describe('모델별 제품 화면', () => {
     let interests = [{ productStoreId: 11, targetPrice: null }]
     renderApp('/products/rtx5060', routes(member, {
       'GET /api/v1/members/me/interests/summary': () => ok(interests),
-      // 체험 상품처럼 그사이 서버가 이미 해제했다
+      // 체험 제품처럼 그사이 서버가 이미 해제했다
       'DELETE /api/v1/members/me/interests/11': () => {
         interests = []
         return fail(404, 'ERR-024', '관심 제품을 찾을 수 없습니다.')

@@ -32,7 +32,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 내 상품 목록의 판매처 이름과 재고 띠, 쿼리 수를 실제 MySQL에서 확인한다 (#263, Docker 필요) */
+/** 내 제품 목록의 판매처 이름과 재고 띠, 쿼리 수를 실제 MySQL에서 확인한다 (#263, Docker 필요) */
 @Testcontainers
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -57,7 +57,7 @@ class InterestListTest {
         member = em.persist(new Member(MEMBER, "pw", "A", null, Role.MEMBER));
     }
 
-    /** 분류와 판매처가 상품마다 다르다. recordedDaysAgo일 전부터 재고가 있다 (null이면 기록 없음) */
+    /** 분류와 판매처가 제품마다 다르다. recordedDaysAgo일 전부터 재고가 있다 (null이면 기록 없음) */
     private void track(int no, Integer recordedDaysAgo) {
         Store store = em.persist(Store.builder().name("예시몰 " + no).build());
         Category category = em.persist(Category.builder().categoryName("분류 " + no).build());
@@ -88,7 +88,7 @@ class InterestListTest {
     }
 
     @Test
-    void 상품이_늘어도_쿼리_수가_같다() {
+    void 제품이_늘어도_쿼리_수가_같다() {
         Statistics statistics = emf.unwrap(SessionFactory.class).getStatistics();
         track(1, 3);
         track(2, null);

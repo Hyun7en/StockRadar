@@ -121,7 +121,7 @@ public class KafkaConsumerConfig {
 
     /**
      * 크롤러 수집 결과(crawl-results) 전용. 크롤러(Python)는 Java 타입 헤더를 보내지 않으므로 문자열로 받는다.
-     * 저장 실패는 1초 간격 2회 재시도 후 로그를 남기고 넘긴다 (다음 수집 주기에 같은 상품이 다시 들어온다).
+     * 저장 실패는 1초 간격 2회 재시도 후 로그를 남기고 넘긴다 (다음 수집 주기에 같은 제품이 다시 들어온다).
      */
     @Bean
     public ConcurrentKafkaListenerContainerFactory<String, String> crawlResultListenerContainerFactory(ConsumerFactory<?, ?> consumerFactory) {

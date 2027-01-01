@@ -7,12 +7,12 @@ Flyway 마이그레이션 V28까지 적용한 상태의 테이블 관계입니�
 ```mermaid
 erDiagram
     category |o--o{ product : "분류"
-    product ||--o{ product_store : "판매처별 상품"
+    product ||--o{ product_store : "판매처별 제품"
     store ||--o{ product_store : "판매처"
     product_store ||--o{ price_history : "가격 변화"
     product_store ||--o{ stock_history : "재고 변화"
 
-    member ||--o{ interest_products : "관심상품"
+    member ||--o{ interest_products : "관심 제품"
     product_store ||--o{ interest_products : "관심 대상"
     member |o--o{ notification_settings : "채널별 설정"
     interest_products ||--o{ notification_outbox : "보낼 알림"
@@ -40,7 +40,7 @@ erDiagram
     admin_access_log
 ```
 
-## 상품과 알림
+## 제품과 알림
 
 ```mermaid
 erDiagram
@@ -125,9 +125,9 @@ erDiagram
     product_store ||--o{ notification_log : ""
 ```
 
-- 같은 모델도 판매처마다 가격과 재고가 달라 `product`와 `product_store`로 나눴습니다. 관심상품과 알림은 `product_store` 단위입니다. ([ADR 0002](adr/0002-product-store-model.md))
+- 같은 모델도 판매처마다 가격과 재고가 달라 `product`와 `product_store`로 나눴습니다. 관심 제품과 알림은 `product_store` 단위입니다. ([ADR 0002](adr/0002-product-store-model.md))
 - `price_history`와 `stock_history`는 값이 바뀔 때만 기록하고 1년 보관합니다. ([ADR 0013](adr/0013-price-stock-history-retention.md))
-- `notification_outbox`에는 아직 발행하지 않은 알림만 있습니다. 재고 상태와 함께 저장하고, 발행하면 지웁니다. 관심상품을 지우면 함께 지워집니다. ([ADR 0032](adr/0032-notification-outbox.md))
+- `notification_outbox`에는 아직 발행하지 않은 알림만 있습니다. 재고 상태와 함께 저장하고, 발행하면 지웁니다. 관심 제품을 지우면 함께 지워집니다. ([ADR 0032](adr/0032-notification-outbox.md))
 - `notification_log`에는 발송 결과를 남깁니다. `event_id`와 `channel`로 같은 알림을 두 번 보내지 않게 합니다. ([ADR 0004](adr/0004-notification-log.md), [ADR 0031](adr/0031-notification-event-id.md))
 
 ## 회원, 커뮤니티, 문의
@@ -225,7 +225,7 @@ erDiagram
         bigint member_id FK "member.member_code"
         varchar inquiry_title
         varchar inquiry_content
-        int inquiry_category "1 알림, 2 상품과 가격, 3 계정, 4 커뮤니티, 5 기타"
+        int inquiry_category "1 알림, 2 제품과 가격, 3 계정, 4 커뮤니티, 5 기타"
         int inquiry_status
         varchar inquiry_url "쓰지 않음"
         datetime created_at
@@ -260,7 +260,7 @@ erDiagram
 ```
 
 - 글과 댓글은 지우면 `deleted_at`만 찍고, 지운 지 3개월이 지난 글은 본문, 댓글, 추천, 신고와 함께 완전히 지웁니다. 사진은 글에서 떨어지고, 붙지 않은 지 하루가 지난 사진과 함께 지웁니다. ([ADR 0029](adr/0029-post-images.md))
-- 회원이 탈퇴하면 글과 댓글은 작성자 없이 남기고, 문의, 관심상품, 추천, 알림 설정과 이력은 지웁니다. 신고는 남기고 회원과 이메일만 비웁니다. 글에 붙은 사진은 올린 회원만 비웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
+- 회원이 탈퇴하면 글과 댓글은 작성자 없이 남기고, 문의, 관심 제품, 추천, 알림 설정과 이력은 지웁니다. 신고는 남기고 회원과 이메일만 비웁니다. 글에 붙은 사진은 올린 회원만 비웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
 - `nickname_hold`에는 바꾸기 전 닉네임이 있고, `held_until`까지 다른 사람이 쓸 수 없습니다. 지난 줄은 매일 지우고, 탈퇴하면 함께 지워집니다. ([ADR 0022](adr/0022-nickname.md))
 - `withdrawn_account`에는 탈퇴한 이메일과 소셜 계정을 알아보는 값만 있고, 다른 표와 이어지지 않습니다. `blocked_until`부터 다시 가입할 수 있고, 지난 줄은 매일 지웁니다. ([ADR 0017](adr/0017-member-withdrawal.md))
 - 비회원 글은 `guest_*` 컬럼을 씁니다. ([ADR 0023](adr/0023-guest-posts.md))

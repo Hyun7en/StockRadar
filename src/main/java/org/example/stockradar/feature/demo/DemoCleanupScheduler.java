@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnProperty("app.demo.enabled")
 public class DemoCleanupScheduler {
 
-    /** 5분마다 재고가 바뀌는 예시 상품의 주소. crawlingServer/demo.py가 붙이는 코드와 맞춘다 */
+    /** 5분마다 재고가 바뀌는 예시 제품의 주소. crawlingServer/demo.py가 붙이는 코드와 맞춘다 */
     public static final String TRIAL_PRODUCT_URL = "%/about?item=%-fast";
 
     private final InterestProductRepository interestProductRepository;
@@ -26,7 +26,7 @@ public class DemoCleanupScheduler {
     public void releaseTrialInterests() {
         int released = interestProductRepository.deleteAfterRestockNotified(TRIAL_PRODUCT_URL);
         if (released > 0) {
-            log.info("체험 상품의 관심 등록 {}건 자동 해제", released);
+            log.info("체험 제품의 관심 등록 {}건 자동 해제", released);
         }
     }
 }

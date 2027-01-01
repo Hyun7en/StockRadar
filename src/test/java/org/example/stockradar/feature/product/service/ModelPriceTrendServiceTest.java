@@ -116,7 +116,7 @@ class ModelPriceTrendServiceTest {
     }
 
     @Test
-    void 오래_확인되지_않은_상품은_마지막으로_확인한_날까지만_센다() {
+    void 오래_확인되지_않은_제품은_마지막으로_확인한_날까지만_센다() {
         LocalDateTime longAgo = NOON.minusDays(100);
         List<Long> days = daily(List.of(stock(1, longAgo)), List.of(price(900, longAgo)), dec(20, 9), NOON);
 
@@ -150,7 +150,7 @@ class ModelPriceTrendServiceTest {
     }
 
     @Test
-    void 용량이_둘인_모델은_용량마다_따로_더_주고_용량을_모르는_상품은_전체에만_넣는다() {
+    void 용량이_둘인_모델은_용량마다_따로_더_주고_용량을_모르는_제품은_전체에만_넣는다() {
         product("지포스 RTX 5060 Ti A 8GB", "https://x/1", 620_000, 1, now);
         ProductStore gone16 = product("지포스 RTX 5060 Ti B 16GB", "https://x/2", 690_000, 0, now);
         recordPrice(gone16, 690_000, 60);
@@ -178,7 +178,7 @@ class ModelPriceTrendServiceTest {
     }
 
     @Test
-    void 그날_재고가_있던_상품_중_가장_싼_값을_모델마다_준다() {
+    void 그날_재고가_있던_제품_중_가장_싼_값을_모델마다_준다() {
         ProductStore cheapGone = product("지포스 RTX 5070 A", "https://x/1", 880_000, 0, now);
         recordPrice(cheapGone, 870_000, 90);
         recordPrice(cheapGone, 880_000, 60);
@@ -187,7 +187,7 @@ class ModelPriceTrendServiceTest {
         ProductStore steady = product("지포스 RTX 5070 B", "https://x/2", 950_000, 1, now);
         recordPrice(steady, 950_000, 60);
         recordStock(steady, 1, 60);
-        // 넣지 않는 것: 체험 상품, 다른 모델
+        // 넣지 않는 것: 체험 제품, 다른 모델
         ProductStore trial = product("지포스 RTX 5070 체험", "https://x/about?item=rtx5070-fast", 100_000, 1, now);
         recordPrice(trial, 100_000, 60);
         recordStock(trial, 1, 60);
@@ -203,14 +203,14 @@ class ModelPriceTrendServiceTest {
     }
 
     @Test
-    void 이력이_지워진_상품은_지금_값이_기간_내내_이어진_것으로_본다() {
+    void 이력이_지워진_제품은_지금_값이_기간_내내_이어진_것으로_본다() {
         product("지포스 RTX 5060 A", "https://x/1", 450_000, 1, now);
 
         assertThat(trend("rtx5060").dailyLowestPrices()).containsOnly(450_000L);
     }
 
     @Test
-    void 싼_상품이_오늘_품절되면_최고가에_지금_최저가를_넣는다() {
+    void 싼_제품이_오늘_품절되면_최고가에_지금_최저가를_넣는다() {
         ProductStore soldOutNow = product("지포스 RTX 5060 A", "https://x/1", 450_000, 0, now);
         recordPrice(soldOutNow, 450_000, 60);
         recordStock(soldOutNow, 1, 60);
