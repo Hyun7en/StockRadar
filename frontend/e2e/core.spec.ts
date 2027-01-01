@@ -13,11 +13,17 @@ async function confirmDelete(page: Page, what: '글' | '댓글' | '답글', pass
   await sure.getByRole('button', { name: '지우기' }).click()
   await expect(sure).toHaveCount(0)
 }
+/** 헤더의 제품을 눌러 펼친 목록에서 고른다 (#388) */
+async function openProductMenu(page: Page, name: string) {
+  const menu = page.getByRole('navigation', { name: '메뉴' })
+  await menu.getByRole('button', { name: '제품' }).click()
+  await menu.getByRole('link', { name }).click()
+}
 const modelLink = (page: Page) => page.getByRole('navigation', { name: '모델' }).getByRole('link', { name: /^RTX 5070 (₩|품절)/ })
 
 test('상품 목록에서 모델을 골라 재고와 가격 그래프를 본다', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('navigation').getByRole('link', { name: '상품', exact: true }).click()
+  await openProductMenu(page, '그래픽카드')
   // 첫 모델이 열리고, 모델을 골라 바꾼다 (#249)
   await expect(page).toHaveURL(/\/products\/.+/)
   await modelLink(page).click()
@@ -275,7 +281,7 @@ test('상품 목록에서 비교로 가서 카드를 바꾸고, 휴대폰 폭에
 
 test('AI로 하고 싶은 것을 고르면 먼저 볼 카드를 보여 주고, 상품 목록에 갔다가 돌아와도 그대로다 (#253, #357)', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('navigation', { name: '메뉴' }).getByRole('link', { name: 'AI용 추천' }).click()
+  await openProductMenu(page, 'AI용 그래픽카드 고르기')
   // seed.sh의 상품 하나(RTX 5070 12GB)만 재고가 있다
   await expect(page.getByRole('heading', { name: '이 카드를 먼저 보세요' })).toBeVisible()
   await expect(page.getByText('지금 살 수 있는 카드 중에 가장 쌉니다. 메모리는 빠듯합니다')).toBeVisible()

@@ -10,9 +10,13 @@ import NewAnswer, { NewAnswerDot } from './NewAnswer'
 import ThemeToggle from './ThemeToggle'
 import { useMenu } from './useMenu'
 
+/** "제품"을 누르면 펼쳐지는 줄 (#388). 다른 부품을 다루게 되면 그래픽카드 아래에 더한다 */
+const products = [
+  { to: '/products', label: '그래픽카드', screens: /^\/(products|product-stores)(\/|$)/ },
+  { to: '/compare', label: '모델 비교', screens: /^\/compare(\/|$)/ },
+  { to: '/ai', label: 'AI용 그래픽카드 고르기', screens: /^\/ai(\/|$)/ },
+]
 const menu = [
-  { to: '/products', label: '상품' },
-  { to: '/ai', label: 'AI용 추천' },
   { to: '/news', label: '뉴스' },
   { to: '/boards', label: '커뮤니티' },
 ]
@@ -27,11 +31,13 @@ export default function Header() {
   const { data: me } = useMe()
   const { pathname } = useLocation()
   const [theme, setTheme] = useState(currentTheme)
+  const product = useMenu()
   const mine = useMenu()
   const all = useMenu()
 
   const member = isLoggedIn(me) ? me : undefined
   const newAnswers = useMyInquirySummary({ enabled: !!member }).data?.newAnswers
+  const inProducts = products.some((item) => item.screens.test(pathname))
   const inAdmin = pathname.startsWith('/admin/')
   // 내 정보의 화면들(/wishlist, /profile...)과 탈퇴 화면 (#263)
   const inMyPage = /^\/(wishlist|profile)(\/|$)/.test(pathname)
@@ -47,6 +53,23 @@ export default function Header() {
           <Logo />
         </Link>
         <nav aria-label="메뉴" className="flex gap-x-7 max-md:hidden">
+          <div ref={product.box} className="relative">
+            <button
+              type="button"
+              aria-expanded={product.open}
+              aria-current={inProducts ? 'page' : undefined}
+              onClick={product.toggle}
+              className={`${barLink({ isActive: inProducts })} gap-2`}
+            >
+              제품
+              <Chevron open={product.open} />
+            </button>
+            {product.open && (
+              <div className="absolute top-14.5 -left-4 w-62 rounded-xl border border-mute bg-page px-4 py-2 text-[15px]">
+                <ProductLinks />
+              </div>
+            )}
+          </div>
           {menu.map((item) => (
             <NavLink key={item.to} to={item.to} className={barLink}>
               {item.label}
@@ -74,9 +97,7 @@ export default function Header() {
                     <NewAnswerDot />
                   </span>
                 )}
-                <svg viewBox="0 0 12 8" aria-hidden="true" className={`h-2 w-3 shrink-0 fill-none stroke-current ${mine.open ? 'rotate-180' : ''}`} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M1.5 1.5L6 6L10.5 1.5" />
-                </svg>
+                <Chevron open={mine.open} />
               </button>
               {mine.open && (
                 <div className="absolute top-14.5 right-0 w-75 rounded-xl border border-mute bg-page p-4 pb-2 text-[15px]">
@@ -127,8 +148,12 @@ export default function Header() {
                   </div>
                 )}
                 <nav aria-label="메뉴">
-                  {[{ to: '/', label: '홈' }, ...menu].map((item) => (
-                    <NavLink key={item.to} to={item.to} end={item.to === '/'} className={rowLink}>
+                  <NavLink to="/" end className={rowLink}>
+                    홈
+                  </NavLink>
+                  <ProductRow inProducts={inProducts} />
+                  {menu.map((item) => (
+                    <NavLink key={item.to} to={item.to} className={rowLink}>
                       {item.label}
                     </NavLink>
                   ))}
@@ -152,6 +177,51 @@ export default function Header() {
         </div>
       </div>
     </header>
+  )
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 12 8" aria-hidden="true" className={`h-2 w-3 shrink-0 fill-none stroke-current ${open ? 'rotate-180' : ''}`} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M1.5 1.5L6 6L10.5 1.5" />
+    </svg>
+  )
+}
+
+/** 제품 메뉴의 줄들. 상품 상세에 있어도 그래픽카드가 굵다 */
+function ProductLinks() {
+  const { pathname } = useLocation()
+  return products.map(({ to, label, screens }) => {
+    const isActive = screens.test(pathname)
+    return (
+      <Link key={to} to={to} aria-current={isActive ? 'page' : undefined} className={rowLink({ isActive })}>
+        {label}
+      </Link>
+    )
+  })
+}
+
+/** 휴대폰 메뉴의 제품 줄. 그 자리에서 펼치고, 제품 쪽 화면에 있으면 처음부터 펼쳐 둔다 */
+function ProductRow({ inProducts }: { inProducts: boolean }) {
+  const [open, setOpen] = useState(inProducts)
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-current={inProducts ? 'page' : undefined}
+        onClick={() => setOpen(!open)}
+        className={`${rowLink({ isActive: inProducts })} w-full justify-between`}
+      >
+        제품
+        <Chevron open={open} />
+      </button>
+      {open && (
+        <div className="pl-4">
+          <ProductLinks />
+        </div>
+      )}
+    </>
   )
 }
 

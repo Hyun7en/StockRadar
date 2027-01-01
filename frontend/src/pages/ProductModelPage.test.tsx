@@ -137,7 +137,9 @@ describe('모델별 상품 화면', () => {
       'GET /api/v1/products?model=rtx3050': ok([item(product(1, '지포스 RTX 3050 A'))]),
     }), <Back />)
 
-    await userEvent.click(within(screen.getByRole('navigation', { name: '메뉴' })).getByRole('link', { name: '상품' }))
+    const menu = within(screen.getByRole('navigation', { name: '메뉴' }))
+    await userEvent.click(menu.getByRole('button', { name: '제품' }))
+    await userEvent.click(menu.getByRole('link', { name: '그래픽카드' }))
     expect(await names()).toEqual(['지포스 RTX 3050 A'])
     expect(screen.getByRole('heading', { name: '그래픽카드' })).toBeInTheDocument()
 
