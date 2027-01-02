@@ -6,12 +6,12 @@ import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.auth.service.SmtpMailService;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
-import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.HandledReportDto;
 import org.example.stockradar.feature.board.dto.ReportRequestDto;
 import org.example.stockradar.feature.board.dto.ReportedPostDto;
+import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.entity.ReportReason;
 import org.example.stockradar.feature.board.entity.ReportResult;
 import org.example.stockradar.feature.board.entity.ReportTarget;
@@ -135,7 +135,7 @@ class ReportServiceTest {
     }
 
     private Long comment(Long parentId, String content) {
-        return commentService.insertComment(CommentRequestDto.builder().boardId(boardId).parentId(parentId).content(content).build(), author);
+        return commentService.insertComment(boardId, CommentRequestDto.builder().parentId(parentId).content(content).build(), author);
     }
 
     private static ReportRequestDto spam() {
@@ -317,9 +317,8 @@ class ReportServiceTest {
 
     @Test
     void 관리자_목록은_비회원과_탈퇴한_회원과_신고_뒤에_고친_글을_구분한다() {
-        BoardRequestDto guestPost = new BoardRequestDto("비회원 글", "내용");
-        guestPost.setGuestNickname("손님");
-        guestPost.setGuestPassword("1234");
+        BoardRequestDto guestPost = BoardRequestDto.builder().boardTitle("비회원 글").content("내용")
+                .category(BoardCategory.FREE).guestNickname("손님").guestPassword("1234").build();
         given(passwordEncoder.encode(any())).willReturn("guest-hash");
         Long guestBoard = boardService.saveGuestBoard(guestPost, "1.2.3.4").getBoardId();
         Long withdrawn = newBoard("탈퇴한 회원의 글");
@@ -422,7 +421,7 @@ class ReportServiceTest {
 
         reportService.resolve(board, ReportResult.KEPT);
 
-        assertThat(boardService.findBoard(boardId).getBoardTitle()).isEqualTo("제목");
+        assertThat(boardService.findBoard(boardId).boardTitle()).isEqualTo("제목");
         assertThat(count("board_id = ? AND result = 'KEPT' AND email IS NULL", boardId)).isOne();
         assertThat(reports().getContent()).isEmpty();
         verify(mailService, timeout(3000)).sendMail(eq("a@test.com"), anyString(), org.mockito.ArgumentMatchers.argThat(text ->
@@ -586,8 +585,8 @@ class ReportServiceTest {
         boardService.restoreBoardByAdmin(boardId);
 
         assertThat(boardService.findBoard(boardId)).satisfies(b -> {
-            assertThat(b.getUpdatedAt()).isNull();
-            assertThat(b.getCommentCount()).isOne();
+            assertThat(b.updatedAt()).isNull();
+            assertThat(b.commentCount()).isOne();
         });
         assertThat(handled().getContent()).singleElement().satisfies(h -> {
             assertThat(h).extracting(HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::deletedByAdmin, HandledReportDto::boardDeleted)
@@ -605,7 +604,7 @@ class ReportServiceTest {
         Long byAuthor = comment(null, "쓴 사람이 지운 댓글");
         Long byAdmin = comment(null, "관리자가 지운 댓글");
         reportService.reportAsMember(ReportTarget.comment(byAuthor), spam(), me); // 쓴 사람이 지워도 신고의 결과는 "지움"이다
-        commentService.softDeleteComment(new CommentDeleteRequestDto(byAuthor, "pw"), author);
+        commentService.softDeleteComment(byAuthor, "pw", author);
         commentService.deleteCommentByAdmin(byAdmin);
         commentService.restoreCommentByAdmin(byAdmin);
         assertThat(handled().getContent()).singleElement().satisfies(h -> // 신고 없이 지운 것은 되살리면 목록에서 빠진다
@@ -614,7 +613,7 @@ class ReportServiceTest {
         for (Long commentId : List.of(byAuthor, byAdmin)) {
             assertThatThrownBy(() -> commentService.restoreCommentByAdmin(commentId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
         }
-        assertThat(boardService.findBoard(boardId).getCommentCount()).isOne();
+        assertThat(boardService.findBoard(boardId).commentCount()).isOne();
         assertThatThrownBy(() -> boardService.restoreBoardByAdmin(boardId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE); // 지운 적이 없다
         boardService.deleteBoard(boardId, "pw", author);
         assertThatThrownBy(() -> boardService.restoreBoardByAdmin(boardId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
@@ -632,10 +631,10 @@ class ReportServiceTest {
         assertThatThrownBy(() -> commentService.restoreCommentByAdmin(commentId)).hasMessageContaining("글을 먼저 되살려 주세요")
                 .extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
         boardService.restoreBoardByAdmin(boardId);
-        assertThat(boardService.findBoard(boardId).getCommentCount()).isOne();
+        assertThat(boardService.findBoard(boardId).commentCount()).isOne();
         commentService.restoreCommentByAdmin(commentId);
 
-        assertThat(boardService.findBoard(boardId).getCommentCount()).isEqualTo(2);
+        assertThat(boardService.findBoard(boardId).commentCount()).isEqualTo(2);
         assertThat(commentCount()).isEqualTo(2);
     }
 
@@ -650,13 +649,13 @@ class ReportServiceTest {
         commentService.deleteCommentByAdmin(commentId);
 
         assertThat(runAtOnce(times(8, () -> commentService.restoreCommentByAdmin(commentId)))).hasSize(7).allMatch(ErrorCode.NOT_RESTORABLE::equals);
-        assertThat(boardService.findBoard(boardId).getCommentCount()).isOne();
+        assertThat(boardService.findBoard(boardId).commentCount()).isOne();
 
         List<Callable<Void>> mixed = times(8, () -> commentService.deleteCommentByAdmin(commentId));
         mixed.addAll(times(8, () -> commentService.restoreCommentByAdmin(commentId)));
         Collections.shuffle(mixed);
         assertThat(runAtOnce(mixed)).allMatch(code -> code == ErrorCode.NOT_RESTORABLE || code == ErrorCode.COMMENT_NOT_FOUND);
-        assertThat(boardService.findBoard(boardId).getCommentCount()).isEqualTo(commentCount());
+        assertThat(boardService.findBoard(boardId).commentCount()).isEqualTo(commentCount());
 
         boardService.deleteBoardByAdmin(boardId);
         assertThat(runAtOnce(times(8, () -> boardService.restoreBoardByAdmin(boardId)))).hasSize(7).allMatch(ErrorCode.NOT_RESTORABLE::equals);
@@ -701,7 +700,7 @@ class ReportServiceTest {
 
         whileUncommitted(() -> boardService.restoreBoardByAdmin(boardId), boardService::deleteOldSoftDeletedBoards).get(10, TimeUnit.SECONDS);
 
-        assertThat(boardService.findBoard(boardId).getBoardTitle()).isEqualTo("제목");
+        assertThat(boardService.findBoard(boardId).boardTitle()).isEqualTo("제목");
         assertThatThrownBy(() -> boardService.restoreBoardByAdmin(gone)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
 
         boardService.deleteBoardByAdmin(boardId);
@@ -719,7 +718,7 @@ class ReportServiceTest {
 
         reportService.resolve(ReportTarget.comment(commentId), ReportResult.DELETED);
 
-        assertThat(boardService.findBoard(boardId).getCommentCount()).isOne();
+        assertThat(boardService.findBoard(boardId).commentCount()).isOne();
         assertThat(reports().getContent()).extracting(ReportedPostDto::commentId).containsExactly(replyId);
         verify(mailService, timeout(3000)).sendMail(eq("a@test.com"), anyString(), contains("신고하신 댓글이 지워졌습니다."));
         verify(mailService, after(300).never()).sendMail(eq("b@test.com"), anyString(), anyString());
@@ -736,7 +735,7 @@ class ReportServiceTest {
         List<ErrorCode> errors = runAtOnce(requests);
 
         assertThat(errors).hasSize(6).containsOnly(ErrorCode.REPORT_ALREADY_RESOLVED, ErrorCode.COMMENT_NOT_FOUND);
-        assertThat(boardService.findBoard(boardId).getCommentCount()).isZero();
+        assertThat(boardService.findBoard(boardId).commentCount()).isZero();
         verify(mailService, after(500).times(1)).sendMail(eq("a@test.com"), anyString(), anyString());
         verify(mailService).sendMail(eq("b@test.com"), anyString(), anyString());
     }
@@ -764,7 +763,7 @@ class ReportServiceTest {
         reportService.reportAsGuest(board, spam("4@test.com"), "1.1.1.1");
         reportService.reportAsGuest(ReportTarget.board(adminBoard), spam("5@test.com"), "1.1.1.1");
 
-        commentService.softDeleteComment(new CommentDeleteRequestDto(byAuthor, "pw"), author);
+        commentService.softDeleteComment(byAuthor, "pw", author);
         commentService.deleteCommentByAdmin(byAdmin);
         assertThat(reports().getTotalElements()).isEqualTo(3);
         assertThatThrownBy(() -> boardService.deleteBoard(boardId, "wrong", author)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);

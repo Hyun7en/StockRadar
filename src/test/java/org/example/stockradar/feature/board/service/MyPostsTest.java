@@ -79,13 +79,11 @@ class MyPostsTest {
     }
 
     private Long board(String memberId, String title) {
-        BoardRequestDto request = new BoardRequestDto(title, "내용");
-        request.setCategory(BoardCategory.QUESTION);
-        return boardService.saveBoard(request, memberId).getBoardId();
+        return boardService.saveBoard(BoardRequestDto.builder().boardTitle(title).content("내용").category(BoardCategory.QUESTION).build(), memberId).getBoardId();
     }
 
     private Long comment(String memberId, Long boardId, Long parentId, String content) {
-        return commentService.insertComment(CommentRequestDto.builder().boardId(boardId).parentId(parentId).content(content).build(), memberId);
+        return commentService.insertComment(boardId, CommentRequestDto.builder().parentId(parentId).content(content).build(), memberId);
     }
 
     private Page<MyBoardDto> boards(int page) {
@@ -102,9 +100,8 @@ class MyPostsTest {
         Long second = board(me, "둘째 글");
         Long deleted = board(me, "지운 글");
         board(other, "남의 글");
-        BoardRequestDto guest = new BoardRequestDto("비회원 글", "내용");
-        guest.setGuestNickname("손님");
-        guest.setGuestPassword("1234");
+        BoardRequestDto guest = BoardRequestDto.builder().boardTitle("비회원 글").content("내용")
+                .category(BoardCategory.FREE).guestNickname("손님").guestPassword("1234").build();
         boardService.saveGuestBoard(guest, "1.2.3.4");
         boardService.deleteBoardByAdmin(deleted);
         comment(other, first, null, "댓글");

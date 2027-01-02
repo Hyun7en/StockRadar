@@ -4,7 +4,6 @@ import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
-import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
@@ -96,11 +95,11 @@ class CommentEditTest {
     }
 
     private Long mine(Long parentId) {
-        return commentService.insertComment(CommentRequestDto.builder().boardId(boardId).parentId(parentId).content("처음").build(), me);
+        return commentService.insertComment(boardId, CommentRequestDto.builder().parentId(parentId).content("처음").build(), me);
     }
 
     private Long guests() {
-        return commentService.insertGuestComment(CommentRequestDto.builder().boardId(boardId).content("처음")
+        return commentService.insertGuestComment(boardId, CommentRequestDto.builder().content("처음")
                 .guestNickname("손님").guestPassword("1234").build(), "5.6.7.8");
     }
 
@@ -137,14 +136,14 @@ class CommentEditTest {
         edit(first, "고친 댓글", null, me);
         edit(reply, "고친 답글", null, me);
 
-        assertThat(list()).extracting(CommentResponseDto::getCommentId).containsExactly(first, last);
-        assertThat(list()).extracting(CommentResponseDto::getContent).containsExactly("고친 댓글", "처음");
-        assertThat(list().get(0).getCreatedAt()).isEqualTo(createdAt);
-        assertThat(list().get(0).getUpdatedAt()).isAfterOrEqualTo(createdAt);
-        assertThat(list().get(1).getUpdatedAt()).isNull();
-        assertThat(list().get(0).getReplies()).singleElement().satisfies(r -> {
-            assertThat(r.getContent()).isEqualTo("고친 답글");
-            assertThat(r.getUpdatedAt()).isNotNull();
+        assertThat(list()).extracting(CommentResponseDto::commentId).containsExactly(first, last);
+        assertThat(list()).extracting(CommentResponseDto::content).containsExactly("고친 댓글", "처음");
+        assertThat(list().get(0).createdAt()).isEqualTo(createdAt);
+        assertThat(list().get(0).updatedAt()).isAfterOrEqualTo(createdAt);
+        assertThat(list().get(1).updatedAt()).isNull();
+        assertThat(list().get(0).replies()).singleElement().satisfies(r -> {
+            assertThat(r.content()).isEqualTo("고친 답글");
+            assertThat(r.updatedAt()).isNotNull();
         });
         assertThat(boardRepository.findById(boardId).orElseThrow().getCommentCount()).isEqualTo(3L);
         assertThat(boardRepository.findById(boardId).orElseThrow().getUpdatedAt()).isNull(); // 글을 고친 것이 아니다
@@ -194,7 +193,7 @@ class CommentEditTest {
             assertThat(commentService.checkPassword(commentId, "9999", null)).isFalse();
         }
         for (int i = 0; i < 2; i++) {
-            assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "9999"), null)).extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+            assertThatThrownBy(() -> commentService.softDeleteComment(commentId, "9999", null)).extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
         }
 
         assertRejected(ErrorCode.TOO_MANY_REQUESTS, commentId, "고침", "1234", null);

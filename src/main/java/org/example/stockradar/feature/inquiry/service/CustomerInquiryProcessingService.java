@@ -81,14 +81,14 @@ public class CustomerInquiryProcessingService {
             throw new BusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED);
         }
         // 답변을 쓰는 사이 문의가 바뀌었으면 고친 문의를 보고 다시 답하게 한다 (#342)
-        if (!Objects.equals(inquiry.getUpdatedAt(), requestDto.getInquiryUpdatedAt())) {
+        if (!Objects.equals(inquiry.getUpdatedAt(), requestDto.inquiryUpdatedAt())) {
             throw new BusinessException(ErrorCode.INQUIRY_CHANGED);
         }
 
         inquiry.markAnswered();
 
         CustomerInquiryProcessing processing = processingRepository.save(CustomerInquiryProcessing.builder()
-                .processingContent(requestDto.getProcessingContent())
+                .processingContent(requestDto.processingContent())
                 .customerInquiry(inquiry)
                 .mailStatus(InquiryMailStatus.SENDING)
                 .mailRequestedAt(mailTime())

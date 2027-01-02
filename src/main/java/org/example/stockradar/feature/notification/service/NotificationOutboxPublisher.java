@@ -58,11 +58,11 @@ public class NotificationOutboxPublisher {
                 failures = 0;
             } catch (RuntimeException e) {
                 failures++;
-                log.error("알림 발행 실패, 다음 회차에 다시 시도: outboxId={}, eventId={}", lastId, event.getEventId(), e);
+                log.error("알림 발행 실패, 다음 회차에 다시 시도: outboxId={}, eventId={}", lastId, event.eventId(), e);
                 continue;
             }
             outboxRepository.deleteByIds(List.of(lastId));
-            log.info("알림 발행: eventId={}, type={}, channels={}", event.getEventId(), event.getNotificationType(), event.getChannels());
+            log.info("알림 발행: eventId={}, type={}, channels={}", event.eventId(), event.notificationType(), event.channels());
         }
     }
 

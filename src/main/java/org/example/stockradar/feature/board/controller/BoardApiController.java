@@ -74,8 +74,7 @@ public class BoardApiController {
     public ResponseEntity<ApiResponse<BoardResponseDto>> getBoard(@PathVariable Long boardId, Authentication authentication) {
         String viewerId = authentication == null ? null : authentication.getName();
         BoardResponseDto board = boardService.findBoardResponseDtoByBoardId(boardId).markMine(viewerId);
-        board.setLiked(boardService.isLiked(boardId, viewerId));
-        return ResponseEntity.ok(ApiResponse.ok(board));
+        return ResponseEntity.ok(ApiResponse.ok(board.withLiked(boardService.isLiked(boardId, viewerId))));
     }
 
     /** 추천 (#257). 여러 번 불러도 한 번 추천한 것과 같다 */
@@ -135,7 +134,7 @@ public class BoardApiController {
                                                          Authentication authentication,
                                                          HttpServletRequest httpRequest) {
         String memberId = LoginState.memberIdOrNull(authentication, httpRequest);
-        boardService.deleteBoard(boardId, request.getPassword(), memberId);
+        boardService.deleteBoard(boardId, request.password(), memberId);
         return ResponseEntity.ok(ApiResponse.ok(null, "게시글이 삭제되었습니다."));
     }
 
@@ -148,7 +147,7 @@ public class BoardApiController {
                                                            @RequestBody BoardDeleteRequestDto request,
                                                            Authentication authentication,
                                                            HttpServletRequest httpRequest) {
-        if (!boardService.checkPassword(boardId, request.getPassword(), LoginState.memberIdOrNull(authentication, httpRequest))) {
+        if (!boardService.checkPassword(boardId, request.password(), LoginState.memberIdOrNull(authentication, httpRequest))) {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
         }
         return ResponseEntity.ok(ApiResponse.ok(null));

@@ -71,8 +71,8 @@ class BoardViewCountTest {
         BoardResponseDto first = boardService.findBoardResponseDtoByBoardId(boardId);
         BoardResponseDto second = boardService.findBoardResponseDtoByBoardId(boardId);
 
-        assertThat(first.getViewCount()).isEqualTo(1L);
-        assertThat(second.getViewCount()).isEqualTo(2L);
+        assertThat(first.viewCount()).isEqualTo(1L);
+        assertThat(second.viewCount()).isEqualTo(2L);
         assertThat(viewCountInDb(boardId)).isEqualTo(2L);
     }
 
@@ -82,7 +82,7 @@ class BoardViewCountTest {
 
         BoardResponseDto viewed = boardService.findBoardResponseDtoByBoardId(boardId);
 
-        assertThat(viewed.getUpdatedAt()).isNull();
+        assertThat(viewed.updatedAt()).isNull();
         assertThat(boardRepository.findById(boardId).orElseThrow().getUpdatedAt()).isNull();
     }
 

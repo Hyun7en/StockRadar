@@ -91,10 +91,10 @@ class ProductStoreRepositoryTest {
     void 토큰_DTO_조회는_판매처별로_한_줄씩_나온다() {
         List<ProductResponseDto> dtos = productStoreRepository.findDtosByProductNameContaining("4060");
 
-        assertThat(dtos).extracting(ProductResponseDto::getProductStoreId)
+        assertThat(dtos).extracting(ProductResponseDto::productStoreId)
                 .containsExactlyInAnyOrder(storeA.getProductStoreId(), storeB.getProductStoreId());
-        assertThat(dtos).allSatisfy(dto -> assertThat(dto.getProductId()).isEqualTo(rtx4060ti.getProductId()));
-        assertThat(dtos).extracting(ProductResponseDto::getPrice).containsExactlyInAnyOrder(569_000L, 549_000L);
+        assertThat(dtos).allSatisfy(dto -> assertThat(dto.productId()).isEqualTo(rtx4060ti.getProductId()));
+        assertThat(dtos).extracting(ProductResponseDto::price).containsExactlyInAnyOrder(569_000L, 549_000L);
     }
 
     @Test

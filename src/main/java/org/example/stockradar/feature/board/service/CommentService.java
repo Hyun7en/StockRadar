@@ -2,7 +2,6 @@ package org.example.stockradar.feature.board.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
@@ -42,9 +41,9 @@ public class CommentService {
 
     /** 회원 댓글. parentId가 있으면 답글이다 (#259). 새 댓글의 번호를 돌려준다 */
     @Transactional(rollbackFor = Exception.class)
-    public Long insertComment(CommentRequestDto request, String memberId) {
-        Board board = findBoard(request.getBoardId());
-        checkParent(request);
+    public Long insertComment(Long boardId, CommentRequestDto request, String memberId) {
+        Board board = findBoard(boardId);
+        checkParent(boardId, request);
         Member member = memberRepository.findByMemberId(memberId);
         if (member == null) {
             throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
@@ -57,12 +56,12 @@ public class CommentService {
      * ip는 관리자만 보고 3개월 뒤 지운다 (ADR 0023)
      */
     @Transactional(rollbackFor = Exception.class)
-    public Long insertGuestComment(CommentRequestDto request, String ip) {
-        Board board = findBoard(request.getBoardId());
-        checkParent(request); // 거절할 답글로 횟수 제한을 쓰지 않게 먼저 본다
-        String passwordHash = guard.admitGuestComment(request.getGuestNickname(), request.getGuestPassword(), ip, request.getContent());
+    public Long insertGuestComment(Long boardId, CommentRequestDto request, String ip) {
+        Board board = findBoard(boardId);
+        checkParent(boardId, request); // 거절할 답글로 횟수 제한을 쓰지 않게 먼저 본다
+        String passwordHash = guard.admitGuestComment(request.guestNickname(), request.guestPassword(), ip, request.content());
         return save(request, board, Comments.builder()
-                .guestNickname(request.getGuestNickname())
+                .guestNickname(request.guestNickname())
                 .guestPassword(passwordHash)
                 .guestIp(ip));
     }
@@ -73,12 +72,12 @@ public class CommentService {
     }
 
     /** 답글은 같은 글의 지우지 않은 댓글에만, 한 단계만 단다 (#259) */
-    private void checkParent(CommentRequestDto request) {
-        if (request.getParentId() == null) {
+    private void checkParent(Long boardId, CommentRequestDto request) {
+        if (request.parentId() == null) {
             return;
         }
-        Comments parent = commentRepository.findByCommentIdAndDeletedAtIsNull(request.getParentId())
-                .filter(c -> c.getBoard().getBoardId().equals(request.getBoardId()))
+        Comments parent = commentRepository.findByCommentIdAndDeletedAtIsNull(request.parentId())
+                .filter(c -> c.getBoard().getBoardId().equals(boardId))
                 .orElseThrow(CommentService::parentGone);
         if (parent.getParentId() != null) {
             throw new BusinessException(ErrorCode.REPLY_NOT_ALLOWED, "답글에는 답글을 쓸 수 없습니다.");
@@ -95,13 +94,13 @@ public class CommentService {
      */
     private Long save(CommentRequestDto request, Board board, Comments.CommentsBuilder comment) {
         boardRepository.incrementCommentCount(board.getBoardId());
-        if (request.getParentId() != null && commentRepository.findForReply(request.getParentId()).isEmpty()) {
+        if (request.parentId() != null && commentRepository.findForReply(request.parentId()).isEmpty()) {
             throw parentGone();
         }
         return commentRepository.save(comment
-                .content(request.getContent())
+                .content(request.content())
                 .board(board)
-                .parentId(request.getParentId())
+                .parentId(request.parentId())
                 .createdAt(LocalDateTime.now())
                 .build()).getCommentId();
     }
@@ -172,10 +171,10 @@ public class CommentService {
 
     // 댓글 소프트 삭제: deletedAt만 채운다
     @Transactional(rollbackFor = Exception.class)
-    public void softDeleteComment(CommentDeleteRequestDto request, String memberId) {
-        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(request.getCommentId())
+    public void softDeleteComment(Long commentId, String password, String memberId) {
+        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
-        if (!matchesPassword(comment, request.getPassword(), memberId)) {
+        if (!matchesPassword(comment, password, memberId)) {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
         }
 

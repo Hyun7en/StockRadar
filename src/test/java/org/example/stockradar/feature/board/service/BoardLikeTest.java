@@ -123,7 +123,7 @@ class BoardLikeTest {
 
         assertThat(board(boardId).getUpdatedAt()).isNull();
         assertThat(board(boardId).getViewCount()).isZero();
-        assertThat(boardService.findBoard(boardId).getLikeCount()).isEqualTo(1L);
+        assertThat(boardService.findBoard(boardId).likeCount()).isEqualTo(1L);
     }
 
     @Test
@@ -213,7 +213,7 @@ class BoardLikeTest {
         jdbc.update("UPDATE board SET like_count = 100, created_at = ? WHERE board_id = ?", LocalDateTime.now().minusDays(30).plusMinutes(1), recent);
         jdbc.update("UPDATE board SET like_count = 100, created_at = ? WHERE board_id = ?", LocalDateTime.now().minusDays(30).minusMinutes(1), old);
 
-        assertThat(boardService.findPopular()).extracting(BoardResponseDto::getBoardId).contains(recent).doesNotContain(old);
+        assertThat(boardService.findPopular()).extracting(BoardResponseDto::boardId).contains(recent).doesNotContain(old);
     }
 
     @Test

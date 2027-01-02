@@ -60,10 +60,9 @@ public class BoardService {
         }
         Page<BoardResponseDto> boards = boardRepository.findBoardListDto(category, model, keyword, pageable);
         Map<Long, UUID> thumbnails = boards.isEmpty() ? Map.of()
-                : imageRepository.findFirstOf(boards.map(BoardResponseDto::getBoardId).getContent()).stream()
+                : imageRepository.findFirstOf(boards.map(BoardResponseDto::boardId).getContent()).stream()
                         .collect(Collectors.toMap(image -> image.getBoard().getBoardId(), BoardImage::getImageId));
-        boards.forEach(board -> board.setThumbnail(thumbnails.get(board.getBoardId())));
-        return boards;
+        return boards.map(board -> board.withThumbnail(thumbnails.get(board.boardId())));
     }
 
     /**
@@ -80,21 +79,21 @@ public class BoardService {
 
         // Board 엔터티 생성 (빌더 사용)
         Board board = Board.builder()
-                .boardTitle(boardRequestDto.getBoardTitle())
-                .category(boardRequestDto.getCategory())
-                .model(toSlug(boardRequestDto.getModel()))
+                .boardTitle(boardRequestDto.boardTitle())
+                .category(boardRequestDto.category())
+                .model(toSlug(boardRequestDto.model()))
                 .member(member)
                 .build();
 
         // BoardContent 엔터티 생성 (빌더 사용) 및 연관관계 설정
         BoardContent boardContent = BoardContent.builder()
-                .content(boardRequestDto.getContent())
+                .content(boardRequestDto.content())
                 .build();
         board.addBoardContent(boardContent);  // 양쪽 연관관계를 설정하는 편의 메서드
 
         // Cascade 설정 덕분에 board와 연관된 boardContent가 함께 저장됨
         board = boardRepository.save(board);
-        imageLinker.link(board, boardRequestDto.getImageIds());
+        imageLinker.link(board, boardRequestDto.imageIds());
         return board;
     }
 
@@ -104,19 +103,19 @@ public class BoardService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Board saveGuestBoard(BoardRequestDto request, String ip) {
-        String model = toSlug(request.getModel()); // 거절할 글로 횟수 제한을 쓰지 않게 먼저 본다
-        imageLinker.rejectForGuest(request.getImageIds());
-        String passwordHash = guard.admitGuestPost(request.getGuestNickname(), request.getGuestPassword(), ip,
-                request.getBoardTitle(), request.getContent());
+        String model = toSlug(request.model()); // 거절할 글로 횟수 제한을 쓰지 않게 먼저 본다
+        imageLinker.rejectForGuest(request.imageIds());
+        String passwordHash = guard.admitGuestPost(request.guestNickname(), request.guestPassword(), ip,
+                request.boardTitle(), request.content());
         Board board = Board.builder()
-                .boardTitle(request.getBoardTitle())
-                .category(request.getCategory())
+                .boardTitle(request.boardTitle())
+                .category(request.category())
                 .model(model)
-                .guestNickname(request.getGuestNickname())
+                .guestNickname(request.guestNickname())
                 .guestPassword(passwordHash)
                 .guestIp(ip)
                 .build();
-        board.addBoardContent(BoardContent.builder().content(request.getContent()).build());
+        board.addBoardContent(BoardContent.builder().content(request.content()).build());
         return boardRepository.save(board);
     }
 
@@ -139,8 +138,7 @@ public class BoardService {
         if (dto == null) {
             throw new BusinessException(ErrorCode.BOARD_NOT_FOUND);
         }
-        dto.setImages(imageRepository.findByBoardId(boardId));
-        return dto;
+        return dto.withImages(imageRepository.findByBoardId(boardId));
     }
 
     /** 인기글 (#257): 최근 30일에 쓴 글 중 추천이 많은 순으로 5개 */
@@ -217,25 +215,25 @@ public class BoardService {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
         if (board.isGuest()) {
-            if (!guard.matchesGuest("BOARD:" + boardId, boardRequestDto.getGuestPassword(), board.getGuestPassword())) {
+            if (!guard.matchesGuest("BOARD:" + boardId, boardRequestDto.guestPassword(), board.getGuestPassword())) {
                 throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
             }
-            guard.rejectLinks(boardRequestDto.getBoardTitle(), boardRequestDto.getContent());
-            imageLinker.rejectForGuest(boardRequestDto.getImageIds());
+            guard.rejectLinks(boardRequestDto.boardTitle(), boardRequestDto.content());
+            imageLinker.rejectForGuest(boardRequestDto.imageIds());
         } else {
             checkOwner(board, memberId);
-            guard.confirmEdit(board.getMember(), boardRequestDto.getAccountPassword());
+            guard.confirmEdit(board.getMember(), boardRequestDto.accountPassword());
         }
 
         // Board 엔터티의 도메인 메서드를 통해 제목,말머리,모델 업데이트. 모델은 null이면 연결을 푼다
-        board.updateBoard(boardRequestDto.getBoardTitle(), boardRequestDto.getCategory(), toSlug(boardRequestDto.getModel()));
+        board.updateBoard(boardRequestDto.boardTitle(), boardRequestDto.category(), toSlug(boardRequestDto.model()));
         // BoardContent 업데이트: 엔터티 내 도메인 메서드 updateContent() 사용
         if (board.getBoardContent() != null) {
-            board.getBoardContent().updateContent(boardRequestDto.getContent());
+            board.getBoardContent().updateContent(boardRequestDto.content());
         }
         board = boardRepository.save(board);
         if (!board.isGuest()) {
-            imageLinker.link(board, boardRequestDto.getImageIds());
+            imageLinker.link(board, boardRequestDto.imageIds());
         }
         return board;
     }

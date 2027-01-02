@@ -1,14 +1,8 @@
 package org.example.stockradar.feature.inquiry.dto;
 
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
-@Data
 @Builder
-@AllArgsConstructor
-@NoArgsConstructor
-public class CustomerInquiryResponseDto {
-    private Long inquiryId;
+public record CustomerInquiryResponseDto(
+        Long inquiryId) {
 }

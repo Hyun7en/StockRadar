@@ -39,9 +39,9 @@ public class CustomerInquiryService {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
         CustomerInquiry inquiry = CustomerInquiry.builder()
-                .inquiryTitle(requestDto.getTitle().strip())
-                .inquiryCategory(requestDto.getCategory())
-                .inquiryContent(requestDto.getContent())
+                .inquiryTitle(requestDto.title().strip())
+                .inquiryCategory(requestDto.category())
+                .inquiryContent(requestDto.content())
                 .inquiryStatus(InquiryStatus.WAITING)
                 .member(member) // 회원 정보 설정
                 .build();

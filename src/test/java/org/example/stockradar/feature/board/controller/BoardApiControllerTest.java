@@ -174,7 +174,7 @@ class BoardApiControllerTest {
                         .content("{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\"}").principal(me))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.boardId").value(9));
-        verify(boardService).saveBoard(argThat(r -> "제목".equals(r.getBoardTitle()) && "내용".equals(r.getContent())), eq("me@test.com"));
+        verify(boardService).saveBoard(argThat(r -> "제목".equals(r.boardTitle()) && "내용".equals(r.content())), eq("me@test.com"));
     }
 
     @Test
@@ -216,7 +216,7 @@ class BoardApiControllerTest {
                         .content("{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.boardId").value(9));
-        verify(boardService).saveGuestBoard(argThat(r -> "손님".equals(r.getGuestNickname()) && "1234".equals(r.getGuestPassword())), eq("127.0.0.1"));
+        verify(boardService).saveGuestBoard(argThat(r -> "손님".equals(r.guestNickname()) && "1234".equals(r.guestPassword())), eq("127.0.0.1"));
         verify(boardService, never()).saveBoard(any(), any());
     }
 
@@ -240,7 +240,7 @@ class BoardApiControllerTest {
                         .content("{\"boardTitle\":\"새 제목\",\"category\":\"FREE\",\"content\":\"새 내용\",\"guestPassword\":\"1234\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mine").value(false));
-        verify(boardService).updateBoard(eq(3L), argThat(r -> "1234".equals(r.getGuestPassword())), isNull());
+        verify(boardService).updateBoard(eq(3L), argThat(r -> "1234".equals(r.guestPassword())), isNull());
         mockMvc.perform(delete("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"1234\"}"))
                 .andExpect(status().isOk());
         verify(boardService).deleteBoard(3L, "1234", null);
@@ -255,7 +255,7 @@ class BoardApiControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.boardId").value(3))
                 .andExpect(jsonPath("$.data.mine").value(true));
-        verify(boardService).updateBoard(eq(3L), argThat(r -> "새 제목".equals(r.getBoardTitle())), eq("me@test.com"));
+        verify(boardService).updateBoard(eq(3L), argThat(r -> "새 제목".equals(r.boardTitle())), eq("me@test.com"));
     }
 
     @Test

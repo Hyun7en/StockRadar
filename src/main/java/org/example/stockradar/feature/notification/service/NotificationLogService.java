@@ -38,7 +38,7 @@ public class NotificationLogService {
         if (saved != null && saved.getStatus() == NotificationStatus.SENT) {
             return false;
         }
-        if (event.getEventId() != null) {
+        if (event.eventId() != null) {
             record(event, channel, NotificationStatus.PENDING, null);
         }
         return true;
@@ -55,9 +55,9 @@ public class NotificationLogService {
     }
 
     private void record(NotificationEvent event, NotificationChannel channel, NotificationStatus status, String errorMessage) {
-        if (event.getMemberCode() == null || event.getProductStoreId() == null || event.getNotificationType() == null) {
+        if (event.memberCode() == null || event.productStoreId() == null || event.notificationType() == null) {
             log.warn("발송 이력 건너뜀: 회원, 판매처 제품 또는 알림 유형 정보 없음 (interestProductId={}, channel={})",
-                    event.getInterestProductId(), channel);
+                    event.interestProductId(), channel);
             return;
         }
         NotificationLog saved = find(event, channel);
@@ -66,10 +66,10 @@ public class NotificationLogService {
             return;
         }
         notificationLogRepository.save(NotificationLog.builder()
-                .eventId(event.getEventId())
-                .member(memberRepository.getReferenceById(event.getMemberCode()))
-                .productStore(productStoreRepository.getReferenceById(event.getProductStoreId()))
-                .type(event.getNotificationType())
+                .eventId(event.eventId())
+                .member(memberRepository.getReferenceById(event.memberCode()))
+                .productStore(productStoreRepository.getReferenceById(event.productStoreId()))
+                .type(event.notificationType())
                 .channel(channel)
                 .status(status)
                 .errorMessage(truncate(errorMessage))
@@ -77,8 +77,8 @@ public class NotificationLogService {
     }
 
     private NotificationLog find(NotificationEvent event, NotificationChannel channel) {
-        return event.getEventId() == null ? null
-                : notificationLogRepository.findByEventIdAndChannel(event.getEventId(), channel).orElse(null);
+        return event.eventId() == null ? null
+                : notificationLogRepository.findByEventIdAndChannel(event.eventId(), channel).orElse(null);
     }
 
     private static String truncate(String message) {

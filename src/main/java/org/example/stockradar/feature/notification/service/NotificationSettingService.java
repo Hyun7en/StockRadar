@@ -51,9 +51,9 @@ public class NotificationSettingService {
         notificationSettingRepository.findByMember_MemberId(memberId).forEach(s -> existing.put(s.getChannel(), s));
 
         Map<NotificationChannel, Boolean> wanted = Map.of(
-                NotificationChannel.EMAIL, settingsDto.isEmailNotification(),
-                NotificationChannel.SMS, settingsDto.isSmsNotification(),
-                NotificationChannel.DISCORD, settingsDto.isDiscordNotification());
+                NotificationChannel.EMAIL, settingsDto.emailNotification(),
+                NotificationChannel.SMS, settingsDto.smsNotification(),
+                NotificationChannel.DISCORD, settingsDto.discordNotification());
         wanted.forEach((channel, enabled) -> {
             NotificationSetting setting = existing.get(channel);
             if (setting != null) {

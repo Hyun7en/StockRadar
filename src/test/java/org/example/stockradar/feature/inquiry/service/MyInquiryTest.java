@@ -81,7 +81,7 @@ class MyInquiryTest {
     }
 
     private Long ask(String memberId, int category) {
-        return service.saveCustomerInquiry(new CustomerInquiryUserRequestDto("문의", category, "내용"), memberId).getInquiryId();
+        return service.saveCustomerInquiry(new CustomerInquiryUserRequestDto("문의", category, "내용"), memberId).inquiryId();
     }
 
     private void answer(Long inquiryId) {
@@ -188,13 +188,13 @@ class MyInquiryTest {
     @Test
     void 고치기_전의_문의를_보고_쓴_답변은_409이고_다시_보면_답할_수_있다() {
         Long inquiryId = ask(me, ALERT);
-        assertThat(admin.getInquiryById(inquiryId).getUpdatedAt()).isNull();
+        assertThat(admin.getInquiryById(inquiryId).updatedAt()).isNull();
         service.editInquiry(inquiryId, new MyInquiryEditDto("제목", "고친 내용"), me);
 
         assertRefused(ErrorCode.INQUIRY_CHANGED, () -> answer(inquiryId));
 
         assertThat(mine(inquiryId).answer()).isNull();
-        admin.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변", admin.getInquiryById(inquiryId).getUpdatedAt()));
+        admin.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변", admin.getInquiryById(inquiryId).updatedAt()));
         assertThat(mine(inquiryId).answer().content()).isEqualTo("답변");
     }
 

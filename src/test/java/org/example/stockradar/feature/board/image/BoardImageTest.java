@@ -7,6 +7,7 @@ import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardImageDto;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
+import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.BoardWriteGuard;
 import org.example.stockradar.feature.board.service.ReportCloser;
@@ -122,16 +123,12 @@ class BoardImageTest {
     }
 
     private static BoardRequestDto request(List<UUID> imageIds) {
-        BoardRequestDto request = new BoardRequestDto("제목", "본문");
-        request.setImageIds(imageIds);
-        return request;
+        return BoardRequestDto.builder().boardTitle("제목").content("본문").category(BoardCategory.FREE).imageIds(imageIds).build();
     }
 
     private static BoardRequestDto guestRequest(List<UUID> imageIds) {
-        BoardRequestDto request = request(imageIds);
-        request.setGuestNickname("지나가는이");
-        request.setGuestPassword("pw12");
-        return request;
+        return BoardRequestDto.builder().boardTitle("제목").content("본문").category(BoardCategory.FREE).imageIds(imageIds)
+                .guestNickname("지나가는이").guestPassword("pw12").build();
     }
 
     private Long write(String memberId, UUID... imageIds) {
@@ -139,7 +136,7 @@ class BoardImageTest {
     }
 
     private List<UUID> imagesOf(Long boardId) {
-        return boardService.findBoard(boardId).getImages().stream().map(BoardImageDto::imageId).toList();
+        return boardService.findBoard(boardId).images().stream().map(BoardImageDto::imageId).toList();
     }
 
     /** 올리거나 뗀 지 하루가 넘은 것으로 만든다 */
@@ -250,11 +247,11 @@ class BoardImageTest {
         UUID second = upload(me);
         Long boardId = write(me, second, first);
 
-        assertThat(boardService.findBoard(boardId).getImages())
+        assertThat(boardService.findBoard(boardId).images())
                 .containsExactly(new BoardImageDto(second, 40, 30), new BoardImageDto(first, 40, 30));
         assertThat(boardService.findBoards(null, null, null, PageRequest.of(0, 10)).getContent())
-                .isNotEmpty().allSatisfy(board -> assertThat(board.getImages()).isNull());
-        assertThat(boardService.findBoard(write(me)).getImages()).isEmpty();
+                .isNotEmpty().allSatisfy(board -> assertThat(board.images()).isNull());
+        assertThat(boardService.findBoard(write(me)).images()).isEmpty();
         assertThat(thumbnailOf(boardId)).isEqualTo(second);
 
         boardService.updateBoard(boardId, request(List.of(first)), me); // 첫 사진을 빼면 다음 사진이 첫 사진이다
@@ -265,7 +262,7 @@ class BoardImageTest {
 
     private UUID thumbnailOf(Long boardId) {
         return boardService.findBoards(null, null, null, PageRequest.of(0, 10)).getContent().stream()
-                .filter(board -> board.getBoardId().equals(boardId)).findFirst().orElseThrow().getThumbnail();
+                .filter(board -> board.boardId().equals(boardId)).findFirst().orElseThrow().thumbnail();
     }
 
     @Test
@@ -281,7 +278,7 @@ class BoardImageTest {
         write(other, upload(other));
         statistics.clear();
         assertThat(boardService.findBoards(null, null, null, page).getContent())
-                .filteredOn(board -> board.getThumbnail() != null).hasSizeGreaterThanOrEqualTo(3);
+                .filteredOn(board -> board.thumbnail() != null).hasSizeGreaterThanOrEqualTo(3);
 
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(before);
     }
@@ -309,12 +306,11 @@ class BoardImageTest {
         write(me, elsewhere);
 
         for (UUID bad : List.of(upload(other), elsewhere, UUID.randomUUID())) {
-            BoardRequestDto change = request(List.of(bad));
-            change.setBoardTitle("바뀐 제목");
+            BoardRequestDto change = BoardRequestDto.builder().boardTitle("바뀐 제목").content("본문").category(BoardCategory.FREE).imageIds(List.of(bad)).build();
             assertRejected(() -> boardService.updateBoard(boardId, change, me), ErrorCode.IMAGE_NOT_ATTACHABLE);
         }
 
-        assertThat(boardService.findBoard(boardId).getBoardTitle()).isEqualTo("제목");
+        assertThat(boardService.findBoard(boardId).boardTitle()).isEqualTo("제목");
         assertThat(imagesOf(boardId)).containsExactly(mine);
     }
 
@@ -342,7 +338,7 @@ class BoardImageTest {
 
         boardService.updateBoard(boardId, new BoardRequestDto("바뀐 제목", "본문"), me);
 
-        assertThat(boardService.findBoard(boardId).getBoardTitle()).isEqualTo("바뀐 제목");
+        assertThat(boardService.findBoard(boardId).boardTitle()).isEqualTo("바뀐 제목");
         assertThat(imagesOf(boardId)).containsExactly(image);
     }
 
@@ -569,7 +565,6 @@ class BoardImageTest {
         tools.jackson.databind.json.JsonMapper mapper = tools.jackson.databind.json.JsonMapper.builder().build();
         BoardResponseDto dto = new BoardResponseDto(1L, "제목", "본문", 0L, 0L, LocalDateTime.now(), null, 1L, "a", "나");
         assertThat(mapper.writeValueAsString(dto)).doesNotContain("images", "thumbnail");
-        dto.setImages(List.of());
-        assertThat(mapper.writeValueAsString(dto)).contains("\"images\":[]");
+        assertThat(mapper.writeValueAsString(dto.withImages(List.of()))).contains("\"images\":[]");
     }
 }
