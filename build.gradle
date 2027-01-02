@@ -81,6 +81,10 @@ dependencies {
         // kafka-clients 4.4.0이 가져오는 버전의 보안 경고 때문에 둔다. kafka-clients가 이 버전 이상을 가져오면 지운다 (#301)
         runtimeOnly 'at.yawk.lz4:lz4-java:1.17.1'
         runtimeOnly 'org.xerial.snappy:snappy-java:1.1.10.9'
+
+        // 앱이 아니라 Checkstyle 12.3.1만 쓰는 라이브러리의 보안 경고 때문에 둔다. Checkstyle이 이 버전 이상을 가져오면 지운다 (#429)
+        checkstyle 'com.google.guava:guava:33.7.2-jre'
+        checkstyle 'org.codehaus.plexus:plexus-utils:3.6.1'
     }
 
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
