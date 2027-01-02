@@ -1961,6 +1961,8 @@ export interface components {
             /** Format: int32 */
             powerWatts: number;
             /** Format: int32 */
+            productCount: number;
+            /** Format: int32 */
             recommendedPsuWatts: number;
             slug: string;
         };
@@ -2255,6 +2257,8 @@ export interface components {
             inStockCount: number;
             /** Format: int64 */
             lowestPrice: number | null;
+            /** Format: int32 */
+            productCount: number;
             slug: string;
         };
         ProductResponseDto: {

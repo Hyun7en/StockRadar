@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { aiAbility } from '../ai'
 import { bestValue, cardId, cardProductsPath, comparedCards, modelCardKind, useCards, type ModelCard } from '../api/cards'
-import { formatWon } from '../api/products'
+import { formatWon, soldOutText } from '../api/products'
 import { CardTile } from '../components/CardArt'
 import { outlineButtonClass } from '../components/form'
 import { LoadError } from '../components/Guide'
@@ -104,7 +104,7 @@ function CompareTable({ cards }: { cards: ModelCard[] }) {
 const valueClass = 'text-[clamp(16px,1.2vw+11px,22px)] font-semibold tracking-tight tabular-nums'
 
 function priceText(card: ModelCard) {
-  if (card.inStockCount === 0) return '모두 품절'
+  if (card.inStockCount === 0) return soldOutText(card, '모두 품절')
   return card.lowestPrice ? formatWon(card.lowestPrice) : '가격 정보 없음'
 }
 
@@ -171,7 +171,7 @@ function CardSelect({ card, label, cards, others, onPick }: CardSelectProps) {
         {cards.map((c) => (
           // 다른 칸에 있는 카드는 고를 수 없고, 품절인 카드는 고를 수 있다
           <option key={cardId(c)} value={cardId(c)} disabled={others.includes(c)}>
-            {c.name + (others.includes(c) ? ' (이미 고름)' : c.inStockCount === 0 ? ' (품절)' : '')}
+            {c.name + (others.includes(c) ? ' (이미 고름)' : c.inStockCount === 0 ? ` (${soldOutText(c)})` : '')}
           </option>
         ))}
       </select>

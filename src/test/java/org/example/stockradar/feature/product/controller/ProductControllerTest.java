@@ -116,15 +116,17 @@ class ProductControllerTest {
     }
 
     @Test
-    void 모델_목록은_slug와_이름_재고_수_최저가를_준다() throws Exception {
+    void 모델_목록은_slug와_이름_제품_수_재고_수_최저가를_준다() throws Exception {
         given(service.findModels()).willReturn(List.of(
-                ProductModelDto.of(TrackedModel.RTX_3050, 0, null), ProductModelDto.of(TrackedModel.RTX_5060, 2, 450_000L)));
+                ProductModelDto.of(TrackedModel.RTX_3050, 0, 0, null), ProductModelDto.of(TrackedModel.RTX_5060, 4, 2, 450_000L)));
 
         mockMvc.perform(get("/api/v1/product-models"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].slug").value("rtx3050"))
                 .andExpect(jsonPath("$.data[0].displayName").value("RTX 3050"))
+                .andExpect(jsonPath("$.data[0].productCount").value(0))
+                .andExpect(jsonPath("$.data[1].productCount").value(4))
                 .andExpect(jsonPath("$.data[1].inStockCount").value(2))
                 .andExpect(jsonPath("$.data[1].lowestPrice").value(450000));
     }
@@ -132,7 +134,7 @@ class ProductControllerTest {
     @Test
     void 카드_목록은_사양과_재고를_주고_품절이면_최저가가_null이다() throws Exception {
         given(service.findCards()).willReturn(List.of(
-                ModelCardDto.of(TrackedModel.RTX_5060_TI, TrackedModel.RTX_5060_TI.getSpecs().get(1), 0, null)));
+                ModelCardDto.of(TrackedModel.RTX_5060_TI, TrackedModel.RTX_5060_TI.getSpecs().get(1), 3, 0, null)));
 
         mockMvc.perform(get("/api/v1/product-models/cards"))
                 .andExpect(status().isOk())
@@ -141,6 +143,7 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.data[0].memoryGb").value(16))
                 .andExpect(jsonPath("$.data[0].powerWatts").value(180))
                 .andExpect(jsonPath("$.data[0].recommendedPsuWatts").value(600))
+                .andExpect(jsonPath("$.data[0].productCount").value(3))
                 .andExpect(jsonPath("$.data[0].lowestPrice").value(org.hamcrest.Matchers.nullValue()));
     }
 

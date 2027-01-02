@@ -425,6 +425,18 @@ describe('모델별 제품 화면', () => {
     expect(summary()).toHaveTextContent('모두 품절')
   })
 
+  it('제품이 하나도 없는 모델은 모델 칸과 요약에서 품절이 아니라 제품 없음이다 (#433)', async () => {
+    renderApp('/products/rtx5060', routes(guest, {
+      'GET /api/v1/products?model=rtx5060': ok([]),
+      'GET /api/v1/product-models': ok([models[0], model('rtx5060', 'RTX 5060', { productCount: 0, inStockCount: 0, lowestPrice: null })]),
+    }))
+
+    expect(await modelNav().findByRole('link', { name: 'RTX 5060 제품 없음' })).toBeInTheDocument()
+    expect(summary()).toHaveTextContent('제품 없음')
+    expect(await screen.findByText('판매 중인 제품이 없습니다.')).toBeInTheDocument()
+    expect(screen.queryByText(/품절/)).not.toBeInTheDocument()
+  })
+
   it('휴대폰의 모델 버튼은 누르면 모델을 펼치고, 고르면 닫혀 초점이 돌아온다 (#354)', async () => {
     renderApp('/products/rtx5060', routes(guest, { 'GET /api/v1/products?model=rtx3050': ok([]) }))
     const button = await screen.findByRole('button', { name: 'RTX 5060, 모델 바꾸기' })

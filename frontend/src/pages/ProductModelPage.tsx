@@ -229,7 +229,7 @@ function ModelPicker({ name, models, slug, search }: { name?: string; models?: P
  * 재고 수, 지금 최저가, 30일 시세. 홈과 같은 API 값이라 숫자가 늘 같고, 체험 제품은 빠진다. 불러오는 동안에도 같은 자리를 둔다.
  * 용량을 고르면(memoryGb) 모두 그 용량의 값이다 (#288)
  */
-function Summary({ name, model, slug, memoryGb }: { name?: string; model?: Pick<ProductModel, 'inStockCount' | 'lowestPrice'>; slug: string; memoryGb?: number }) {
+function Summary({ name, model, slug, memoryGb }: { name?: string; model?: Pick<ProductModel, 'productCount' | 'inStockCount' | 'lowestPrice'>; slug: string; memoryGb?: number }) {
   const { data: trends, isError } = usePriceTrends()
   const trend = model && priceTrend(trends, slug, memoryGb)
   const { lowestPrice: low, highestPrice: high } = trend ?? {}
