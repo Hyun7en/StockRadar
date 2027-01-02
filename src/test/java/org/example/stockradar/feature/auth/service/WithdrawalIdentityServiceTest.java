@@ -46,7 +46,7 @@ class WithdrawalIdentityServiceTest {
 
     private final MemberRepository members = mock(MemberRepository.class);
     private final MemberRepository memberRepository = mock(MemberRepository.class);
-    private final SmtpMailService mail = mock(SmtpMailService.class);
+    private final TextMailService mail = mock(TextMailService.class);
     private EmailVerificationService codes;
     private WithdrawalIdentityService service;
     private String me;

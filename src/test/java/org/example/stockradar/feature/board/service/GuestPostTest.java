@@ -9,7 +9,7 @@ import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
-import org.example.stockradar.feature.board.entity.Comments;
+import org.example.stockradar.feature.board.entity.Comment;
 import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
@@ -128,7 +128,7 @@ class GuestPostTest {
         return boardRepository.findById(boardId).orElseThrow();
     }
 
-    private Comments comment(Long commentId) {
+    private Comment comment(Long commentId) {
         return commentRepository.findById(commentId).orElseThrow();
     }
 

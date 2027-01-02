@@ -17,9 +17,9 @@ import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.BoardWriteGuard;
 import org.example.stockradar.feature.board.service.ReportCloser;
-import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerCreateDto;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
-import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.inquiry.service.InquiryAnswerService;
 import org.example.stockradar.feature.inquiry.service.InquiryAnswerMailer;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -79,7 +79,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ExtendWith(OutputCaptureExtension.class)
-@Import({MemberWithdrawalService.class, WithdrawalMailer.class, DiscordServerLeaver.class, CustomerInquiryProcessingService.class, InquiryAnswerMailer.class, WithdrawnAccountService.class, MemberService.class, NicknameService.class, BoardService.class, BoardLikeService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({MemberWithdrawalService.class, WithdrawalMailer.class, DiscordServerLeaver.class, InquiryAnswerService.class, InquiryAnswerMailer.class, WithdrawnAccountService.class, MemberService.class, NicknameService.class, BoardService.class, BoardLikeService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class MemberWithdrawalServiceTest {
 
     @Container
@@ -96,7 +96,7 @@ class MemberWithdrawalServiceTest {
     @MockitoBean EmailVerificationService emailVerificationService;
     @MockitoBean LoginSessionService sessions;
     @MockitoBean WithdrawalIdentityService identityService;
-    @MockitoBean SmtpMailService mail;
+    @MockitoBean TextMailService mail;
     @MockitoBean(answers = Answers.RETURNS_DEEP_STUBS) JDA jda;
     @MockitoSpyBean CustomerInquiryRepository inquiryRepository;
     @MockitoBean RedisRateLimiter rateLimiter;
@@ -106,7 +106,7 @@ class MemberWithdrawalServiceTest {
     @Autowired BoardService boardService;
     @Autowired BoardLikeService boardLikeService;
     @Autowired CommentService commentService;
-    @Autowired CustomerInquiryProcessingService inquiryProcessingService;
+    @Autowired InquiryAnswerService answerService;
     @Autowired TransactionTemplate tx;
     @Autowired JdbcTemplate jdbc;
 
@@ -417,7 +417,7 @@ class MemberWithdrawalServiceTest {
 
     private ErrorCode answer(Long inquiryId) {
         try {
-            inquiryProcessingService.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변", null));
+            answerService.processInquiry(inquiryId, new InquiryAnswerCreateDto("답변", null));
             return null;
         } catch (BusinessException e) {
             return e.getErrorCode();

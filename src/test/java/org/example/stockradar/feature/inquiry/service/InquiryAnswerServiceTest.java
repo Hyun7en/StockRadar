@@ -5,8 +5,8 @@ import org.example.stockradar.feature.inquiry.entity.InquiryStatus;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
-import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
-import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerCreateDto;
+import org.example.stockradar.feature.inquiry.repository.InquiryAnswerRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.feature.inquiry.service.InquiryAnswerMailer.AnswerMail;
@@ -22,14 +22,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
-class CustomerInquiryProcessingServiceTest {
+class InquiryAnswerServiceTest {
 
     private final CustomerInquiryRepository inquiries = mock(CustomerInquiryRepository.class);
-    private final CustomerInquiryProcessingRepository processings = mock(CustomerInquiryProcessingRepository.class);
+    private final InquiryAnswerRepository processings = mock(InquiryAnswerRepository.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final CustomerInquiryProcessingService service = new CustomerInquiryProcessingService(
+    private final InquiryAnswerService service = new InquiryAnswerService(
             inquiries, processings, events);
-    private final CustomerInquiryProcessingRequestDto answer = new CustomerInquiryProcessingRequestDto("내용", null);
+    private final InquiryAnswerCreateDto answer = new InquiryAnswerCreateDto("내용", null);
 
     private CustomerInquiry inquiry(InquiryStatus status) {
         Member member = new Member("user@test.com", "hashed", "문의자", null, Role.MEMBER);

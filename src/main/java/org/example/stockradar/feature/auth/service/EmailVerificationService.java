@@ -34,7 +34,7 @@ public class EmailVerificationService {
 
     private final RedisTemplate<String, String> redisTemplate;
     private final RedisRateLimiter rateLimiter;
-    private final SmtpMailService smtpMailService;
+    private final TextMailService textMailService;
     private final MemberRepository memberRepository;
     private final WithdrawnAccountService withdrawnAccounts;
 
@@ -97,7 +97,7 @@ public class EmailVerificationService {
         redisTemplate.opsForValue().set(codeKey, code, CODE_TTL);
         rateLimiter.reset(tryKey); // 새 코드 발급 시 대입 시도 횟수 초기화
         try {
-            smtpMailService.sendMail(email, "[StockRadar] 이메일 인증번호",
+            textMailService.sendMail(email, "[StockRadar] 이메일 인증번호",
                     label + " 인증번호: " + code + "\n10분 안에 입력해 주세요. 요청하지 않았다면 이 메일은 무시하세요.");
         } catch (MailException e) {
             log.warn("{} 인증 메일 발송 실패: {}", label, e.getClass().getSimpleName()); // 메시지에 주소가 들어갈 수 있어 남기지 않는다

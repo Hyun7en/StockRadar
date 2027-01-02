@@ -8,7 +8,7 @@ import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.entity.BoardCategory;
-import org.example.stockradar.feature.board.entity.Comments;
+import org.example.stockradar.feature.board.entity.Comment;
 import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
@@ -119,7 +119,7 @@ class CommentEditTest {
         assertThat(comment(commentId).getUpdatedAt()).isNull();
     }
 
-    private Comments comment(Long commentId) {
+    private Comment comment(Long commentId) {
         return commentRepository.findById(commentId).orElseThrow();
     }
 
@@ -173,7 +173,7 @@ class CommentEditTest {
 
         edit(commentId, "고침", "1234", me);
 
-        Comments edited = comment(commentId);
+        Comment edited = comment(commentId);
         assertThat(edited.getContent()).isEqualTo("고침");
         assertThat(edited.getGuestNickname()).isEqualTo("손님");
         assertThat(edited.getMember()).isNull();

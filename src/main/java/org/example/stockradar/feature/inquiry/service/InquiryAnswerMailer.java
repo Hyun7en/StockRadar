@@ -2,9 +2,9 @@ package org.example.stockradar.feature.inquiry.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.stockradar.feature.auth.service.SmtpMailService;
+import org.example.stockradar.feature.auth.service.TextMailService;
 import org.example.stockradar.feature.inquiry.entity.InquiryMailStatus;
-import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
+import org.example.stockradar.feature.inquiry.repository.InquiryAnswerRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.scheduling.annotation.Async;
@@ -26,8 +26,8 @@ public class InquiryAnswerMailer {
     @Value("${app.frontend-url}")
     private String frontendUrl;
 
-    private final SmtpMailService mailService;
-    private final CustomerInquiryProcessingRepository processingRepository;
+    private final TextMailService mailService;
+    private final InquiryAnswerRepository answerRepository;
 
     /** 주소가 로그에 남지 않게 toString에는 번호만 넣는다 */
     record AnswerMail(Long inquiryId, LocalDateTime requestedAt, String email) {
@@ -47,7 +47,7 @@ public class InquiryAnswerMailer {
             log.warn("문의 {} 답변 메일 발송 실패: {}", mail.inquiryId(), e.getClass().getSimpleName()); // 메시지에 주소가 들어갈 수 있어 남기지 않는다
             result = InquiryMailStatus.FAILED;
         }
-        processingRepository.finishMail(mail.inquiryId(), mail.requestedAt(), result);
+        answerRepository.finishMail(mail.inquiryId(), mail.requestedAt(), result);
     }
 
     private String text() {

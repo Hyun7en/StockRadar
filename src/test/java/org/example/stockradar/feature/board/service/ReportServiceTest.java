@@ -4,7 +4,7 @@ import jakarta.persistence.EntityManagerFactory;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
-import org.example.stockradar.feature.auth.service.SmtpMailService;
+import org.example.stockradar.feature.auth.service.TextMailService;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
@@ -93,7 +93,7 @@ class ReportServiceTest {
 
     @MockitoBean PasswordEncoder passwordEncoder;
     @MockitoBean RedisRateLimiter rateLimiter;
-    @MockitoBean SmtpMailService mailService;
+    @MockitoBean TextMailService mailService;
 
     @Autowired ReportService reportService;
     @Autowired BoardService boardService;

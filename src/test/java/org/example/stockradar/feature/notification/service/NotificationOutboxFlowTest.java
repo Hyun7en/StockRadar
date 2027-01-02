@@ -88,7 +88,7 @@ class NotificationOutboxFlowTest {
     @Autowired TransactionTemplate tx;
     @Autowired EntityManager em;
     @MockitoSpyBean(name = "kafkaTemplate") KafkaTemplate<?, ?> kafkaTemplate;
-    @MockitoBean EmailService email;
+    @MockitoBean NotificationMailService email;
     @MockitoBean CoolsmsService sms;
     @MockitoBean DiscordService discord;
 

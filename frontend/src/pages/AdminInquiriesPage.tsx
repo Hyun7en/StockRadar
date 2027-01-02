@@ -25,7 +25,7 @@ import Pagination from '../components/Pagination'
 import NotFoundPage from './NotFoundPage'
 
 const LIST = '/admin/inquiries'
-/** 서버의 답변 한도 (CustomerInquiryProcessingRequestDto) */
+/** 서버의 답변 한도 (InquiryAnswerCreateDto) */
 const MAX_LENGTH = 255
 
 /** 관리자: 문의와 답변 (/admin/inquiries, /admin/inquiries/:inquiryId). 처리한 문의는 ?tab=done&page= (#336) */

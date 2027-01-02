@@ -1,16 +1,16 @@
 package org.example.stockradar.feature.inquiry.service;
 
 import lombok.RequiredArgsConstructor;
-import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
-import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingResponseDto;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerCreateDto;
+import org.example.stockradar.feature.inquiry.dto.AdminInquiryDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryAnswerDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryAnswerEditDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryCountsDto;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
-import org.example.stockradar.feature.inquiry.entity.CustomerInquiryProcessing;
+import org.example.stockradar.feature.inquiry.entity.InquiryAnswer;
 import org.example.stockradar.feature.inquiry.entity.InquiryMailStatus;
 import org.example.stockradar.feature.inquiry.entity.InquiryStatus;
-import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
+import org.example.stockradar.feature.inquiry.repository.InquiryAnswerRepository;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.feature.inquiry.service.InquiryAnswerMailer.AnswerMail;
 import org.example.stockradar.global.exception.BusinessException;
@@ -29,18 +29,18 @@ import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
-public class CustomerInquiryProcessingService {
+public class InquiryAnswerService {
 
     /** 이보다 오래 보내는 중이면 앱이 꺼져 못 보낸 것으로 본다. 메일 서버는 단계마다 5초까지만 기다린다 (application.yml) */
     private static final Duration SENDING_LIMIT = Duration.ofMinutes(5);
 
     private final CustomerInquiryRepository customerInquiryRepository;
-    private final CustomerInquiryProcessingRepository processingRepository;
+    private final InquiryAnswerRepository answerRepository;
     private final ApplicationEventPublisher events;
 
     // 문의자(member)를 지연 로딩하므로 트랜잭션 안에서 읽는다 (#129: open-in-view 끔)
     @Transactional(readOnly = true)
-    public List<CustomerInquiryProcessingResponseDto> getInquiryList() {
+    public List<AdminInquiryDto> getInquiryList() {
         return customerInquiryRepository.findByInquiryStatus(InquiryStatus.WAITING).stream()
                 .map(inquiry -> toDto(inquiry, null).inquiryContent(null).build())
                 .toList();
@@ -48,8 +48,8 @@ public class CustomerInquiryProcessingService {
 
     /** 처리한 문의. 최근에 답변한 것부터 (#336) */
     @Transactional(readOnly = true)
-    public Page<CustomerInquiryProcessingResponseDto> getAnsweredInquiries(Pageable pageable) {
-        return processingRepository.findAllByOrderByFinishTimeDescProcessingIdDesc(pageable)
+    public Page<AdminInquiryDto> getAnsweredInquiries(Pageable pageable) {
+        return answerRepository.findAllByOrderByFinishTimeDescProcessingIdDesc(pageable)
                 .map(processing -> toDto(processing.getCustomerInquiry(), processing).build());
     }
 
@@ -61,19 +61,19 @@ public class CustomerInquiryProcessingService {
     @Transactional(readOnly = true)
     public InquiryCountsDto getCounts() {
         return new InquiryCountsDto(countWaiting(),
-                processingRepository.countMailFailed(sendingSince(LocalDateTime.now())));
+                answerRepository.countMailFailed(sendingSince(LocalDateTime.now())));
     }
 
     @Transactional(readOnly = true)
-    public CustomerInquiryProcessingResponseDto getInquiryById(Long inquiryId) {
+    public AdminInquiryDto getInquiryById(Long inquiryId) {
         CustomerInquiry inquiry = customerInquiryRepository.findById(inquiryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INQUIRY_NOT_FOUND));
-        return toDto(inquiry, processingRepository.findByCustomerInquiryInquiryId(inquiryId).orElse(null)).build();
+        return toDto(inquiry, answerRepository.findByCustomerInquiryInquiryId(inquiryId).orElse(null)).build();
     }
 
     /** 답변을 저장한다. 메일은 커밋한 뒤에 뒤에서 보내므로 기다리지 않는다 (#336) */
     @Transactional
-    public CustomerInquiryProcessingResponseDto processInquiry(Long inquiryId, CustomerInquiryProcessingRequestDto requestDto) {
+    public AdminInquiryDto processInquiry(Long inquiryId, InquiryAnswerCreateDto requestDto) {
         CustomerInquiry inquiry = lock(inquiryId);
 
         // 답변은 문의당 하나라 (inquiry_processing.inquiry_id UNIQUE) 두 번째 답변은 막는다
@@ -87,7 +87,7 @@ public class CustomerInquiryProcessingService {
 
         inquiry.markAnswered();
 
-        CustomerInquiryProcessing processing = processingRepository.save(CustomerInquiryProcessing.builder()
+        InquiryAnswer processing = answerRepository.save(InquiryAnswer.builder()
                 .processingContent(requestDto.processingContent())
                 .customerInquiry(inquiry)
                 .mailStatus(InquiryMailStatus.SENDING)
@@ -100,12 +100,12 @@ public class CustomerInquiryProcessingService {
 
     /** 보낸 답변을 고친다. 문의한 사람에게 새 답변으로 다시 보이고, 메일은 보내지 않는다 (#342) */
     @Transactional
-    public CustomerInquiryProcessingResponseDto editAnswer(Long inquiryId, InquiryAnswerEditDto requestDto) {
+    public AdminInquiryDto editAnswer(Long inquiryId, InquiryAnswerEditDto requestDto) {
         CustomerInquiry inquiry = lock(inquiryId);
-        if (processingRepository.editAnswer(inquiryId, requestDto.content(), LocalDateTime.now().truncatedTo(ChronoUnit.MICROS)) == 0) {
+        if (answerRepository.editAnswer(inquiryId, requestDto.content(), LocalDateTime.now().truncatedTo(ChronoUnit.MICROS)) == 0) {
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "아직 답변하지 않은 문의입니다.");
         }
-        return toDto(inquiry, processingRepository.findByCustomerInquiryInquiryId(inquiryId).orElseThrow()).build();
+        return toDto(inquiry, answerRepository.findByCustomerInquiryInquiryId(inquiryId).orElseThrow()).build();
     }
 
     private CustomerInquiry lock(Long inquiryId) {
@@ -115,17 +115,17 @@ public class CustomerInquiryProcessingService {
 
     /** 보내지 못한 답변 메일을 다시 보낸다. 두 번 눌러도 상태를 바꾼 요청만 보낸다 (#336) */
     @Transactional
-    public CustomerInquiryProcessingResponseDto resendMail(Long inquiryId) {
+    public AdminInquiryDto resendMail(Long inquiryId) {
         LocalDateTime now = mailTime();
-        if (processingRepository.restartMail(inquiryId, now, sendingSince(now)) == 0) {
+        if (answerRepository.restartMail(inquiryId, now, sendingSince(now)) == 0) {
             throw new BusinessException(ErrorCode.INQUIRY_MAIL_NOT_FAILED);
         }
-        CustomerInquiryProcessing processing = processingRepository.findByCustomerInquiryInquiryId(inquiryId).orElseThrow();
+        InquiryAnswer processing = answerRepository.findByCustomerInquiryInquiryId(inquiryId).orElseThrow();
         publishMail(processing);
         return toDto(processing.getCustomerInquiry(), processing).build();
     }
 
-    private void publishMail(CustomerInquiryProcessing processing) {
+    private void publishMail(InquiryAnswer processing) {
         events.publishEvent(new AnswerMail(processing.getCustomerInquiry().getInquiryId(), processing.getMailRequestedAt(),
                 processing.getCustomerInquiry().getMember().getMemberId())); // 이메일 주소
     }
@@ -139,16 +139,16 @@ public class CustomerInquiryProcessingService {
         return now.minus(SENDING_LIMIT);
     }
 
-    /** 화면에 보일 메일 상태. 기준은 CustomerInquiryProcessingRepository.MAIL_FAILED와 같다 */
-    private static InquiryMailStatus mailStatus(CustomerInquiryProcessing processing) {
+    /** 화면에 보일 메일 상태. 기준은 InquiryAnswerRepository.MAIL_FAILED와 같다 */
+    private static InquiryMailStatus mailStatus(InquiryAnswer processing) {
         boolean stuck = processing.getMailStatus() == InquiryMailStatus.SENDING
                 && processing.getMailRequestedAt().isBefore(sendingSince(LocalDateTime.now()));
         return stuck ? InquiryMailStatus.FAILED : processing.getMailStatus();
     }
 
-    private static CustomerInquiryProcessingResponseDto.CustomerInquiryProcessingResponseDtoBuilder toDto(
-            CustomerInquiry inquiry, CustomerInquiryProcessing processing) {
-        return CustomerInquiryProcessingResponseDto.builder()
+    private static AdminInquiryDto.AdminInquiryDtoBuilder toDto(
+            CustomerInquiry inquiry, InquiryAnswer processing) {
+        return AdminInquiryDto.builder()
                 .inquiryId(inquiry.getInquiryId())
                 .inquiryTitle(inquiry.getInquiryTitle())
                 .inquiryContent(inquiry.getInquiryContent())

@@ -2,7 +2,7 @@ package org.example.stockradar.feature.board.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.stockradar.feature.auth.service.SmtpMailService;
+import org.example.stockradar.feature.auth.service.TextMailService;
 import org.example.stockradar.feature.board.entity.ReportResult;
 import org.example.stockradar.feature.board.entity.ReportTarget;
 import org.example.stockradar.global.security.RedisRateLimiter;
@@ -32,7 +32,7 @@ public class ReportResultMailer {
     private static final int MAILS_PER_ADDRESS = 10;
     private static final Duration ADDRESS_WINDOW = Duration.ofDays(1);
 
-    private final SmtpMailService mailService;
+    private final TextMailService mailService;
     private final RedisRateLimiter rateLimiter;
 
     /** 주소가 로그에 남지 않게 toString에는 개수만 넣는다 */

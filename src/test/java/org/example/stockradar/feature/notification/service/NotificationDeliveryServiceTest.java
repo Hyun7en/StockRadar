@@ -22,7 +22,7 @@ import static org.mockito.Mockito.*;
 class NotificationDeliveryServiceTest {
 
     private final MemberRepository memberRepository = mock(MemberRepository.class);
-    private final EmailService email = mock(EmailService.class);
+    private final NotificationMailService email = mock(NotificationMailService.class);
     private final CoolsmsService sms = mock(CoolsmsService.class);
     private final DiscordService discord = mock(DiscordService.class);
     private final NotificationLogService logService = mock(NotificationLogService.class);

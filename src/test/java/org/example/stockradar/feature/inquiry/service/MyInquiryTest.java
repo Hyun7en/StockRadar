@@ -4,8 +4,8 @@ import jakarta.persistence.EntityManagerFactory;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
-import org.example.stockradar.feature.auth.service.SmtpMailService;
-import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
+import org.example.stockradar.feature.auth.service.TextMailService;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerCreateDto;
 import org.example.stockradar.feature.inquiry.dto.CustomerInquiryUserRequestDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryAnswerEditDto;
 import org.example.stockradar.feature.inquiry.dto.MyInquiryDto;
@@ -50,7 +50,7 @@ import static org.assertj.core.api.Assertions.tuple;
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({CustomerInquiryService.class, CustomerInquiryProcessingService.class, InquiryAnswerMailer.class})
+@Import({CustomerInquiryService.class, InquiryAnswerService.class, InquiryAnswerMailer.class})
 class MyInquiryTest {
 
     private static final int ALERT = 1;
@@ -60,10 +60,10 @@ class MyInquiryTest {
     @ServiceConnection
     static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
-    @MockitoBean SmtpMailService mailService;
+    @MockitoBean TextMailService mailService;
 
     @Autowired CustomerInquiryService service;
-    @Autowired CustomerInquiryProcessingService admin;
+    @Autowired InquiryAnswerService admin;
     @Autowired MemberRepository memberRepository;
     @Autowired TransactionTemplate transactionTemplate;
     @Autowired JdbcTemplate jdbc;
@@ -85,7 +85,7 @@ class MyInquiryTest {
     }
 
     private void answer(Long inquiryId) {
-        admin.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변", null));
+        admin.processInquiry(inquiryId, new InquiryAnswerCreateDto("답변", null));
     }
 
     private Long answered() {
@@ -194,7 +194,7 @@ class MyInquiryTest {
         assertRefused(ErrorCode.INQUIRY_CHANGED, () -> answer(inquiryId));
 
         assertThat(mine(inquiryId).answer()).isNull();
-        admin.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변", admin.getInquiryById(inquiryId).updatedAt()));
+        admin.processInquiry(inquiryId, new InquiryAnswerCreateDto("답변", admin.getInquiryById(inquiryId).updatedAt()));
         assertThat(mine(inquiryId).answer().content()).isEqualTo("답변");
     }
 
