@@ -81,10 +81,10 @@ class InterestListTest {
         track(1, 3);
         InterestProductResponseDto item = list().get(0);
 
-        assertThat(item.getStoreName()).isEqualTo("예시몰 1");
-        assertThat(item.getCategory()).isEqualTo("분류 1");
-        assertThat(item.getTargetPrice()).isEqualTo(800_000L);
-        assertThat(item.getDailyStock()).hasSize(14).startsWith((Integer) null).endsWith(100, 100, 100);
+        assertThat(item.storeName()).isEqualTo("예시몰 1");
+        assertThat(item.category()).isEqualTo("분류 1");
+        assertThat(item.targetPrice()).isEqualTo(800_000L);
+        assertThat(item.dailyStock()).hasSize(14).startsWith((Integer) null).endsWith(100, 100, 100);
     }
 
     @Test
@@ -102,7 +102,7 @@ class InterestListTest {
         }
         em.flush();
         statistics.clear();
-        assertThat(list()).hasSize(9).allSatisfy(item -> assertThat(item.getDailyStock()).hasSize(14));
+        assertThat(list()).hasSize(9).allSatisfy(item -> assertThat(item.dailyStock()).hasSize(14));
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(before);
     }
 }

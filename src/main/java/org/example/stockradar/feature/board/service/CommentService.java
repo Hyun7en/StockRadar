@@ -2,13 +2,12 @@ package org.example.stockradar.feature.board.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.dto.MyCommentDto;
 import org.example.stockradar.feature.board.entity.Board;
-import org.example.stockradar.feature.board.entity.Comments;
+import org.example.stockradar.feature.board.entity.Comment;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
 import org.example.stockradar.feature.auth.entity.Member;
@@ -42,14 +41,14 @@ public class CommentService {
 
     /** 회원 댓글. parentId가 있으면 답글이다 (#259). 새 댓글의 번호를 돌려준다 */
     @Transactional(rollbackFor = Exception.class)
-    public Long insertComment(CommentRequestDto request, String memberId) {
-        Board board = findBoard(request.getBoardId());
-        checkParent(request);
+    public Long insertComment(Long boardId, CommentRequestDto request, String memberId) {
+        Board board = findBoard(boardId);
+        checkParent(boardId, request);
         Member member = memberRepository.findByMemberId(memberId);
         if (member == null) {
             throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
         }
-        return save(request, board, Comments.builder().member(member));
+        return save(request, board, Comment.builder().member(member));
     }
 
     /**
@@ -57,12 +56,12 @@ public class CommentService {
      * ip는 관리자만 보고 3개월 뒤 지운다 (ADR 0023)
      */
     @Transactional(rollbackFor = Exception.class)
-    public Long insertGuestComment(CommentRequestDto request, String ip) {
-        Board board = findBoard(request.getBoardId());
-        checkParent(request); // 거절할 답글로 횟수 제한을 쓰지 않게 먼저 본다
-        String passwordHash = guard.admitGuestComment(request.getGuestNickname(), request.getGuestPassword(), ip, request.getContent());
-        return save(request, board, Comments.builder()
-                .guestNickname(request.getGuestNickname())
+    public Long insertGuestComment(Long boardId, CommentRequestDto request, String ip) {
+        Board board = findBoard(boardId);
+        checkParent(boardId, request); // 거절할 답글로 횟수 제한을 쓰지 않게 먼저 본다
+        String passwordHash = guard.admitGuestComment(request.guestNickname(), request.guestPassword(), ip, request.content());
+        return save(request, board, Comment.builder()
+                .guestNickname(request.guestNickname())
                 .guestPassword(passwordHash)
                 .guestIp(ip));
     }
@@ -73,12 +72,12 @@ public class CommentService {
     }
 
     /** 답글은 같은 글의 지우지 않은 댓글에만, 한 단계만 단다 (#259) */
-    private void checkParent(CommentRequestDto request) {
-        if (request.getParentId() == null) {
+    private void checkParent(Long boardId, CommentRequestDto request) {
+        if (request.parentId() == null) {
             return;
         }
-        Comments parent = commentRepository.findByCommentIdAndDeletedAtIsNull(request.getParentId())
-                .filter(c -> c.getBoard().getBoardId().equals(request.getBoardId()))
+        Comment parent = commentRepository.findByCommentIdAndDeletedAtIsNull(request.parentId())
+                .filter(c -> c.getBoard().getBoardId().equals(boardId))
                 .orElseThrow(CommentService::parentGone);
         if (parent.getParentId() != null) {
             throw new BusinessException(ErrorCode.REPLY_NOT_ALLOWED, "답글에는 답글을 쓸 수 없습니다.");
@@ -93,15 +92,15 @@ public class CommentService {
      * 댓글 수를 먼저 올린다 (#107): 게시글 행 배타 락을 먼저 잡아야 INSERT의 FK 확인과 엇갈려 데드락이 나지 않는다.
      * 댓글 삭제도 글 행을 먼저 잠그므로, 잠근 뒤 부모가 남아 있으면 답글을 저장할 때까지 지워지지 않는다 (#259)
      */
-    private Long save(CommentRequestDto request, Board board, Comments.CommentsBuilder comment) {
+    private Long save(CommentRequestDto request, Board board, Comment.CommentBuilder comment) {
         boardRepository.incrementCommentCount(board.getBoardId());
-        if (request.getParentId() != null && commentRepository.findForReply(request.getParentId()).isEmpty()) {
+        if (request.parentId() != null && commentRepository.findForReply(request.parentId()).isEmpty()) {
             throw parentGone();
         }
         return commentRepository.save(comment
-                .content(request.getContent())
+                .content(request.content())
                 .board(board)
-                .parentId(request.getParentId())
+                .parentId(request.parentId())
                 .createdAt(LocalDateTime.now())
                 .build()).getCommentId();
     }
@@ -121,15 +120,15 @@ public class CommentService {
         Board board = findBoard(boardId); // 지운 글의 댓글은 보이지 않는다 (#205)
         // 비회원이 썼거나 탈퇴한 회원의 글이면 null
         Long postWriter = board.getMember() == null ? null : board.getMember().getMemberCode();
-        Page<Comments> comments = commentRepository.findVisible(boardId, pageable);
-        List<Long> ids = comments.map(Comments::getCommentId).getContent();
+        Page<Comment> comments = commentRepository.findVisible(boardId, pageable);
+        List<Long> ids = comments.map(Comment::getCommentId).getContent();
         Map<Long, List<CommentResponseDto>> replies = ids.isEmpty() ? Map.of()
-                : commentRepository.findReplies(ids).stream().collect(Collectors.groupingBy(Comments::getParentId,
+                : commentRepository.findReplies(ids).stream().collect(Collectors.groupingBy(Comment::getParentId,
                         Collectors.mapping(reply -> toDto(reply, viewerId, postWriter, List.of()), Collectors.toList())));
         return comments.map(comment -> toDto(comment, viewerId, postWriter, replies.getOrDefault(comment.getCommentId(), List.of())));
     }
 
-    private static CommentResponseDto toDto(Comments comment, String viewerId, Long postWriter, List<CommentResponseDto> replies) {
+    private static CommentResponseDto toDto(Comment comment, String viewerId, Long postWriter, List<CommentResponseDto> replies) {
         CommentResponseDto.CommentResponseDtoBuilder dto = CommentResponseDto.builder()
                 .commentId(comment.getCommentId())
                 .createdAt(comment.getCreatedAt())
@@ -153,7 +152,7 @@ public class CommentService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void editComment(Long commentId, CommentEditRequestDto request, String memberId) {
-        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
+        Comment comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
                 .filter(c -> c.getBoard().getDeletedAt() == null) // 지운 글의 댓글은 보이지 않는다 (#205)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
         if (comment.isGuest()) {
@@ -172,15 +171,14 @@ public class CommentService {
 
     // 댓글 소프트 삭제: deletedAt만 채운다
     @Transactional(rollbackFor = Exception.class)
-    public boolean softDeleteComment(CommentDeleteRequestDto request, String memberId) {
-        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(request.getCommentId())
+    public void softDeleteComment(Long commentId, String password, String memberId) {
+        Comment comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
-        if (!matchesPassword(comment, request.getPassword(), memberId)) {
-            return false;
+        if (!matchesPassword(comment, password, memberId)) {
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
         }
 
         softDelete(comment, false);
-        return true;
     }
 
     /** 내가 쓴 댓글과 답글, 최신순 (#263) */
@@ -195,12 +193,12 @@ public class CommentService {
      */
     @Transactional(readOnly = true)
     public boolean checkPassword(Long commentId, String password, String memberId) {
-        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
+        Comment comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
         return matchesPassword(comment, password, memberId);
     }
 
-    private boolean matchesPassword(Comments comment, String password, String memberId) {
+    private boolean matchesPassword(Comment comment, String password, String memberId) {
         if (comment.isGuest()) {
             return matchesGuest(comment, password);
         }
@@ -210,11 +208,11 @@ public class CommentService {
     }
 
     /** 비회원 댓글은 로그인과 관계없이 댓글 비밀번호로만 고치고 지운다 (#215) */
-    private boolean matchesGuest(Comments comment, String password) {
+    private boolean matchesGuest(Comment comment, String password) {
         return guard.matchesGuest("COMMENT:" + comment.getCommentId(), password, comment.getGuestPassword());
     }
 
-    private static void checkOwner(Comments comment, String memberId, String message) {
+    private static void checkOwner(Comment comment, String memberId, String message) {
         if (memberId == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "로그인 해주세요.");
         }
@@ -226,7 +224,7 @@ public class CommentService {
     /** 관리자 삭제 (#205): 작성자와 비밀번호를 보지 않고 지운다 */
     @Transactional(rollbackFor = Exception.class)
     public void deleteCommentByAdmin(Long commentId) {
-        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
+        Comment comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
         softDelete(comment, true);
         log.info("관리자가 댓글 삭제: commentId={}", commentId);
@@ -260,7 +258,7 @@ public class CommentService {
      * 글 행을 먼저 잠그고(댓글 수를 줄이고) 댓글을 지운다. 답글 쓰기와 순서가 같아야 서로 기다리다 멈추지 않는다 (#259).
      * 그사이 다른 요청이 먼저 지웠으면 예외로 되돌려 댓글 수가 두 번 줄지 않는다 (#205)
      */
-    private void softDelete(Comments comment, boolean byAdmin) {
+    private void softDelete(Comment comment, boolean byAdmin) {
         boardRepository.decrementCommentCount(comment.getBoard().getBoardId());
         if (commentRepository.softDelete(comment.getCommentId(), LocalDateTime.now(), byAdmin) == 0) {
             throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND);

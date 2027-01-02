@@ -4,15 +4,15 @@ import jakarta.persistence.EntityManagerFactory;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
-import org.example.stockradar.feature.auth.service.SmtpMailService;
-import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
-import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingResponseDto;
+import org.example.stockradar.feature.auth.service.TextMailService;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerCreateDto;
+import org.example.stockradar.feature.inquiry.dto.AdminInquiryDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryAnswerEditDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryCountsDto;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
 import org.example.stockradar.feature.inquiry.entity.InquiryMailStatus;
 import org.example.stockradar.feature.inquiry.entity.InquiryStatus;
-import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
+import org.example.stockradar.feature.inquiry.repository.InquiryAnswerRepository;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -71,18 +71,18 @@ import static org.mockito.Mockito.verify;
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({CustomerInquiryProcessingService.class, InquiryAnswerMailer.class})
+@Import({InquiryAnswerService.class, InquiryAnswerMailer.class})
 class InquiryAnswerMailTest {
 
     @Container
     @ServiceConnection
     static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
-    @MockitoBean SmtpMailService mailService;
+    @MockitoBean TextMailService mailService;
 
-    @Autowired CustomerInquiryProcessingService service;
+    @Autowired InquiryAnswerService service;
     @Autowired CustomerInquiryRepository inquiryRepository;
-    @Autowired CustomerInquiryProcessingRepository processingRepository;
+    @Autowired InquiryAnswerRepository answerRepository;
     @Autowired MemberRepository memberRepository;
     @Autowired TransactionTemplate transactionTemplate;
     @Autowired JdbcTemplate jdbc;
@@ -107,8 +107,8 @@ class InquiryAnswerMailTest {
                 .build()).getInquiryId();
     }
 
-    private CustomerInquiryProcessingResponseDto answer(Long inquiryId) {
-        return service.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변 내용", null));
+    private AdminInquiryDto answer(Long inquiryId) {
+        return service.processInquiry(inquiryId, new InquiryAnswerCreateDto("답변 내용", null));
     }
 
     private Long answered() {
@@ -127,7 +127,7 @@ class InquiryAnswerMailTest {
     }
 
     private InquiryMailStatus shown(Long inquiryId) {
-        return service.getInquiryById(inquiryId).getAnswer().mailStatus();
+        return service.getInquiryById(inquiryId).answer().mailStatus();
     }
 
     private void awaitStatus(Long inquiryId, InquiryMailStatus expected) {
@@ -150,10 +150,10 @@ class InquiryAnswerMailTest {
 
         var saved = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> answer(inquiryId));
 
-        assertThat(saved.getInquiryStatus()).isEqualTo(1);
-        assertThat(saved.getAnswer().content()).isEqualTo("답변 내용");
-        assertThat(saved.getAnswer().answeredAt()).isNotNull();
-        assertThat(saved.getAnswer().mailStatus()).isEqualTo(InquiryMailStatus.SENDING);
+        assertThat(saved.inquiryStatus()).isEqualTo(1);
+        assertThat(saved.answer().content()).isEqualTo("답변 내용");
+        assertThat(saved.answer().answeredAt()).isNotNull();
+        assertThat(saved.answer().mailStatus()).isEqualTo(InquiryMailStatus.SENDING);
         assertThat(shown(inquiryId)).isEqualTo(InquiryMailStatus.SENDING);
         smtp.countDown();
         awaitStatus(inquiryId, InquiryMailStatus.SENT);
@@ -186,8 +186,8 @@ class InquiryAnswerMailTest {
 
         awaitStatus(inquiryId, InquiryMailStatus.FAILED);
         var inquiry = service.getInquiryById(inquiryId);
-        assertThat(inquiry.getInquiryStatus()).isEqualTo(1);
-        assertThat(inquiry.getAnswer().content()).isEqualTo("답변 내용");
+        assertThat(inquiry.inquiryStatus()).isEqualTo(1);
+        assertThat(inquiry.answer().content()).isEqualTo("답변 내용");
         assertThat(service.getCounts()).isEqualTo(new InquiryCountsDto(0, 1));
         assertThat(output.getAll()).contains("문의 " + inquiryId + " 답변 메일 발송 실패").doesNotContain(member.getMemberId());
     }
@@ -202,8 +202,8 @@ class InquiryAnswerMailTest {
         });
 
         verify(mailService, after(500).never()).sendMail(anyString(), anyString(), anyString());
-        assertThat(service.getInquiryById(inquiryId).getInquiryStatus()).isZero();
-        assertThat(service.getInquiryById(inquiryId).getAnswer()).isNull();
+        assertThat(service.getInquiryById(inquiryId).inquiryStatus()).isZero();
+        assertThat(service.getInquiryById(inquiryId).answer()).isNull();
     }
 
     @Test
@@ -233,7 +233,7 @@ class InquiryAnswerMailTest {
         assertThat(sending.await(5, TimeUnit.SECONDS)).isTrue();
 
         transactionTemplate.executeWithoutResult(status -> { // MemberWithdrawalService와 같은 순서
-            processingRepository.deleteByMemberCode(member.getMemberCode());
+            answerRepository.deleteByMemberCode(member.getMemberCode());
             inquiryRepository.deleteByMemberCode(member.getMemberCode());
         });
         Statistics statistics = statistics();
@@ -246,21 +246,21 @@ class InquiryAnswerMailTest {
         }
         assertThat(statistics.getPrepareStatementCount()).isGreaterThan(before); // 결과를 적으려고 했다
         verify(mailService, after(300).times(1)).sendMail(anyString(), anyString(), anyString());
-        assertThat(processingRepository.count()).isZero();
+        assertThat(answerRepository.count()).isZero();
         assertThat(output.getAll()).doesNotContain("Unexpected exception");
     }
 
     @Test
     void 못_보낸_메일을_다시_보내면_표시와_개수가_사라지고_답변은_그대로다() {
         for (Long inquiryId : List.of(answeredWith(InquiryMailStatus.FAILED, 0), answeredWith(InquiryMailStatus.SENDING, 6))) {
-            var before = service.getInquiryById(inquiryId).getAnswer();
+            var before = service.getInquiryById(inquiryId).answer();
 
-            var resent = service.resendMail(inquiryId).getAnswer();
+            var resent = service.resendMail(inquiryId).answer();
 
             assertThat(resent.mailStatus()).isEqualTo(InquiryMailStatus.SENDING); // 답변한 때가 아니라 다시 보내기 시작한 때로 잰다
             assertThat(resent.answeredAt()).isEqualTo(before.answeredAt());
             awaitStatus(inquiryId, InquiryMailStatus.SENT);
-            assertThat(service.getInquiryById(inquiryId).getAnswer()).usingRecursiveComparison().ignoringFields("mailStatus").isEqualTo(before);
+            assertThat(service.getInquiryById(inquiryId).answer()).usingRecursiveComparison().ignoringFields("mailStatus").isEqualTo(before);
         }
         assertThat(service.getCounts().mailFailed()).isZero();
         verify(mailService, timeout(3000).times(4)).sendMail(eq(member.getMemberId()), anyString(), anyString()); // 문의마다 처음과 다시
@@ -282,7 +282,7 @@ class InquiryAnswerMailTest {
         Long inquiryId = answeredWith(InquiryMailStatus.FAILED, 0);
         clearInvocations(mailService);
 
-        var edited = service.editAnswer(inquiryId, new InquiryAnswerEditDto("고친 답변")).getAnswer();
+        var edited = service.editAnswer(inquiryId, new InquiryAnswerEditDto("고친 답변")).answer();
 
         assertThat(edited.content()).isEqualTo("고친 답변");
         assertThat(edited.updatedAt()).isNotNull();
@@ -300,7 +300,7 @@ class InquiryAnswerMailTest {
         smtp.countDown();
 
         awaitStatus(inquiryId, InquiryMailStatus.SENT);
-        assertThat(service.getInquiryById(inquiryId).getAnswer().content()).isEqualTo("고친 답변");
+        assertThat(service.getInquiryById(inquiryId).answer().content()).isEqualTo("고친 답변");
     }
 
     @Test
@@ -378,14 +378,14 @@ class InquiryAnswerMailTest {
         Statistics statistics = statistics();
 
         long start = statistics.getPrepareStatementCount();
-        Page<CustomerInquiryProcessingResponseDto> first = service.getAnsweredInquiries(PageRequest.of(0, 10));
+        Page<AdminInquiryDto> first = service.getAnsweredInquiries(PageRequest.of(0, 10));
         assertThat(statistics.getPrepareStatementCount() - start).isEqualTo(2); // 목록과 개수
         assertThat(first.getTotalElements()).isEqualTo(12);
-        assertThat(first.getContent()).extracting(CustomerInquiryProcessingResponseDto::getInquiryId).containsExactlyElementsOf(ids.subList(0, 10));
-        assertThat(first.getContent().get(0).getAnswer().content()).isEqualTo("답변 내용");
-        assertThat(first.getContent()).extracting(CustomerInquiryProcessingResponseDto::getMemberEmail).doesNotHaveDuplicates().doesNotContain("Unknown");
+        assertThat(first.getContent()).extracting(AdminInquiryDto::inquiryId).containsExactlyElementsOf(ids.subList(0, 10));
+        assertThat(first.getContent().get(0).answer().content()).isEqualTo("답변 내용");
+        assertThat(first.getContent()).extracting(AdminInquiryDto::memberEmail).doesNotHaveDuplicates().doesNotContain("Unknown");
         assertThat(service.getAnsweredInquiries(PageRequest.of(1, 10)).getContent())
-                .extracting(CustomerInquiryProcessingResponseDto::getInquiryId).containsExactly(ids.get(11), ids.get(10));
+                .extracting(AdminInquiryDto::inquiryId).containsExactly(ids.get(11), ids.get(10));
     }
 
     private Statistics statistics() {
@@ -400,8 +400,8 @@ class InquiryAnswerMailTest {
         var list = service.getInquiryList();
         var detail = service.getInquiryById(inquiryId);
 
-        assertThat(list).anyMatch(dto -> dto.getInquiryId().equals(inquiryId) && dto.getMemberEmail().equals(member.getMemberId()));
-        assertThat(detail.getMemberEmail()).isEqualTo(member.getMemberId());
+        assertThat(list).anyMatch(dto -> dto.inquiryId().equals(inquiryId) && dto.memberEmail().equals(member.getMemberId()));
+        assertThat(detail.memberEmail()).isEqualTo(member.getMemberId());
     }
 
     /** 목록은 문의자를 함께 읽어, 문의마다 회원을 따로 조회하지 않는다 (#141) */

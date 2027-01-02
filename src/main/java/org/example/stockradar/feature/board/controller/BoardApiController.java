@@ -15,6 +15,7 @@ import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.dto.TalkedModelDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
+import org.example.stockradar.feature.board.service.BoardLikeService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -42,6 +43,7 @@ public class BoardApiController {
     private static final int PAGE_SIZE = 10;
 
     private final BoardService boardService;
+    private final BoardLikeService boardLikeService;
 
     /** 최신순 목록. 말머리, 모델, 제목 검색은 함께 쓸 수 있다 (#255) */
     @Operation(summary = "게시글 목록 (최신순)", description = "category(말머리), model(모델 slug), keyword(제목 검색)는 선택이고 함께 쓸 수 있다")
@@ -74,8 +76,7 @@ public class BoardApiController {
     public ResponseEntity<ApiResponse<BoardResponseDto>> getBoard(@PathVariable Long boardId, Authentication authentication) {
         String viewerId = authentication == null ? null : authentication.getName();
         BoardResponseDto board = boardService.findBoardResponseDtoByBoardId(boardId).markMine(viewerId);
-        board.setLiked(boardService.isLiked(boardId, viewerId));
-        return ResponseEntity.ok(ApiResponse.ok(board));
+        return ResponseEntity.ok(ApiResponse.ok(board.withLiked(boardLikeService.isLiked(boardId, viewerId))));
     }
 
     /** 추천 (#257). 여러 번 불러도 한 번 추천한 것과 같다 */
@@ -83,14 +84,14 @@ public class BoardApiController {
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @PutMapping("/{boardId}/like")
     public ResponseEntity<ApiResponse<BoardLikeDto>> likeBoard(@PathVariable Long boardId, Authentication authentication) {
-        return ResponseEntity.ok(ApiResponse.ok(boardService.like(boardId, authentication.getName())));
+        return ResponseEntity.ok(ApiResponse.ok(boardLikeService.like(boardId, authentication.getName())));
     }
 
     @Operation(summary = "게시글 추천 취소 (회원만)")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @DeleteMapping("/{boardId}/like")
     public ResponseEntity<ApiResponse<BoardLikeDto>> unlikeBoard(@PathVariable Long boardId, Authentication authentication) {
-        return ResponseEntity.ok(ApiResponse.ok(boardService.unlike(boardId, authentication.getName())));
+        return ResponseEntity.ok(ApiResponse.ok(boardLikeService.unlike(boardId, authentication.getName())));
     }
 
     /** 로그인했으면 회원 글, 아니면 guestNickname·guestPassword로 비회원 글 (#215) */
@@ -135,9 +136,7 @@ public class BoardApiController {
                                                          Authentication authentication,
                                                          HttpServletRequest httpRequest) {
         String memberId = LoginState.memberIdOrNull(authentication, httpRequest);
-        if (!boardService.deleteBoard(boardId, request.getPassword(), memberId)) {
-            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
-        }
+        boardService.deleteBoard(boardId, request.password(), memberId);
         return ResponseEntity.ok(ApiResponse.ok(null, "게시글이 삭제되었습니다."));
     }
 
@@ -150,7 +149,7 @@ public class BoardApiController {
                                                            @RequestBody BoardDeleteRequestDto request,
                                                            Authentication authentication,
                                                            HttpServletRequest httpRequest) {
-        if (!boardService.checkPassword(boardId, request.getPassword(), LoginState.memberIdOrNull(authentication, httpRequest))) {
+        if (!boardService.checkPassword(boardId, request.password(), LoginState.memberIdOrNull(authentication, httpRequest))) {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
         }
         return ResponseEntity.ok(ApiResponse.ok(null));

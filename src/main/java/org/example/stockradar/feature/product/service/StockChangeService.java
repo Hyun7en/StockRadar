@@ -31,8 +31,7 @@ public class StockChangeService {
      * 주어진 제품의 DB에 저장된 마지막 알림 전송 상태와 현재 재고 상태를 비교하여,
      * 변경된 경우 재고가 바뀌었다고 알리고, DB의 lastNotifiedAvailability를 업데이트합니다.
      * 행을 잠그고 확인하므로 동시에 불려도 한 번만 알린다. 보낼 알림도 같은 트랜잭션에서 저장되고, 저장이 실패하면 함께 되돌려진다 (ADR 0032).
-     * @param productStoreId 대상 판매처 제품 ID
-     * @return 재고 상태가 바뀌어 알림 처리를 했으면 true (관심 등록한 회원이 없어도 true)
+     * 재고 상태가 바뀌어 알림 처리를 했으면 true를 돌려준다 (관심 등록한 회원이 없어도 true)
      */
     @Transactional(rollbackFor = Exception.class)
     public boolean checkAndNotify(Long productStoreId) {

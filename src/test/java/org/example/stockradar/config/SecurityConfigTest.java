@@ -39,13 +39,15 @@ import org.example.stockradar.feature.board.entity.ReportReason;
 import org.example.stockradar.feature.board.entity.ReportResult;
 import org.example.stockradar.feature.board.entity.ReportTarget;
 import org.example.stockradar.feature.board.image.BoardImageService;
+import org.example.stockradar.feature.board.service.BoardAdminService;
+import org.example.stockradar.feature.board.service.BoardLikeService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.ReportService;
-import org.example.stockradar.feature.inquiry.controller.CustomerInquiryProcessingController;
+import org.example.stockradar.feature.inquiry.controller.InquiryAnswerController;
 import org.example.stockradar.feature.inquiry.controller.MyInquiryController;
 import org.example.stockradar.feature.inquiry.dto.MyInquiryEditDto;
-import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.inquiry.service.InquiryAnswerService;
 import org.example.stockradar.feature.inquiry.service.CustomerInquiryService;
 import org.example.stockradar.feature.news.controller.NewsAdminController;
 import org.example.stockradar.feature.news.controller.NewsController;
@@ -104,7 +106,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 세션 쿠키가 실제 보안 필터를 지나 어떻게 처리되는지 확인한다 (ADR 0019) */
-@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, WithdrawalIdentityController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class, CustomerInquiryProcessingController.class, MyInquiryController.class, AdminTodoController.class}, properties = {
+@WebMvcTest(controllers = {AuthApiController.class, MemberApiController.class, WithdrawalIdentityController.class, BoardApiController.class, BoardImageController.class, CommentController.class, BoardAdminController.class, MyPostController.class, ReportController.class, ReportAdminController.class, NewsController.class, NewsAdminController.class, InquiryAnswerController.class, MyInquiryController.class, AdminTodoController.class}, properties = {
         // 소셜 로그인 설정 검증만 통과시키는 값 (실제 로그인은 하지 않는다)
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.discord.client-id=test",
@@ -141,6 +143,10 @@ class SecurityConfigTest {
     @MockitoBean
     BoardService boardService;
     @MockitoBean
+    BoardAdminService boardAdminService;
+    @MockitoBean
+    BoardLikeService boardLikeService;
+    @MockitoBean
     BoardImageService imageService;
     @MockitoBean
     CommentService commentService;
@@ -149,7 +155,7 @@ class SecurityConfigTest {
     @MockitoBean
     NewsService newsService;
     @MockitoBean
-    CustomerInquiryProcessingService inquiryService;
+    InquiryAnswerService inquiryService;
     @MockitoBean
     CustomerInquiryService myInquiryService;
 
@@ -277,7 +283,7 @@ class SecurityConfigTest {
     @Test
     void 로그인하지_않아도_닉네임과_비밀번호로_글과_댓글을_쓴다() throws Exception {
         given(boardService.saveGuestBoard(any(), any())).willReturn(Board.builder().boardId(9L).build());
-        given(commentService.insertGuestComment(any(), any())).willReturn(9L);
+        given(commentService.insertGuestComment(any(), any(), any())).willReturn(9L);
 
         mockMvc.perform(post("/api/v1/boards").contentType(MediaType.APPLICATION_JSON).content(GUEST_POST)).andExpect(status().isCreated());
         mockMvc.perform(post("/api/v1/boards/1/comments").contentType(MediaType.APPLICATION_JSON).content(GUEST_COMMENT))
@@ -342,14 +348,14 @@ class SecurityConfigTest {
     void 추천은_회원만_하고_인기글은_누구나_본다() throws Exception {
         mockMvc.perform(put("/api/v1/boards/1/like")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/v1/boards/1/like")).andExpect(status().isUnauthorized());
-        verifyNoInteractions(boardService);
+        verifyNoInteractions(boardService, boardLikeService);
 
         mockMvc.perform(get("/api/v1/boards/popular")).andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/boards/models")).andExpect(status().isOk());
         mockMvc.perform(put("/api/v1/boards/1/like").cookie(SESSION)).andExpect(status().isOk());
-        verify(boardService).like(1L, "me@test.com");
+        verify(boardLikeService).like(1L, "me@test.com");
         mockMvc.perform(delete("/api/v1/boards/1/like").cookie(SESSION)).andExpect(status().isOk());
-        verify(boardService).unlike(1L, "me@test.com");
+        verify(boardLikeService).unlike(1L, "me@test.com");
     }
 
     @Test
@@ -357,7 +363,7 @@ class SecurityConfigTest {
         given(sessions.getMemberId("admin")).willReturn("admin@test.com");
         given(sessions.extendIfRemembered("admin")).willReturn(null);
         given(members.findByMemberId("admin@test.com")).willReturn(new Member("admin@test.com", "pw", "운영", null, Role.ADMIN));
-        given(boardService.findGuestIp(1L)).willReturn("1.2.3.4");
+        given(boardAdminService.findGuestIp(1L)).willReturn("1.2.3.4");
         given(commentService.findGuestIp(2L)).willReturn("5.6.7.8");
         Cookie admin = new Cookie("SESSION_ID", "admin");
 
@@ -380,12 +386,12 @@ class SecurityConfigTest {
         mockMvc.perform(delete("/api/v1/admin/boards/1")).andExpect(status().isUnauthorized());
         mockMvc.perform(delete("/api/v1/admin/boards/1").cookie(SESSION)).andExpect(status().isForbidden());
         mockMvc.perform(delete("/api/v1/admin/comments/2").cookie(SESSION)).andExpect(status().isForbidden());
-        verify(boardService, never()).deleteBoardByAdmin(1L);
+        verify(boardAdminService, never()).deleteBoardByAdmin(1L);
         verify(commentService, never()).deleteCommentByAdmin(2L);
 
         mockMvc.perform(delete("/api/v1/admin/boards/1").cookie(admin)).andExpect(status().isOk());
         mockMvc.perform(delete("/api/v1/admin/comments/2").cookie(admin)).andExpect(status().isOk());
-        verify(boardService).deleteBoardByAdmin(1L);
+        verify(boardAdminService).deleteBoardByAdmin(1L);
         verify(commentService).deleteCommentByAdmin(2L);
     }
 
@@ -432,11 +438,11 @@ class SecurityConfigTest {
             mockMvc.perform(post(path)).andExpect(status().isUnauthorized());
             mockMvc.perform(post(path).cookie(SESSION)).andExpect(status().isForbidden());
         }
-        verifyNoInteractions(boardService, commentService);
+        verifyNoInteractions(boardService, boardAdminService, commentService);
 
         mockMvc.perform(post("/api/v1/admin/boards/1/restore").cookie(new Cookie("SESSION_ID", "admin"))).andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/admin/comments/2/restore").cookie(new Cookie("SESSION_ID", "admin"))).andExpect(status().isOk());
-        verify(boardService).restoreBoardByAdmin(1L);
+        verify(boardAdminService).restoreBoardByAdmin(1L);
         verify(commentService).restoreCommentByAdmin(2L);
     }
 
@@ -647,7 +653,7 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/admin/boards/1/ip").cookie(admin)).andExpect(status().isInternalServerError());
         mockMvc.perform(delete("/api/v1/admin/boards/1").cookie(admin)).andExpect(status().isInternalServerError());
 
-        verifyNoInteractions(boardService);
+        verifyNoInteractions(boardService, boardAdminService);
     }
 
     @Test

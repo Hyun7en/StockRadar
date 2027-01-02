@@ -58,7 +58,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 /** 알림 메시지의 유형(notificationType): 전에 쌓인 메시지를 그대로 읽고, 모르는 유형은 보내지 않고 DLQ로 보낸다 (EmbeddedKafka, #309) */
 @SpringBootTest(classes = {KafkaConsumerConfig.class, NotificationDeliveryConsumer.class, KafkaNotificationProducer.class,
-        NotificationDeliveryService.class, NotificationLogService.class, EmailService.class, NotificationTypeMessageTest.TemplateConfig.class},
+        NotificationDeliveryService.class, NotificationLogService.class, NotificationMailService.class, NotificationTypeMessageTest.TemplateConfig.class},
         properties = {
                 "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}",
                 "spring.kafka.producer.value-serializer=org.springframework.kafka.support.serializer.JacksonJsonSerializer",

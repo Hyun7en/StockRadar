@@ -84,7 +84,7 @@ class NotificationDedupTest {
     @Autowired TransactionTemplate tx;
     @Autowired EntityManager em;
     @MockitoSpyBean NotificationLogService logService;
-    @MockitoBean EmailService email;
+    @MockitoBean NotificationMailService email;
     @MockitoBean CoolsmsService sms;
     @MockitoBean DiscordService discord;
 
@@ -188,7 +188,7 @@ class NotificationDedupTest {
         send("notification-discord", message(eventId, memberId));
         awaitEmailTopicDone();
 
-        verify(logService, timeout(20_000).times(3)).recordSent(argThat(e -> memberId.equals(e.getMemberId())), any());
+        verify(logService, timeout(20_000).times(3)).recordSent(argThat(e -> memberId.equals(e.memberId())), any());
         verifyEmails(1);
         verify(sms, times(1)).sendSmsNotification(any(), any(), any(), any(), any());
         verify(discord, times(1)).sendDirectMessageNotification(any(), any(), any(), any(), any());
@@ -197,7 +197,7 @@ class NotificationDedupTest {
     @Test
     void 보낸_뒤_이력_저장이_실패해도_다시_보내지_않는다() {
         willThrow(new DataAccessResourceFailureException("db down"))
-                .given(logService).recordSent(argThat(e -> e != null && memberId.equals(e.getMemberId())), any());
+                .given(logService).recordSent(argThat(e -> e != null && memberId.equals(e.memberId())), any());
 
         send(EMAIL, message(eventId, memberId));
         awaitEmailTopicDone();
@@ -225,12 +225,12 @@ class NotificationDedupTest {
     @Test
     void 시작을_기록하지_못하면_보내지_않고_재시도한다() {
         willThrow(new DataAccessResourceFailureException("db down")).willCallRealMethod()
-                .given(logService).start(argThat(e -> e != null && memberId.equals(e.getMemberId())), any());
+                .given(logService).start(argThat(e -> e != null && memberId.equals(e.memberId())), any());
 
         send(EMAIL, message(eventId, memberId));
         awaitEmailTopicDone();
 
-        verify(logService, times(2)).start(argThat(e -> memberId.equals(e.getMemberId())), any());
+        verify(logService, times(2)).start(argThat(e -> memberId.equals(e.memberId())), any());
         verifyEmails(1);
         assertThat(logs()).containsExactly("EMAIL SENT");
     }

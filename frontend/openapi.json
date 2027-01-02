@@ -499,7 +499,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseListCustomerInquiryProcessingResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponseListAdminInquiryDto"
                 }
               }
             },
@@ -551,7 +551,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponsePageResponseCustomerInquiryProcessingResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseAdminInquiryDto"
                 }
               }
             },
@@ -644,7 +644,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseCustomerInquiryProcessingResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponseAdminInquiryDto"
                 }
               }
             },
@@ -695,7 +695,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/CustomerInquiryProcessingRequestDto"
+                "$ref" : "#/components/schemas/InquiryAnswerCreateDto"
               }
             }
           },
@@ -706,7 +706,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseCustomerInquiryProcessingResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponseAdminInquiryDto"
                 }
               }
             },
@@ -766,7 +766,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseCustomerInquiryProcessingResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponseAdminInquiryDto"
                 }
               }
             },
@@ -818,7 +818,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseCustomerInquiryProcessingResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponseAdminInquiryDto"
                 }
               }
             },
@@ -1443,7 +1443,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseViewResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponseMeResponse"
                 }
               }
             },
@@ -1568,7 +1568,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseViewResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponseMeResponse"
                 }
               }
             },
@@ -1866,7 +1866,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseViewResponseDto"
+                  "$ref" : "#/components/schemas/ApiResponseMeResponse"
                 }
               }
             },
@@ -4839,6 +4839,46 @@
   },
   "components" : {
     "schemas" : {
+      "AdminInquiryDto" : {
+        "type" : "object",
+        "properties" : {
+          "answer" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/InquiryAnswerDto",
+            "description" : "보낸 답변. 답변하지 않았으면 null. 미처리 문의 목록에는 없다"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "inquiryCategory" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "inquiryContent" : {
+            "type" : [ "string", "null" ]
+          },
+          "inquiryId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inquiryStatus" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "inquiryTitle" : {
+            "type" : "string"
+          },
+          "memberEmail" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "문의한 사람이 문의를 고친 때. 고친 적이 없으면 null. 답변할 때 그대로 돌려보낸다"
+          }
+        }
+      },
       "AdminTodoDto" : {
         "type" : "object",
         "properties" : {
@@ -4849,6 +4889,23 @@
           "reports" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "ApiResponseAdminInquiryDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AdminInquiryDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
           }
         }
       },
@@ -4937,23 +4994,6 @@
           }
         }
       },
-      "ApiResponseCustomerInquiryProcessingResponseDto" : {
-        "type" : "object",
-        "properties" : {
-          "data" : {
-            "$ref" : "#/components/schemas/CustomerInquiryProcessingResponseDto"
-          },
-          "errorCode" : {
-            "type" : "string"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "success" : {
-            "type" : "boolean"
-          }
-        }
-      },
       "ApiResponseCustomerInquiryResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -5005,13 +5045,13 @@
           }
         }
       },
-      "ApiResponseListBoardResponseDto" : {
+      "ApiResponseListAdminInquiryDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/BoardResponseDto"
+              "$ref" : "#/components/schemas/AdminInquiryDto"
             }
           },
           "errorCode" : {
@@ -5025,13 +5065,13 @@
           }
         }
       },
-      "ApiResponseListCustomerInquiryProcessingResponseDto" : {
+      "ApiResponseListBoardResponseDto" : {
         "type" : "object",
         "properties" : {
           "data" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/CustomerInquiryProcessingResponseDto"
+              "$ref" : "#/components/schemas/BoardResponseDto"
             }
           },
           "errorCode" : {
@@ -5206,6 +5246,23 @@
           }
         }
       },
+      "ApiResponseMeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/MeResponse"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseMemberCountsDto" : {
         "type" : "object",
         "properties" : {
@@ -5291,6 +5348,23 @@
           }
         }
       },
+      "ApiResponsePageResponseAdminInquiryDto" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseAdminInquiryDto"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponsePageResponseBoardResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -5313,23 +5387,6 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/PageResponseCommentResponseDto"
-          },
-          "errorCode" : {
-            "type" : "string"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "success" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "ApiResponsePageResponseCustomerInquiryProcessingResponseDto" : {
-        "type" : "object",
-        "properties" : {
-          "data" : {
-            "$ref" : "#/components/schemas/PageResponseCustomerInquiryProcessingResponseDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -5551,23 +5608,6 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/SocialSignupResponse"
-          },
-          "errorCode" : {
-            "type" : "string"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "success" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "ApiResponseViewResponseDto" : {
-        "type" : "object",
-        "properties" : {
-          "data" : {
-            "$ref" : "#/components/schemas/ViewResponseDto"
           },
           "errorCode" : {
             "type" : "string"
@@ -5869,62 +5909,6 @@
           }
         }
       },
-      "CustomerInquiryProcessingRequestDto" : {
-        "type" : "object",
-        "properties" : {
-          "inquiryUpdatedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time",
-            "description" : "보고 답한 문의의 updatedAt. 그사이 문의가 바뀌었으면 409"
-          },
-          "processingContent" : {
-            "type" : "string",
-            "maxLength" : 255,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "processingContent" ]
-      },
-      "CustomerInquiryProcessingResponseDto" : {
-        "type" : "object",
-        "properties" : {
-          "answer" : {
-            "type" : "null",
-            "$ref" : "#/components/schemas/InquiryAnswerDto",
-            "description" : "보낸 답변. 답변하지 않았으면 null. 미처리 문의 목록에는 없다"
-          },
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "inquiryCategory" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "inquiryContent" : {
-            "type" : [ "string", "null" ]
-          },
-          "inquiryId" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "inquiryStatus" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "inquiryTitle" : {
-            "type" : "string"
-          },
-          "memberEmail" : {
-            "type" : "string"
-          },
-          "updatedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time",
-            "description" : "문의한 사람이 문의를 고친 때. 고친 적이 없으면 null. 답변할 때 그대로 돌려보낸다"
-          }
-        }
-      },
       "CustomerInquiryResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -6064,6 +6048,22 @@
           }
         }
       },
+      "InquiryAnswerCreateDto" : {
+        "type" : "object",
+        "properties" : {
+          "inquiryUpdatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "보고 답한 문의의 updatedAt. 그사이 문의가 바뀌었으면 409"
+          },
+          "processingContent" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "processingContent" ]
+      },
       "InquiryAnswerDto" : {
         "type" : "object",
         "properties" : {
@@ -6198,6 +6198,21 @@
           }
         },
         "required" : [ "memberId", "memberPw" ]
+      },
+      "MeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "memberId" : {
+            "type" : [ "string", "null" ]
+          },
+          "nickname" : {
+            "type" : [ "string", "null" ]
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "GUEST", "MEMBER", "ADMIN" ]
+          }
+        }
       },
       "MemberCountsDto" : {
         "type" : "object",
@@ -6571,6 +6586,39 @@
           }
         }
       },
+      "PageResponseAdminInquiryDto" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminInquiryDto"
+            }
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "last" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "PageResponseBoardResponseDto" : {
         "type" : "object",
         "properties" : {
@@ -6611,39 +6659,6 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/CommentResponseDto"
-            }
-          },
-          "first" : {
-            "type" : "boolean"
-          },
-          "last" : {
-            "type" : "boolean"
-          },
-          "number" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "size" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "totalElements" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "totalPages" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
-      },
-      "PageResponseCustomerInquiryProcessingResponseDto" : {
-        "type" : "object",
-        "properties" : {
-          "content" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/CustomerInquiryProcessingResponseDto"
             }
           },
           "first" : {
@@ -7395,21 +7410,6 @@
           "file" : {
             "type" : "string",
             "format" : "binary"
-          }
-        }
-      },
-      "ViewResponseDto" : {
-        "type" : "object",
-        "properties" : {
-          "memberId" : {
-            "type" : [ "string", "null" ]
-          },
-          "nickname" : {
-            "type" : [ "string", "null" ]
-          },
-          "role" : {
-            "type" : "string",
-            "enum" : [ "GUEST", "MEMBER", "ADMIN" ]
           }
         }
       },

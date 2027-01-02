@@ -1,20 +1,19 @@
 package org.example.stockradar.feature.board.dto;
 
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 /**
  * @author Hyun7en
  */
 
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-@Data
-public class BoardDeleteRequestDto {
-    private Long boardId;
-    @lombok.ToString.Exclude
-    private String password;
+public record BoardDeleteRequestDto(
+        Long boardId,
+        String password) {
+
+    /** 비밀번호가 로그에 남지 않게 */
+    @Override
+    public String toString() {
+        return "BoardDeleteRequestDto[boardId=" + boardId + "]";
+    }
 }

@@ -4,7 +4,6 @@ import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
-import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.image.BoardImageLinker;
@@ -53,7 +52,7 @@ import static org.mockito.BDDMockito.given;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({BoardService.class, BoardAdminService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class BoardCommentCountTest {
 
     @Container
@@ -64,6 +63,7 @@ class BoardCommentCountTest {
     @MockitoBean RedisRateLimiter rateLimiter; // 비회원 제한·비밀번호 실패 횟수 (BoardWriteGuard)
 
     @Autowired BoardService boardService;
+    @Autowired BoardAdminService boardAdminService;
     @Autowired CommentService commentService;
     @Autowired BoardRepository boardRepository;
     @Autowired CommentRepository commentRepository;
@@ -81,7 +81,7 @@ class BoardCommentCountTest {
     }
 
     private Long comment(Long boardId, String memberId) {
-        return commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content("댓글").build(), memberId);
+        return commentService.insertComment(boardId, CommentRequestDto.builder().content("댓글").build(), memberId);
     }
 
     private Board board(Long boardId) {
@@ -106,9 +106,8 @@ class BoardCommentCountTest {
         Long commentId = comment(boardId, memberId);
         given(passwordEncoder.matches(any(), any())).willReturn(true);
 
-        boolean deleted = commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId);
+        commentService.softDeleteComment(commentId, "pw", memberId);
 
-        assertThat(deleted).isTrue();
         assertThat(commentRepository.findById(commentId).orElseThrow().getDeletedAt()).isNotNull(); // 삭제가 실제로 저장된다
         assertThat(board(boardId).getCommentCount()).isZero();
         assertThat(board(boardId).getUpdatedAt()).isNull();
@@ -121,9 +120,9 @@ class BoardCommentCountTest {
         comment(boardId, memberId);
         Long commentId = comment(boardId, memberId);
         given(passwordEncoder.matches(any(), any())).willReturn(true);
-        commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId);
+        commentService.softDeleteComment(commentId, "pw", memberId);
 
-        assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId))
+        assertThatThrownBy(() -> commentService.softDeleteComment(commentId, "pw", memberId))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
         assertThat(board(boardId).getCommentCount()).isEqualTo(1L);
@@ -148,11 +147,11 @@ class BoardCommentCountTest {
     void 관리자가_남의_글을_지우면_목록에서_사라지고_다시_지울_수_없다() {
         Long boardId = newBoard(newMember());
 
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
 
         assertThat(board(boardId).getDeletedAt()).isNotNull();
         assertThatThrownBy(() -> boardService.findBoard(boardId)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
-        assertThatThrownBy(() -> boardService.deleteBoardByAdmin(boardId)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+        assertThatThrownBy(() -> boardAdminService.deleteBoardByAdmin(boardId)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
     }
 
     // --- 관리자 삭제와 동시에 일어나는 일 (#205 검수) ---
@@ -164,7 +163,7 @@ class BoardCommentCountTest {
 
         tx.executeWithoutResult(status -> {
             boardRepository.findByBoardIdAndDeletedAtIsNull(boardId).orElseThrow(); // 작성자의 수정이 먼저 글을 읽었다
-            CompletableFuture.runAsync(() -> boardService.deleteBoardByAdmin(boardId)).join(); // 그사이 관리자가 지우고 커밋
+            CompletableFuture.runAsync(() -> boardAdminService.deleteBoardByAdmin(boardId)).join(); // 그사이 관리자가 지우고 커밋
             boardService.updateBoard(boardId, new BoardRequestDto("바꾼 제목", "바꾼 내용"), memberId);
         });
 
@@ -177,7 +176,7 @@ class BoardCommentCountTest {
         Long boardId = newBoard(memberId);
         comment(boardId, memberId);
 
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
 
         assertThatThrownBy(() -> commentService.getComments(boardId, PageRequest.of(0, 10), null))
                 .extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
@@ -192,12 +191,12 @@ class BoardCommentCountTest {
         comment(boardId, memberId);
         Long commentId = comment(boardId, memberId);
         given(passwordEncoder.matches(any(), any())).willReturn(true);
-        AtomicReference<CompletableFuture<Boolean>> byAuthor = new AtomicReference<>();
+        AtomicReference<CompletableFuture<Void>> byAuthor = new AtomicReference<>();
 
         tx.executeWithoutResult(status -> {
             commentService.deleteCommentByAdmin(commentId); // 관리자가 지웠고 아직 커밋 전
-            byAuthor.set(CompletableFuture.supplyAsync(
-                    () -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId)));
+            byAuthor.set(CompletableFuture.runAsync(
+                    () -> commentService.softDeleteComment(commentId, "pw", memberId)));
             sleep(500); // 작성자 쪽이 댓글을 읽고 관리자의 커밋을 기다리게 한다
         });
 

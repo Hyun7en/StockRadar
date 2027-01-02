@@ -59,10 +59,8 @@ class NotificationLogServiceTest {
     }
 
     private NotificationEvent event(NotificationType type) {
-        NotificationEvent event = NotificationEvent.builder()
-                .productStoreId(productStoreId).notificationType(type).build();
-        event.setMemberCode(memberCode);
-        return event;
+        return NotificationEvent.builder()
+                .productStoreId(productStoreId).notificationType(type).memberCode(memberCode).build();
     }
 
     private List<NotificationLog> saved() {
@@ -95,8 +93,7 @@ class NotificationLogServiceTest {
 
     @Test
     void 이미_보낸_이벤트는_다시_시작하지_않고_실패로도_바뀌지_않는다() {
-        NotificationEvent event = event(NotificationType.STOCK_CHANGE);
-        event.setEventId("11111111-1111-1111-1111-111111111111");
+        NotificationEvent event = event(NotificationType.STOCK_CHANGE).toBuilder().eventId("11111111-1111-1111-1111-111111111111").build();
 
         assertThat(service.start(event, NotificationChannel.EMAIL)).isTrue();
         assertThat(saved()).extracting(NotificationLog::getStatus).containsExactly(NotificationStatus.PENDING);
@@ -113,8 +110,7 @@ class NotificationLogServiceTest {
 
     @Test
     void 실패한_이벤트를_다시_보내면_같은_줄을_쓰고_오류_메시지를_지운다() {
-        NotificationEvent event = event(NotificationType.STOCK_CHANGE);
-        event.setEventId("22222222-2222-2222-2222-222222222222");
+        NotificationEvent event = event(NotificationType.STOCK_CHANGE).toBuilder().eventId("22222222-2222-2222-2222-222222222222").build();
         service.recordFailed(event, NotificationChannel.EMAIL, "메일 서버 전송 실패");
 
         assertThat(service.start(event, NotificationChannel.EMAIL)).isTrue();
@@ -127,10 +123,8 @@ class NotificationLogServiceTest {
 
     @Test
     void 회원이나_판매처_제품이나_유형을_모르면_남기지_않는다() {
-        NotificationEvent noStore = event(NotificationType.STOCK_CHANGE);
-        noStore.setProductStoreId(null);
-        NotificationEvent noMember = event(NotificationType.STOCK_CHANGE);
-        noMember.setMemberCode(null);
+        NotificationEvent noStore = event(NotificationType.STOCK_CHANGE).toBuilder().productStoreId(null).build();
+        NotificationEvent noMember = event(NotificationType.STOCK_CHANGE).toBuilder().memberCode(null).build();
 
         service.recordSent(noStore, NotificationChannel.EMAIL);
         service.recordSent(noMember, NotificationChannel.EMAIL);

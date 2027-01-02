@@ -1,7 +1,8 @@
 package org.example.stockradar.feature.auth.service;
 
 import jakarta.servlet.ServletException;
-import jakarta.servlet.http.*;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.auth.service.WithdrawalIdentityService.SocialCheck;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;

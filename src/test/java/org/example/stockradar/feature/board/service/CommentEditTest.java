@@ -4,12 +4,11 @@ import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
-import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentEditRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.entity.BoardCategory;
-import org.example.stockradar.feature.board.entity.Comments;
+import org.example.stockradar.feature.board.entity.Comment;
 import org.example.stockradar.feature.board.image.BoardImageLinker;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
@@ -59,7 +58,7 @@ import static org.mockito.Mockito.verify;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({BoardService.class, BoardAdminService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class CommentEditTest {
 
     @Container
@@ -70,6 +69,7 @@ class CommentEditTest {
     @MockitoBean RedisRateLimiter rateLimiter;
 
     @Autowired BoardService boardService;
+    @Autowired BoardAdminService boardAdminService;
     @Autowired CommentService commentService;
     @Autowired BoardRepository boardRepository;
     @Autowired CommentRepository commentRepository;
@@ -96,11 +96,11 @@ class CommentEditTest {
     }
 
     private Long mine(Long parentId) {
-        return commentService.insertComment(CommentRequestDto.builder().boardId(boardId).parentId(parentId).content("처음").build(), me);
+        return commentService.insertComment(boardId, CommentRequestDto.builder().parentId(parentId).content("처음").build(), me);
     }
 
     private Long guests() {
-        return commentService.insertGuestComment(CommentRequestDto.builder().boardId(boardId).content("처음")
+        return commentService.insertGuestComment(boardId, CommentRequestDto.builder().content("처음")
                 .guestNickname("손님").guestPassword("1234").build(), "5.6.7.8");
     }
 
@@ -119,7 +119,7 @@ class CommentEditTest {
         assertThat(comment(commentId).getUpdatedAt()).isNull();
     }
 
-    private Comments comment(Long commentId) {
+    private Comment comment(Long commentId) {
         return commentRepository.findById(commentId).orElseThrow();
     }
 
@@ -137,14 +137,14 @@ class CommentEditTest {
         edit(first, "고친 댓글", null, me);
         edit(reply, "고친 답글", null, me);
 
-        assertThat(list()).extracting(CommentResponseDto::getCommentId).containsExactly(first, last);
-        assertThat(list()).extracting(CommentResponseDto::getContent).containsExactly("고친 댓글", "처음");
-        assertThat(list().get(0).getCreatedAt()).isEqualTo(createdAt);
-        assertThat(list().get(0).getUpdatedAt()).isAfterOrEqualTo(createdAt);
-        assertThat(list().get(1).getUpdatedAt()).isNull();
-        assertThat(list().get(0).getReplies()).singleElement().satisfies(r -> {
-            assertThat(r.getContent()).isEqualTo("고친 답글");
-            assertThat(r.getUpdatedAt()).isNotNull();
+        assertThat(list()).extracting(CommentResponseDto::commentId).containsExactly(first, last);
+        assertThat(list()).extracting(CommentResponseDto::content).containsExactly("고친 댓글", "처음");
+        assertThat(list().get(0).createdAt()).isEqualTo(createdAt);
+        assertThat(list().get(0).updatedAt()).isAfterOrEqualTo(createdAt);
+        assertThat(list().get(1).updatedAt()).isNull();
+        assertThat(list().get(0).replies()).singleElement().satisfies(r -> {
+            assertThat(r.content()).isEqualTo("고친 답글");
+            assertThat(r.updatedAt()).isNotNull();
         });
         assertThat(boardRepository.findById(boardId).orElseThrow().getCommentCount()).isEqualTo(3L);
         assertThat(boardRepository.findById(boardId).orElseThrow().getUpdatedAt()).isNull(); // 글을 고친 것이 아니다
@@ -173,7 +173,7 @@ class CommentEditTest {
 
         edit(commentId, "고침", "1234", me);
 
-        Comments edited = comment(commentId);
+        Comment edited = comment(commentId);
         assertThat(edited.getContent()).isEqualTo("고침");
         assertThat(edited.getGuestNickname()).isEqualTo("손님");
         assertThat(edited.getMember()).isNull();
@@ -194,7 +194,7 @@ class CommentEditTest {
             assertThat(commentService.checkPassword(commentId, "9999", null)).isFalse();
         }
         for (int i = 0; i < 2; i++) {
-            assertThat(commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "9999"), null)).isFalse();
+            assertThatThrownBy(() -> commentService.softDeleteComment(commentId, "9999", null)).extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
         }
 
         assertRejected(ErrorCode.TOO_MANY_REQUESTS, commentId, "고침", "1234", null);
@@ -209,7 +209,7 @@ class CommentEditTest {
         commentService.deleteCommentByAdmin(deleted);
         assertRejected(ErrorCode.COMMENT_NOT_FOUND, deleted, "고침", null, me);
 
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
         assertRejected(ErrorCode.COMMENT_NOT_FOUND, kept, "고침", null, me);
         assertRejected(ErrorCode.COMMENT_NOT_FOUND, guest, "고침", "1234", null);
         assertThatThrownBy(() -> edit(0L, "고침", null, me)).extracting("errorCode").isEqualTo(ErrorCode.COMMENT_NOT_FOUND);

@@ -17,19 +17,14 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class EmailService {
+public class NotificationMailService {
 
     private final JavaMailSender mailSender;
     private final SpringTemplateEngine templateEngine; // Thymeleaf Template Engine
 
     /**
-     * Thymeleaf 템플릿 엔진을 사용하여 이메일 콘텐츠를 생성합니다.
-     *
-     * @param notificationType 알림 유형
-     * @param productName      제품 이름
-     * @param interestProductUrl 등록된 제품 URL
-     * @param stockStatus      재고 상태 (재고 변경 알림인 경우 사용, 등록 알림일 경우 빈 문자열)
-     * @return 최종 이메일 본문 (HTML)
+     * Thymeleaf 템플릿 엔진을 사용하여 이메일 본문(HTML)을 생성합니다.
+     * stockStatus는 재고 변경 알림에서 쓰고, 등록 알림이면 빈 문자열이다
      */
     public String generateEmailContent(NotificationType notificationType, String productName, String interestProductUrl, String stockStatus) {
         Context context = new Context();
@@ -42,14 +37,7 @@ public class EmailService {
         return templateEngine.process("email-template/email-template", context);
     }
 
-    /**
-     * HTML 포맷의 이메일을 전송합니다.
-     *
-     * @param to          수신자 이메일 주소
-     * @param subject     이메일 제목
-     * @param htmlContent 이메일 본문 (HTML)
-     * @return 전송 성공 여부 (실패 원인은 로그)
-     */
+    /** HTML 포맷의 이메일을 전송하고 성공했는지 돌려준다. 실패 원인은 로그에 남긴다 */
     public boolean sendHtmlEmail(String to, String subject, String htmlContent) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
@@ -66,14 +54,8 @@ public class EmailService {
     }
 
     /**
-     * 알림 유형에 따라 이메일 콘텐츠를 생성하고 전송합니다.
-     *
-     * @param to                수신자 이메일 주소
-     * @param notificationType  알림 유형
-     * @param productName       제품 이름
-     * @param interestProductUrl 등록된 제품 URL
-     * @param stockStatus       재고 상태 (재고 변경 알림인 경우 사용, 등록 알림일 경우 빈 문자열)
-     * @return 전송 성공 여부
+     * 알림 유형에 따라 이메일 콘텐츠를 생성해 전송하고 성공했는지 돌려준다.
+     * stockStatus는 재고 변경 알림에서 쓰고, 등록 알림이면 빈 문자열이다
      */
     public boolean sendEmailNotification(String to, NotificationType notificationType, String productName, String interestProductUrl, String stockStatus) {
         String htmlContent = generateEmailContent(notificationType, productName, interestProductUrl, stockStatus);

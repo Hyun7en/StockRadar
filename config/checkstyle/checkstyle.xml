@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN" "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!-- 이 프로젝트에서 실제로 어긋났던 것만 막는다. 코드 모양(들여쓰기, 줄 길이, 이름)은 보지 않는다 (ADR 0035, #419) -->
+<module name="Checker">
+    <property name="severity" value="error"/>
+    <module name="TreeWalker">
+        <module name="UnusedImports"/>
+        <!-- 어노테이션 묶음 셋은 파일 여러 곳에서 통째로 쓰고 있어 허용한다 -->
+        <module name="AvoidStarImport">
+            <property name="excludes" value="lombok,jakarta.persistence,org.springframework.web.bind.annotation"/>
+        </module>
+
+        <!-- 빈 catch. 주석만 있어도 막는다 -->
+        <module name="EmptyBlock">
+            <property name="tokens" value="LITERAL_CATCH"/>
+            <property name="option" value="statement"/>
+            <message key="block.noStatement" value="빈 catch로 예외를 삼키지 않는다. 최소한 로그를 남긴다."/>
+        </module>
+
+        <module name="MatchXpath">
+            <property name="id" value="systemOut"/>
+            <property name="query" value="//DOT[IDENT[1][@text='System'] and IDENT[2][@text='out' or @text='err']]"/>
+            <message key="matchxpath.match" value="System.out, System.err 대신 로거(@Slf4j)를 쓴다."/>
+        </module>
+        <module name="MatchXpath">
+            <property name="id" value="runtimeException"/>
+            <property name="query" value="//LITERAL_NEW/IDENT[@text='RuntimeException']"/>
+            <message key="matchxpath.match" value="RuntimeException 대신 BusinessException(ErrorCode)을 던진다."/>
+        </module>
+        <module name="MatchXpath">
+            <property name="id" value="responseStatusException"/>
+            <property name="query" value="//IDENT[@text='ResponseStatusException']"/>
+            <message key="matchxpath.match" value="ResponseStatusException 대신 BusinessException(ErrorCode)을 던진다."/>
+        </module>
+        <!-- import lombok.*로도 들어올 수 있어 import가 아니라 어노테이션을 본다 -->
+        <module name="MatchXpath">
+            <property name="id" value="lombokData"/>
+            <property name="query" value="//ANNOTATION[IDENT[@text='Data'] or DOT/IDENT[@text='Data']]"/>
+            <message key="matchxpath.match" value="@Data 대신 DTO는 record, 엔티티는 @Getter를 쓴다."/>
+        </module>
+    </module>
+</module>

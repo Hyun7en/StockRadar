@@ -9,7 +9,7 @@ import org.example.stockradar.feature.board.dto.HandledReportDto;
 import org.example.stockradar.feature.board.dto.ReportRequestDto;
 import org.example.stockradar.feature.board.dto.ReportedPostDto;
 import org.example.stockradar.feature.board.entity.Board;
-import org.example.stockradar.feature.board.entity.Comments;
+import org.example.stockradar.feature.board.entity.Comment;
 import org.example.stockradar.feature.board.entity.ReportReason;
 import org.example.stockradar.feature.board.entity.ReportResult;
 import org.example.stockradar.feature.board.entity.ReportTarget;
@@ -55,7 +55,7 @@ public class ReportService {
     private final BoardRepository boardRepository;
     private final CommentRepository commentRepository;
     private final MemberRepository memberRepository;
-    private final BoardService boardService;
+    private final BoardAdminService boardAdminService;
     private final CommentService commentService;
     private final ReportCloser closer;
     private final RedisRateLimiter rateLimiter;
@@ -123,8 +123,8 @@ public class ReportService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
     }
 
-    private Comments findComment(Long commentId, boolean lock) {
-        Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
+    private Comment findComment(Long commentId, boolean lock) {
+        Comment comment = commentRepository.findByCommentIdAndDeletedAtIsNull(commentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
         findBoard(comment.getBoard().getBoardId(), lock); // 지운 글의 댓글은 보이지 않는다
         if (lock && commentRepository.findForReply(commentId).isEmpty()) {
@@ -213,7 +213,7 @@ public class ReportService {
         }
         if (result == ReportResult.DELETED) {
             if (target.isBoard()) {
-                boardService.deleteBoardByAdmin(target.id());
+                boardAdminService.deleteBoardByAdmin(target.id());
             } else {
                 commentService.deleteCommentByAdmin(target.id());
             }

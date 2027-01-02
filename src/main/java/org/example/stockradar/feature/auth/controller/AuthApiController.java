@@ -11,7 +11,7 @@ import org.example.stockradar.feature.auth.dto.EmailVerifyRequest;
 import org.example.stockradar.feature.auth.dto.LoginRequest;
 import org.example.stockradar.feature.auth.dto.SmsCodeRequest;
 import org.example.stockradar.feature.auth.dto.SmsVerifyRequest;
-import org.example.stockradar.feature.auth.dto.ViewResponseDto;
+import org.example.stockradar.feature.auth.dto.MeResponse;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
 import org.example.stockradar.feature.auth.session.SessionAuthenticationFilter;
 import org.example.stockradar.feature.auth.service.AuthService;
@@ -44,13 +44,13 @@ public class AuthApiController {
      */
     @Operation(summary = "로그인 여부, 닉네임, 권한 (비로그인은 GUEST)")
     @GetMapping("/me")
-    public ResponseEntity<ApiResponse<ViewResponseDto>> me(Authentication authentication,
+    public ResponseEntity<ApiResponse<MeResponse>> me(Authentication authentication,
                                                            @RequestAttribute(name = SessionAuthenticationFilter.SESSION_UNKNOWN, required = false) Boolean sessionUnknown) {
         if (authentication == null || !authentication.isAuthenticated()) {
             if (sessionUnknown != null) {
                 throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
             }
-            return ResponseEntity.ok(ApiResponse.ok(ViewResponseDto.builder().role("GUEST").build()));
+            return ResponseEntity.ok(ApiResponse.ok(MeResponse.builder().role("GUEST").build()));
         }
         return ResponseEntity.ok(ApiResponse.ok(customUserDetailsService.getMe(authentication.getName())));
     }
@@ -58,7 +58,7 @@ public class AuthApiController {
     /** 성공하면 쿠키를 붙이고 /me와 같은 형태로 회원 요약을 돌려준다 */
     @Operation(summary = "로그인 (성공하면 인증 쿠키 발급)")
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<ViewResponseDto>> login(@Valid @RequestBody LoginRequest request,
+    public ResponseEntity<ApiResponse<MeResponse>> login(@Valid @RequestBody LoginRequest request,
                                                               HttpServletRequest httpRequest, HttpServletResponse response) {
         AuthService.LoginResult result = authService.login(request.memberId(), request.memberPw(), request.rememberMe(), httpRequest.getRemoteAddr());
         authCookieManager.addLoginCookie(response, result.sessionId(), request.rememberMe());

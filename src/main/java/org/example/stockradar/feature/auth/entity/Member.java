@@ -3,6 +3,8 @@ package org.example.stockradar.feature.auth.entity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.example.stockradar.global.exception.BusinessException;
+import org.example.stockradar.global.exception.ErrorCode;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -106,7 +108,7 @@ public class Member {
         switch (provider) {
             case "discord" -> this.discordUserId = providerId;
             case "google" -> this.googleId = providerId;
-            default -> throw new IllegalArgumentException("지원하지 않는 소셜 제공자: " + provider);
+            default -> throw new BusinessException(ErrorCode.INVALID_INPUT, "지원하지 않는 소셜 계정입니다.");
         }
     }
 

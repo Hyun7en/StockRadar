@@ -50,7 +50,7 @@ class ProductQueryServiceTest {
 
         List<ProductItemDto> result = service.findByModel(TrackedModel.RTX_5060);
 
-        assertThat(result).extracting(item -> item.product().getProductStoreId()).containsExactly(4L, 3L, 1L);
+        assertThat(result).extracting(item -> item.product().productStoreId()).containsExactly(4L, 3L, 1L);
     }
 
     @Test
@@ -62,8 +62,8 @@ class ProductQueryServiceTest {
 
         List<ProductItemDto> result = service.findByModel(TrackedModel.RTX_5060);
 
-        assertThat(result).extracting(item -> item.product().getProductStoreId()).containsExactly(2L, 1L);
-        assertThat(result).extracting(item -> item.product().isStale()).containsExactly(false, true);
+        assertThat(result).extracting(item -> item.product().productStoreId()).containsExactly(2L, 1L);
+        assertThat(result).extracting(item -> item.product().stale()).containsExactly(false, true);
     }
 
     @Test

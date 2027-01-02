@@ -69,7 +69,7 @@ class BoardListTest {
     void 목록과_개수_모두_지운_글을_빼고_최신순이다() {
         Page<BoardResponseDto> page = find(null, null, null, 2);
 
-        assertThat(page.getContent()).extracting(BoardResponseDto::getBoardTitle).containsExactly("파워 질문", "RTX 5070 재고");
+        assertThat(page.getContent()).extracting(BoardResponseDto::boardTitle).containsExactly("파워 질문", "RTX 5070 재고");
         assertThat(page.getTotalElements()).isEqualTo(3);
     }
 
@@ -77,7 +77,7 @@ class BoardListTest {
     void 검색_결과와_개수가_같은_조건이다() {
         Page<BoardResponseDto> page = find(null, null, "재고", 1);
 
-        assertThat(page.getContent()).extracting(BoardResponseDto::getBoardTitle).containsExactly("RTX 5070 재고");
+        assertThat(page.getContent()).extracting(BoardResponseDto::boardTitle).containsExactly("RTX 5070 재고");
         assertThat(page.getTotalElements()).isEqualTo(2);
         // 한 글자, 단어 중간도 찾는다
         assertThat(find(null, null, "고", 1).getTotalElements()).isEqualTo(2);
@@ -88,12 +88,12 @@ class BoardListTest {
         em.getEntityManager().createNativeQuery("UPDATE board SET member_code = NULL WHERE board_title = '파워 질문'").executeUpdate();
 
         BoardResponseDto listed = find(null, null, null, 1).getContent().get(0);
-        assertThat(listed.getBoardTitle()).isEqualTo("파워 질문");
-        assertThat(listed.getNickname()).isEqualTo("탈퇴한 회원");
+        assertThat(listed.boardTitle()).isEqualTo("파워 질문");
+        assertThat(listed.nickname()).isEqualTo("탈퇴한 회원");
         assertThat(find(null, null, "파워", 1).getContent()).hasSize(1);
-        BoardResponseDto detail = boardRepository.findBoardResponseDtoByBoardId(listed.getBoardId());
-        assertThat(detail.getNickname()).isEqualTo("탈퇴한 회원");
-        assertThat(detail.markMine("a@test.com").isMine()).isFalse();
+        BoardResponseDto detail = boardRepository.findBoardResponseDtoByBoardId(listed.boardId());
+        assertThat(detail.nickname()).isEqualTo("탈퇴한 회원");
+        assertThat(detail.markMine("a@test.com").mine()).isFalse();
     }
 
     @Test
@@ -122,9 +122,9 @@ class BoardListTest {
         em.getEntityManager().createNativeQuery("UPDATE board SET model = 'rtx4070' WHERE board_title = '파워 질문'").executeUpdate();
 
         BoardResponseDto listed = find(null, null, null, 10).getContent().get(0);
-        assertThat(listed.getModel()).isEqualTo("rtx4070");
-        assertThat(boardRepository.findBoardResponseDtoByBoardId(listed.getBoardId()).getModel()).isEqualTo("rtx4070");
-        assertThat(boardRepository.findByBoardIdAndDeletedAtIsNull(listed.getBoardId())).isPresent();
+        assertThat(listed.model()).isEqualTo("rtx4070");
+        assertThat(boardRepository.findBoardResponseDtoByBoardId(listed.boardId()).model()).isEqualTo("rtx4070");
+        assertThat(boardRepository.findByBoardIdAndDeletedAtIsNull(listed.boardId())).isPresent();
     }
 
     private void set(String title, String assignment) {
@@ -145,10 +145,10 @@ class BoardListTest {
         set("파워 질문", "like_count = 3, member_code = NULL"); // 탈퇴한 회원의 글도 남긴다
         set("지운 재고 글", "like_count = 9");
 
-        assertThat(popular(since)).extracting(BoardResponseDto::getBoardTitle)
+        assertThat(popular(since)).extracting(BoardResponseDto::boardTitle)
                 .containsExactly("파워 질문", "RTX 5070 재고", "RTX 5060 재고");
-        assertThat(popular(since).get(0).getLikeCount()).isEqualTo(3L);
-        assertThat(popular(since).get(0).getNickname()).isEqualTo("탈퇴한 회원");
+        assertThat(popular(since).get(0).likeCount()).isEqualTo(3L);
+        assertThat(popular(since).get(0).nickname()).isEqualTo("탈퇴한 회원");
         assertThat(boardRepository.findPopular(since, Limit.of(1))).hasSize(1);
     }
 
@@ -157,7 +157,7 @@ class BoardListTest {
         set("RTX 5060 재고", "like_count = 5, created_at = '2026-01-31 23:59:59.999999'");
         set("RTX 5070 재고", "like_count = 1, created_at = '2026-02-01 00:00:00'");
 
-        assertThat(popular(LocalDateTime.of(2026, 2, 1, 0, 0))).extracting(BoardResponseDto::getBoardTitle)
+        assertThat(popular(LocalDateTime.of(2026, 2, 1, 0, 0))).extracting(BoardResponseDto::boardTitle)
                 .containsExactly("RTX 5070 재고");
     }
 
@@ -175,6 +175,6 @@ class BoardListTest {
     }
 
     private static List<String> titles(Page<BoardResponseDto> page) {
-        return page.map(BoardResponseDto::getBoardTitle).getContent();
+        return page.map(BoardResponseDto::boardTitle).getContent();
     }
 }

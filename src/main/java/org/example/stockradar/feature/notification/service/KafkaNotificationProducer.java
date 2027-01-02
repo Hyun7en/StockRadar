@@ -41,10 +41,10 @@ public class KafkaNotificationProducer {
 
     /** 이벤트의 채널마다 해당 토픽으로 발행한다. 발송 수단이 없는 채널(WEB_PUSH)은 건너뛴다. */
     public void sendNotification(NotificationEvent event) {
-        for (NotificationChannel channel : event.getChannels()) {
+        for (NotificationChannel channel : event.channels()) {
             String topic = TOPICS.get(channel);
             if (topic == null) {
-                log.info("{} 채널은 발송 수단이 없어 건너뜀 (interestProductId={})", channel, event.getInterestProductId());
+                log.info("{} 채널은 발송 수단이 없어 건너뜀 (interestProductId={})", channel, event.interestProductId());
                 continue;
             }
             SendResult<String, NotificationEvent> result = kafkaTemplate.send(topic, event).join();

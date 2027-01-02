@@ -14,7 +14,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.LongSummaryStatistics;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -43,20 +49,20 @@ public class ModelPriceTrendService {
         LocalDateTime from = firstDay(now).atStartOfDay();
         List<ProductResponseDto> products = productStoreRepository
                 .findDtosByProductUrlNotLike(DemoCleanupScheduler.TRIAL_PRODUCT_URL).stream()
-                .filter(p -> Arrays.stream(TrackedModel.values()).anyMatch(model -> model.matches(p.getProductName())))
+                .filter(p -> Arrays.stream(TrackedModel.values()).anyMatch(model -> model.matches(p.productName())))
                 .toList();
-        List<Long> ids = products.stream().map(ProductResponseDto::getProductStoreId).toList();
+        List<Long> ids = products.stream().map(ProductResponseDto::productStoreId).toList();
         Map<Long, List<StockChange>> stocks = stockTimelineService.findChangesSince(ids, from);
         Map<Long, List<PriceChange>> prices = findPriceChanges(products, from);
 
         return Arrays.stream(TrackedModel.values()).flatMap(model -> {
-            List<ProductResponseDto> own = products.stream().filter(p -> model.matches(p.getProductName())).toList();
+            List<ProductResponseDto> own = products.stream().filter(p -> model.matches(p.productName())).toList();
             Stream<ModelPriceTrendDto> whole = Stream.of(trend(model, null, own, stocks, prices, now));
             if (model.getMemoryGb().size() == 1) {
                 return whole;
             }
             return Stream.concat(whole, model.getMemoryGb().stream().map(memoryGb -> trend(model, memoryGb,
-                    own.stream().filter(p -> memoryGb.equals(p.getMemoryGb())).toList(), stocks, prices, now)));
+                    own.stream().filter(p -> memoryGb.equals(p.memoryGb())).toList(), stocks, prices, now)));
         }).toList();
     }
 
@@ -65,11 +71,11 @@ public class ModelPriceTrendService {
         Long[] daily = new Long[DAYS];
         for (ProductResponseDto p : own) {
             // 오래 확인되지 않은 제품은 마지막으로 확인한 때까지만 안다 (#142)
-            addLowest(daily, stocks.getOrDefault(p.getProductStoreId(), List.of()),
-                    prices.getOrDefault(p.getProductStoreId(), List.of()), p.isStale() ? p.getLastUpdated() : now, now);
+            addLowest(daily, stocks.getOrDefault(p.productStoreId(), List.of()),
+                    prices.getOrDefault(p.productStoreId(), List.of()), p.stale() ? p.lastUpdated() : now, now);
         }
         // 오늘 싼 제품이 품절되면 지금 최저가가 하루 최저가보다 높다. "지금 가격"이 최고가를 넘지 않게 함께 넣는다
-        Stream<Long> current = own.stream().filter(ProductQueryService::isInStock).map(ProductResponseDto::getPrice)
+        Stream<Long> current = own.stream().filter(ProductQueryService::isInStock).map(ProductResponseDto::price)
                 .filter(price -> price != null && price > 0).min(Comparator.naturalOrder()).stream();
         LongSummaryStatistics range = Stream.concat(Arrays.stream(daily).filter(Objects::nonNull), current)
                 .mapToLong(Long::longValue).summaryStatistics();
@@ -80,10 +86,10 @@ public class ModelPriceTrendService {
     /** 제품마다 from부터의 기록과 그 직전 기록 하나. 1년 넘게 그대로라 이력이 지워진 제품(ADR 0013)은 현재가가 이어진 것으로 본다 */
     private Map<Long, List<PriceChange>> findPriceChanges(List<ProductResponseDto> products, LocalDateTime from) {
         Map<Long, List<PriceChange>> changes = priceTimelineService
-                .findChangesSince(products.stream().map(ProductResponseDto::getProductStoreId).toList(), from);
+                .findChangesSince(products.stream().map(ProductResponseDto::productStoreId).toList(), from);
         for (ProductResponseDto p : products) {
-            if (p.getPrice() != null) {
-                changes.computeIfAbsent(p.getProductStoreId(), id -> List.of(new PriceChange(id, p.getPrice(), from)));
+            if (p.price() != null) {
+                changes.computeIfAbsent(p.productStoreId(), id -> List.of(new PriceChange(id, p.price(), from)));
             }
         }
         return changes;

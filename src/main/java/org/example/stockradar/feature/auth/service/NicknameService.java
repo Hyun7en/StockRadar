@@ -28,9 +28,8 @@ public class NicknameService {
 
     /**
      * 남이 쓰고 있거나, 남이 바꾼 지 30일이 안 된 닉네임인지.
-     * 두 가지를 나눠 보는 순서를 지킨다: 그사이 남이 바꾸면 먼저 본 쪽(쓰는 중)이나 나중에 본 쪽(막아 둠)에서 걸린다
-     *
-     * @param memberCode 쓰려는 회원. 가입하는 사람이면 null
+     * 두 가지를 나눠 보는 순서를 지킨다: 그사이 남이 바꾸면 먼저 본 쪽(쓰는 중)이나 나중에 본 쪽(막아 둠)에서 걸린다.
+     * memberCode는 쓰려는 회원이고, 가입하는 사람이면 null
      */
     public boolean isTaken(String nickname, Long memberCode) {
         return memberRepository.existsByNickname(nickname) || holds.isHeldByOther(nickname, memberCode, LocalDateTime.now());

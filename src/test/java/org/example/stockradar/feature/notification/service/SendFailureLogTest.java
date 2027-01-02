@@ -29,7 +29,7 @@ class SendFailureLogTest {
         given(sender.createMimeMessage()).willReturn(new MimeMessage((Session) null));
         willThrow(new MailSendException("550 <user@test.com>: unknown user")).given(sender).send(any(MimeMessage.class));
 
-        boolean sent = new EmailService(sender, mock(SpringTemplateEngine.class)).sendHtmlEmail("user@test.com", "알림", "본문");
+        boolean sent = new NotificationMailService(sender, mock(SpringTemplateEngine.class)).sendHtmlEmail("user@test.com", "알림", "본문");
 
         assertThat(sent).isFalse();
         assertThat(output).contains("MailSendException").doesNotContain("user@test.com");

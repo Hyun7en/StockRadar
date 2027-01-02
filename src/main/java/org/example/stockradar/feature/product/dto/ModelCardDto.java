@@ -5,8 +5,7 @@ import org.example.stockradar.feature.product.TrackedModel;
 
 /**
  * 비교하고 고르는 단위인 카드(모델 + 메모리 용량). 재고 수와 최저가는 {@link ProductModelDto}와 같은 규칙이다 (#253).
- *
- * @param name 화면 이름. 용량이 둘인 모델만 용량을 붙인다. 예: RTX 5070, RTX 5060 Ti 16GB
+ * name은 화면 이름. 용량이 둘인 모델만 용량을 붙인다. 예: RTX 5070, RTX 5060 Ti 16GB
  */
 public record ModelCardDto(String slug, String name, int memoryGb, int powerWatts, int recommendedPsuWatts,
                            int inStockCount, @Schema(nullable = true) Long lowestPrice) {

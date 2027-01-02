@@ -46,7 +46,7 @@ import static org.mockito.BDDMockito.given;
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({BoardService.class, BoardAdminService.class, BoardLikeService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class MyPostsTest {
 
     @Container
@@ -57,6 +57,8 @@ class MyPostsTest {
     @MockitoBean RedisRateLimiter rateLimiter;
 
     @Autowired BoardService boardService;
+    @Autowired BoardAdminService boardAdminService;
+    @Autowired BoardLikeService boardLikeService;
     @Autowired CommentService commentService;
     @Autowired MemberRepository memberRepository;
     @Autowired EntityManagerFactory emf;
@@ -79,13 +81,11 @@ class MyPostsTest {
     }
 
     private Long board(String memberId, String title) {
-        BoardRequestDto request = new BoardRequestDto(title, "내용");
-        request.setCategory(BoardCategory.QUESTION);
-        return boardService.saveBoard(request, memberId).getBoardId();
+        return boardService.saveBoard(BoardRequestDto.builder().boardTitle(title).content("내용").category(BoardCategory.QUESTION).build(), memberId).getBoardId();
     }
 
     private Long comment(String memberId, Long boardId, Long parentId, String content) {
-        return commentService.insertComment(CommentRequestDto.builder().boardId(boardId).parentId(parentId).content(content).build(), memberId);
+        return commentService.insertComment(boardId, CommentRequestDto.builder().parentId(parentId).content(content).build(), memberId);
     }
 
     private Page<MyBoardDto> boards(int page) {
@@ -102,13 +102,12 @@ class MyPostsTest {
         Long second = board(me, "둘째 글");
         Long deleted = board(me, "지운 글");
         board(other, "남의 글");
-        BoardRequestDto guest = new BoardRequestDto("비회원 글", "내용");
-        guest.setGuestNickname("손님");
-        guest.setGuestPassword("1234");
+        BoardRequestDto guest = BoardRequestDto.builder().boardTitle("비회원 글").content("내용")
+                .category(BoardCategory.FREE).guestNickname("손님").guestPassword("1234").build();
         boardService.saveGuestBoard(guest, "1.2.3.4");
-        boardService.deleteBoardByAdmin(deleted);
+        boardAdminService.deleteBoardByAdmin(deleted);
         comment(other, first, null, "댓글");
-        boardService.like(first, other);
+        boardLikeService.like(first, other);
 
         assertThat(boards(0).getContent()).extracting(MyBoardDto::boardId).containsExactly(second, first);
         assertThat(boards(0).getContent().get(1)).satisfies(b -> {
@@ -130,7 +129,7 @@ class MyPostsTest {
         Long deleted = comment(me, theirs, null, "지운 댓글");
         comment(me, gone, null, "지운 글의 댓글");
         commentService.deleteCommentByAdmin(deleted);
-        boardService.deleteBoardByAdmin(gone);
+        boardAdminService.deleteBoardByAdmin(gone);
 
         assertThat(comments(0).getContent()).extracting(MyCommentDto::commentId).containsExactly(reply, mine);
         assertThat(comments(0).getTotalElements()).isEqualTo(2);

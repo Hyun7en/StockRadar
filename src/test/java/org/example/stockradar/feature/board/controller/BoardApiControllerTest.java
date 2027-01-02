@@ -5,7 +5,9 @@ import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.dto.TalkedModelDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
+import org.example.stockradar.feature.board.service.BoardLikeService;
 import org.example.stockradar.feature.board.service.BoardService;
+import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +32,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -45,12 +48,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BoardApiControllerTest {
 
     private final BoardService boardService = mock(BoardService.class);
+    private final BoardLikeService boardLikeService = mock(BoardLikeService.class);
     private final UsernamePasswordAuthenticationToken me = new UsernamePasswordAuthenticationToken("me@test.com", null, List.of());
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new BoardApiController(boardService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new BoardApiController(boardService, boardLikeService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -122,9 +126,9 @@ class BoardApiControllerTest {
     @Test
     void 상세는_내가_추천했는지_주고_추천과_취소는_바뀐_수를_준다() throws Exception {
         given(boardService.findBoardResponseDtoByBoardId(3L)).willAnswer(inv -> boardBy("a@test.com"));
-        given(boardService.isLiked(3L, "me@test.com")).willReturn(true);
-        given(boardService.like(3L, "me@test.com")).willReturn(new BoardLikeDto(8, true));
-        given(boardService.unlike(3L, "me@test.com")).willReturn(new BoardLikeDto(7, false));
+        given(boardLikeService.isLiked(3L, "me@test.com")).willReturn(true);
+        given(boardLikeService.like(3L, "me@test.com")).willReturn(new BoardLikeDto(8, true));
+        given(boardLikeService.unlike(3L, "me@test.com")).willReturn(new BoardLikeDto(7, false));
 
         mockMvc.perform(get("/api/v1/boards/3").principal(me)).andExpect(jsonPath("$.data.liked").value(true));
         mockMvc.perform(get("/api/v1/boards/3")).andExpect(jsonPath("$.data.liked").value(false));
@@ -172,7 +176,7 @@ class BoardApiControllerTest {
                         .content("{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\"}").principal(me))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.boardId").value(9));
-        verify(boardService).saveBoard(argThat(r -> "제목".equals(r.getBoardTitle()) && "내용".equals(r.getContent())), eq("me@test.com"));
+        verify(boardService).saveBoard(argThat(r -> "제목".equals(r.boardTitle()) && "내용".equals(r.content())), eq("me@test.com"));
     }
 
     @Test
@@ -214,7 +218,7 @@ class BoardApiControllerTest {
                         .content("{\"boardTitle\":\"제목\",\"category\":\"FREE\",\"content\":\"내용\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.boardId").value(9));
-        verify(boardService).saveGuestBoard(argThat(r -> "손님".equals(r.getGuestNickname()) && "1234".equals(r.getGuestPassword())), eq("127.0.0.1"));
+        verify(boardService).saveGuestBoard(argThat(r -> "손님".equals(r.guestNickname()) && "1234".equals(r.guestPassword())), eq("127.0.0.1"));
         verify(boardService, never()).saveBoard(any(), any());
     }
 
@@ -233,15 +237,15 @@ class BoardApiControllerTest {
     void 비로그인_수정과_삭제는_서비스가_대상_글을_보고_정한다() throws Exception {
         // 비회원 글은 글 비밀번호로, 회원 글이면 서비스가 401을 준다 (#215, GuestPostTest)
         given(boardService.findBoard(3L)).willReturn(boardBy(null));
-        given(boardService.deleteBoard(3L, "1234", null)).willReturn(true);
 
         mockMvc.perform(put("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"boardTitle\":\"새 제목\",\"category\":\"FREE\",\"content\":\"새 내용\",\"guestPassword\":\"1234\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.mine").value(false));
-        verify(boardService).updateBoard(eq(3L), argThat(r -> "1234".equals(r.getGuestPassword())), isNull());
+        verify(boardService).updateBoard(eq(3L), argThat(r -> "1234".equals(r.guestPassword())), isNull());
         mockMvc.perform(delete("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"1234\"}"))
                 .andExpect(status().isOk());
+        verify(boardService).deleteBoard(3L, "1234", null);
     }
 
     @Test
@@ -253,21 +257,22 @@ class BoardApiControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.boardId").value(3))
                 .andExpect(jsonPath("$.data.mine").value(true));
-        verify(boardService).updateBoard(eq(3L), argThat(r -> "새 제목".equals(r.getBoardTitle())), eq("me@test.com"));
+        verify(boardService).updateBoard(eq(3L), argThat(r -> "새 제목".equals(r.boardTitle())), eq("me@test.com"));
     }
 
     @Test
     void 경로의_게시글_ID와_비밀번호로_지운다() throws Exception {
-        given(boardService.deleteBoard(3L, "pw", "me@test.com")).willReturn(true);
-
         mockMvc.perform(delete("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"pw\"}").principal(me))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("게시글이 삭제되었습니다."));
+        verify(boardService).deleteBoard(3L, "pw", "me@test.com");
     }
 
     @Test
     void 비밀번호가_틀리면_400() throws Exception {
+        willThrow(new BusinessException(ErrorCode.PASSWORD_MISMATCH)).given(boardService).deleteBoard(3L, "wrong", "me@test.com");
+
         mockMvc.perform(delete("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"wrong\"}").principal(me))
                 .andExpect(status().isBadRequest())

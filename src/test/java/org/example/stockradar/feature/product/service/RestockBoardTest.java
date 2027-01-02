@@ -87,13 +87,13 @@ class RestockBoardTest {
 
         RestockBoardDto board = board();
 
-        assertThat(board.restocks()).extracting(item -> item.product().getProductStoreId()).containsExactly(soldOutAgain, twice);
+        assertThat(board.restocks()).extracting(item -> item.product().productStoreId()).containsExactly(soldOutAgain, twice);
         assertThat(board.restocks()).extracting(ProductItemDto::restockedAt).containsExactly(now.minusDays(2), now.minusDays(3));
-        assertThat(board.restocks()).extracting(item -> item.product().getAvailability()).containsExactly(0, 1);
+        assertThat(board.restocks()).extracting(item -> item.product().availability()).containsExactly(0, 1);
         assertThat(board.restocks()).allSatisfy(item -> assertThat(item.dailyStock()).hasSize(14).doesNotContainNull());
         assertThat(board.restocks().get(0).dailyStock().subList(0, 11)).containsOnly(0);
         // 재입고가 있어도 지금 살 수 있는 제품을 함께 준다 (#247)
-        assertThat(board.available()).extracting(item -> item.product().getProductStoreId()).first().isEqualTo(twice);
+        assertThat(board.available()).extracting(item -> item.product().productStoreId()).first().isEqualTo(twice);
         assertThat(board.available()).hasSize(2);
     }
 
@@ -107,7 +107,7 @@ class RestockBoardTest {
         product("지포스 RTX 5060 체험", "https://x/about?item=rtx5060-fast", 400_000, of(0, 1), of(2, 1));
         product("지포스 RTX 5060 Ti 품절", "https://x/6", 600_000, of(1, 0), of(20, 1));
 
-        assertThat(board().available()).extracting(item -> item.product().getProductStoreId())
+        assertThat(board().available()).extracting(item -> item.product().productStoreId())
                 .containsExactly(cheap5060, cheap5070, never);
     }
 
@@ -116,7 +116,7 @@ class RestockBoardTest {
         IntStream.range(0, 12).forEach(i -> product("지포스 RTX 5070 " + i, "https://x/" + i, 900_000, of(0, 1), of(20, i + 1)));
 
         assertThat(board().restocks()).hasSize(10).first()
-                .satisfies(item -> assertThat(item.product().getProductName()).isEqualTo("지포스 RTX 5070 0"));
+                .satisfies(item -> assertThat(item.product().productName()).isEqualTo("지포스 RTX 5070 0"));
     }
 
     @Test
@@ -129,7 +129,7 @@ class RestockBoardTest {
         RestockBoardDto board = board();
 
         assertThat(board.restocks()).isEmpty();
-        assertThat(board.available()).extracting(item -> item.product().getProductStoreId()).containsExactly(cheap, expensive);
+        assertThat(board.available()).extracting(item -> item.product().productStoreId()).containsExactly(cheap, expensive);
         assertThat(board.available()).allSatisfy(item -> assertThat(item.restockedAt()).isNull());
         assertThat(board.available().get(0).dailyStock()).containsOnly(100);
         assertThat(board.available().get(1).dailyStock().subList(0, 12)).containsOnlyNulls();

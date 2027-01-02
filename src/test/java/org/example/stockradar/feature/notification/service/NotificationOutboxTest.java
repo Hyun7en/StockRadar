@@ -158,7 +158,7 @@ class NotificationOutboxTest {
     }
 
     private List<String> publishedStatuses() {
-        return published.stream().map(NotificationEvent::getStockStatus).toList();
+        return published.stream().map(NotificationEvent::stockStatus).toList();
     }
 
     // ───────────── 저장 ─────────────
@@ -172,16 +172,16 @@ class NotificationOutboxTest {
         assertThat(rows()).isEqualTo(2);
         publisher.publish();
 
-        assertThat(published).extracting(NotificationEvent::getMemberId).containsExactly(a.getMemberId(), b.getMemberId());
-        assertThat(published).extracting(NotificationEvent::getEventId).doesNotHaveDuplicates()
+        assertThat(published).extracting(NotificationEvent::memberId).containsExactly(a.getMemberId(), b.getMemberId());
+        assertThat(published).extracting(NotificationEvent::eventId).doesNotHaveDuplicates()
                 .allSatisfy(id -> assertThat(UUID.fromString(id)).isNotNull());
         assertThat(published).allSatisfy(event -> {
-            assertThat(event.getNotificationType()).isEqualTo(NotificationType.STOCK_CHANGE);
-            assertThat(event.getStockStatus()).isEqualTo("재고 있음");
-            assertThat(event.getProductName()).isEqualTo("RTX 5070");
-            assertThat(event.getProductUrl()).startsWith("https://x/");
-            assertThat(event.getProductStoreId()).isEqualTo(productStoreId);
-            assertThat(event.getChannels()).containsExactly(NotificationChannel.EMAIL);
+            assertThat(event.notificationType()).isEqualTo(NotificationType.STOCK_CHANGE);
+            assertThat(event.stockStatus()).isEqualTo("재고 있음");
+            assertThat(event.productName()).isEqualTo("RTX 5070");
+            assertThat(event.productUrl()).startsWith("https://x/");
+            assertThat(event.productStoreId()).isEqualTo(productStoreId);
+            assertThat(event.channels()).containsExactly(NotificationChannel.EMAIL);
         });
         assertThat(rows()).isZero();
         assertThat(lastNotified()).isEqualTo(1);
@@ -239,8 +239,8 @@ class NotificationOutboxTest {
         publisher.publish();
 
         assertThat(published).singleElement().satisfies(event -> {
-            assertThat(event.getNotificationType()).isEqualTo(NotificationType.REGISTRATION);
-            assertThat(event.getChannels()).containsExactly(NotificationChannel.EMAIL);
+            assertThat(event.notificationType()).isEqualTo(NotificationType.REGISTRATION);
+            assertThat(event.channels()).containsExactly(NotificationChannel.EMAIL);
         });
     }
 
@@ -252,7 +252,7 @@ class NotificationOutboxTest {
         interestProductService.registerInterestProduct(new InterestProductRequestDto(productStoreId, null), member);
         publisher.publish();
 
-        assertThat(published).allSatisfy(event -> assertThat(event.getChannels()).isEmpty());  // 발행할 토픽이 없다
+        assertThat(published).allSatisfy(event -> assertThat(event.channels()).isEmpty());  // 발행할 토픽이 없다
         assertThat(rows()).isZero();
     }
 
@@ -317,13 +317,13 @@ class NotificationOutboxTest {
         crawled(1, 840_000L);
         publisher.publish();
         assertThat(publishedStatuses()).containsExactly("840,000원 (목표가 850,000원)");
-        assertThat(published.get(0).getNotificationType()).isEqualTo(NotificationType.TARGET_PRICE);
+        assertThat(published.get(0).notificationType()).isEqualTo(NotificationType.TARGET_PRICE);
     }
 
     // ───────────── 목표가 이하로 다시 들어오면 하나만 (#324) ─────────────
 
     private List<String> publishedTypes() {
-        return published.stream().map(event -> event.getNotificationType().name()).toList();
+        return published.stream().map(event -> event.notificationType().name()).toList();
     }
 
     @Test
@@ -336,7 +336,7 @@ class NotificationOutboxTest {
         collected(1, 890_000);
         publisher.publish();
 
-        assertThat(published).extracting(NotificationEvent::getMemberId).containsExactly(member.getMemberId(), noTarget.getMemberId());
+        assertThat(published).extracting(NotificationEvent::memberId).containsExactly(member.getMemberId(), noTarget.getMemberId());
         assertThat(publishedTypes()).containsExactly("RESTOCK_AT_TARGET", "STOCK_CHANGE");
         assertThat(publishedStatuses()).containsExactly("900,000원 (목표가 950,000원)", "재고 있음");
         assertThat(targetNotifiedAt(member)).isNotNull();
@@ -449,10 +449,10 @@ class NotificationOutboxTest {
 
         publisher.publish();
 
-        assertThat(published).filteredOn(e -> e.getMemberId().equals(some.getMemberId())).singleElement()
-                .satisfies(e -> assertThat(e.getChannels()).containsExactly(NotificationChannel.DISCORD));
-        assertThat(published).filteredOn(e -> e.getMemberId().equals(none.getMemberId()))
-                .allSatisfy(e -> assertThat(e.getChannels()).isEmpty());
+        assertThat(published).filteredOn(e -> e.memberId().equals(some.getMemberId())).singleElement()
+                .satisfies(e -> assertThat(e.channels()).containsExactly(NotificationChannel.DISCORD));
+        assertThat(published).filteredOn(e -> e.memberId().equals(none.getMemberId()))
+                .allSatisfy(e -> assertThat(e.channels()).isEmpty());
         assertThat(rows()).isZero();
     }
 
@@ -463,7 +463,7 @@ class NotificationOutboxTest {
         List<String> ids = List.of(members).stream().map(Member::getMemberId).toList();
         willAnswer(call -> {
             NotificationEvent event = call.getArgument(0);
-            if (ids.contains(event.getMemberId())) {
+            if (ids.contains(event.memberId())) {
                 throw new KafkaException("broker down");
             }
             return published.add(event);
@@ -481,13 +481,13 @@ class NotificationOutboxTest {
         failFor(a);
 
         publisher.publish();
-        assertThat(published).extracting(NotificationEvent::getMemberId).containsExactly(b.getMemberId());
+        assertThat(published).extracting(NotificationEvent::memberId).containsExactly(b.getMemberId());
 
         failFor();
         publisher.publish();
         assertThat(published).hasSize(2).last().satisfies(event -> {
-            assertThat(event.getMemberId()).isEqualTo(a.getMemberId());
-            assertThat(event.getEventId()).isEqualTo(eventId);
+            assertThat(event.memberId()).isEqualTo(a.getMemberId());
+            assertThat(event.eventId()).isEqualTo(eventId);
         });
     }
 
@@ -517,7 +517,7 @@ class NotificationOutboxTest {
 
         new NotificationOutboxPublisher(outboxRepository, broken, producer).publish();
 
-        assertThat(published).extracting(NotificationEvent::getMemberId).containsExactly(c.getMemberId());
+        assertThat(published).extracting(NotificationEvent::memberId).containsExactly(c.getMemberId());
         assertThat(rows()).isEqualTo(2);
     }
 

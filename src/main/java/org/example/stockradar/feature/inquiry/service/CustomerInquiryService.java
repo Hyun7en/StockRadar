@@ -8,7 +8,7 @@ import org.example.stockradar.feature.inquiry.dto.MyInquiryEditDto;
 import org.example.stockradar.feature.inquiry.dto.MyInquirySummaryDto;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
 import org.example.stockradar.feature.inquiry.entity.InquiryStatus;
-import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
+import org.example.stockradar.feature.inquiry.repository.InquiryAnswerRepository;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
@@ -27,7 +27,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CustomerInquiryService {
     private final CustomerInquiryRepository repository;
-    private final CustomerInquiryProcessingRepository processingRepository;
+    private final InquiryAnswerRepository answerRepository;
     private final MemberRepository memberRepository;
 
     public CustomerInquiryResponseDto saveCustomerInquiry(CustomerInquiryUserRequestDto requestDto, String memberId) {
@@ -39,9 +39,9 @@ public class CustomerInquiryService {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
         CustomerInquiry inquiry = CustomerInquiry.builder()
-                .inquiryTitle(requestDto.getTitle().strip())
-                .inquiryCategory(requestDto.getCategory())
-                .inquiryContent(requestDto.getContent())
+                .inquiryTitle(requestDto.title().strip())
+                .inquiryCategory(requestDto.category())
+                .inquiryContent(requestDto.content())
                 .inquiryStatus(InquiryStatus.WAITING)
                 .member(member) // 회원 정보 설정
                 .build();
@@ -68,7 +68,7 @@ public class CustomerInquiryService {
     @Transactional
     public MyInquiryDto readAnswer(Long inquiryId, String memberId) {
         lockMine(inquiryId, memberId);
-        processingRepository.markRead(inquiryId);
+        answerRepository.markRead(inquiryId);
         return repository.findDto(inquiryId);
     }
 

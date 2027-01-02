@@ -27,6 +27,10 @@ Spring Boot의 CrawlSnapshotConsumer가 이 목록에 없는 제품을 "사라�
 import json
 from datetime import datetime, timezone
 
+from aiokafka import AIOKafkaProducer
+
+from config import KAFKA_BOOTSTRAP_SERVERS
+
 
 def to_message(item, store, category, crawled_at=None):
     crawled_at = crawled_at or datetime.now(timezone.utc)
@@ -47,3 +51,13 @@ def to_snapshot(items, store, model):
 
 def serialize(message):
     return json.dumps(message, ensure_ascii=False).encode("utf-8")
+
+
+def new_producer():
+    """실제 크롤러(coroutine.py)와 예시 데이터(demo.py)가 함께 쓰는 Kafka producer"""
+    return AIOKafkaProducer(
+        bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
+        key_serializer=lambda key: key.encode("utf-8"),
+        value_serializer=serialize,
+        acks="all",
+    )

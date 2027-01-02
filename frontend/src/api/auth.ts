@@ -4,7 +4,7 @@ import { answerDrafts } from '../answerDrafts'
 import { targetDrafts } from '../targetDrafts'
 import { api, type Schemas } from './client'
 
-export type Me = Schemas['ViewResponseDto']
+export type Me = Schemas['MeResponse']
 
 export const GUEST: Me = { memberId: null, nickname: null, role: 'GUEST' }
 

@@ -41,7 +41,7 @@ class AccountRecoveryServiceTest {
 
     private final MemberRepository members = mock(MemberRepository.class);
     private final PhoneVerificationService phone = mock(PhoneVerificationService.class);
-    private final SmtpMailService mail = mock(SmtpMailService.class);
+    private final TextMailService mail = mock(TextMailService.class);
     private final RedisTemplate<String, String> redis = mock(RedisTemplate.class);
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);

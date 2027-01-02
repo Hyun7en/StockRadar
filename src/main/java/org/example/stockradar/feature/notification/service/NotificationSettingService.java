@@ -42,9 +42,6 @@ public class NotificationSettingService {
     /**
      * 채널마다 켬·끔을 저장한다. 있던 행은 고치고 없는 채널만 넣는다 (#218).
      * 회원 행을 잠가 같은 회원의 저장을 하나씩 처리한다. 지우고 다시 넣으면 동시에 저장할 때 행이 겹치거나 한쪽이 실패했다.
-     *
-     * @param memberId    회원 식별자
-     * @param settingsDto 알림 설정 DTO
      */
     @Transactional(rollbackFor = Exception.class)
     public void updateSettings(String memberId, NotificationSettingsDto settingsDto) {
@@ -54,9 +51,9 @@ public class NotificationSettingService {
         notificationSettingRepository.findByMember_MemberId(memberId).forEach(s -> existing.put(s.getChannel(), s));
 
         Map<NotificationChannel, Boolean> wanted = Map.of(
-                NotificationChannel.EMAIL, settingsDto.isEmailNotification(),
-                NotificationChannel.SMS, settingsDto.isSmsNotification(),
-                NotificationChannel.DISCORD, settingsDto.isDiscordNotification());
+                NotificationChannel.EMAIL, settingsDto.emailNotification(),
+                NotificationChannel.SMS, settingsDto.smsNotification(),
+                NotificationChannel.DISCORD, settingsDto.discordNotification());
         wanted.forEach((channel, enabled) -> {
             NotificationSetting setting = existing.get(channel);
             if (setting != null) {

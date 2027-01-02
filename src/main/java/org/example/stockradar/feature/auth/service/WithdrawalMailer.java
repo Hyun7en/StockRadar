@@ -32,7 +32,7 @@ public class WithdrawalMailer {
 
             본인이 하지 않았다면 이 메일에 답장해 주세요.""";
 
-    private final SmtpMailService mailService;
+    private final TextMailService mailService;
 
     /** 주소가 로그에 남지 않게 toString에는 넣지 않는다 */
     record Withdrawn(String email) {

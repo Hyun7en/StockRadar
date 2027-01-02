@@ -98,10 +98,10 @@ public class Board {
     @OneToOne(mappedBy = "board", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
     private BoardContent boardContent;
 
-    // Board와 Comments는 1:N 관계 (Comments 테이블의 board_id가 FK)
+    // Board와 Comment는 1:N 관계 (comments 테이블의 board_id가 FK)
     @OneToMany(mappedBy = "board", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
     @Builder.Default
-    private List<Comments> comments = new ArrayList<>();
+    private List<Comment> comments = new ArrayList<>();
 
     // 엔터티 업데이트를 위한 도메인 메서드. 수정 시각은 작성자가 고칠 때만 찍는다 (#125)
     // (@PreUpdate는 삭제에도 찍히고, 내용(BoardContent)만 바꾸면 Board 행이 안 바뀌어 안 찍혔다)

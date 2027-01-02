@@ -1,6 +1,6 @@
 package org.example.stockradar.feature.auth.controller;
 
-import org.example.stockradar.feature.auth.dto.ViewResponseDto;
+import org.example.stockradar.feature.auth.dto.MeResponse;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
 import org.example.stockradar.feature.auth.session.SessionAuthenticationFilter;
 import org.example.stockradar.feature.auth.service.AuthService;
@@ -68,7 +68,7 @@ class AuthApiControllerTest {
 
     @Test
     void 로그인하면_아이디와_닉네임과_권한() throws Exception {
-        given(userDetailsService.getMe("me")).willReturn(new ViewResponseDto("me", "레이더", "ADMIN"));
+        given(userDetailsService.getMe("me")).willReturn(new MeResponse("me", "레이더", "ADMIN"));
 
         mockMvc.perform(get("/api/v1/auth/me").principal(new UsernamePasswordAuthenticationToken("me", null, List.of())))
                 .andExpect(status().isOk())
@@ -79,7 +79,7 @@ class AuthApiControllerTest {
 
     @Test
     void 로그인_성공하면_쿠키를_붙이고_회원_요약을_준다() throws Exception {
-        given(authService.login("me@test.com", "pw", false, "127.0.0.1")).willReturn(new AuthService.LoginResult(new ViewResponseDto("me@test.com", "레이더", "MEMBER"), "session"));
+        given(authService.login("me@test.com", "pw", false, "127.0.0.1")).willReturn(new AuthService.LoginResult(new MeResponse("me@test.com", "레이더", "MEMBER"), "session"));
 
         mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"memberId\":\"me@test.com\",\"memberPw\":\"pw\"}"))
@@ -93,7 +93,7 @@ class AuthApiControllerTest {
 
     @Test
     void 로그인_상태_유지를_고르면_세션_쿠키가_14일() throws Exception {
-        given(authService.login("me@test.com", "pw", true, "127.0.0.1")).willReturn(new AuthService.LoginResult(new ViewResponseDto("me@test.com", "레이더", "MEMBER"), "session"));
+        given(authService.login("me@test.com", "pw", true, "127.0.0.1")).willReturn(new AuthService.LoginResult(new MeResponse("me@test.com", "레이더", "MEMBER"), "session"));
 
         mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"memberId\":\"me@test.com\",\"memberPw\":\"pw\",\"rememberMe\":true}"))

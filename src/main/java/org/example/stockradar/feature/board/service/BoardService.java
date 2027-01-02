@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
-import org.example.stockradar.feature.board.dto.BoardLikeDto;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.dto.MyBoardDto;
@@ -60,10 +59,9 @@ public class BoardService {
         }
         Page<BoardResponseDto> boards = boardRepository.findBoardListDto(category, model, keyword, pageable);
         Map<Long, UUID> thumbnails = boards.isEmpty() ? Map.of()
-                : imageRepository.findFirstOf(boards.map(BoardResponseDto::getBoardId).getContent()).stream()
+                : imageRepository.findFirstOf(boards.map(BoardResponseDto::boardId).getContent()).stream()
                         .collect(Collectors.toMap(image -> image.getBoard().getBoardId(), BoardImage::getImageId));
-        boards.forEach(board -> board.setThumbnail(thumbnails.get(board.getBoardId())));
-        return boards;
+        return boards.map(board -> board.withThumbnail(thumbnails.get(board.boardId())));
     }
 
     /**
@@ -80,21 +78,21 @@ public class BoardService {
 
         // Board 엔터티 생성 (빌더 사용)
         Board board = Board.builder()
-                .boardTitle(boardRequestDto.getBoardTitle())
-                .category(boardRequestDto.getCategory())
-                .model(toSlug(boardRequestDto.getModel()))
+                .boardTitle(boardRequestDto.boardTitle())
+                .category(boardRequestDto.category())
+                .model(toSlug(boardRequestDto.model()))
                 .member(member)
                 .build();
 
         // BoardContent 엔터티 생성 (빌더 사용) 및 연관관계 설정
         BoardContent boardContent = BoardContent.builder()
-                .content(boardRequestDto.getContent())
+                .content(boardRequestDto.content())
                 .build();
         board.addBoardContent(boardContent);  // 양쪽 연관관계를 설정하는 편의 메서드
 
         // Cascade 설정 덕분에 board와 연관된 boardContent가 함께 저장됨
         board = boardRepository.save(board);
-        imageLinker.link(board, boardRequestDto.getImageIds());
+        imageLinker.link(board, boardRequestDto.imageIds());
         return board;
     }
 
@@ -104,19 +102,19 @@ public class BoardService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Board saveGuestBoard(BoardRequestDto request, String ip) {
-        String model = toSlug(request.getModel()); // 거절할 글로 횟수 제한을 쓰지 않게 먼저 본다
-        imageLinker.rejectForGuest(request.getImageIds());
-        String passwordHash = guard.admitGuestPost(request.getGuestNickname(), request.getGuestPassword(), ip,
-                request.getBoardTitle(), request.getContent());
+        String model = toSlug(request.model()); // 거절할 글로 횟수 제한을 쓰지 않게 먼저 본다
+        imageLinker.rejectForGuest(request.imageIds());
+        String passwordHash = guard.admitGuestPost(request.guestNickname(), request.guestPassword(), ip,
+                request.boardTitle(), request.content());
         Board board = Board.builder()
-                .boardTitle(request.getBoardTitle())
-                .category(request.getCategory())
+                .boardTitle(request.boardTitle())
+                .category(request.category())
                 .model(model)
-                .guestNickname(request.getGuestNickname())
+                .guestNickname(request.guestNickname())
                 .guestPassword(passwordHash)
                 .guestIp(ip)
                 .build();
-        board.addBoardContent(BoardContent.builder().content(request.getContent()).build());
+        board.addBoardContent(BoardContent.builder().content(request.content()).build());
         return boardRepository.save(board);
     }
 
@@ -139,8 +137,7 @@ public class BoardService {
         if (dto == null) {
             throw new BusinessException(ErrorCode.BOARD_NOT_FOUND);
         }
-        dto.setImages(imageRepository.findByBoardId(boardId));
-        return dto;
+        return dto.withImages(imageRepository.findByBoardId(boardId));
     }
 
     /** 인기글 (#257): 최근 30일에 쓴 글 중 추천이 많은 순으로 5개 */
@@ -165,48 +162,6 @@ public class BoardService {
         return boardRepository.findMine(memberId, pageable);
     }
 
-    /** memberId: 로그인한 회원, 비로그인은 null */
-    @Transactional(readOnly = true)
-    public boolean isLiked(Long boardId, String memberId) {
-        return memberId != null && boardRepository.countLike(boardId, memberId) > 0;
-    }
-
-    /** 추천 (#257). 이미 추천했으면 그대로 두고 성공으로 답한다 */
-    @Transactional(rollbackFor = Exception.class)
-    public BoardLikeDto like(Long boardId, String memberId) {
-        return changeLike(boardId, memberId, true);
-    }
-
-    /** 추천 취소 (#257). 추천하지 않았으면 그대로 두고 성공으로 답한다 */
-    @Transactional(rollbackFor = Exception.class)
-    public BoardLikeDto unlike(Long boardId, String memberId) {
-        return changeLike(boardId, memberId, false);
-    }
-
-    /**
-     * 추천 수는 실제로 넣거나 지운 줄 수만큼만 바꾼다. 이미 추천했는지 조회해서 정하면,
-     * 동시에 온 요청이 앞 요청의 커밋 전 모습을 보고(REPEATABLE READ) 두 번 셀 수 있다
-     */
-    private BoardLikeDto changeLike(Long boardId, String memberId, boolean like) {
-        Board board = boardRepository.findForLike(boardId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
-        Member member = memberRepository.findByMemberId(memberId);
-        if (member == null) {
-            throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND);
-        }
-        Long memberCode = member.getMemberCode();
-        if (like && board.getMember() != null && board.getMember().getMemberCode().equals(memberCode)) {
-            throw new BusinessException(ErrorCode.OWN_BOARD_LIKE);
-        }
-
-        int delta = like ? boardRepository.insertLike(boardId, memberCode, LocalDateTime.now())
-                : -boardRepository.deleteLike(boardId, memberCode);
-        if (delta != 0) {
-            boardRepository.addLikeCount(boardId, delta);
-        }
-        return new BoardLikeDto(board.getLikeCount() + delta, like);
-    }
-
     /**
      * 게시글 수정 처리. memberId: 로그인한 회원, 비로그인은 null.
      * 비회원 글은 로그인과 관계없이 글 비밀번호(guestPassword)로만 고친다 (#215).
@@ -217,43 +172,42 @@ public class BoardService {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
         if (board.isGuest()) {
-            if (!guard.matchesGuest("BOARD:" + boardId, boardRequestDto.getGuestPassword(), board.getGuestPassword())) {
+            if (!guard.matchesGuest("BOARD:" + boardId, boardRequestDto.guestPassword(), board.getGuestPassword())) {
                 throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
             }
-            guard.rejectLinks(boardRequestDto.getBoardTitle(), boardRequestDto.getContent());
-            imageLinker.rejectForGuest(boardRequestDto.getImageIds());
+            guard.rejectLinks(boardRequestDto.boardTitle(), boardRequestDto.content());
+            imageLinker.rejectForGuest(boardRequestDto.imageIds());
         } else {
             checkOwner(board, memberId);
-            guard.confirmEdit(board.getMember(), boardRequestDto.getAccountPassword());
+            guard.confirmEdit(board.getMember(), boardRequestDto.accountPassword());
         }
 
         // Board 엔터티의 도메인 메서드를 통해 제목,말머리,모델 업데이트. 모델은 null이면 연결을 푼다
-        board.updateBoard(boardRequestDto.getBoardTitle(), boardRequestDto.getCategory(), toSlug(boardRequestDto.getModel()));
+        board.updateBoard(boardRequestDto.boardTitle(), boardRequestDto.category(), toSlug(boardRequestDto.model()));
         // BoardContent 업데이트: 엔터티 내 도메인 메서드 updateContent() 사용
         if (board.getBoardContent() != null) {
-            board.getBoardContent().updateContent(boardRequestDto.getContent());
+            board.getBoardContent().updateContent(boardRequestDto.content());
         }
         board = boardRepository.save(board);
         if (!board.isGuest()) {
-            imageLinker.link(board, boardRequestDto.getImageIds());
+            imageLinker.link(board, boardRequestDto.imageIds());
         }
         return board;
     }
 
     /**
-     * 게시글 삭제 처리. 비밀번호가 틀리면 false.
+     * 게시글 삭제 처리.
      * 비회원 글은 글 비밀번호로, 회원 글은 작성자의 계정 비밀번호로 확인한다 (#215, #216)
      */
     @Transactional(rollbackFor = Exception.class)
-    public boolean deleteBoard(Long boardId, String password, String memberId) {
+    public void deleteBoard(Long boardId, String password, String memberId) {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
         if (!matchesPassword(board, password, memberId)) {
-            return false;
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
         }
 
         softDelete(boardId, false);
-        return true;
     }
 
     /**
@@ -276,36 +230,12 @@ public class BoardService {
         return guard.matchesMember(board.getMember(), password);
     }
 
-    /** 관리자 삭제 (#205): 작성자와 비밀번호를 보지 않고 지운다. 작성자가 지운 글과 같이 3개월 뒤 완전히 지워진다 */
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteBoardByAdmin(Long boardId) {
-        softDelete(boardId, true);
-        log.info("관리자가 게시글 삭제: boardId={}", boardId);
-    }
-
-    /** 실제로 지우지 않고 지운 때만 적는다. 그사이 다른 요청이 먼저 지웠으면 예외 */
-    private void softDelete(Long boardId, boolean byAdmin) {
+    /** 실제로 지우지 않고 지운 때만 적는다. 그사이 다른 요청이 먼저 지웠으면 예외. 관리자 삭제(BoardAdminService)도 쓴다 */
+    void softDelete(Long boardId, boolean byAdmin) {
         if (boardRepository.softDelete(boardId, LocalDateTime.now(), byAdmin) == 0) {
             throw new BusinessException(ErrorCode.BOARD_NOT_FOUND);
         }
         reportCloser.boardDeleted(boardId);
-    }
-
-    /** 관리자가 지운 글을 되살린다 (#353). 글과 함께 안 보이던 댓글과 사진도 다시 보인다. 신고 기록은 그대로 둔다 */
-    @Transactional(rollbackFor = Exception.class)
-    public void restoreBoardByAdmin(Long boardId) {
-        if (boardRepository.restore(boardId) == 0) {
-            throw new BusinessException(boardRepository.existsById(boardId) ? ErrorCode.NOT_RESTORABLE : ErrorCode.BOARD_NOT_FOUND);
-        }
-        log.info("관리자가 게시글 되살림: boardId={}", boardId);
-    }
-
-    /** 관리자용 작성 IP (#215). 지운 글도 본다. 회원 글이거나 3개월이 지나 지웠으면 null */
-    @Transactional(readOnly = true)
-    public String findGuestIp(Long boardId) {
-        return boardRepository.findById(boardId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND))
-                .getGuestIp();
     }
 
     /** 쓸 때만 추적 모델인지 확인한다. 이미 저장된 값은 나중에 추적 모델에서 빠져도 그대로 읽는다 (#255) */

@@ -50,19 +50,18 @@ public class CommentController {
     @PostMapping("/boards/{boardId}/comments")
     public ResponseEntity<ApiResponse<CommentCreatedDto>> insertComment(@PathVariable Long boardId, @Valid @RequestBody CommentRequestDto commentDto,
                                                                         Authentication authentication, HttpServletRequest httpRequest) {
-        commentDto.setBoardId(boardId);
         log.info("Insert comment request: boardId={}", boardId);
         String memberId = LoginState.memberIdOrNull(authentication, httpRequest);
         Long commentId;
         if (memberId != null) {
-            commentId = commentService.insertComment(commentDto, memberId);
+            commentId = commentService.insertComment(boardId, commentDto, memberId);
         } else if (commentDto.hasGuestInfo()) {
-            commentId = commentService.insertGuestComment(commentDto, httpRequest.getRemoteAddr());
+            commentId = commentService.insertGuestComment(boardId, commentDto, httpRequest.getRemoteAddr());
         } else {
             throw LoginState.loginOrGuestRequired();
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(
-                new CommentCreatedDto(commentId, commentService.findPage(commentDto.getParentId() != null ? commentDto.getParentId() : commentId, PAGE_SIZE))));
+                new CommentCreatedDto(commentId, commentService.findPage(commentDto.parentId() != null ? commentDto.parentId() : commentId, PAGE_SIZE))));
     }
 
     /** 답글은 쪽 수에 넣지 않고, 그 댓글과 함께 모두 준다 (#259) */
@@ -90,12 +89,9 @@ public class CommentController {
     @DeleteMapping("/comments/{commentId}")
     public ResponseEntity<ApiResponse<Void>> softDeleteComment(@PathVariable Long commentId, @RequestBody CommentDeleteRequestDto request,
                                                                Authentication authentication, HttpServletRequest httpRequest) {
-        request.setCommentId(commentId);
         String memberId = LoginState.memberIdOrNull(authentication, httpRequest);
-        log.info("Delete comment request: commentId={}", request.getCommentId());
-        if (!commentService.softDeleteComment(request, memberId)) {
-            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
-        }
+        log.info("Delete comment request: commentId={}", commentId);
+        commentService.softDeleteComment(commentId, request.password(), memberId);
         return ResponseEntity.ok(ApiResponse.ok(null, "댓글 삭제에 성공했습니다."));
     }
 
@@ -106,7 +102,7 @@ public class CommentController {
     @PostMapping("/comments/{commentId}/password-check")
     public ResponseEntity<ApiResponse<Void>> checkPassword(@PathVariable Long commentId, @RequestBody CommentDeleteRequestDto request,
                                                            Authentication authentication, HttpServletRequest httpRequest) {
-        if (!commentService.checkPassword(commentId, request.getPassword(), LoginState.memberIdOrNull(authentication, httpRequest))) {
+        if (!commentService.checkPassword(commentId, request.password(), LoginState.memberIdOrNull(authentication, httpRequest))) {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
         }
         return ResponseEntity.ok(ApiResponse.ok(null));

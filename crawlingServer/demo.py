@@ -15,10 +15,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import aiohttp
-from aiokafka import AIOKafkaProducer
 
 import messages
-from config import CRAWL_RESULTS_TOPIC, KAFKA_BOOTSTRAP_SERVERS
+from config import CRAWL_RESULTS_TOPIC
 from targets import TRACKED_MODELS
 
 SITE_URL = os.getenv("DEMO_SITE_URL", "http://localhost:5173")  # 제품 링크는 우리 사이트의 설명으로 연결한다
@@ -169,12 +168,7 @@ async def fill_history(producer):
 
 
 async def main():
-    producer = AIOKafkaProducer(
-        bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
-        key_serializer=lambda key: key.encode("utf-8"),
-        value_serializer=messages.serialize,
-        acks="all",
-    )
+    producer = messages.new_producer()
     await producer.start()
     try:
         await fill_history(producer)

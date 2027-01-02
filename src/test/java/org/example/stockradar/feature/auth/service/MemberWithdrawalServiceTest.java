@@ -12,13 +12,14 @@ import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.image.BoardImageLinker;
+import org.example.stockradar.feature.board.service.BoardLikeService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.BoardWriteGuard;
 import org.example.stockradar.feature.board.service.ReportCloser;
-import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerCreateDto;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
-import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.inquiry.service.InquiryAnswerService;
 import org.example.stockradar.feature.inquiry.service.InquiryAnswerMailer;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -78,7 +79,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ExtendWith(OutputCaptureExtension.class)
-@Import({MemberWithdrawalService.class, WithdrawalMailer.class, DiscordServerLeaver.class, CustomerInquiryProcessingService.class, InquiryAnswerMailer.class, WithdrawnAccountService.class, MemberService.class, NicknameService.class, BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({MemberWithdrawalService.class, WithdrawalMailer.class, DiscordServerLeaver.class, InquiryAnswerService.class, InquiryAnswerMailer.class, WithdrawnAccountService.class, MemberService.class, NicknameService.class, BoardService.class, BoardLikeService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class MemberWithdrawalServiceTest {
 
     @Container
@@ -95,7 +96,7 @@ class MemberWithdrawalServiceTest {
     @MockitoBean EmailVerificationService emailVerificationService;
     @MockitoBean LoginSessionService sessions;
     @MockitoBean WithdrawalIdentityService identityService;
-    @MockitoBean SmtpMailService mail;
+    @MockitoBean TextMailService mail;
     @MockitoBean(answers = Answers.RETURNS_DEEP_STUBS) JDA jda;
     @MockitoSpyBean CustomerInquiryRepository inquiryRepository;
     @MockitoBean RedisRateLimiter rateLimiter;
@@ -103,8 +104,9 @@ class MemberWithdrawalServiceTest {
     @Autowired MemberWithdrawalService withdrawalService;
     @Autowired MemberRepository memberRepository;
     @Autowired BoardService boardService;
+    @Autowired BoardLikeService boardLikeService;
     @Autowired CommentService commentService;
-    @Autowired CustomerInquiryProcessingService inquiryProcessingService;
+    @Autowired InquiryAnswerService answerService;
     @Autowired TransactionTemplate tx;
     @Autowired JdbcTemplate jdbc;
 
@@ -132,7 +134,7 @@ class MemberWithdrawalServiceTest {
     }
 
     private void comment(Long boardId, String content, Member author) {
-        commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content(content).build(), author.getMemberId());
+        commentService.insertComment(boardId, CommentRequestDto.builder().content(content).build(), author.getMemberId());
     }
 
     /** 관심 제품, 알림 설정·발송 기록, 답변까지 달린 문의를 하나씩 만든다 */
@@ -190,15 +192,15 @@ class MemberWithdrawalServiceTest {
     void 글과_댓글은_작성자_없이_남고_다른_회원이_건드릴_수_없다() {
         withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
-        assertThat(boardService.findBoard(myBoard).getNickname()).isEqualTo("탈퇴한 회원");
+        assertThat(boardService.findBoard(myBoard).nickname()).isEqualTo("탈퇴한 회원");
         CommentResponseDto mine = commentService.getComments(otherBoard, PageRequest.of(0, 10), other.getMemberId()).getContent().get(0);
-        assertThat(mine.getContent()).isEqualTo("내 댓글");
-        assertThat(mine.getNickname()).isEqualTo("탈퇴한 회원");
-        assertThat(mine.isMine()).isFalse();
+        assertThat(mine.content()).isEqualTo("내 댓글");
+        assertThat(mine.nickname()).isEqualTo("탈퇴한 회원");
+        assertThat(mine.mine()).isFalse();
         // 남의 댓글과 글은 그대로
         assertThat(commentService.getComments(myBoard, PageRequest.of(0, 10), null).getContent())
-                .extracting(CommentResponseDto::getNickname).containsExactly(other.getNickname());
-        assertThat(boardService.findBoard(otherBoard).getNickname()).isEqualTo(other.getNickname());
+                .extracting(CommentResponseDto::nickname).containsExactly(other.getNickname());
+        assertThat(boardService.findBoard(otherBoard).nickname()).isEqualTo(other.getNickname());
 
         assertThatThrownBy(() -> boardService.deleteBoard(myBoard, "my-pw", other.getMemberId()))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
@@ -213,21 +215,21 @@ class MemberWithdrawalServiceTest {
 
         withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
-        assertThat(boardService.findBoard(myBoard).getImages()).hasSize(1);
+        assertThat(boardService.findBoard(myBoard).images()).hasSize(1);
         assertThat(count("SELECT COUNT(*) FROM board_image WHERE member_code IS NULL AND board_id = " + myBoard)).isOne();
         assertThat(count("SELECT COUNT(*) FROM board_image WHERE member_code = " + other.getMemberCode())).isOne();
     }
 
     @Test
     void 답글도_작성자_없이_남는다() {
-        Long parent = commentService.insertComment(CommentRequestDto.builder().boardId(otherBoard).content("부모").build(), other.getMemberId());
-        commentService.insertComment(CommentRequestDto.builder().boardId(otherBoard).parentId(parent).content("내 답글").build(), me.getMemberId());
+        Long parent = commentService.insertComment(otherBoard, CommentRequestDto.builder().content("부모").build(), other.getMemberId());
+        commentService.insertComment(otherBoard, CommentRequestDto.builder().parentId(parent).content("내 답글").build(), me.getMemberId());
 
         withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
-        CommentResponseDto reply = commentService.getComments(otherBoard, PageRequest.of(0, 10), null).getContent().get(1).getReplies().get(0);
-        assertThat(reply.getContent()).isEqualTo("내 답글");
-        assertThat(reply.getNickname()).isEqualTo("탈퇴한 회원");
+        CommentResponseDto reply = commentService.getComments(otherBoard, PageRequest.of(0, 10), null).getContent().get(1).replies().get(0);
+        assertThat(reply.content()).isEqualTo("내 답글");
+        assertThat(reply.nickname()).isEqualTo("탈퇴한 회원");
     }
 
     @Test
@@ -237,27 +239,27 @@ class MemberWithdrawalServiceTest {
 
         memberRepository.save(new Member(memberId, "hashed", me.getNickname(), null, Role.MEMBER));
 
-        assertThat(boardService.findBoard(myBoard).markMine(memberId).isMine()).isFalse();
-        assertThat(boardService.findBoard(myBoard).getNickname()).isEqualTo("탈퇴한 회원");
+        assertThat(boardService.findBoard(myBoard).markMine(memberId).mine()).isFalse();
+        assertThat(boardService.findBoard(myBoard).nickname()).isEqualTo("탈퇴한 회원");
     }
 
     @Test
     void 추천한_글의_추천_수가_줄고_남의_추천은_그대로다() {
         Member third = member("hashed");
         Long thirdBoard = boardService.saveBoard(new BoardRequestDto("셋째 글", "내용"), third.getMemberId()).getBoardId();
-        boardService.like(otherBoard, me.getMemberId());
-        boardService.like(otherBoard, third.getMemberId());
-        boardService.like(thirdBoard, me.getMemberId());
-        boardService.like(myBoard, other.getMemberId()); // 내 글이 받은 추천은 글과 함께 남는다
+        boardLikeService.like(otherBoard, me.getMemberId());
+        boardLikeService.like(otherBoard, third.getMemberId());
+        boardLikeService.like(thirdBoard, me.getMemberId());
+        boardLikeService.like(myBoard, other.getMemberId()); // 내 글이 받은 추천은 글과 함께 남는다
 
         withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
-        assertThat(List.of(otherBoard, thirdBoard, myBoard)).allSatisfy(id -> assertThat(boardService.findBoard(id).getLikeCount())
+        assertThat(List.of(otherBoard, thirdBoard, myBoard)).allSatisfy(id -> assertThat(boardService.findBoard(id).likeCount())
                 .isEqualTo(count("SELECT COUNT(*) FROM board_like WHERE board_id = " + id)));
-        assertThat(boardService.findBoard(otherBoard).getLikeCount()).isEqualTo(1L);
-        assertThat(boardService.findBoard(thirdBoard).getLikeCount()).isZero();
-        assertThat(boardService.findBoard(myBoard).getLikeCount()).isEqualTo(1L);
-        assertThat(boardService.findBoard(otherBoard).getUpdatedAt()).isNull();
+        assertThat(boardService.findBoard(otherBoard).likeCount()).isEqualTo(1L);
+        assertThat(boardService.findBoard(thirdBoard).likeCount()).isZero();
+        assertThat(boardService.findBoard(myBoard).likeCount()).isEqualTo(1L);
+        assertThat(boardService.findBoard(otherBoard).updatedAt()).isNull();
     }
 
     @Test
@@ -281,7 +283,7 @@ class MemberWithdrawalServiceTest {
                 .extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
 
         assertThat(PERSONAL.keySet()).allSatisfy(table -> assertThat(rows(table, me)).as(table).isOne());
-        assertThat(boardService.findBoard(myBoard).getNickname()).isEqualTo(me.getNickname());
+        assertThat(boardService.findBoard(myBoard).nickname()).isEqualTo(me.getNickname());
         verifyNoInteractions(sessions);
     }
 
@@ -415,7 +417,7 @@ class MemberWithdrawalServiceTest {
 
     private ErrorCode answer(Long inquiryId) {
         try {
-            inquiryProcessingService.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변", null));
+            answerService.processInquiry(inquiryId, new InquiryAnswerCreateDto("답변", null));
             return null;
         } catch (BusinessException e) {
             return e.getErrorCode();

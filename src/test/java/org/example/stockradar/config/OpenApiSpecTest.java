@@ -16,10 +16,12 @@ import org.example.stockradar.feature.auth.service.SocialLinkIntentStore;
 import org.example.stockradar.feature.auth.service.SocialSignupService;
 import org.example.stockradar.feature.auth.service.WithdrawalIdentityService;
 import org.example.stockradar.feature.board.image.BoardImageService;
+import org.example.stockradar.feature.board.service.BoardAdminService;
+import org.example.stockradar.feature.board.service.BoardLikeService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.ReportService;
-import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.inquiry.service.InquiryAnswerService;
 import org.example.stockradar.feature.news.service.NewsService;
 import org.example.stockradar.feature.notification.service.InterestProductService;
 import org.example.stockradar.feature.notification.service.NotificationSettingService;
@@ -81,10 +83,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         AuthCookieManager.class,
         AuthService.class,
         BoardImageService.class,
+        BoardAdminService.class,
+        BoardLikeService.class,
         BoardService.class,
         CommentService.class,
         CustomUserDetailsService.class,
-        CustomerInquiryProcessingService.class,
+        InquiryAnswerService.class,
         CustomerInquiryService.class,
         EmailVerificationService.class,
         InterestProductService.class,

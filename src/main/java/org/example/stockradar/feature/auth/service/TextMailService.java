@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class SmtpMailService {
+public class TextMailService {
 
     private final JavaMailSender mailSender;
 

@@ -3,8 +3,18 @@ package org.example.stockradar.feature.crawl.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
-import org.example.stockradar.feature.product.entity.*;
-import org.example.stockradar.feature.product.repository.*;
+import org.example.stockradar.feature.product.entity.Category;
+import org.example.stockradar.feature.product.entity.PriceHistory;
+import org.example.stockradar.feature.product.entity.Product;
+import org.example.stockradar.feature.product.entity.ProductStore;
+import org.example.stockradar.feature.product.entity.StockHistory;
+import org.example.stockradar.feature.product.entity.Store;
+import org.example.stockradar.feature.product.repository.CategoryRepository;
+import org.example.stockradar.feature.product.repository.PriceHistoryRepository;
+import org.example.stockradar.feature.product.repository.ProductRepository;
+import org.example.stockradar.feature.product.repository.ProductStoreRepository;
+import org.example.stockradar.feature.product.repository.StockHistoryRepository;
+import org.example.stockradar.feature.product.repository.StoreRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,7 +49,7 @@ public class CrawlIngestService {
     private final PriceHistoryRepository priceHistoryRepository;
     private final StockHistoryRepository stockHistoryRepository;
 
-    /** @return 저장한 판매처 제품 ID */
+    /** 저장한 판매처 제품 ID를 돌려준다 */
     @Transactional
     public Long ingest(CrawlResultMessage message) {
         Category category = categoryRepository.findByCategoryName(message.category())

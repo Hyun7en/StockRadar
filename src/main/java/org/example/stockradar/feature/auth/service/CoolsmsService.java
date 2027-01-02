@@ -24,13 +24,7 @@ public class CoolsmsService {
         this.sender = sender;
     }
 
-    /**
-     * 단일 SMS를 전송합니다.
-     *
-     * @param to   수신자 번호
-     * @param text 전송할 메시지 내용
-     * @return 전송 성공 여부 (실패 원인은 로그)
-     */
+    /** 단일 SMS를 전송하고 성공했는지 돌려준다. 실패 원인은 로그에 남긴다 */
     public boolean sendSms(String to, String text) {
         Message message = new Message();
         message.setFrom(sender); // 인증된 발신번호
@@ -47,13 +41,7 @@ public class CoolsmsService {
         }
     }
 
-    /**
-     * 관심 제품 등록 완료 알림 SMS를 전송합니다.
-     *
-     * @param to          수신자 번호
-     * @param productName 등록된 제품 이름
-     * @param productUrl  등록된 제품 URL
-     */
+    /** 관심 제품 등록 완료 알림 SMS를 전송합니다. */
     public boolean sendRegistrationAlert(String to, String productName, String productUrl) {
         String messageContent = String.format(
                 "관심 제품 등록 완료\n제품: %s\n제품 URL: %s",
@@ -61,14 +49,7 @@ public class CoolsmsService {
         return sendSms(to, messageContent);
     }
 
-    /**
-     * 재고 상태 변경 알림 SMS를 전송합니다.
-     *
-     * @param to          수신자 번호
-     * @param productName 변경된 제품 이름
-     * @param productUrl  변경된 제품 URL
-     * @param stockStatus 현재 재고 상태 (예: '재고 있음', '재고 없음')
-     */
+    /** 재고 상태 변경 알림 SMS를 전송합니다. stockStatus는 현재 재고 상태 (예: '재고 있음', '재고 없음') */
     public boolean sendStockChangeAlert(String to, String productName, String productUrl, String stockStatus) {
         String messageContent = String.format(
                 "재고 상태 변경 알림\n제품: %s\n제품 URL: %s\n현재 재고 상태: %s",
@@ -76,15 +57,7 @@ public class CoolsmsService {
         return sendSms(to, messageContent);
     }
 
-    /**
-     * 알림 유형에 따라 SMS 메시지를 생성하고 전송합니다.
-     *
-     * @param notificationType 알림 유형
-     * @param to               수신자 번호
-     * @param productName      제품 이름
-     * @param productUrl       제품 URL
-     * @param stockStatus      재고 상태 (재고 변경 알림인 경우 사용, 등록 알림이면 빈 문자열)
-     */
+    /** 알림 유형에 따라 SMS 메시지를 생성하고 전송합니다. stockStatus는 재고 변경 알림에서 쓰고, 등록 알림이면 빈 문자열이다 */
     public boolean sendSmsNotification(NotificationType notificationType, String to, String productName, String productUrl, String stockStatus) {
         return switch (notificationType) {
             case STOCK_CHANGE -> sendStockChangeAlert(to, productName, productUrl, stockStatus);

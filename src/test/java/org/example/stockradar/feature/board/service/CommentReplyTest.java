@@ -5,7 +5,6 @@ import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
-import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.image.BoardImageLinker;
@@ -107,11 +106,11 @@ class CommentReplyTest {
     }
 
     private Long reply(Long parentId, String content) {
-        return commentService.insertComment(CommentRequestDto.builder().boardId(boardId).parentId(parentId).content(content).build(), me);
+        return commentService.insertComment(boardId, CommentRequestDto.builder().parentId(parentId).content(content).build(), me);
     }
 
     private Long guestReply(Long parentId, String content) {
-        return commentService.insertGuestComment(CommentRequestDto.builder().boardId(boardId).parentId(parentId).content(content)
+        return commentService.insertGuestComment(boardId, CommentRequestDto.builder().parentId(parentId).content(content)
                 .guestNickname("손님").guestPassword("1234").build(), "5.6.7.8");
     }
 
@@ -140,12 +139,12 @@ class CommentReplyTest {
 
         List<CommentResponseDto> comments = list(0).getContent();
 
-        assertThat(comments).extracting(CommentResponseDto::getCommentId).containsExactly(first, second);
-        assertThat(comments.get(0).getReplies()).extracting(CommentResponseDto::getContent).containsExactly("첫째의 답글 1", "첫째의 답글 2");
-        assertThat(comments.get(0).getReplies()).extracting(CommentResponseDto::isMine).containsExactly(true, false);
-        assertThat(comments.get(0).getReplies().get(1).getNickname()).isEqualTo("손님");
-        assertThat(comments.get(0).getReplies().get(1).isGuest()).isTrue();
-        assertThat(comments.get(1).getReplies()).isEmpty();
+        assertThat(comments).extracting(CommentResponseDto::commentId).containsExactly(first, second);
+        assertThat(comments.get(0).replies()).extracting(CommentResponseDto::content).containsExactly("첫째의 답글 1", "첫째의 답글 2");
+        assertThat(comments.get(0).replies()).extracting(CommentResponseDto::mine).containsExactly(true, false);
+        assertThat(comments.get(0).replies().get(1).nickname()).isEqualTo("손님");
+        assertThat(comments.get(0).replies().get(1).guest()).isTrue();
+        assertThat(comments.get(1).replies()).isEmpty();
         assertThat(list(0).getTotalElements()).isEqualTo(2);
         assertCount(4);
         assertThat(boardRepository.findById(boardId).orElseThrow().getUpdatedAt()).isNull();
@@ -160,13 +159,13 @@ class CommentReplyTest {
         comment("다른 회원의 댓글");
 
         List<CommentResponseDto> comments = list(0).getContent();
-        assertThat(comments).extracting(CommentResponseDto::isPostWriter).containsExactly(true, false);
-        assertThat(comments.get(0).getReplies()).extracting(CommentResponseDto::isPostWriter).containsExactly(true, false);
+        assertThat(comments).extracting(CommentResponseDto::postWriter).containsExactly(true, false);
+        assertThat(comments.get(0).replies()).extracting(CommentResponseDto::postWriter).containsExactly(true, false);
 
         // 탈퇴하면 글과 댓글의 회원이 모두 빈다. 둘 다 비었다고 같은 사람은 아니다
         jdbc.update("UPDATE board SET member_code = NULL WHERE board_id = ?", boardId);
         jdbc.update("UPDATE comments SET member_id = NULL WHERE board_id = ?", boardId);
-        assertThat(list(0).getContent()).extracting(CommentResponseDto::isPostWriter).containsExactly(false, false);
+        assertThat(list(0).getContent()).extracting(CommentResponseDto::postWriter).containsExactly(false, false);
     }
 
     @Test
@@ -207,16 +206,16 @@ class CommentReplyTest {
         assertCount(2); // 부모를 지우면 1만 준다
 
         CommentResponseDto place = list(0).getContent().get(0);
-        assertThat(place.isDeleted()).isTrue();
-        assertThat(place.getContent()).isEmpty();
-        assertThat(place.getNickname()).isEmpty();
-        assertThat(place.isGuest()).isFalse();
-        assertThat(place.isMine()).isFalse();
+        assertThat(place.deleted()).isTrue();
+        assertThat(place.content()).isEmpty();
+        assertThat(place.nickname()).isEmpty();
+        assertThat(place.guest()).isFalse();
+        assertThat(place.mine()).isFalse();
         assertThat(place.toString()).doesNotContain("비밀 내용", "손님");
-        assertThat(place.getReplies()).extracting(CommentResponseDto::getContent).containsExactly("답글 1", "답글 2");
+        assertThat(place.replies()).extracting(CommentResponseDto::content).containsExactly("답글 1", "답글 2");
 
         commentService.deleteCommentByAdmin(reply1);
-        assertThat(list(0).getContent().get(0).getReplies()).extracting(CommentResponseDto::getContent).containsExactly("답글 2");
+        assertThat(list(0).getContent().get(0).replies()).extracting(CommentResponseDto::content).containsExactly("답글 2");
         assertThat(list(0).getTotalElements()).isOne();
 
         commentService.deleteCommentByAdmin(reply2);
@@ -242,7 +241,7 @@ class CommentReplyTest {
         }
         reply(ids.get(0), "답글");
         assertThat(list(0).getContent()).hasSize(10);
-        assertThat(list(1).getContent()).extracting(CommentResponseDto::getCommentId).containsExactly(ids.get(10));
+        assertThat(list(1).getContent()).extracting(CommentResponseDto::commentId).containsExactly(ids.get(10));
         assertThat(list(0).getTotalPages()).isEqualTo(2);
         assertThat(commentService.findPage(ids.get(10), 10)).isOne();
         assertThat(commentService.findPage(ids.get(9), 10)).isZero();
@@ -273,7 +272,7 @@ class CommentReplyTest {
             reply(id, "답글");
         }
         statistics.clear();
-        assertThat(list(0).getContent()).allSatisfy(c -> assertThat(c.getReplies()).hasSizeGreaterThanOrEqualTo(2));
+        assertThat(list(0).getContent()).allSatisfy(c -> assertThat(c.replies()).hasSizeGreaterThanOrEqualTo(2));
 
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(before);
     }
@@ -307,8 +306,8 @@ class CommentReplyTest {
         });
         delete.get().get(10, TimeUnit.SECONDS);
 
-        assertThat(list(0).getContent().get(0).isDeleted()).isTrue();
-        assertThat(list(0).getContent().get(0).getReplies()).hasSize(1);
+        assertThat(list(0).getContent().get(0).deleted()).isTrue();
+        assertThat(list(0).getContent().get(0).replies()).hasSize(1);
         assertCount(3);
     }
 
@@ -323,7 +322,10 @@ class CommentReplyTest {
                 for (int i = 0; i < 6; i++) {
                     requests.add(() -> reply(parent, "답글"));
                 }
-                requests.add(2, () -> commentService.softDeleteComment(new CommentDeleteRequestDto(parent, "pw"), me));
+                requests.add(2, () -> {
+                    commentService.softDeleteComment(parent, "pw", me);
+                    return null;
+                });
                 requests.add(4, () -> {
                     commentService.deleteCommentByAdmin(parent);
                     return null;

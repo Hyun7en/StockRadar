@@ -1,8 +1,8 @@
 package org.example.stockradar.feature.inquiry.controller;
 
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
-import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
-import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingResponseDto;
+import org.example.stockradar.feature.inquiry.service.InquiryAnswerService;
+import org.example.stockradar.feature.inquiry.dto.AdminInquiryDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryAnswerDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryAnswerEditDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryCountsDto;
@@ -41,16 +41,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class CustomerInquiryProcessingControllerTest {
+class InquiryAnswerControllerTest {
 
-    private final CustomerInquiryProcessingService service = mock(CustomerInquiryProcessingService.class);
+    private final InquiryAnswerService service = mock(InquiryAnswerService.class);
     private final CustomUserDetailsService userDetailsService = mock(CustomUserDetailsService.class);
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new CustomerInquiryProcessingController(service, userDetailsService))
+                .standaloneSetup(new InquiryAnswerController(service, userDetailsService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -84,7 +84,7 @@ class CustomerInquiryProcessingControllerTest {
     void 관리자_목록조회는_data에_목록을_담는다() throws Exception {
         loginAs("admin", "ADMIN");
         given(service.getInquiryList()).willReturn(List.of(
-                CustomerInquiryProcessingResponseDto.builder().inquiryId(3L).inquiryTitle("문의").build()));
+                AdminInquiryDto.builder().inquiryId(3L).inquiryTitle("문의").build()));
 
         mockMvc.perform(get("/api/v1/admin/inquiries"))
                 .andExpect(status().isOk())
@@ -113,8 +113,8 @@ class CustomerInquiryProcessingControllerTest {
 
     private static final String ANSWER = "{\"processingContent\":\"내용\",\"inquiryUpdatedAt\":\"2026-12-31T09:00:00.123456\"}";
 
-    private static CustomerInquiryProcessingResponseDto answered(InquiryMailStatus mailStatus) {
-        return CustomerInquiryProcessingResponseDto.builder().inquiryId(3L).inquiryStatus(1)
+    private static AdminInquiryDto answered(InquiryMailStatus mailStatus) {
+        return AdminInquiryDto.builder().inquiryId(3L).inquiryStatus(1)
                 .answer(new InquiryAnswerDto("내용", LocalDateTime.of(2026, 12, 31, 9, 0), null, mailStatus)).build();
     }
 
@@ -128,8 +128,8 @@ class CustomerInquiryProcessingControllerTest {
                 .andExpect(jsonPath("$.data.answer.mailStatus").value("SENDING"))
                 .andExpect(jsonPath("$.data.answer.content").value("내용"))
                 .andExpect(jsonPath("$.message").value("답변을 등록했습니다."));
-        verify(service).processInquiry(eq(3L), argThat(r -> "내용".equals(r.getProcessingContent())
-                && LocalDateTime.of(2026, 12, 31, 9, 0, 0, 123456000).equals(r.getInquiryUpdatedAt())));
+        verify(service).processInquiry(eq(3L), argThat(r -> "내용".equals(r.processingContent())
+                && LocalDateTime.of(2026, 12, 31, 9, 0, 0, 123456000).equals(r.inquiryUpdatedAt())));
     }
 
     @Test

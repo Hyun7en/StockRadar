@@ -88,7 +88,7 @@ class NotificationOutboxFlowTest {
     @Autowired TransactionTemplate tx;
     @Autowired EntityManager em;
     @MockitoSpyBean(name = "kafkaTemplate") KafkaTemplate<?, ?> kafkaTemplate;
-    @MockitoBean EmailService email;
+    @MockitoBean NotificationMailService email;
     @MockitoBean CoolsmsService sms;
     @MockitoBean DiscordService discord;
 
@@ -236,10 +236,8 @@ class NotificationOutboxFlowTest {
             ps.applyCrawl(ps.getProduct(), ps.getStore(), ps.getAvailability(), 850_000L, ps.getLastUpdated());
         });
         targetPriceService.checkAndNotify(productStoreId);
-        InterestProductRequestDto request = new InterestProductRequestDto();
-        request.setProductStoreId(productStoreId);
         Member newcomer = member();
-        interestProductService.registerInterestProduct(request, newcomer);
+        interestProductService.registerInterestProduct(new InterestProductRequestDto(productStoreId, null), newcomer);
         publish(outboxRepository);
 
         verify(email, timeout(20_000)).sendEmailNotification(eq(newcomer.getMemberId()), any(), any(), any(), any());

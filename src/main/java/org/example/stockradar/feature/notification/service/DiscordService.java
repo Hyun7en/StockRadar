@@ -20,13 +20,8 @@ public class DiscordService {
     private final ObjectProvider<JDA> jda;
 
     /**
-     * 알림 유형에 따라 Discord 메시지를 생성하고 전송합니다.
-     *
-     * @param notificationType 알림 유형
-     * @param userId           디스코드 사용자 ID
-     * @param productName      제품 이름
-     * @param productUrl       제품 URL
-     * @param stockStatus      재고 상태 (재고 변경 알림인 경우 사용, 등록 알림이면 빈 문자열)
+     * 알림 유형에 따라 Discord 메시지를 생성하고 전송합니다. userId는 디스코드 사용자 ID.
+     * stockStatus는 재고 변경 알림에서 쓰고, 등록 알림이면 빈 문자열이다
      */
     public void sendDirectMessageNotification(NotificationType notificationType, String userId, String productName, String productUrl, String stockStatus) {
         String messageContent = switch (notificationType) {

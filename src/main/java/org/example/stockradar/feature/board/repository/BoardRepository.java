@@ -170,7 +170,7 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
 
     /** 글을 완전히 지우기 전에 답글부터 지운다 (#259). 댓글을 먼저 지우면 그 댓글을 가리키는 답글의 외래 키에 걸린다 */
     @Modifying
-    @Query("DELETE FROM Comments c WHERE c.parentId IS NOT NULL AND c.board IN :boards")
+    @Query("DELETE FROM Comment c WHERE c.parentId IS NOT NULL AND c.board IN :boards")
     void deleteReplies(@Param("boards") List<Board> boards);
 
     /**

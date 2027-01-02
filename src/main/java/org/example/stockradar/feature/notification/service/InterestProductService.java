@@ -40,7 +40,7 @@ public class InterestProductService {
     @Transactional(rollbackFor = Exception.class)
     public Long registerInterestProduct(InterestProductRequestDto request, Member member) {
         // 판매처 제품 조회
-        ProductStore productStore = productStoreRepository.findById(request.getProductStoreId())
+        ProductStore productStore = productStoreRepository.findById(request.productStoreId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         // 이미 등록된 관심 제품이 있는지 확인
@@ -50,13 +50,13 @@ public class InterestProductService {
             throw new BusinessException(ErrorCode.DUPLICATE_INTEREST_PRODUCT);
         }
 
-        requireBelowCurrentPrice(request.getTargetPrice(), productStore);
+        requireBelowCurrentPrice(request.targetPrice(), productStore);
 
         // InterestProduct 엔터티 생성
         InterestProduct interestProduct = InterestProduct.builder()
                 .member(member)
                 .productStore(productStore)
-                .targetPrice(request.getTargetPrice())
+                .targetPrice(request.targetPrice())
                 .build();
 
         // 관심 제품 저장
