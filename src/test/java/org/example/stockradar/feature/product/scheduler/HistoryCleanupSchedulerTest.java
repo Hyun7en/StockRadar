@@ -1,5 +1,6 @@
 package org.example.stockradar.feature.product.scheduler;
 
+import org.example.stockradar.feature.product.dto.PriceChange;
 import org.example.stockradar.feature.product.entity.*;
 import org.example.stockradar.feature.product.repository.PriceHistoryRepository;
 import org.example.stockradar.feature.product.repository.StockHistoryRepository;
@@ -19,7 +20,9 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -56,9 +59,11 @@ class HistoryCleanupSchedulerTest {
         scheduler.deleteExpiredHistory();
         em.clear();
 
-        assertThat(priceHistoryRepository.findByProductStore_ProductStoreIdOrderByRecordedAtAsc(ps.getProductStoreId()))
-                .extracting(PriceHistory::getPrice).containsExactly(364L, 31L);
-        assertThat(stockHistoryRepository.findByProductStore_ProductStoreIdOrderByRecordedAtAsc(ps.getProductStoreId())).hasSize(2);
+        List<Long> ids = List.of(ps.getProductStoreId());
+        LocalDateTime all = LocalDate.EPOCH.atStartOfDay();
+        assertThat(priceHistoryRepository.findSince(ids, all))
+                .extracting(PriceChange::price).containsExactly(364L, 31L);
+        assertThat(stockHistoryRepository.findSince(ids, all)).hasSize(2);
     }
 
     @Test

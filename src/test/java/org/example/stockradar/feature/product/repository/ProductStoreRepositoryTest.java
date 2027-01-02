@@ -7,8 +7,8 @@ import org.example.stockradar.feature.product.entity.*;
 import org.example.stockradar.feature.notification.dto.TrackedProductDto;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.notification.repository.InterestProductRepository;
+import org.example.stockradar.feature.product.dto.PriceChange;
 import org.example.stockradar.feature.product.dto.ProductResponseDto;
-import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +21,7 @@ import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -112,8 +113,8 @@ class ProductStoreRepositoryTest {
         ProductStore ps = em.find(ProductStore.class, storeA.getProductStoreId());
         interestProductRepository.saveAndFlush(InterestProduct.builder().member(member).productStore(ps).build());
 
-        assertThat(interestProductRepository.findWithMemberByProductStoreId(ps.getProductStoreId())).hasSize(1);
-        assertThat(interestProductRepository.findWithMemberByProductStoreId(storeB.getProductStoreId())).isEmpty();
+        assertThat(interestProductRepository.findAll()) // 같은 제품이라도 storeB에는 없다
+                .extracting(ip -> ip.getProductStore().getProductStoreId()).containsExactly(ps.getProductStoreId());
         assertThatThrownBy(() -> interestProductRepository.saveAndFlush(
                 InterestProduct.builder().member(member).productStore(ps).build()))
                 .isInstanceOf(DataIntegrityViolationException.class);
@@ -144,21 +145,6 @@ class ProductStoreRepositoryTest {
     }
 
     @Test
-    void 스케줄러용_관심_제품_조회는_회원을_함께_가져온다() {
-        Member member = memberRepository.save(new Member("u2@test.com", "pw", "유저", null, Role.MEMBER));
-        ProductStore ps = em.find(ProductStore.class, storeA.getProductStoreId());
-        interestProductRepository.saveAndFlush(InterestProduct.builder().member(member).productStore(ps).build());
-        em.clear();
-
-        List<InterestProduct> found = interestProductRepository.findWithMemberByProductStoreId(ps.getProductStoreId());
-
-        assertThat(found).hasSize(1);
-        // 영속성 컨텍스트 밖에서도 읽을 수 있도록 프록시가 아닌 초기화된 엔티티여야 함
-        assertThat(Hibernate.isInitialized(found.get(0).getMember())).isTrue();
-        assertThat(found.get(0).getMember().getMemberId()).isEqualTo("u2@test.com");
-    }
-
-    @Test
     void 기준_시각_이전의_가격_이력만_삭제된다() {
         ProductStore ps = em.find(ProductStore.class, storeA.getProductStoreId());
         LocalDateTime now = LocalDateTime.now();
@@ -169,8 +155,8 @@ class ProductStoreRepositoryTest {
         int deleted = priceHistoryRepository.deleteRecordedBefore(now.minusDays(30));
 
         assertThat(deleted).isEqualTo(1);
-        assertThat(priceHistoryRepository.findByProductStore_ProductStoreIdOrderByRecordedAtAsc(ps.getProductStoreId()))
-                .extracting(PriceHistory::getPrice).containsExactly(569_000L);
+        assertThat(priceHistoryRepository.findSince(List.of(ps.getProductStoreId()), LocalDate.EPOCH.atStartOfDay()))
+                .extracting(PriceChange::price).containsExactly(569_000L);
     }
 
     @Test

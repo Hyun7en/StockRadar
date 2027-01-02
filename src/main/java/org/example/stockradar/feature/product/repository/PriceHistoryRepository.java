@@ -13,8 +13,6 @@ import java.util.List;
 
 public interface PriceHistoryRepository extends JpaRepository<PriceHistory, Long> {
 
-    List<PriceHistory> findByProductStore_ProductStoreIdOrderByRecordedAtAsc(Long productStoreId);
-
     /** 제품마다 from 직전의 기록 하나 (StockHistoryRepository#findLastBefore와 같은 방법) */
     @Query("SELECT new org.example.stockradar.feature.product.dto.PriceChange(ph.productStore.productStoreId, ph.price, ph.recordedAt) " +
             "FROM (SELECT h.productStore.productStoreId AS productStoreId, MAX(h.recordedAt) AS lastAt FROM PriceHistory h " +

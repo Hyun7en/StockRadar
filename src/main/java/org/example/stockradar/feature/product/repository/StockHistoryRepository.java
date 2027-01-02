@@ -13,8 +13,6 @@ import java.util.List;
 
 public interface StockHistoryRepository extends JpaRepository<StockHistory, Long> {
 
-    List<StockHistory> findByProductStore_ProductStoreIdOrderByRecordedAtAsc(Long productStoreId);
-
     /**
      * 제품마다 from 직전의 기록 하나. 묶음마다 인덱스 (product_store_id, recorded_at)의 끝만 읽는다.
      * 제품마다 ORDER BY ... LIMIT 1로 찾으면 그 제품의 이력을 전부 읽는다 (#235에서 EXPLAIN으로 확인).
