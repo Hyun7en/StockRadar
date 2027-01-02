@@ -220,7 +220,8 @@ class MemberApiControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.linkedProviders[0]").value("google"));
         mockMvc.perform(delete("/api/v1/members/me/social-links/kakao").principal(me))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(ErrorCode.INVALID_INPUT.getErrorCode()));
     }
 
     @Test
