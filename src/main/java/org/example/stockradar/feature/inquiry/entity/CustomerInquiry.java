@@ -26,8 +26,9 @@ public class CustomerInquiry {
     @Column(nullable = false)
     private String inquiryContent;
 
+    @Enumerated(EnumType.ORDINAL)
     @Column(nullable = false)
-    private Integer inquiryStatus;
+    private InquiryStatus inquiryStatus;
 
     @Column(columnDefinition = "DATETIME DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime createdAt;

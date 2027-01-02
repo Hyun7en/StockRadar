@@ -11,6 +11,7 @@ import org.example.stockradar.feature.inquiry.dto.InquiryAnswerEditDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryCountsDto;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
 import org.example.stockradar.feature.inquiry.entity.InquiryMailStatus;
+import org.example.stockradar.feature.inquiry.entity.InquiryStatus;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.global.exception.BusinessException;
@@ -102,7 +103,7 @@ class InquiryAnswerMailTest {
 
     private Long ask(Member by) {
         return inquiryRepository.save(CustomerInquiry.builder()
-                .inquiryCategory(1).inquiryTitle("문의").inquiryContent("내용").inquiryStatus(0).member(by)
+                .inquiryCategory(1).inquiryTitle("문의").inquiryContent("내용").inquiryStatus(InquiryStatus.WAITING).member(by)
                 .build()).getInquiryId();
     }
 
@@ -160,6 +161,21 @@ class InquiryAnswerMailTest {
         ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
         verify(mailService).sendMail(eq(member.getMemberId()), eq("[StockRadar] 문의에 답변이 등록되었습니다"), text.capture());
         assertThat(text.getValue()).contains("http://localhost:5173/profile/inquiries").doesNotContain("답변 내용");
+    }
+
+    /** 상태는 enum이지만 DB에는 전처럼 숫자로 남는다 (#405) */
+    @Test
+    void 문의_상태는_DB에_기다림_0_답변함_1로_남는다() {
+        Long inquiryId = ask(member);
+        assertThat(storedStatus(inquiryId)).isEqualTo(0);
+
+        answer(inquiryId);
+
+        assertThat(storedStatus(inquiryId)).isEqualTo(1);
+    }
+
+    private Integer storedStatus(Long inquiryId) {
+        return jdbc.queryForObject("SELECT inquiry_status FROM customer_inquiry WHERE inquiry_id = ?", Integer.class, inquiryId);
     }
 
     @Test
@@ -393,7 +409,7 @@ class InquiryAnswerMailTest {
     void 미처리_문의_조회는_문의자를_함께_가져온다() {
         ask(member);
 
-        assertThat(inquiryRepository.findByInquiryStatus(0))
+        assertThat(inquiryRepository.findByInquiryStatus(InquiryStatus.WAITING))
                 .isNotEmpty()
                 .allMatch(inquiry -> Hibernate.isInitialized(inquiry.getMember()));
     }
