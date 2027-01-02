@@ -39,7 +39,7 @@ def run(monkeypatch, caplog):
             async def send_and_wait(self, topic, value, key):
                 sent[topic].append(value)
 
-        monkeypatch.setattr(coroutine, "AIOKafkaProducer", Producer)
+        monkeypatch.setattr(coroutine.messages, "AIOKafkaProducer", Producer)
         monkeypatch.setattr(coroutine, "TRACKED_MODELS", ["RTX 5060"])
         monkeypatch.setattr(coroutine, "STORES", [SimpleNamespace(
             STORE_NAME="컴퓨존", CATEGORY_NAME="GraphicsCard", collect_model=collect_model)])
