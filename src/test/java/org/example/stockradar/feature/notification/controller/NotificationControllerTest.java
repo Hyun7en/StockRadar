@@ -46,7 +46,7 @@ class NotificationControllerTest {
 
     @Test
     void 알림설정_조회는_data에_설정을_담는다() throws Exception {
-        NotificationSettingsDto settings = new NotificationSettingsDto();
+        NotificationSettingsDto settings = new NotificationSettingsDto(false, false, false);
         given(notificationSettingService.getNotificationSettings("me")).willReturn(settings);
 
         mockMvc.perform(get("/api/v1/members/me/notification-settings")
@@ -70,7 +70,7 @@ class NotificationControllerTest {
                         .content("{\"productStoreId\":7}").principal(me))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true));
-        verify(interestProductService).registerInterestProduct(argThat(r -> r.getProductStoreId() == 7L), any());
+        verify(interestProductService).registerInterestProduct(argThat(r -> r.productStoreId() == 7L), any());
     }
 
     @Test
@@ -78,7 +78,7 @@ class NotificationControllerTest {
         mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"productStoreId\":7,\"targetPrice\":850000}").principal(me))
                 .andExpect(status().isCreated());
-        verify(interestProductService).registerInterestProduct(argThat(r -> r.getTargetPrice() == 850_000L), any());
+        verify(interestProductService).registerInterestProduct(argThat(r -> r.targetPrice() == 850_000L), any());
 
         mockMvc.perform(post("/api/v1/members/me/interests").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"productStoreId\":7,\"targetPrice\":0}").principal(me))

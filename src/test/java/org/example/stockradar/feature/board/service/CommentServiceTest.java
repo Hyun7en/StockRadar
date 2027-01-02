@@ -3,7 +3,6 @@ package org.example.stockradar.feature.board.service;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
-import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.Comments;
@@ -38,15 +37,11 @@ class CommentServiceTest {
     private final CommentService commentService = new CommentService(commentRepository, boardRepository, mock(MemberRepository.class),
             new BoardWriteGuard(mock(MemberRepository.class), mock(PasswordEncoder.class), mock(RedisRateLimiter.class)), mock(ReportCloser.class));
 
-    private CommentDeleteRequestDto deleteRequest(long commentId) {
-        return CommentDeleteRequestDto.builder().commentId(commentId).password("pw").build();
-    }
-
     @Test
     void 없는_댓글_삭제는_COMMENT_NOT_FOUND() {
         given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> commentService.softDeleteComment(deleteRequest(1L), "me@test.com"))
+        assertThatThrownBy(() -> commentService.softDeleteComment(1L, "pw", "me@test.com"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
     }
@@ -57,7 +52,7 @@ class CommentServiceTest {
         given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L))
                 .willReturn(Optional.of(Comments.builder().commentId(1L).member(author).build()));
 
-        assertThatThrownBy(() -> commentService.softDeleteComment(deleteRequest(1L), "other@test.com"))
+        assertThatThrownBy(() -> commentService.softDeleteComment(1L, "pw", "other@test.com"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
     }
@@ -65,9 +60,9 @@ class CommentServiceTest {
     @Test
     void 없는_게시글에_댓글_작성은_BOARD_NOT_FOUND() {
         given(boardRepository.findByBoardIdAndDeletedAtIsNull(9L)).willReturn(Optional.empty());
-        CommentRequestDto request = CommentRequestDto.builder().boardId(9L).content("내용").build();
+        CommentRequestDto request = CommentRequestDto.builder().content("내용").build();
 
-        assertThatThrownBy(() -> commentService.insertComment(request, "me@test.com"))
+        assertThatThrownBy(() -> commentService.insertComment(9L, request, "me@test.com"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
     }
@@ -92,12 +87,11 @@ class CommentServiceTest {
         Comments comment = Comments.builder().commentId(1L).board(Board.builder().boardId(1L).build())
                 .member(new Member("me@test.com", "", "소셜", null, Role.MEMBER)).build();
         given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(comment));
-        CommentDeleteRequestDto request = CommentDeleteRequestDto.builder().commentId(1L).build();
 
-        assertThatThrownBy(() -> commentService.softDeleteComment(request, "other@test.com"))
+        assertThatThrownBy(() -> commentService.softDeleteComment(1L, null, "other@test.com"))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
         given(commentRepository.softDelete(eq(1L), any(), eq(false))).willReturn(1);
-        commentService.softDeleteComment(request, "me@test.com");
+        commentService.softDeleteComment(1L, null, "me@test.com");
         verify(commentRepository).softDelete(eq(1L), any(), eq(false));
     }
 
@@ -107,7 +101,7 @@ class CommentServiceTest {
                 .member(new Member("me@test.com", "hashed", "나", null, Role.MEMBER)).build();
         given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(comment));
 
-        assertThatThrownBy(() -> commentService.softDeleteComment(deleteRequest(1L), "me@test.com"))
+        assertThatThrownBy(() -> commentService.softDeleteComment(1L, "pw", "me@test.com"))
                 .extracting("errorCode", "message").containsExactly(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 일치하지 않습니다.");
         verify(commentRepository, never()).softDelete(any(), any(), anyBoolean());
     }

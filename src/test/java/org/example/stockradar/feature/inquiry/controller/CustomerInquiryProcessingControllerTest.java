@@ -128,8 +128,8 @@ class CustomerInquiryProcessingControllerTest {
                 .andExpect(jsonPath("$.data.answer.mailStatus").value("SENDING"))
                 .andExpect(jsonPath("$.data.answer.content").value("내용"))
                 .andExpect(jsonPath("$.message").value("답변을 등록했습니다."));
-        verify(service).processInquiry(eq(3L), argThat(r -> "내용".equals(r.getProcessingContent())
-                && LocalDateTime.of(2026, 12, 31, 9, 0, 0, 123456000).equals(r.getInquiryUpdatedAt())));
+        verify(service).processInquiry(eq(3L), argThat(r -> "내용".equals(r.processingContent())
+                && LocalDateTime.of(2026, 12, 31, 9, 0, 0, 123456000).equals(r.inquiryUpdatedAt())));
     }
 
     @Test

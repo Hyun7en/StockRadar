@@ -37,7 +37,7 @@ class CustomerInquiryControllerTest {
                         .content("{\"title\":\"배송\",\"category\":2,\"content\":\"언제 와요?\"}").principal(me))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.inquiryId").value(12));
-        verify(service).saveCustomerInquiry(argThat(r -> r.getCategory() == 2 && "배송".equals(r.getTitle())), eq("me@test.com"));
+        verify(service).saveCustomerInquiry(argThat(r -> r.category() == 2 && "배송".equals(r.title())), eq("me@test.com"));
     }
 
     @Test

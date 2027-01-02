@@ -91,7 +91,7 @@ class NotificationDeliveryConsumerTest {
     }
 
     private static NotificationEvent withId(long id) {
-        return argThat(e -> e != null && e.getInterestProductId() == id);
+        return argThat(e -> e != null && e.interestProductId() == id);
     }
 
     @Test

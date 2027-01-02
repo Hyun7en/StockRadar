@@ -55,7 +55,7 @@ public class ProductQueryService {
     /** 재고 있는 제품 먼저(확인 안 된 제품은 뒤로), 그 안에서 가격 낮은 순. 가격 없는(품절) 제품은 뒤로 */
     private static final Comparator<ProductResponseDto> DISPLAY_ORDER = Comparator
             .comparing((ProductResponseDto p) -> !isInStock(p))
-            .thenComparing(ProductResponseDto::getPrice, Comparator.nullsLast(Comparator.naturalOrder()));
+            .thenComparing(ProductResponseDto::price, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final ProductStoreRepository productStoreRepository;
     private final StockTimelineService stockTimelineService;
@@ -63,7 +63,7 @@ public class ProductQueryService {
 
     /** 오래 확인되지 않은 제품은 마지막 재고를 믿을 수 없다 (#142) */
     static boolean isInStock(ProductResponseDto product) {
-        return product.getAvailability() != null && product.getAvailability() > 0 && !product.isStale();
+        return product.availability() != null && product.availability() > 0 && !product.stale();
     }
 
     /** 5분마다 재고가 바뀌는 체험 제품(ADR 0020)을 뺀 제품. 넣으면 재입고 목록의 맨 위와 시세를 늘 차지한다 */
@@ -76,7 +76,7 @@ public class ProductQueryService {
     public List<ProductModelDto> findModels() {
         List<ProductResponseDto> inStock = findInStock();
         return Arrays.stream(TrackedModel.values()).map(model -> {
-            List<ProductResponseDto> products = inStock.stream().filter(p -> model.matches(p.getProductName())).toList();
+            List<ProductResponseDto> products = inStock.stream().filter(p -> model.matches(p.productName())).toList();
             return ProductModelDto.of(model, products.size(), lowestPrice(products));
         }).toList();
     }
@@ -87,7 +87,7 @@ public class ProductQueryService {
         List<ProductResponseDto> inStock = findInStock();
         return Arrays.stream(TrackedModel.values()).flatMap(model -> model.getSpecs().stream().map(spec -> {
             List<ProductResponseDto> products = inStock.stream()
-                    .filter(p -> model.matches(p.getProductName()) && Objects.equals(p.getMemoryGb(), spec.memoryGb())).toList();
+                    .filter(p -> model.matches(p.productName()) && Objects.equals(p.memoryGb(), spec.memoryGb())).toList();
             return ModelCardDto.of(model, spec, products.size(), lowestPrice(products));
         })).toList();
     }
@@ -97,7 +97,7 @@ public class ProductQueryService {
     }
 
     private static Long lowestPrice(List<ProductResponseDto> products) {
-        return products.stream().map(ProductResponseDto::getPrice)
+        return products.stream().map(ProductResponseDto::price)
                 .filter(price -> price != null && price > 0).min(Comparator.naturalOrder()).orElse(null);
     }
 
@@ -106,26 +106,26 @@ public class ProductQueryService {
     public RestockBoardDto findRestocks() {
         LocalDateTime now = LocalDateTime.now();
         List<ProductResponseDto> products = findRealProducts().stream()
-                .filter(p -> Arrays.stream(TrackedModel.values()).anyMatch(model -> model.matches(p.getProductName())))
+                .filter(p -> Arrays.stream(TrackedModel.values()).anyMatch(model -> model.matches(p.productName())))
                 .sorted(DISPLAY_ORDER)
                 .toList();
         Map<Long, List<StockChange>> changes = stockTimelineService
-                .findChanges(products.stream().map(ProductResponseDto::getProductStoreId).toList(), now);
+                .findChanges(products.stream().map(ProductResponseDto::productStoreId).toList(), now);
 
         Map<Long, LocalDateTime> restockedAt = new HashMap<>();
         changes.forEach((id, own) -> StockTimelineService.lastRestock(own).ifPresent(at -> restockedAt.put(id, at)));
         Comparator<ProductResponseDto> latestRestock = Comparator.comparing(
-                (ProductResponseDto p) -> restockedAt.get(p.getProductStoreId()), Comparator.nullsLast(Comparator.reverseOrder()))
+                (ProductResponseDto p) -> restockedAt.get(p.productStoreId()), Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(DISPLAY_ORDER);
 
         List<ProductResponseDto> restocks = products.stream()
-                .filter(p -> restockedAt.containsKey(p.getProductStoreId()))
+                .filter(p -> restockedAt.containsKey(p.productStoreId()))
                 .sorted(latestRestock)
                 .limit(BOARD_SIZE).toList();
         // 모델마다 가장 싼 것 하나 (products가 DISPLAY_ORDER로 정렬돼 있다)
         List<ProductResponseDto> available = Arrays.stream(TrackedModel.values())
                 .flatMap(model -> products.stream()
-                        .filter(p -> isInStock(p) && model.matches(p.getProductName()))
+                        .filter(p -> isInStock(p) && model.matches(p.productName()))
                         .limit(1))
                 .sorted(latestRestock)
                 .limit(AVAILABLE_SIZE).toList();
@@ -137,8 +137,8 @@ public class ProductQueryService {
     private static List<ProductItemDto> toItems(List<ProductResponseDto> products, Map<Long, List<StockChange>> changes,
                                                 Map<Long, PriceSummary> summaries, LocalDateTime now) {
         return products.stream().map(p -> {
-            List<StockChange> own = changes.getOrDefault(p.getProductStoreId(), List.of());
-            PriceSummary summary = summaries.getOrDefault(p.getProductStoreId(), new PriceSummary(false, null));
+            List<StockChange> own = changes.getOrDefault(p.productStoreId(), List.of());
+            PriceSummary summary = summaries.getOrDefault(p.productStoreId(), new PriceSummary(false, null));
             return new ProductItemDto(p, StockTimelineService.lastRestock(own).orElse(null),
                     StockTimelineService.dailyStock(own, now), summary.lowest(), summary.monthAgo());
         }).toList();
@@ -146,14 +146,14 @@ public class ProductQueryService {
 
     private List<ProductItemDto> toItems(List<ProductResponseDto> products) {
         LocalDateTime now = LocalDateTime.now();
-        List<Long> ids = products.stream().map(ProductResponseDto::getProductStoreId).toList();
+        List<Long> ids = products.stream().map(ProductResponseDto::productStoreId).toList();
         return toItems(products, stockTimelineService.findChanges(ids, now), priceTimelineService.summarize(products, now), now);
     }
 
     @Transactional(readOnly = true)
     public List<ProductItemDto> findByModel(TrackedModel model) {
         return toItems(productStoreRepository.findDtosByProductNameContaining(model.getSearchToken()).stream()
-                .filter(product -> model.matches(product.getProductName()))
+                .filter(product -> model.matches(product.productName()))
                 .sorted(DISPLAY_ORDER)
                 .toList());
     }
@@ -166,10 +166,10 @@ public class ProductQueryService {
         ProductItemDto item = toItems(List.of(product)).get(0);
         List<ProductResponseDto> products = findRealProducts().stream().sorted(DISPLAY_ORDER).toList();
         List<ProductResponseDto> sellers = products.stream()
-                .filter(p -> p.getProductId().equals(product.getProductId()) && !p.getProductStoreId().equals(productStoreId))
+                .filter(p -> p.productId().equals(product.productId()) && !p.productStoreId().equals(productStoreId))
                 .toList();
-        return TrackedModel.fromProductName(product.getProductName())
-                .map(model -> new ProductDetailDto(item, model.getSlug(), model.getDisplayName(), sellers, findOtherCards(products, model, product.getProductId())))
+        return TrackedModel.fromProductName(product.productName())
+                .map(model -> new ProductDetailDto(item, model.getSlug(), model.getDisplayName(), sellers, findOtherCards(products, model, product.productId())))
                 .orElseGet(() -> new ProductDetailDto(item, null, null, sellers, List.of()));
     }
 
@@ -177,7 +177,7 @@ public class ProductQueryService {
     private static List<ProductResponseDto> findOtherCards(List<ProductResponseDto> products, TrackedModel model, Long productId) {
         Set<Long> seen = new HashSet<>(Set.of(productId));
         return products.stream()
-                .filter(p -> model.matches(p.getProductName()) && seen.add(p.getProductId()))
+                .filter(p -> model.matches(p.productName()) && seen.add(p.productId()))
                 .limit(OTHER_CARDS_SIZE).toList();
     }
 

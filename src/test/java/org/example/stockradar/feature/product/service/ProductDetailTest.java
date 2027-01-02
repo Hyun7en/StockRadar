@@ -147,10 +147,10 @@ class ProductDetailTest {
         em.clear();
 
         assertThat(service.findByModel(TrackedModel.RTX_5070)).filteredOn(ProductItemDto::lowestIn90Days)
-                .extracting(item -> item.product().getProductStoreId()).containsExactlyInAnyOrder(dropped, backToLowest, lowerBefore);
+                .extracting(item -> item.product().productStoreId()).containsExactlyInAnyOrder(dropped, backToLowest, lowerBefore);
         // 홈도 같은 값을 준다. 가장 싼 제품은 최저가이고, 다시 들어온 제품은 품절 때 더 쌌다
         assertThat(service.findRestocks().available()).singleElement().satisfies(item -> {
-            assertThat(item.product().getProductStoreId()).isEqualTo(dropped);
+            assertThat(item.product().productStoreId()).isEqualTo(dropped);
             assertThat(item.lowestIn90Days()).isTrue();
         });
         assertThat(service.findRestocks().restocks()).singleElement().satisfies(item -> assertThat(item.lowestIn90Days()).isFalse());
@@ -167,7 +167,7 @@ class ProductDetailTest {
         em.clear();
 
         Map<Long, Long> monthAgo = new HashMap<>();
-        service.findByModel(TrackedModel.RTX_5070).forEach(item -> monthAgo.put(item.product().getProductStoreId(), item.priceMonthAgo()));
+        service.findByModel(TrackedModel.RTX_5070).forEach(item -> monthAgo.put(item.product().productStoreId(), item.priceMonthAgo()));
 
         assertThat(monthAgo).containsEntry(dropped, 900_000L).containsEntry(changedOften, 900_000L)
                 .containsEntry(startedLater, null).containsEntry(soldOut, null).containsEntry(erased, null).hasSize(5);
@@ -204,7 +204,7 @@ class ProductDetailTest {
 
         List<ProductItemDto> items = service.findByModel(TrackedModel.RTX_5070);
 
-        assertThat(items).extracting(item -> item.product().getProductStoreId())
+        assertThat(items).extracting(item -> item.product().productStoreId())
                 .containsExactly(back.getProductStoreId(), soldOut.getProductStoreId());
         assertThat(items.get(0).restockedAt()).isEqualTo(now.minusDays(3));
         assertThat(items.get(0).dailyStock()).hasSize(14).endsWith(100, 100, 100).startsWith(0);
@@ -226,12 +226,12 @@ class ProductDetailTest {
 
         ProductDetailDto detail = service.findDetail(id);
 
-        assertThat(detail.item().product().getProductName()).isEqualTo("지포스 RTX 5060 이 제품");
-        assertThat(detail.item().product().getStoreName()).isEqualTo("예시몰 A");
+        assertThat(detail.item().product().productName()).isEqualTo("지포스 RTX 5060 이 제품");
+        assertThat(detail.item().product().storeName()).isEqualTo("예시몰 A");
         assertThat(detail.item().dailyStock()).hasSize(14);
         assertThat(detail.modelSlug()).isEqualTo("rtx5060");
         assertThat(detail.modelName()).isEqualTo("RTX 5060");
-        assertThat(detail.others()).extracting(ProductResponseDto::getProductStoreId).containsExactly(cheap, expensive, soldOut);
+        assertThat(detail.others()).extracting(ProductResponseDto::productStoreId).containsExactly(cheap, expensive, soldOut);
         assertThat(detail.sellers()).isEmpty();
     }
 
@@ -249,12 +249,12 @@ class ProductDetailTest {
         em.clear();
 
         ProductDetailDto detail = service.findDetail(mine.getProductStoreId());
-        assertThat(detail.sellers()).extracting(ProductResponseDto::getProductStoreId).containsExactly(seller, soldOutSeller);
-        assertThat(detail.others()).extracting(ProductResponseDto::getProductStoreId).containsExactly(otherCheaper);
+        assertThat(detail.sellers()).extracting(ProductResponseDto::productStoreId).containsExactly(seller, soldOutSeller);
+        assertThat(detail.others()).extracting(ProductResponseDto::productStoreId).containsExactly(otherCheaper);
 
         ProductDetailDto trialDetail = service.findDetail(trial.getProductStoreId());
         assertThat(trialDetail.sellers()).isEmpty();
-        assertThat(trialDetail.others()).extracting(ProductResponseDto::getProductStoreId).containsExactly(mine.getProductStoreId(), otherCheaper);
+        assertThat(trialDetail.others()).extracting(ProductResponseDto::productStoreId).containsExactly(mine.getProductStoreId(), otherCheaper);
     }
 
     @Test

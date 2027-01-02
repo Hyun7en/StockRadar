@@ -34,7 +34,7 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     public String getMemberRole(String memberId) {
-        return getMe(memberId).getRole();
+        return getMe(memberId).role();
     }
 
     /** 헤더에 쓰는 회원 요약 (닉네임과 권한) */

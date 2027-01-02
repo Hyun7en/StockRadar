@@ -4,7 +4,6 @@ import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.BoardRequestDto;
-import org.example.stockradar.feature.board.dto.CommentDeleteRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.image.BoardImageLinker;
@@ -81,7 +80,7 @@ class BoardCommentCountTest {
     }
 
     private Long comment(Long boardId, String memberId) {
-        return commentService.insertComment(CommentRequestDto.builder().boardId(boardId).content("댓글").build(), memberId);
+        return commentService.insertComment(boardId, CommentRequestDto.builder().content("댓글").build(), memberId);
     }
 
     private Board board(Long boardId) {
@@ -106,7 +105,7 @@ class BoardCommentCountTest {
         Long commentId = comment(boardId, memberId);
         given(passwordEncoder.matches(any(), any())).willReturn(true);
 
-        commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId);
+        commentService.softDeleteComment(commentId, "pw", memberId);
 
         assertThat(commentRepository.findById(commentId).orElseThrow().getDeletedAt()).isNotNull(); // 삭제가 실제로 저장된다
         assertThat(board(boardId).getCommentCount()).isZero();
@@ -120,9 +119,9 @@ class BoardCommentCountTest {
         comment(boardId, memberId);
         Long commentId = comment(boardId, memberId);
         given(passwordEncoder.matches(any(), any())).willReturn(true);
-        commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId);
+        commentService.softDeleteComment(commentId, "pw", memberId);
 
-        assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId))
+        assertThatThrownBy(() -> commentService.softDeleteComment(commentId, "pw", memberId))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
         assertThat(board(boardId).getCommentCount()).isEqualTo(1L);
@@ -196,7 +195,7 @@ class BoardCommentCountTest {
         tx.executeWithoutResult(status -> {
             commentService.deleteCommentByAdmin(commentId); // 관리자가 지웠고 아직 커밋 전
             byAuthor.set(CompletableFuture.runAsync(
-                    () -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId)));
+                    () -> commentService.softDeleteComment(commentId, "pw", memberId)));
             sleep(500); // 작성자 쪽이 댓글을 읽고 관리자의 커밋을 기다리게 한다
         });
 

@@ -77,7 +77,7 @@ class BoardUpdatedAtTest {
         boardService.updateBoard(boardId, new BoardRequestDto("제목", "바꾼 내용"), memberId);
 
         assertThat(updatedAt(boardId)).isNotNull();
-        assertThat(boardService.findBoard(boardId).getUpdatedAt()).isNotNull(); // 상세 화면의 "(수정 …)" 근거
+        assertThat(boardService.findBoard(boardId).updatedAt()).isNotNull(); // 상세 화면의 "(수정 …)" 근거
     }
 
     @Test

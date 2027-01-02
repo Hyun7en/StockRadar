@@ -152,7 +152,7 @@ class TargetPriceServiceTest {
         collected(900_000, 0);
         interestProductService.changeTargetPrice(id, MEMBER, 950_000L);
         assertThat(interestProductService.getInterestProductsByMemberId(MEMBER, org.springframework.data.domain.PageRequest.of(0, 10))
-                .getContent().get(0).getTargetPrice()).isEqualTo(950_000L);
+                .getContent().get(0).targetPrice()).isEqualTo(950_000L);
     }
 
     @Test

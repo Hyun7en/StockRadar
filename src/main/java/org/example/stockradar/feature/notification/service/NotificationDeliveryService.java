@@ -30,80 +30,82 @@ public class NotificationDeliveryService {
     private final DiscordService discordService;
     private final NotificationLogService notificationLogService;
 
-    public void deliver(NotificationChannel channel, NotificationEvent event) {
-        if (event.getNotificationType() == null) {
+    public void deliver(NotificationChannel channel, NotificationEvent message) {
+        if (message.notificationType() == null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "알림 유형이 없는 메시지입니다.");
         }
-        if (!fillRecipient(event)) {
-            log.warn("알림 대상 회원 없음: channel={}, interestProductId={}", channel, event.getInterestProductId());
+        NotificationEvent event = withRecipient(message);
+        if (event == null) {
+            log.warn("알림 대상 회원 없음: channel={}, interestProductId={}", channel, message.interestProductId());
             return;
         }
         String missing = missingRecipient(channel, event);
         if (missing != null) {
-            log.info("{} 건너뜀: {} (interestProductId={})", channel, missing, event.getInterestProductId());
+            log.info("{} 건너뜀: {} (interestProductId={})", channel, missing, event.interestProductId());
             notificationLogService.recordFailed(event, channel, "수신자 정보 없음: " + missing);
             return;
         }
 
         if (!notificationLogService.start(event, channel)) {
-            log.info("{} 건너뜀: 이미 보낸 이벤트 (eventId={})", channel, event.getEventId());
+            log.info("{} 건너뜀: 이미 보낸 이벤트 (eventId={})", channel, event.eventId());
             return;
         }
 
         switch (channel) {
             case EMAIL -> {
-                if (!emailService.sendEmailNotification(event.getEmailAddress(), event.getNotificationType(),
-                        event.getProductName(), event.getProductUrl(), event.getStockStatus())) {
+                if (!emailService.sendEmailNotification(event.emailAddress(), event.notificationType(),
+                        event.productName(), event.productUrl(), event.stockStatus())) {
                     throw new BusinessException(ErrorCode.NOTIFICATION_SEND_FAILED, "메일 서버 전송 실패");
                 }
             }
             case SMS -> {
-                if (!coolsmsService.sendSmsNotification(event.getNotificationType(), event.getPhoneNumber(),
-                        event.getProductName(), event.getProductUrl(), event.getStockStatus())) {
+                if (!coolsmsService.sendSmsNotification(event.notificationType(), event.phoneNumber(),
+                        event.productName(), event.productUrl(), event.stockStatus())) {
                     throw new BusinessException(ErrorCode.NOTIFICATION_SEND_FAILED, "SMS 전송 실패");
                 }
             }
-            case DISCORD -> discordService.sendDirectMessageNotification(event.getNotificationType(), event.getDiscordUserId(),
-                    event.getProductName(), event.getProductUrl(), event.getStockStatus());
+            case DISCORD -> discordService.sendDirectMessageNotification(event.notificationType(), event.discordUserId(),
+                    event.productName(), event.productUrl(), event.stockStatus());
             default -> {
                 log.warn("발송 수단이 없는 채널: {}", channel);
                 return;
             }
         }
-        log.info("{} 전송 완료: interestProductId={}", channel, event.getInterestProductId());
+        log.info("{} 전송 완료: interestProductId={}", channel, event.interestProductId());
         try {
             notificationLogService.recordSent(event, channel);
         } catch (RuntimeException e) {
             // 이미 나갔으므로 던지지 않는다. 던지면 컨테이너가 재시도해 같은 알림이 또 나간다 (#311)
-            log.error("{} 발송 이력 저장 실패: eventId={}, interestProductId={}", channel, event.getEventId(), event.getInterestProductId(), e);
+            log.error("{} 발송 이력 저장 실패: eventId={}, interestProductId={}", channel, event.eventId(), event.interestProductId(), e);
         }
     }
 
     /** 재시도를 모두 실패해 DLQ로 보낼 때 FAILED를 남긴다 */
     public void recordFailure(NotificationChannel channel, NotificationEvent event, String reason) {
-        fillRecipient(event);
-        notificationLogService.recordFailed(event, channel, reason);
+        NotificationEvent filled = withRecipient(event);
+        notificationLogService.recordFailed(filled != null ? filled : event, channel, reason);
     }
 
-    /** 회원 연락처와 회원 번호를 채운다. 회원이 없으면 false */
-    private boolean fillRecipient(NotificationEvent event) {
-        Member member = memberRepository.findByMemberId(event.getMemberId());
+    /** 회원 연락처와 회원 번호를 채운 알림. 회원이 없으면 null */
+    private NotificationEvent withRecipient(NotificationEvent event) {
+        Member member = memberRepository.findByMemberId(event.memberId());
         if (member == null) {
-            return false;
+            return null;
         }
         // 수신자 정보: 이메일은 회원 아이디(이메일 형식일 때만), 전화번호와 Discord ID는 회원 정보 (#35)
-        event.setEmailAddress(isEmail(member.getMemberId()) ? member.getMemberId() : null);
-        event.setPhoneNumber(blankToNull(member.getMemberPhone()));
-        event.setDiscordUserId(member.getDiscordUserId());
-        event.setMemberCode(member.getMemberCode());
-        return true;
+        return event.toBuilder()
+                .emailAddress(isEmail(member.getMemberId()) ? member.getMemberId() : null)
+                .phoneNumber(blankToNull(member.getMemberPhone()))
+                .discordUserId(member.getDiscordUserId())
+                .memberCode(member.getMemberCode())
+                .build();
     }
 
     private static String missingRecipient(NotificationChannel channel, NotificationEvent event) {
         return switch (channel) {
-            case EMAIL -> event.getEmailAddress() == null ? "회원 아이디가 이메일 형식이 아님" : null;
-            case SMS -> event.getPhoneNumber() == null ? "회원 전화번호 없음" : null;
-            case DISCORD -> event.getDiscordUserId() == null ? "Discord 계정 미연결" : null;
+            case EMAIL -> event.emailAddress() == null ? "회원 아이디가 이메일 형식이 아님" : null;
+            case SMS -> event.phoneNumber() == null ? "회원 전화번호 없음" : null;
+            case DISCORD -> event.discordUserId() == null ? "Discord 계정 미연결" : null;
             default -> null;
         };
     }

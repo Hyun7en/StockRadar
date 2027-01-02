@@ -62,12 +62,12 @@ class CommentControllerTest {
         mockMvc.perform(delete("/api/v1/comments/1").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"1234\"}"))
                 .andExpect(status().isOk());
-        verify(commentService).softDeleteComment(argThat(r -> r.getCommentId() == 1L && "1234".equals(r.getPassword())), isNull());
+        verify(commentService).softDeleteComment(1L, "1234", null);
     }
 
     @Test
     void 비로그인이면_비회원_정보로_댓글을_달고_요청_IP를_넘긴다() throws Exception {
-        given(commentService.insertGuestComment(any(), eq("127.0.0.1"))).willReturn(7L);
+        given(commentService.insertGuestComment(any(), any(), eq("127.0.0.1"))).willReturn(7L);
         given(commentService.findPage(7L, 10)).willReturn(2);
 
         mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
@@ -77,13 +77,13 @@ class CommentControllerTest {
                 .andExpect(jsonPath("$.data.page").value(2))
                 // 받은 비밀번호를 응답으로 돌려주지 않는다
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("1234"))));
-        verify(commentService).insertGuestComment(argThat(r -> r.getBoardId() == 5L && "손님".equals(r.getGuestNickname())), eq("127.0.0.1"));
-        verify(commentService, never()).insertComment(any(), any());
+        verify(commentService).insertGuestComment(eq(5L), argThat(r -> "손님".equals(r.guestNickname())), eq("127.0.0.1"));
+        verify(commentService, never()).insertComment(any(), any(), any());
     }
 
     @Test
     void 답글은_부모_번호를_넘기고_부모가_있는_쪽을_준다() throws Exception {
-        given(commentService.insertComment(argThat(r -> r.getParentId() == 3L), eq("me"))).willReturn(8L);
+        given(commentService.insertComment(any(), argThat(r -> r.parentId() == 3L), eq("me"))).willReturn(8L);
         given(commentService.findPage(3L, 10)).willReturn(1);
 
         mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
@@ -100,23 +100,23 @@ class CommentControllerTest {
                         .content("{\"content\":\"hi\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.UNAUTHORIZED.getErrorCode()));
-        verify(commentService, never()).insertGuestComment(any(), any());
+        verify(commentService, never()).insertGuestComment(any(), any(), any());
     }
 
     @Test
     void 로그인했으면_비회원_정보가_와도_회원_댓글로_단다() throws Exception {
-        given(commentService.insertComment(any(), eq("me"))).willReturn(7L);
+        given(commentService.insertComment(any(), any(), eq("me"))).willReturn(7L);
 
         mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"hi\",\"guestNickname\":\"손님\",\"guestPassword\":\"1234\"}")
                         .principal(new UsernamePasswordAuthenticationToken("me", null, List.of())))
                 .andExpect(status().isCreated());
-        verify(commentService, never()).insertGuestComment(any(), any());
+        verify(commentService, never()).insertGuestComment(any(), any(), any());
     }
 
     @Test
     void 비밀번호가_틀리면_400_PASSWORD_MISMATCH() throws Exception {
-        willThrow(new BusinessException(ErrorCode.PASSWORD_MISMATCH)).given(commentService).softDeleteComment(any(), eq("me"));
+        willThrow(new BusinessException(ErrorCode.PASSWORD_MISMATCH)).given(commentService).softDeleteComment(any(), any(), eq("me"));
 
         mockMvc.perform(delete("/api/v1/comments/1").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"pw\"}")
@@ -138,19 +138,19 @@ class CommentControllerTest {
 
     @Test
     void 경로의_ID로_댓글을_등록하고_지운다() throws Exception {
-        given(commentService.insertComment(any(), eq("me"))).willReturn(7L);
+        given(commentService.insertComment(any(), any(), eq("me"))).willReturn(7L);
         UsernamePasswordAuthenticationToken me = new UsernamePasswordAuthenticationToken("me", null, List.of());
 
         mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"content\":\"hi\"}").principal(me))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.commentId").value(7));
-        verify(commentService).insertComment(argThat(r -> r.getBoardId() == 5L), eq("me"));
+        verify(commentService).insertComment(eq(5L), any(), eq("me"));
 
         mockMvc.perform(delete("/api/v1/comments/9").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"pw\"}").principal(me))
                 .andExpect(status().isOk());
-        verify(commentService).softDeleteComment(argThat(r -> r.getCommentId() == 9L && "pw".equals(r.getPassword())), eq("me"));
+        verify(commentService).softDeleteComment(9L, "pw", "me");
     }
 
     @Test
@@ -180,6 +180,6 @@ class CommentControllerTest {
         mockMvc.perform(post("/api/v1/comments/9/password-check").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"9876\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.PASSWORD_MISMATCH.getErrorCode()));
-        verify(commentService, never()).softDeleteComment(any(), any());
+        verify(commentService, never()).softDeleteComment(any(), any(), any());
     }
 }

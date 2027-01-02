@@ -48,8 +48,8 @@ public class PriceTimelineService {
     public Map<Long, PriceSummary> summarize(Collection<ProductResponseDto> products, LocalDateTime now) {
         LocalDateTime from = now.minusDays(LOWEST_DAYS);
         Map<Long, Long> prices = products.stream()
-                .filter(p -> ProductQueryService.isInStock(p) && p.getPrice() != null)
-                .collect(Collectors.toMap(ProductResponseDto::getProductStoreId, ProductResponseDto::getPrice, (a, b) -> a));
+                .filter(p -> ProductQueryService.isInStock(p) && p.price() != null)
+                .collect(Collectors.toMap(ProductResponseDto::productStoreId, ProductResponseDto::price, (a, b) -> a));
         return findChangesSince(prices.keySet(), from).entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, e ->
                 new PriceSummary(isLowest(prices.get(e.getKey()), e.getValue(), from), priceAt(now.minusDays(MONTH_DAYS), e.getValue()))));
     }
