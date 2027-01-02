@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, BoardWriteGuard.class})
+@Import({BoardService.class, BoardAdminService.class, BoardLikeService.class, BoardImageLinker.class, ReportCloser.class, BoardWriteGuard.class})
 class BoardLikeTest {
 
     @Container
@@ -54,6 +54,8 @@ class BoardLikeTest {
     @MockitoBean RedisRateLimiter rateLimiter;
 
     @Autowired BoardService boardService;
+    @Autowired BoardAdminService boardAdminService;
+    @Autowired BoardLikeService boardLikeService;
     @Autowired BoardRepository boardRepository;
     @Autowired MemberRepository memberRepository;
     @Autowired JdbcTemplate jdbc;
@@ -99,16 +101,16 @@ class BoardLikeTest {
         Long boardId = newBoard();
         String me = newMember();
 
-        assertThat(boardService.like(boardId, me)).isEqualTo(new BoardLikeDto(1, true));
-        assertThat(boardService.like(boardId, me)).isEqualTo(new BoardLikeDto(1, true));
-        assertThat(boardService.isLiked(boardId, me)).isTrue();
-        assertThat(boardService.isLiked(boardId, author)).isFalse();
-        assertThat(boardService.isLiked(boardId, null)).isFalse();
+        assertThat(boardLikeService.like(boardId, me)).isEqualTo(new BoardLikeDto(1, true));
+        assertThat(boardLikeService.like(boardId, me)).isEqualTo(new BoardLikeDto(1, true));
+        assertThat(boardLikeService.isLiked(boardId, me)).isTrue();
+        assertThat(boardLikeService.isLiked(boardId, author)).isFalse();
+        assertThat(boardLikeService.isLiked(boardId, null)).isFalse();
         assertLikes(boardId, 1);
 
-        assertThat(boardService.unlike(boardId, me)).isEqualTo(new BoardLikeDto(0, false));
-        assertThat(boardService.unlike(boardId, me)).isEqualTo(new BoardLikeDto(0, false));
-        assertThat(boardService.isLiked(boardId, me)).isFalse();
+        assertThat(boardLikeService.unlike(boardId, me)).isEqualTo(new BoardLikeDto(0, false));
+        assertThat(boardLikeService.unlike(boardId, me)).isEqualTo(new BoardLikeDto(0, false));
+        assertThat(boardLikeService.isLiked(boardId, me)).isFalse();
         assertLikes(boardId, 0);
     }
 
@@ -117,9 +119,9 @@ class BoardLikeTest {
         Long boardId = newBoard();
         String me = newMember();
 
-        boardService.like(boardId, me);
-        boardService.unlike(boardId, me);
-        boardService.like(boardId, me);
+        boardLikeService.like(boardId, me);
+        boardLikeService.unlike(boardId, me);
+        boardLikeService.like(boardId, me);
 
         assertThat(board(boardId).getUpdatedAt()).isNull();
         assertThat(board(boardId).getViewCount()).isZero();
@@ -132,7 +134,7 @@ class BoardLikeTest {
         String me = newMember();
         List<Callable<BoardLikeDto>> requests = new ArrayList<>();
         for (int i = 0; i < 16; i++) {
-            requests.add(() -> boardService.like(boardId, me));
+            requests.add(() -> boardLikeService.like(boardId, me));
         }
 
         runAtOnce(requests);
@@ -147,12 +149,12 @@ class BoardLikeTest {
         List<Callable<BoardLikeDto>> requests = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
             boolean like = i % 2 == 0;
-            requests.add(() -> like ? boardService.like(boardId, me) : boardService.unlike(boardId, me));
+            requests.add(() -> like ? boardLikeService.like(boardId, me) : boardLikeService.unlike(boardId, me));
         }
 
         runAtOnce(requests);
 
-        assertLikes(boardId, boardService.isLiked(boardId, me) ? 1 : 0);
+        assertLikes(boardId, boardLikeService.isLiked(boardId, me) ? 1 : 0);
     }
 
     @Test
@@ -162,10 +164,10 @@ class BoardLikeTest {
         for (int i = 0; i < 20; i++) {
             String member = newMember();
             if (i % 4 == 0) { // 넷 중 하나는 이미 추천해 두고 취소한다
-                boardService.like(boardId, member);
-                requests.add(() -> boardService.unlike(boardId, member));
+                boardLikeService.like(boardId, member);
+                requests.add(() -> boardLikeService.unlike(boardId, member));
             } else {
-                requests.add(() -> boardService.like(boardId, member));
+                requests.add(() -> boardLikeService.like(boardId, member));
             }
         }
 
@@ -178,7 +180,7 @@ class BoardLikeTest {
     void 자기_글은_추천할_수_없다() {
         Long boardId = newBoard();
 
-        assertThatThrownBy(() -> boardService.like(boardId, author)).extracting("errorCode").isEqualTo(ErrorCode.OWN_BOARD_LIKE);
+        assertThatThrownBy(() -> boardLikeService.like(boardId, author)).extracting("errorCode").isEqualTo(ErrorCode.OWN_BOARD_LIKE);
         assertLikes(boardId, 0);
     }
 
@@ -187,7 +189,7 @@ class BoardLikeTest {
         Long boardId = newBoard();
         jdbc.update("UPDATE board SET member_code = NULL WHERE board_id = ?", boardId); // 비회원이나 탈퇴한 회원의 글
 
-        boardService.like(boardId, newMember());
+        boardLikeService.like(boardId, newMember());
 
         assertLikes(boardId, 1);
     }
@@ -196,12 +198,12 @@ class BoardLikeTest {
     void 지웠거나_없는_글은_추천도_취소도_할_수_없다() {
         Long boardId = newBoard();
         String me = newMember();
-        boardService.like(boardId, me);
-        boardService.deleteBoardByAdmin(boardId);
+        boardLikeService.like(boardId, me);
+        boardAdminService.deleteBoardByAdmin(boardId);
 
         for (Long id : List.of(boardId, -1L)) {
-            assertThatThrownBy(() -> boardService.like(id, me)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
-            assertThatThrownBy(() -> boardService.unlike(id, me)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+            assertThatThrownBy(() -> boardLikeService.like(id, me)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+            assertThatThrownBy(() -> boardLikeService.unlike(id, me)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
         }
         assertLikes(boardId, 1);
     }
@@ -219,7 +221,7 @@ class BoardLikeTest {
     @Test
     void 추천이_있는_글도_석_달_뒤_완전히_지워진다() {
         Long boardId = newBoard();
-        boardService.like(boardId, newMember());
+        boardLikeService.like(boardId, newMember());
         jdbc.update("UPDATE board SET deleted_at = NOW(6) - INTERVAL 4 MONTH WHERE board_id = ?", boardId);
 
         boardService.deleteOldSoftDeletedBoards();

@@ -58,7 +58,7 @@ import static org.mockito.Mockito.verify;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({BoardService.class, BoardAdminService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class CommentEditTest {
 
     @Container
@@ -69,6 +69,7 @@ class CommentEditTest {
     @MockitoBean RedisRateLimiter rateLimiter;
 
     @Autowired BoardService boardService;
+    @Autowired BoardAdminService boardAdminService;
     @Autowired CommentService commentService;
     @Autowired BoardRepository boardRepository;
     @Autowired CommentRepository commentRepository;
@@ -208,7 +209,7 @@ class CommentEditTest {
         commentService.deleteCommentByAdmin(deleted);
         assertRejected(ErrorCode.COMMENT_NOT_FOUND, deleted, "고침", null, me);
 
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
         assertRejected(ErrorCode.COMMENT_NOT_FOUND, kept, "고침", null, me);
         assertRejected(ErrorCode.COMMENT_NOT_FOUND, guest, "고침", "1234", null);
         assertThatThrownBy(() -> edit(0L, "고침", null, me)).extracting("errorCode").isEqualTo(ErrorCode.COMMENT_NOT_FOUND);

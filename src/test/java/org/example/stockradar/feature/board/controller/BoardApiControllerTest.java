@@ -5,6 +5,7 @@ import org.example.stockradar.feature.board.dto.BoardResponseDto;
 import org.example.stockradar.feature.board.dto.TalkedModelDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
+import org.example.stockradar.feature.board.service.BoardLikeService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -47,12 +48,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BoardApiControllerTest {
 
     private final BoardService boardService = mock(BoardService.class);
+    private final BoardLikeService boardLikeService = mock(BoardLikeService.class);
     private final UsernamePasswordAuthenticationToken me = new UsernamePasswordAuthenticationToken("me@test.com", null, List.of());
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new BoardApiController(boardService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new BoardApiController(boardService, boardLikeService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -124,9 +126,9 @@ class BoardApiControllerTest {
     @Test
     void 상세는_내가_추천했는지_주고_추천과_취소는_바뀐_수를_준다() throws Exception {
         given(boardService.findBoardResponseDtoByBoardId(3L)).willAnswer(inv -> boardBy("a@test.com"));
-        given(boardService.isLiked(3L, "me@test.com")).willReturn(true);
-        given(boardService.like(3L, "me@test.com")).willReturn(new BoardLikeDto(8, true));
-        given(boardService.unlike(3L, "me@test.com")).willReturn(new BoardLikeDto(7, false));
+        given(boardLikeService.isLiked(3L, "me@test.com")).willReturn(true);
+        given(boardLikeService.like(3L, "me@test.com")).willReturn(new BoardLikeDto(8, true));
+        given(boardLikeService.unlike(3L, "me@test.com")).willReturn(new BoardLikeDto(7, false));
 
         mockMvc.perform(get("/api/v1/boards/3").principal(me)).andExpect(jsonPath("$.data.liked").value(true));
         mockMvc.perform(get("/api/v1/boards/3")).andExpect(jsonPath("$.data.liked").value(false));

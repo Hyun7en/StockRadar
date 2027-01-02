@@ -52,7 +52,7 @@ import static org.mockito.BDDMockito.given;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({BoardService.class, BoardAdminService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class BoardCommentCountTest {
 
     @Container
@@ -63,6 +63,7 @@ class BoardCommentCountTest {
     @MockitoBean RedisRateLimiter rateLimiter; // 비회원 제한·비밀번호 실패 횟수 (BoardWriteGuard)
 
     @Autowired BoardService boardService;
+    @Autowired BoardAdminService boardAdminService;
     @Autowired CommentService commentService;
     @Autowired BoardRepository boardRepository;
     @Autowired CommentRepository commentRepository;
@@ -146,11 +147,11 @@ class BoardCommentCountTest {
     void 관리자가_남의_글을_지우면_목록에서_사라지고_다시_지울_수_없다() {
         Long boardId = newBoard(newMember());
 
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
 
         assertThat(board(boardId).getDeletedAt()).isNotNull();
         assertThatThrownBy(() -> boardService.findBoard(boardId)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
-        assertThatThrownBy(() -> boardService.deleteBoardByAdmin(boardId)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+        assertThatThrownBy(() -> boardAdminService.deleteBoardByAdmin(boardId)).extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);
     }
 
     // --- 관리자 삭제와 동시에 일어나는 일 (#205 검수) ---
@@ -162,7 +163,7 @@ class BoardCommentCountTest {
 
         tx.executeWithoutResult(status -> {
             boardRepository.findByBoardIdAndDeletedAtIsNull(boardId).orElseThrow(); // 작성자의 수정이 먼저 글을 읽었다
-            CompletableFuture.runAsync(() -> boardService.deleteBoardByAdmin(boardId)).join(); // 그사이 관리자가 지우고 커밋
+            CompletableFuture.runAsync(() -> boardAdminService.deleteBoardByAdmin(boardId)).join(); // 그사이 관리자가 지우고 커밋
             boardService.updateBoard(boardId, new BoardRequestDto("바꾼 제목", "바꾼 내용"), memberId);
         });
 
@@ -175,7 +176,7 @@ class BoardCommentCountTest {
         Long boardId = newBoard(memberId);
         comment(boardId, memberId);
 
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
 
         assertThatThrownBy(() -> commentService.getComments(boardId, PageRequest.of(0, 10), null))
                 .extracting("errorCode").isEqualTo(ErrorCode.BOARD_NOT_FOUND);

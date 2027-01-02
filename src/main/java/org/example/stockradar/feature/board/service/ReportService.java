@@ -55,7 +55,7 @@ public class ReportService {
     private final BoardRepository boardRepository;
     private final CommentRepository commentRepository;
     private final MemberRepository memberRepository;
-    private final BoardService boardService;
+    private final BoardAdminService boardAdminService;
     private final CommentService commentService;
     private final ReportCloser closer;
     private final RedisRateLimiter rateLimiter;
@@ -213,7 +213,7 @@ public class ReportService {
         }
         if (result == ReportResult.DELETED) {
             if (target.isBoard()) {
-                boardService.deleteBoardByAdmin(target.id());
+                boardAdminService.deleteBoardByAdmin(target.id());
             } else {
                 commentService.deleteCommentByAdmin(target.id());
             }

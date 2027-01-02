@@ -84,7 +84,7 @@ import static org.mockito.Mockito.verify;
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({ReportService.class, ReportCloser.class, ReportResultMailer.class, BoardService.class, BoardImageLinker.class, CommentService.class, BoardWriteGuard.class})
+@Import({ReportService.class, ReportCloser.class, ReportResultMailer.class, BoardService.class, BoardAdminService.class, BoardImageLinker.class, CommentService.class, BoardWriteGuard.class})
 class ReportServiceTest {
 
     @Container
@@ -97,6 +97,7 @@ class ReportServiceTest {
 
     @Autowired ReportService reportService;
     @Autowired BoardService boardService;
+    @Autowired BoardAdminService boardAdminService;
     @Autowired CommentService commentService;
     @Autowired MemberRepository memberRepository;
     @Autowired JdbcTemplate jdbc;
@@ -227,7 +228,7 @@ class ReportServiceTest {
         commentService.deleteCommentByAdmin(deleted);
         assertThatThrownBy(() -> reportService.reportAsGuest(ReportTarget.comment(deleted), spam(), "1.2.3.4"))
                 .extracting(ReportServiceTest::code).isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
 
         for (ReportTarget target : List.of(board, ReportTarget.board(-1L), ReportTarget.comment(onDeletedBoard))) {
             assertThatThrownBy(() -> reportService.reportAsMember(target, spam(), me)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
@@ -493,7 +494,7 @@ class ReportServiceTest {
         reportService.reportAsMember(ReportTarget.comment(hidden), spam(), me);
         reportService.reportAsMember(ReportTarget.board(kept), spam(), me);
         reportService.resolve(ReportTarget.board(kept), ReportResult.KEPT);
-        boardService.deleteBoardByAdmin(kept);
+        boardAdminService.deleteBoardByAdmin(kept);
         boardService.deleteBoard(boardId, "pw", author);
 
         assertThat(handled().getContent()).extracting(h -> h.post().content(), h -> h.post().boardTitle(), HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::boardDeleted)
@@ -538,7 +539,7 @@ class ReportServiceTest {
             reportService.resolve(reported, i % 2 == 0 ? ReportResult.KEPT : ReportResult.DELETED);
             newestFirst.add(0, reported);
             ReportTarget deleted = ReportTarget.board(newBoard("바로 지운 글 " + i));
-            boardService.deleteBoardByAdmin(deleted.id());
+            boardAdminService.deleteBoardByAdmin(deleted.id());
             newestFirst.add(0, deleted);
             ReportTarget deletedComment = ReportTarget.comment(comment(null, "바로 지운 댓글 " + i));
             commentService.deleteCommentByAdmin(deletedComment.id());
@@ -546,7 +547,7 @@ class ReportServiceTest {
         }
         boardService.deleteBoard(newBoard("쓴 사람이 지운 글"), "pw", author); // 신고도 없고 관리자가 지우지도 않아 나오지 않는다
         ReportTarget keptThenDeleted = newestFirst.remove(11); // 맨 먼저 문제없음으로 끝낸 글을 나중에 바로 지우면 맨 위로 온다
-        boardService.deleteBoardByAdmin(keptThenDeleted.id());
+        boardAdminService.deleteBoardByAdmin(keptThenDeleted.id());
         newestFirst.add(0, keptThenDeleted);
 
         Page<HandledReportDto> first = handled();
@@ -582,7 +583,7 @@ class ReportServiceTest {
         reportService.reportAsMember(board, spam(), me);
         reportService.resolve(board, ReportResult.DELETED);
 
-        boardService.restoreBoardByAdmin(boardId);
+        boardAdminService.restoreBoardByAdmin(boardId);
 
         assertThat(boardService.findBoard(boardId)).satisfies(b -> {
             assertThat(b.updatedAt()).isNull();
@@ -595,7 +596,7 @@ class ReportServiceTest {
         });
         assertThat(reports().getContent()).isEmpty();
 
-        boardService.deleteBoardByAdmin(boardId); // 다시 지우면 다시 되살릴 수 있다
+        boardAdminService.deleteBoardByAdmin(boardId); // 다시 지우면 다시 되살릴 수 있다
         assertThat(handled().getContent()).singleElement().satisfies(h -> assertThat(h.deletedByAdmin()).isTrue());
     }
 
@@ -614,10 +615,10 @@ class ReportServiceTest {
             assertThatThrownBy(() -> commentService.restoreCommentByAdmin(commentId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
         }
         assertThat(boardService.findBoard(boardId).commentCount()).isOne();
-        assertThatThrownBy(() -> boardService.restoreBoardByAdmin(boardId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE); // 지운 적이 없다
+        assertThatThrownBy(() -> boardAdminService.restoreBoardByAdmin(boardId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE); // 지운 적이 없다
         boardService.deleteBoard(boardId, "pw", author);
-        assertThatThrownBy(() -> boardService.restoreBoardByAdmin(boardId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
-        assertThatThrownBy(() -> boardService.restoreBoardByAdmin(0L)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+        assertThatThrownBy(() -> boardAdminService.restoreBoardByAdmin(boardId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
+        assertThatThrownBy(() -> boardAdminService.restoreBoardByAdmin(0L)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
         assertThatThrownBy(() -> commentService.restoreCommentByAdmin(0L)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
     }
 
@@ -626,11 +627,11 @@ class ReportServiceTest {
         Long commentId = comment(null, "댓글");
         comment(commentId, "답글");
         commentService.deleteCommentByAdmin(commentId);
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
 
         assertThatThrownBy(() -> commentService.restoreCommentByAdmin(commentId)).hasMessageContaining("글을 먼저 되살려 주세요")
                 .extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
-        boardService.restoreBoardByAdmin(boardId);
+        boardAdminService.restoreBoardByAdmin(boardId);
         assertThat(boardService.findBoard(boardId).commentCount()).isOne();
         commentService.restoreCommentByAdmin(commentId);
 
@@ -657,23 +658,23 @@ class ReportServiceTest {
         assertThat(runAtOnce(mixed)).allMatch(code -> code == ErrorCode.NOT_RESTORABLE || code == ErrorCode.COMMENT_NOT_FOUND);
         assertThat(boardService.findBoard(boardId).commentCount()).isEqualTo(commentCount());
 
-        boardService.deleteBoardByAdmin(boardId);
-        assertThat(runAtOnce(times(8, () -> boardService.restoreBoardByAdmin(boardId)))).hasSize(7).allMatch(ErrorCode.NOT_RESTORABLE::equals);
+        boardAdminService.deleteBoardByAdmin(boardId);
+        assertThat(runAtOnce(times(8, () -> boardAdminService.restoreBoardByAdmin(boardId)))).hasSize(7).allMatch(ErrorCode.NOT_RESTORABLE::equals);
     }
 
     @Test
     void 쓴_사람과_관리자가_함께_지우면_먼저_지운_쪽이_남는다() throws Exception {
         given(passwordEncoder.matches("pw", "hash")).willAnswer(call -> { // 쓴 사람의 비밀번호를 확인하는 사이 관리자가 지웠다
-            inOtherThread(() -> boardService.deleteBoardByAdmin(boardId));
+            inOtherThread(() -> boardAdminService.deleteBoardByAdmin(boardId));
             return true;
         });
         assertThatThrownBy(() -> boardService.deleteBoard(boardId, "pw", author)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
-        boardService.restoreBoardByAdmin(boardId);
+        boardAdminService.restoreBoardByAdmin(boardId);
 
         willReturn(true).given(passwordEncoder).matches("pw", "hash");
-        Future<?> admin = whileUncommitted(() -> boardService.deleteBoard(boardId, "pw", author), () -> boardService.deleteBoardByAdmin(boardId));
+        Future<?> admin = whileUncommitted(() -> boardService.deleteBoard(boardId, "pw", author), () -> boardAdminService.deleteBoardByAdmin(boardId));
         assertThatThrownBy(() -> admin.get(10, TimeUnit.SECONDS)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
-        assertThatThrownBy(() -> boardService.restoreBoardByAdmin(boardId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
+        assertThatThrownBy(() -> boardAdminService.restoreBoardByAdmin(boardId)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.NOT_RESTORABLE);
     }
 
     /** first를 하고 아직 커밋하지 않은 동안 second를 시작해, first의 커밋을 기다리게 한다 */
@@ -694,18 +695,18 @@ class ReportServiceTest {
     void 석_달이_지나_완전히_지우는_사이에_되살린_글은_남는다() throws Exception {
         Long gone = newBoard("되살리기 전에 완전히 지운 글");
         for (Long id : List.of(boardId, gone)) {
-            boardService.deleteBoardByAdmin(id);
+            boardAdminService.deleteBoardByAdmin(id);
             jdbc.update("UPDATE board SET deleted_at = NOW(6) - INTERVAL 4 MONTH WHERE board_id = ?", id);
         }
 
-        whileUncommitted(() -> boardService.restoreBoardByAdmin(boardId), boardService::deleteOldSoftDeletedBoards).get(10, TimeUnit.SECONDS);
+        whileUncommitted(() -> boardAdminService.restoreBoardByAdmin(boardId), boardService::deleteOldSoftDeletedBoards).get(10, TimeUnit.SECONDS);
 
         assertThat(boardService.findBoard(boardId).boardTitle()).isEqualTo("제목");
-        assertThatThrownBy(() -> boardService.restoreBoardByAdmin(gone)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+        assertThatThrownBy(() -> boardAdminService.restoreBoardByAdmin(gone)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
 
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
         jdbc.update("UPDATE board SET deleted_at = NOW(6) - INTERVAL 4 MONTH WHERE board_id = ?", boardId);
-        Future<?> late = whileUncommitted(boardService::deleteOldSoftDeletedBoards, () -> boardService.restoreBoardByAdmin(boardId));
+        Future<?> late = whileUncommitted(boardService::deleteOldSoftDeletedBoards, () -> boardAdminService.restoreBoardByAdmin(boardId));
         assertThatThrownBy(() -> late.get(10, TimeUnit.SECONDS)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
     }
 
@@ -769,7 +770,7 @@ class ReportServiceTest {
         assertThatThrownBy(() -> boardService.deleteBoard(boardId, "wrong", author)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
         assertThat(reports().getTotalElements()).isEqualTo(3); // 비밀번호가 틀려 지우지 못했으면 그대로
         boardService.deleteBoard(boardId, "pw", author);
-        boardService.deleteBoardByAdmin(adminBoard);
+        boardAdminService.deleteBoardByAdmin(adminBoard);
 
         assertThat(reports().getContent()).isEmpty();
         assertThat(count("result = 'DELETED' AND email IS NULL")).isEqualTo(5);
@@ -788,7 +789,7 @@ class ReportServiceTest {
             requests.addAll(times(1, () -> reportService.reportAsGuest(ReportTarget.comment(commentId), spam(), ip)));
         }
         requests.add(6, () -> {
-            boardService.deleteBoardByAdmin(boardId);
+            boardAdminService.deleteBoardByAdmin(boardId);
             return null;
         });
 
@@ -818,7 +819,7 @@ class ReportServiceTest {
         transactionTemplate.executeWithoutResult(status -> {
             boardService.findBoard(boardId);
             inOtherThread(() -> reportCommentAndNewReply(before));
-            boardService.deleteBoardByAdmin(boardId);
+            boardAdminService.deleteBoardByAdmin(boardId);
         });
 
         assertBothClosed();
