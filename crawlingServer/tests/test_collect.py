@@ -2,12 +2,15 @@
 import asyncio
 import pathlib
 import sys
+import urllib.parse
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import compuzone  # noqa: E402
 import icoda  # noqa: E402
 import messages  # noqa: E402
+
+RADEON = (pathlib.Path(__file__).parent / "fixtures" / "compuzone_radeon_sample.html").read_bytes()
 
 
 def items(start, count):
@@ -40,6 +43,35 @@ def test_컴퓨존은_둘째_쪽부터_빈_응답이_오면_끝까지_읽은_것
 
     assert len(result.items) == 60
     assert result.complete is False
+
+
+class FakeCompuzone:
+    """요청한 소분류의 제품만 주는 컴퓨존. 지포스는 2043, 라데온은 2042이고 비워 두면 그래픽카드 전체다 (#432)"""
+
+    def get(self, url, headers):
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query, keep_blank_values=True)
+        assert (query["BigDivNo"], query["MediumDivNo"]) == (["4"], ["1016"])
+        self.body = RADEON if query["DivNo"][0] in ("", "2042") else "해당 검색어로 검색된 상품이 없습니다.".encode("cp949")
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        pass
+
+    def raise_for_status(self):
+        pass
+
+    async def read(self):
+        return self.body
+
+
+def test_컴퓨존에서_라데온도_찾는다():
+    result = asyncio.run(compuzone.collect_model(FakeCompuzone(), "RX 7600"))  # (#432)
+
+    assert [item.product_no for item in result.items] == ["1128680", "1031005"]
+    assert result.complete is True
 
 
 def collect_icoda_pages(monkeypatch, pages):

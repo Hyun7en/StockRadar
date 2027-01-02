@@ -21,8 +21,9 @@ BASE_URL = "https://www.compuzone.co.kr"
 STORE_NAME = "컴퓨존"
 CATEGORY_NAME = "GraphicsCard"
 
-# 컴퓨터 부품(4) > 1016 > 그래픽카드(2043). 빼면 완제품 PC·중고·워크스테이션이 섞인다.
-GPU_CATEGORY = {"BigDivNo": "4", "MediumDivNo": "1016", "DivNo": "2043"}
+# 컴퓨터 부품(4) > 그래픽카드(1016). 빼면 완제품 PC·중고·워크스테이션이 섞인다.
+# 그 아래는 NVIDIA(2043)와 AMD(2042)로 나뉘어, 비워 두어야 지포스와 라데온이 모두 나온다 (#432)
+GPU_CATEGORY = {"BigDivNo": "4", "MediumDivNo": "1016", "DivNo": ""}
 PAGE_SIZE = 60
 REQUEST_INTERVAL_SECONDS = 3  # 요청 사이 최소 간격
 USER_AGENT = "Mozilla/5.0 (compatible; StockRadarBot/1.0; +https://github.com/Hyun7en/StockRadar)"
@@ -50,7 +51,7 @@ class Collected:
 def build_list_url(keyword: str, page: int = 1) -> str:
     params = {
         "actype": "list",
-        "SearchType": "small",
+        "SearchType": "",  # 소분류를 정하지 않을 때 컴퓨존 화면이 보내는 값
         "SearchText": keyword,  # 서버가 UTF-8로 받아 CP949로 변환한다
         "PreOrder": "sale_order",
         "PageCount": PAGE_SIZE,

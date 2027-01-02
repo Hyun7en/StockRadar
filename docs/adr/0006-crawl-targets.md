@@ -22,8 +22,8 @@
    - 제품 화면이 모델별 페이지로 고정돼 있으므로, 모델과 관계없이 보여 주는 화면으로 합친다 (#30).
 
 ### 컴퓨존 수집 방법 (#27 구현 기준)
-- 목록: `GET /search/search_list.php?actype=list&SearchType=small&SearchText={UTF-8 인코딩 검색어}&BigDivNo=4&MediumDivNo=1016&DivNo=2043&PageCount=60&StartNum=0&PageNum=1&PreOrder=sale_order&...`
-  - `BigDivNo=4`(컴퓨터 부품) / `MediumDivNo=1016` / `DivNo=2043`(그래픽카드). 카테고리를 빼면 완제품 PC·중고·워크스테이션이 섞인다.
+- 목록: `GET /search/search_list.php?actype=list&SearchType=&SearchText={UTF-8 인코딩 검색어}&BigDivNo=4&MediumDivNo=1016&DivNo=&PageCount=60&StartNum=0&PageNum=1&PreOrder=sale_order&...`
+  - `BigDivNo=4`(컴퓨터 부품) / `MediumDivNo=1016`(그래픽카드). 카테고리를 빼면 완제품 PC·중고·워크스테이션이 섞인다. 그 아래 `DivNo`는 NVIDIA(`2043`)와 AMD(`2042`)로 나뉘므로 비워 둔다 (2027-01-03, #432. 전에는 `2043`만 봐서 라데온이 나오지 않았다).
   - 응답은 EUC-KR(CP949) HTML. 제품마다 `id="prd_info_main_img_{제품번호}"`, 제품명 `prd_info_name prdTxt`, 가격 `prd_price`, 품절이면 가격 대신 "품절"·"입고예정"
 - 상세 페이지(`product/product_detail.htm?ProductNo=`)는 링크용으로만 쓴다.
 
