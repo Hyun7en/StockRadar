@@ -2,6 +2,7 @@ package org.example.stockradar.feature.board.controller;
 
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.service.CommentService;
+import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -57,8 +59,6 @@ class CommentControllerTest {
     @Test
     void 비로그인_댓글_삭제는_서비스가_댓글을_보고_정한다() throws Exception {
         // 비회원 댓글은 로그인 없이 댓글 비밀번호로 지운다. 회원 댓글이면 서비스가 401을 준다 (#215, GuestPostTest)
-        given(commentService.softDeleteComment(any(), isNull())).willReturn(true);
-
         mockMvc.perform(delete("/api/v1/comments/1").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"1234\"}"))
                 .andExpect(status().isOk());
@@ -116,7 +116,7 @@ class CommentControllerTest {
 
     @Test
     void 비밀번호가_틀리면_400_PASSWORD_MISMATCH() throws Exception {
-        given(commentService.softDeleteComment(any(), eq("me"))).willReturn(false);
+        willThrow(new BusinessException(ErrorCode.PASSWORD_MISMATCH)).given(commentService).softDeleteComment(any(), eq("me"));
 
         mockMvc.perform(delete("/api/v1/comments/1").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"pw\"}")
@@ -128,8 +128,6 @@ class CommentControllerTest {
 
     @Test
     void 댓글_삭제_성공은_message를_담는다() throws Exception {
-        given(commentService.softDeleteComment(any(), eq("me"))).willReturn(true);
-
         mockMvc.perform(delete("/api/v1/comments/1").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"pw\"}")
                         .principal(new UsernamePasswordAuthenticationToken("me", null, List.of())))
@@ -141,7 +139,6 @@ class CommentControllerTest {
     @Test
     void 경로의_ID로_댓글을_등록하고_지운다() throws Exception {
         given(commentService.insertComment(any(), eq("me"))).willReturn(7L);
-        given(commentService.softDeleteComment(any(), eq("me"))).willReturn(true);
         UsernamePasswordAuthenticationToken me = new UsernamePasswordAuthenticationToken("me", null, List.of());
 
         mockMvc.perform(post("/api/v1/boards/5/comments").contentType(MediaType.APPLICATION_JSON)

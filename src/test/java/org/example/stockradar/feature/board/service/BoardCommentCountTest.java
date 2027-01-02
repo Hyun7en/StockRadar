@@ -106,9 +106,8 @@ class BoardCommentCountTest {
         Long commentId = comment(boardId, memberId);
         given(passwordEncoder.matches(any(), any())).willReturn(true);
 
-        boolean deleted = commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId);
+        commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId);
 
-        assertThat(deleted).isTrue();
         assertThat(commentRepository.findById(commentId).orElseThrow().getDeletedAt()).isNotNull(); // 삭제가 실제로 저장된다
         assertThat(board(boardId).getCommentCount()).isZero();
         assertThat(board(boardId).getUpdatedAt()).isNull();
@@ -192,11 +191,11 @@ class BoardCommentCountTest {
         comment(boardId, memberId);
         Long commentId = comment(boardId, memberId);
         given(passwordEncoder.matches(any(), any())).willReturn(true);
-        AtomicReference<CompletableFuture<Boolean>> byAuthor = new AtomicReference<>();
+        AtomicReference<CompletableFuture<Void>> byAuthor = new AtomicReference<>();
 
         tx.executeWithoutResult(status -> {
             commentService.deleteCommentByAdmin(commentId); // 관리자가 지웠고 아직 커밋 전
-            byAuthor.set(CompletableFuture.supplyAsync(
+            byAuthor.set(CompletableFuture.runAsync(
                     () -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId)));
             sleep(500); // 작성자 쪽이 댓글을 읽고 관리자의 커밋을 기다리게 한다
         });

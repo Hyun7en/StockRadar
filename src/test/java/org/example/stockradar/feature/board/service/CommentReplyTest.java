@@ -323,7 +323,10 @@ class CommentReplyTest {
                 for (int i = 0; i < 6; i++) {
                     requests.add(() -> reply(parent, "답글"));
                 }
-                requests.add(2, () -> commentService.softDeleteComment(new CommentDeleteRequestDto(parent, "pw"), me));
+                requests.add(2, () -> {
+                    commentService.softDeleteComment(new CommentDeleteRequestDto(parent, "pw"), me);
+                    return null;
+                });
                 requests.add(4, () -> {
                     commentService.deleteCommentByAdmin(parent);
                     return null;

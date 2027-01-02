@@ -261,13 +261,13 @@ class GuestPostTest {
         // 비밀번호가 없는 소셜 회원은 비밀번호 없이 자기 글을 지운다(#168). 그 길로 비회원 글이 지워지면 안 된다
         String social = newMember(null);
 
-        assertThat(boardService.deleteBoard(boardId, null, null)).isFalse();
-        assertThat(boardService.deleteBoard(boardId, "", null)).isFalse();
-        assertThat(boardService.deleteBoard(boardId, null, social)).isFalse();
-        assertThat(boardService.deleteBoard(boardId, "9999", null)).isFalse();
+        assertThatThrownBy(() -> boardService.deleteBoard(boardId, null, null)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+        assertThatThrownBy(() -> boardService.deleteBoard(boardId, "", null)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+        assertThatThrownBy(() -> boardService.deleteBoard(boardId, null, social)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+        assertThatThrownBy(() -> boardService.deleteBoard(boardId, "9999", null)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
         assertThat(board(boardId).getDeletedAt()).isNull();
 
-        assertThat(boardService.deleteBoard(boardId, "1234", null)).isTrue();
+        boardService.deleteBoard(boardId, "1234", null);
         assertThat(board(boardId).getDeletedAt()).isNotNull();
     }
 
@@ -299,12 +299,12 @@ class GuestPostTest {
 
         // 글쓴 회원도, 비밀번호가 없는 소셜 회원도 댓글 비밀번호 없이는 못 지운다
         String social = newMember(null);
-        assertThat(commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, null), social)).isFalse();
-        assertThat(commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, ""), null)).isFalse();
-        assertThat(commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId)).isFalse();
+        assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, null), social)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+        assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, ""), null)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
+        assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "pw"), memberId)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
         assertThat(board(boardId).getCommentCount()).isEqualTo(1L);
 
-        assertThat(commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "1234"), null)).isTrue();
+        commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "1234"), null);
         assertThat(comment(commentId).getDeletedAt()).isNotNull();
         assertThat(board(boardId).getCommentCount()).isZero();
     }
@@ -355,7 +355,7 @@ class GuestPostTest {
 
         for (int i = 0; i < 4; i++) {
             assertThat(boardService.checkPassword(boardId, "9999", null)).isFalse();
-            assertThat(boardService.deleteBoard(boardId, "9999", null)).isFalse();
+            assertThatThrownBy(() -> boardService.deleteBoard(boardId, "9999", null)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
         }
         for (int i = 0; i < 2; i++) {
             assertThatThrownBy(() -> boardService.updateBoard(boardId, guestPost("제목", "내용", "9999"), null))
@@ -378,7 +378,7 @@ class GuestPostTest {
 
         for (int i = 0; i < 5; i++) {
             assertThat(commentService.checkPassword(commentId, "9999", null)).isFalse();
-            assertThat(commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "9999"), null)).isFalse();
+            assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "9999"), null)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
         }
 
         assertThatThrownBy(() -> commentService.checkPassword(commentId, "1234", null))

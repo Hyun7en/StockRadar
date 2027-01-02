@@ -194,7 +194,7 @@ class CommentEditTest {
             assertThat(commentService.checkPassword(commentId, "9999", null)).isFalse();
         }
         for (int i = 0; i < 2; i++) {
-            assertThat(commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "9999"), null)).isFalse();
+            assertThatThrownBy(() -> commentService.softDeleteComment(new CommentDeleteRequestDto(commentId, "9999"), null)).extracting("errorCode").isEqualTo(ErrorCode.PASSWORD_MISMATCH);
         }
 
         assertRejected(ErrorCode.TOO_MANY_REQUESTS, commentId, "고침", "1234", null);

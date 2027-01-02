@@ -495,7 +495,7 @@ class ReportServiceTest {
         reportService.reportAsMember(ReportTarget.board(kept), spam(), me);
         reportService.resolve(ReportTarget.board(kept), ReportResult.KEPT);
         boardService.deleteBoardByAdmin(kept);
-        assertThat(boardService.deleteBoard(boardId, "pw", author)).isTrue();
+        boardService.deleteBoard(boardId, "pw", author);
 
         assertThat(handled().getContent()).extracting(h -> h.post().content(), h -> h.post().boardTitle(), HandledReportDto::result, HandledReportDto::deleted, HandledReportDto::boardDeleted)
                 .containsExactly(tuple("글과 함께 안 보이는 댓글", "제목", ReportResult.DELETED, false, true),
@@ -764,12 +764,12 @@ class ReportServiceTest {
         reportService.reportAsGuest(board, spam("4@test.com"), "1.1.1.1");
         reportService.reportAsGuest(ReportTarget.board(adminBoard), spam("5@test.com"), "1.1.1.1");
 
-        assertThat(commentService.softDeleteComment(new CommentDeleteRequestDto(byAuthor, "pw"), author)).isTrue();
+        commentService.softDeleteComment(new CommentDeleteRequestDto(byAuthor, "pw"), author);
         commentService.deleteCommentByAdmin(byAdmin);
         assertThat(reports().getTotalElements()).isEqualTo(3);
-        assertThat(boardService.deleteBoard(boardId, "wrong", author)).isFalse();
+        assertThatThrownBy(() -> boardService.deleteBoard(boardId, "wrong", author)).extracting(ReportServiceTest::code).isEqualTo(ErrorCode.PASSWORD_MISMATCH);
         assertThat(reports().getTotalElements()).isEqualTo(3); // 비밀번호가 틀려 지우지 못했으면 그대로
-        assertThat(boardService.deleteBoard(boardId, "pw", author)).isTrue();
+        boardService.deleteBoard(boardId, "pw", author);
         boardService.deleteBoardByAdmin(adminBoard);
 
         assertThat(reports().getContent()).isEmpty();
@@ -807,7 +807,7 @@ class ReportServiceTest {
             return true;
         });
 
-        assertThat(boardService.deleteBoard(boardId, "pw", author)).isTrue();
+        boardService.deleteBoard(boardId, "pw", author);
 
         assertBothClosed();
     }
