@@ -7,7 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.feature.auth.dto.SocialSignupRequest;
 import org.example.stockradar.feature.auth.dto.SocialSignupResponse;
-import org.example.stockradar.feature.auth.dto.ViewResponseDto;
+import org.example.stockradar.feature.auth.dto.MeResponse;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.auth.service.SocialSignupService;
 import org.example.stockradar.feature.auth.service.SocialSignupStore;
@@ -36,7 +36,7 @@ public class SocialSignupController {
     /** 성공하면 로그인과 같은 쿠키와 응답을 준다. 닉네임이 겹치면 같은 쿠키로 다시 부를 수 있다 */
     @Operation(summary = "소셜 계정으로 가입 (성공하면 인증 쿠키 발급)")
     @PostMapping
-    public ResponseEntity<ApiResponse<ViewResponseDto>> signUp(@CookieValue(value = SocialSignupStore.COOKIE, required = false) String token,
+    public ResponseEntity<ApiResponse<MeResponse>> signUp(@CookieValue(value = SocialSignupStore.COOKIE, required = false) String token,
                                                                @Valid @RequestBody SocialSignupRequest request, HttpServletResponse response) {
         SocialSignupService.SignedUp result = socialSignupService.signUp(token, request.nickname());
         authCookieManager.addLoginCookie(response, result.sessionId(), result.remember());

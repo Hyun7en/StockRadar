@@ -6,7 +6,7 @@ import lombok.Builder;
 import java.time.LocalDateTime;
 
 @Builder
-public record CustomerInquiryProcessingResponseDto(
+public record AdminInquiryDto(
         Long inquiryId,
         String inquiryTitle,
         Integer inquiryCategory,

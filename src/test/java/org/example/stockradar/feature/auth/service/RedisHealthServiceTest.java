@@ -11,9 +11,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-class RedisSmtpServiceTest {
+class RedisHealthServiceTest {
 
-    private final SmtpMailService smtpMailService = mock(SmtpMailService.class);
+    private final TextMailService textMailService = mock(TextMailService.class);
     @SuppressWarnings("unchecked")
     private final RedisTemplate<String, String> redisTemplate = mock(RedisTemplate.class);
 
@@ -26,18 +26,18 @@ class RedisSmtpServiceTest {
 
     @Test
     void 관리자_주소가_없으면_장애_메일을_보내지_않는다() {
-        RedisSmtpService service = new RedisSmtpService(redisTemplate, smtpMailService, "");
+        RedisHealthService service = new RedisHealthService(redisTemplate, textMailService, "");
 
         assertThat(service.checkRedisConnection()).isFalse();
-        verifyNoInteractions(smtpMailService);
+        verifyNoInteractions(textMailService);
     }
 
     @Test
     void 장애_메일은_설정한_관리자_주소로만_보낸다() {
-        RedisSmtpService service = new RedisSmtpService(redisTemplate, smtpMailService, "ops@example.com");
+        RedisHealthService service = new RedisHealthService(redisTemplate, textMailService, "ops@example.com");
 
         assertThat(service.checkRedisConnection()).isFalse();
-        verify(smtpMailService).sendMail(eq("ops@example.com"), anyString(), anyString());
-        verifyNoMoreInteractions(smtpMailService);
+        verify(textMailService).sendMail(eq("ops@example.com"), anyString(), anyString());
+        verifyNoMoreInteractions(textMailService);
     }
 }

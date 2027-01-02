@@ -1,7 +1,7 @@
 package org.example.stockradar.feature.auth.service;
 
 import lombok.RequiredArgsConstructor;
-import org.example.stockradar.feature.auth.dto.ViewResponseDto;
+import org.example.stockradar.feature.auth.dto.MeResponse;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.session.LoginSessionService;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
@@ -38,7 +38,7 @@ public class AuthService {
     private final LoginSessionService loginSessionService;
     private final RedisRateLimiter rateLimiter;
 
-    public record LoginResult(ViewResponseDto me, String sessionId) {
+    public record LoginResult(MeResponse me, String sessionId) {
     }
 
     public LoginResult login(String memberId, String password, boolean remember, String clientIp) {
@@ -65,7 +65,7 @@ public class AuthService {
         String sessionId = UUID.randomUUID().toString();
         // SESSION_ID → memberId 를 Redis에 저장
         loginSessionService.saveSession(sessionId, member.getMemberId(), remember);
-        return new LoginResult(ViewResponseDto.from(member), sessionId);
+        return new LoginResult(MeResponse.from(member), sessionId);
     }
 
     public void logout(String sessionId) {

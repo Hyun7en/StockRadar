@@ -84,7 +84,7 @@ class NotificationDedupTest {
     @Autowired TransactionTemplate tx;
     @Autowired EntityManager em;
     @MockitoSpyBean NotificationLogService logService;
-    @MockitoBean EmailService email;
+    @MockitoBean NotificationMailService email;
     @MockitoBean CoolsmsService sms;
     @MockitoBean DiscordService discord;
 

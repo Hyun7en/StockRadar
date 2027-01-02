@@ -1413,11 +1413,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminInquiryDto: {
+            /** @description 보낸 답변. 답변하지 않았으면 null. 미처리 문의 목록에는 없다 */
+            answer: components["schemas"]["InquiryAnswerDto"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            inquiryCategory: number;
+            inquiryContent: string | null;
+            /** Format: int64 */
+            inquiryId: number;
+            /** Format: int32 */
+            inquiryStatus: number;
+            inquiryTitle: string;
+            memberEmail: string;
+            /**
+             * Format: date-time
+             * @description 문의한 사람이 문의를 고친 때. 고친 적이 없으면 null. 답변할 때 그대로 돌려보낸다
+             */
+            updatedAt: string | null;
+        };
         AdminTodoDto: {
             /** Format: int64 */
             inquiries: number;
             /** Format: int64 */
             reports: number;
+        };
+        ApiResponseAdminInquiryDto: {
+            data: components["schemas"]["AdminInquiryDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
         };
         ApiResponseAdminTodoDto: {
             data: components["schemas"]["AdminTodoDto"];
@@ -1449,12 +1475,6 @@ export interface components {
             message: string;
             success: boolean;
         };
-        ApiResponseCustomerInquiryProcessingResponseDto: {
-            data: components["schemas"]["CustomerInquiryProcessingResponseDto"];
-            errorCode: string;
-            message: string;
-            success: boolean;
-        };
         ApiResponseCustomerInquiryResponseDto: {
             data: components["schemas"]["CustomerInquiryResponseDto"];
             errorCode: string;
@@ -1473,14 +1493,14 @@ export interface components {
             message: string;
             success: boolean;
         };
-        ApiResponseListBoardResponseDto: {
-            data: components["schemas"]["BoardResponseDto"][];
+        ApiResponseListAdminInquiryDto: {
+            data: components["schemas"]["AdminInquiryDto"][];
             errorCode: string;
             message: string;
             success: boolean;
         };
-        ApiResponseListCustomerInquiryProcessingResponseDto: {
-            data: components["schemas"]["CustomerInquiryProcessingResponseDto"][];
+        ApiResponseListBoardResponseDto: {
+            data: components["schemas"]["BoardResponseDto"][];
             errorCode: string;
             message: string;
             success: boolean;
@@ -1535,6 +1555,12 @@ export interface components {
             message: string;
             success: boolean;
         };
+        ApiResponseMeResponse: {
+            data: components["schemas"]["MeResponse"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponseMemberCountsDto: {
             data: components["schemas"]["MemberCountsDto"];
             errorCode: string;
@@ -1565,6 +1591,12 @@ export interface components {
             message: string;
             success: boolean;
         };
+        ApiResponsePageResponseAdminInquiryDto: {
+            data: components["schemas"]["PageResponseAdminInquiryDto"];
+            errorCode: string;
+            message: string;
+            success: boolean;
+        };
         ApiResponsePageResponseBoardResponseDto: {
             data: components["schemas"]["PageResponseBoardResponseDto"];
             errorCode: string;
@@ -1573,12 +1605,6 @@ export interface components {
         };
         ApiResponsePageResponseCommentResponseDto: {
             data: components["schemas"]["PageResponseCommentResponseDto"];
-            errorCode: string;
-            message: string;
-            success: boolean;
-        };
-        ApiResponsePageResponseCustomerInquiryProcessingResponseDto: {
-            data: components["schemas"]["PageResponseCustomerInquiryProcessingResponseDto"];
             errorCode: string;
             message: string;
             success: boolean;
@@ -1657,12 +1683,6 @@ export interface components {
         };
         ApiResponseSocialSignupResponse: {
             data: components["schemas"]["SocialSignupResponse"];
-            errorCode: string;
-            message: string;
-            success: boolean;
-        };
-        ApiResponseViewResponseDto: {
-            data: components["schemas"]["ViewResponseDto"];
             errorCode: string;
             message: string;
             success: boolean;
@@ -1789,34 +1809,6 @@ export interface components {
             /** Format: date-time */
             updatedAt: string | null;
         };
-        CustomerInquiryProcessingRequestDto: {
-            /**
-             * Format: date-time
-             * @description 보고 답한 문의의 updatedAt. 그사이 문의가 바뀌었으면 409
-             */
-            inquiryUpdatedAt?: string | null;
-            processingContent: string;
-        };
-        CustomerInquiryProcessingResponseDto: {
-            /** @description 보낸 답변. 답변하지 않았으면 null. 미처리 문의 목록에는 없다 */
-            answer: components["schemas"]["InquiryAnswerDto"];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: int32 */
-            inquiryCategory: number;
-            inquiryContent: string | null;
-            /** Format: int64 */
-            inquiryId: number;
-            /** Format: int32 */
-            inquiryStatus: number;
-            inquiryTitle: string;
-            memberEmail: string;
-            /**
-             * Format: date-time
-             * @description 문의한 사람이 문의를 고친 때. 고친 적이 없으면 null. 답변할 때 그대로 돌려보낸다
-             */
-            updatedAt: string | null;
-        };
         CustomerInquiryResponseDto: {
             /** Format: int64 */
             inquiryId: number;
@@ -1868,6 +1860,14 @@ export interface components {
             post: components["schemas"]["ReportedPostDto"];
             /** @enum {string|null} */
             result: "DELETED" | "KEPT" | null;
+        };
+        InquiryAnswerCreateDto: {
+            /**
+             * Format: date-time
+             * @description 보고 답한 문의의 updatedAt. 그사이 문의가 바뀌었으면 409
+             */
+            inquiryUpdatedAt?: string | null;
+            processingContent: string;
         };
         InquiryAnswerDto: {
             /** Format: date-time */
@@ -1925,6 +1925,12 @@ export interface components {
             memberId: string;
             memberPw: string;
             rememberMe?: boolean;
+        };
+        MeResponse: {
+            memberId: string | null;
+            nickname: string | null;
+            /** @enum {string} */
+            role: "GUEST" | "MEMBER" | "ADMIN";
         };
         MemberCountsDto: {
             /** Format: int64 */
@@ -2067,6 +2073,19 @@ export interface components {
             emailNotification: boolean;
             smsNotification: boolean;
         };
+        PageResponseAdminInquiryDto: {
+            content: components["schemas"]["AdminInquiryDto"][];
+            first: boolean;
+            last: boolean;
+            /** Format: int32 */
+            number: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         PageResponseBoardResponseDto: {
             content: components["schemas"]["BoardResponseDto"][];
             first: boolean;
@@ -2082,19 +2101,6 @@ export interface components {
         };
         PageResponseCommentResponseDto: {
             content: components["schemas"]["CommentResponseDto"][];
-            first: boolean;
-            last: boolean;
-            /** Format: int32 */
-            number: number;
-            /** Format: int32 */
-            size: number;
-            /** Format: int64 */
-            totalElements: number;
-            /** Format: int32 */
-            totalPages: number;
-        };
-        PageResponseCustomerInquiryProcessingResponseDto: {
-            content: components["schemas"]["CustomerInquiryProcessingResponseDto"][];
             first: boolean;
             last: boolean;
             /** Format: int32 */
@@ -2372,12 +2378,6 @@ export interface components {
         UploadForm: {
             /** Format: binary */
             file: string;
-        };
-        ViewResponseDto: {
-            memberId: string | null;
-            nickname: string | null;
-            /** @enum {string} */
-            role: "GUEST" | "MEMBER" | "ADMIN";
         };
         WithdrawRequest: {
             leaveDiscordServer: boolean | null;
@@ -2743,7 +2743,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListCustomerInquiryProcessingResponseDto"];
+                    "*/*": components["schemas"]["ApiResponseListAdminInquiryDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
@@ -2783,7 +2783,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseCustomerInquiryProcessingResponseDto"];
+                    "*/*": components["schemas"]["ApiResponsePageResponseAdminInquiryDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
@@ -2861,7 +2861,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCustomerInquiryProcessingResponseDto"];
+                    "*/*": components["schemas"]["ApiResponseAdminInquiryDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
@@ -2905,7 +2905,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCustomerInquiryProcessingResponseDto"];
+                    "*/*": components["schemas"]["ApiResponseAdminInquiryDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
@@ -2939,7 +2939,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CustomerInquiryProcessingRequestDto"];
+                "application/json": components["schemas"]["InquiryAnswerCreateDto"];
             };
         };
         responses: {
@@ -2949,7 +2949,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCustomerInquiryProcessingResponseDto"];
+                    "*/*": components["schemas"]["ApiResponseAdminInquiryDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
@@ -2989,7 +2989,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseCustomerInquiryProcessingResponseDto"];
+                    "*/*": components["schemas"]["ApiResponseAdminInquiryDto"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
@@ -3485,7 +3485,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseViewResponseDto"];
+                    "*/*": components["schemas"]["ApiResponseMeResponse"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
@@ -3601,7 +3601,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseViewResponseDto"];
+                    "*/*": components["schemas"]["ApiResponseMeResponse"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */
@@ -3853,7 +3853,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseViewResponseDto"];
+                    "*/*": components["schemas"]["ApiResponseMeResponse"];
                 };
             };
             /** @description 요청 오류 (입력 400, 인증 401, 권한 403, 없음 404, 중복 409, 횟수 초과 429) */

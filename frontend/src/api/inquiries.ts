@@ -22,9 +22,9 @@ export type InquiryInput = Schemas['CustomerInquiryUserRequestDto']
 export type InquiryAnswer = Schemas['InquiryAnswerDto']
 
 /** 관리자용 문의. inquiryStatus: 0 미처리, 1 답변 완료. 객체 필드는 null이 올 수 있어도 타입에 나오지 않아 여기서 밝힌다 */
-export type AdminInquiry = Omit<Schemas['CustomerInquiryProcessingResponseDto'], 'answer'> & { answer: InquiryAnswer | null }
+export type AdminInquiry = Omit<Schemas['AdminInquiryDto'], 'answer'> & { answer: InquiryAnswer | null }
 
-export type AnswerInput = Schemas['CustomerInquiryProcessingRequestDto']
+export type AnswerInput = Schemas['InquiryAnswerCreateDto']
 
 /** 내 문의의 목록과 새 답변의 수. 문의하거나 답변을 열어 보면 이 아래를 모두 다시 받는다 */
 const MINE = ['my-inquiries']

@@ -12,16 +12,16 @@ import java.time.LocalDateTime;
 
 @Service
 @Slf4j
-public class RedisSmtpService {
+public class RedisHealthService {
     private final RedisTemplate<String, String> redisTemplate;
-    private final SmtpMailService smtpMailService;
+    private final TextMailService textMailService;
     /** 장애 알림을 받을 주소 (ADMIN_EMAIL). 비어 있으면 메일 없이 로그만 남긴다 */
     private final String adminEmail;
 
-    public RedisSmtpService(RedisTemplate<String, String> redisTemplate, SmtpMailService smtpMailService,
+    public RedisHealthService(RedisTemplate<String, String> redisTemplate, TextMailService textMailService,
                             @Value("${app.admin-email:}") String adminEmail) {
         this.redisTemplate = redisTemplate;
-        this.smtpMailService = smtpMailService;
+        this.textMailService = textMailService;
         this.adminEmail = adminEmail;
     }
 
@@ -93,7 +93,7 @@ public class RedisSmtpService {
         );
 
         try {
-            smtpMailService.sendMail(adminEmail, subject, body);
+            textMailService.sendMail(adminEmail, subject, body);
             lastAlertTime = LocalDateTime.now();
             log.info("Redis 서버 다운 알림 이메일 발송 완료");
         } catch (Exception e) {

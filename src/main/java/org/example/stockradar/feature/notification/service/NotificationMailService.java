@@ -17,7 +17,7 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class EmailService {
+public class NotificationMailService {
 
     private final JavaMailSender mailSender;
     private final SpringTemplateEngine templateEngine; // Thymeleaf Template Engine

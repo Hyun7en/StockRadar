@@ -5,7 +5,7 @@ import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.entity.Board;
-import org.example.stockradar.feature.board.entity.Comments;
+import org.example.stockradar.feature.board.entity.Comment;
 import org.example.stockradar.feature.board.repository.BoardRepository;
 import org.example.stockradar.feature.board.repository.CommentRepository;
 import org.example.stockradar.global.exception.BusinessException;
@@ -50,7 +50,7 @@ class CommentServiceTest {
     void 작성자가_아니면_NOT_AUTHOR() {
         Member author = new Member("author@test.com", "hashed", "작성자", null, Role.MEMBER);
         given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L))
-                .willReturn(Optional.of(Comments.builder().commentId(1L).member(author).build()));
+                .willReturn(Optional.of(Comment.builder().commentId(1L).member(author).build()));
 
         assertThatThrownBy(() -> commentService.softDeleteComment(1L, "pw", "other@test.com"))
                 .isInstanceOf(BusinessException.class)
@@ -73,8 +73,8 @@ class CommentServiceTest {
         Member other = new Member("other@test.com", "hashed", "남", null, Role.MEMBER);
         given(boardRepository.findByBoardIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(Board.builder().boardId(1L).build()));
         given(commentRepository.findVisible(eq(1L), any())).willReturn(new PageImpl<>(List.of(
-                Comments.builder().commentId(1L).content("내 댓글").member(me).build(),
-                Comments.builder().commentId(2L).content("남 댓글").member(other).build())));
+                Comment.builder().commentId(1L).content("내 댓글").member(me).build(),
+                Comment.builder().commentId(2L).content("남 댓글").member(other).build())));
 
         assertThat(commentService.getComments(1L, PageRequest.of(0, 10), "me@test.com").getContent())
                 .extracting("mine").containsExactly(true, false);
@@ -84,7 +84,7 @@ class CommentServiceTest {
 
     @Test
     void 비밀번호가_없는_소셜_회원은_비밀번호_없이_자기_댓글을_지운다() {
-        Comments comment = Comments.builder().commentId(1L).board(Board.builder().boardId(1L).build())
+        Comment comment = Comment.builder().commentId(1L).board(Board.builder().boardId(1L).build())
                 .member(new Member("me@test.com", "", "소셜", null, Role.MEMBER)).build();
         given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(comment));
 
@@ -97,7 +97,7 @@ class CommentServiceTest {
 
     @Test
     void 비밀번호가_있는_회원은_틀리면_지우지_못한다() {
-        Comments comment = Comments.builder().commentId(1L)
+        Comment comment = Comment.builder().commentId(1L)
                 .member(new Member("me@test.com", "hashed", "나", null, Role.MEMBER)).build();
         given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(comment));
 

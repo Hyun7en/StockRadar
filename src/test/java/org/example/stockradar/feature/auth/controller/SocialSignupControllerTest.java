@@ -2,7 +2,7 @@ package org.example.stockradar.feature.auth.controller;
 
 import jakarta.servlet.http.Cookie;
 import org.example.stockradar.feature.auth.dto.SocialSignupResponse;
-import org.example.stockradar.feature.auth.dto.ViewResponseDto;
+import org.example.stockradar.feature.auth.dto.MeResponse;
 import org.example.stockradar.feature.auth.service.CustomUserDetailsService;
 import org.example.stockradar.feature.auth.service.SocialSignupService;
 import org.example.stockradar.feature.auth.session.AuthCookieManager;
@@ -56,7 +56,7 @@ class SocialSignupControllerTest {
     @Test
     void 가입하면_로그인_쿠키를_주고_가입_쿠키를_지운다() throws Exception {
         given(service.signUp("token-1", "레이더")).willReturn(new SocialSignupService.SignedUp("new@test.com", "s1", true));
-        given(users.getMe("new@test.com")).willReturn(new ViewResponseDto("new@test.com", "레이더", "MEMBER"));
+        given(users.getMe("new@test.com")).willReturn(new MeResponse("new@test.com", "레이더", "MEMBER"));
 
         signUp("{\"nickname\":\"레이더\",\"agreed\":true}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.memberId").value("new@test.com"))

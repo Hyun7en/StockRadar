@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.stockradar.config.OpenApiConfig;
 import org.example.stockradar.feature.admin.dto.AdminTodoDto;
 import org.example.stockradar.feature.board.service.ReportService;
-import org.example.stockradar.feature.inquiry.service.CustomerInquiryProcessingService;
+import org.example.stockradar.feature.inquiry.service.InquiryAnswerService;
 import org.example.stockradar.global.response.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AdminTodoController {
 
-    private final CustomerInquiryProcessingService inquiryService;
+    private final InquiryAnswerService inquiryService;
     private final ReportService reportService;
 
     @Operation(summary = "답하지 않은 문의와 처리하지 않은 신고의 수")

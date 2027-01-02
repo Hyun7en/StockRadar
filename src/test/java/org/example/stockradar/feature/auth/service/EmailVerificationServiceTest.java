@@ -30,7 +30,7 @@ class EmailVerificationServiceTest {
     private final RedisTemplate<String, String> redis = mock(RedisTemplate.class);
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
     private final RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
-    private final SmtpMailService mail = mock(SmtpMailService.class);
+    private final TextMailService mail = mock(TextMailService.class);
     private final MemberRepository memberRepository = mock(MemberRepository.class);
     private final WithdrawnAccountService withdrawnAccounts = mock(WithdrawnAccountService.class);
     private final EmailVerificationService service = new EmailVerificationService(redis, rateLimiter, mail, memberRepository, withdrawnAccounts);

@@ -10,11 +10,12 @@ import java.time.LocalDateTime;
  */
 
 @Entity
+@Table(name = "comments")
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
-public class Comments {
+public class Comment {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -54,7 +55,7 @@ public class Comments {
     @JoinColumn(name = "memberId")
     private Member member;
 
-    // Comments는 Board와 다대일 관계
+    // Comment는 Board와 다대일 관계
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "boardId")
     private Board board;

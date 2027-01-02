@@ -30,7 +30,7 @@ public class AccountRecoveryService {
 
     private final MemberRepository memberRepository;
     private final PhoneVerificationService phoneVerificationService;
-    private final SmtpMailService smtpMailService;
+    private final TextMailService textMailService;
     private final RedisTemplate<String, String> redisTemplate;
     private final PasswordEncoder passwordEncoder;
     private final RedisRateLimiter rateLimiter;
@@ -69,7 +69,7 @@ public class AccountRecoveryService {
         redisTemplate.opsForValue().set(RESET_KEY + token, address, RESET_TTL);
         String link = frontendUrl + "/password-reset?token=" + token;
         try {
-            smtpMailService.sendMail(address, "[StockRadar] 비밀번호 재설정 안내",
+            textMailService.sendMail(address, "[StockRadar] 비밀번호 재설정 안내",
                     "아래 링크를 눌러 10분 안에 비밀번호를 재설정하세요:\n" + link);
         } catch (MailException e) {
             // 실패를 알리면 가입 여부가 드러나므로 없는 이메일과 같이 끝낸다 (#209)

@@ -21,7 +21,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
             "(SELECT COUNT(i) FROM InterestProduct i WHERE i.member = m), " +
             "(SELECT COUNT(i) FROM InterestProduct i WHERE i.member = m AND i.productStore.availability = 1 AND i.productStore.lastUpdated >= :freshSince), " +
             "(SELECT COUNT(b) FROM Board b WHERE b.member = m AND b.deletedAt IS NULL), " +
-            "(SELECT COUNT(c) FROM Comments c WHERE c.member = m AND c.deletedAt IS NULL AND c.board.deletedAt IS NULL)) " +
+            "(SELECT COUNT(c) FROM Comment c WHERE c.member = m AND c.deletedAt IS NULL AND c.board.deletedAt IS NULL)) " +
             "FROM Member m WHERE m.memberId = :memberId")
     Optional<MemberCountsDto> countMine(@Param("memberId") String memberId, @Param("freshSince") LocalDateTime freshSince);
 

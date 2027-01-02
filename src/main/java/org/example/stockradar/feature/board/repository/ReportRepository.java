@@ -99,7 +99,7 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     /** 신고된 댓글과 그 글의 제목. 지운 것도 나온다 */
     @Query("SELECT new org.example.stockradar.feature.board.repository.ReportRepository$Post(" +
             "b.boardId, c.commentId, b.boardTitle, c.content, m.nickname, c.guestNickname, c.updatedAt, 0L, c.deletedAt, c.deletedByAdmin, b.deletedAt) " +
-            "FROM Comments c JOIN c.board b LEFT JOIN c.member m WHERE c.commentId IN :commentIds")
+            "FROM Comment c JOIN c.board b LEFT JOIN c.member m WHERE c.commentId IN :commentIds")
     List<Post> findComments(@Param("commentIds") Collection<Long> commentIds);
 
     record Post(Long boardId, Long commentId, String boardTitle, String content, String nickname, String guestNickname, LocalDateTime updatedAt, long imageCount,

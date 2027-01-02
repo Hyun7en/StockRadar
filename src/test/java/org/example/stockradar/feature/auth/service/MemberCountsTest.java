@@ -5,7 +5,7 @@ import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
 import org.example.stockradar.feature.board.entity.Board;
-import org.example.stockradar.feature.board.entity.Comments;
+import org.example.stockradar.feature.board.entity.Comment;
 import org.example.stockradar.feature.notification.entity.InterestProduct;
 import org.example.stockradar.feature.product.StockFreshness;
 import org.example.stockradar.feature.product.entity.Category;
@@ -59,7 +59,7 @@ class MemberCountsTest {
     }
 
     private void comment(Member member, Board board, boolean deleted) {
-        em.persist(Comments.builder().content("댓글").member(member).board(board).deletedAt(deleted ? now : null).build());
+        em.persist(Comment.builder().content("댓글").member(member).board(board).deletedAt(deleted ? now : null).build());
     }
 
     @Test

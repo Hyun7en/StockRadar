@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
 public class NotificationDeliveryService {
 
     private final MemberRepository memberRepository;
-    private final EmailService emailService;
+    private final NotificationMailService notificationMailService;
     private final CoolsmsService coolsmsService;
     private final DiscordService discordService;
     private final NotificationLogService notificationLogService;
@@ -53,7 +53,7 @@ public class NotificationDeliveryService {
 
         switch (channel) {
             case EMAIL -> {
-                if (!emailService.sendEmailNotification(event.emailAddress(), event.notificationType(),
+                if (!notificationMailService.sendEmailNotification(event.emailAddress(), event.notificationType(),
                         event.productName(), event.productUrl(), event.stockStatus())) {
                     throw new BusinessException(ErrorCode.NOTIFICATION_SEND_FAILED, "메일 서버 전송 실패");
                 }

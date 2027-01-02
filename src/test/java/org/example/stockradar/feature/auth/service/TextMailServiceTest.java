@@ -13,7 +13,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-class SmtpMailServiceTest {
+class TextMailServiceTest {
 
     /** 전에는 로그만 남기고 돌아가, 부르는 쪽이 보낸 것으로 알았다 (#336) */
     @Test
@@ -21,7 +21,7 @@ class SmtpMailServiceTest {
         JavaMailSender sender = mock(JavaMailSender.class);
         given(sender.createMimeMessage()).willReturn(new MimeMessage((Session) null));
 
-        assertThatThrownBy(() -> new SmtpMailService(sender).sendMail("주소 아님@", "제목", "내용"))
+        assertThatThrownBy(() -> new TextMailService(sender).sendMail("주소 아님@", "제목", "내용"))
                 .isInstanceOf(MailPreparationException.class);
         verify(sender, never()).send(any(MimeMessage.class));
     }

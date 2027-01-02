@@ -5,7 +5,7 @@ import lombok.Builder;
 import org.example.stockradar.feature.auth.entity.Member;
 
 @Builder
-public record ViewResponseDto(
+public record MeResponse(
         /** 비로그인(GUEST)이면 null */
         @Schema(nullable = true)
         String memberId,
@@ -15,7 +15,7 @@ public record ViewResponseDto(
         @Schema(allowableValues = {"GUEST", "MEMBER", "ADMIN"})
         String role) {
 
-    public static ViewResponseDto from(Member member) {
-        return new ViewResponseDto(member.getMemberId(), member.getNickname(), member.getRole().name());
+    public static MeResponse from(Member member) {
+        return new MeResponse(member.getMemberId(), member.getNickname(), member.getRole().name());
     }
 }

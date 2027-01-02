@@ -4,15 +4,15 @@ import jakarta.persistence.EntityManagerFactory;
 import org.example.stockradar.feature.auth.entity.Member;
 import org.example.stockradar.feature.auth.entity.Role;
 import org.example.stockradar.feature.auth.repository.MemberRepository;
-import org.example.stockradar.feature.auth.service.SmtpMailService;
-import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingRequestDto;
-import org.example.stockradar.feature.inquiry.dto.CustomerInquiryProcessingResponseDto;
+import org.example.stockradar.feature.auth.service.TextMailService;
+import org.example.stockradar.feature.inquiry.dto.InquiryAnswerCreateDto;
+import org.example.stockradar.feature.inquiry.dto.AdminInquiryDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryAnswerEditDto;
 import org.example.stockradar.feature.inquiry.dto.InquiryCountsDto;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
 import org.example.stockradar.feature.inquiry.entity.InquiryMailStatus;
 import org.example.stockradar.feature.inquiry.entity.InquiryStatus;
-import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
+import org.example.stockradar.feature.inquiry.repository.InquiryAnswerRepository;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
@@ -71,18 +71,18 @@ import static org.mockito.Mockito.verify;
 @DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.properties.hibernate.generate_statistics=true"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({CustomerInquiryProcessingService.class, InquiryAnswerMailer.class})
+@Import({InquiryAnswerService.class, InquiryAnswerMailer.class})
 class InquiryAnswerMailTest {
 
     @Container
     @ServiceConnection
     static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
-    @MockitoBean SmtpMailService mailService;
+    @MockitoBean TextMailService mailService;
 
-    @Autowired CustomerInquiryProcessingService service;
+    @Autowired InquiryAnswerService service;
     @Autowired CustomerInquiryRepository inquiryRepository;
-    @Autowired CustomerInquiryProcessingRepository processingRepository;
+    @Autowired InquiryAnswerRepository answerRepository;
     @Autowired MemberRepository memberRepository;
     @Autowired TransactionTemplate transactionTemplate;
     @Autowired JdbcTemplate jdbc;
@@ -107,8 +107,8 @@ class InquiryAnswerMailTest {
                 .build()).getInquiryId();
     }
 
-    private CustomerInquiryProcessingResponseDto answer(Long inquiryId) {
-        return service.processInquiry(inquiryId, new CustomerInquiryProcessingRequestDto("답변 내용", null));
+    private AdminInquiryDto answer(Long inquiryId) {
+        return service.processInquiry(inquiryId, new InquiryAnswerCreateDto("답변 내용", null));
     }
 
     private Long answered() {
@@ -233,7 +233,7 @@ class InquiryAnswerMailTest {
         assertThat(sending.await(5, TimeUnit.SECONDS)).isTrue();
 
         transactionTemplate.executeWithoutResult(status -> { // MemberWithdrawalService와 같은 순서
-            processingRepository.deleteByMemberCode(member.getMemberCode());
+            answerRepository.deleteByMemberCode(member.getMemberCode());
             inquiryRepository.deleteByMemberCode(member.getMemberCode());
         });
         Statistics statistics = statistics();
@@ -246,7 +246,7 @@ class InquiryAnswerMailTest {
         }
         assertThat(statistics.getPrepareStatementCount()).isGreaterThan(before); // 결과를 적으려고 했다
         verify(mailService, after(300).times(1)).sendMail(anyString(), anyString(), anyString());
-        assertThat(processingRepository.count()).isZero();
+        assertThat(answerRepository.count()).isZero();
         assertThat(output.getAll()).doesNotContain("Unexpected exception");
     }
 
@@ -378,14 +378,14 @@ class InquiryAnswerMailTest {
         Statistics statistics = statistics();
 
         long start = statistics.getPrepareStatementCount();
-        Page<CustomerInquiryProcessingResponseDto> first = service.getAnsweredInquiries(PageRequest.of(0, 10));
+        Page<AdminInquiryDto> first = service.getAnsweredInquiries(PageRequest.of(0, 10));
         assertThat(statistics.getPrepareStatementCount() - start).isEqualTo(2); // 목록과 개수
         assertThat(first.getTotalElements()).isEqualTo(12);
-        assertThat(first.getContent()).extracting(CustomerInquiryProcessingResponseDto::inquiryId).containsExactlyElementsOf(ids.subList(0, 10));
+        assertThat(first.getContent()).extracting(AdminInquiryDto::inquiryId).containsExactlyElementsOf(ids.subList(0, 10));
         assertThat(first.getContent().get(0).answer().content()).isEqualTo("답변 내용");
-        assertThat(first.getContent()).extracting(CustomerInquiryProcessingResponseDto::memberEmail).doesNotHaveDuplicates().doesNotContain("Unknown");
+        assertThat(first.getContent()).extracting(AdminInquiryDto::memberEmail).doesNotHaveDuplicates().doesNotContain("Unknown");
         assertThat(service.getAnsweredInquiries(PageRequest.of(1, 10)).getContent())
-                .extracting(CustomerInquiryProcessingResponseDto::inquiryId).containsExactly(ids.get(11), ids.get(10));
+                .extracting(AdminInquiryDto::inquiryId).containsExactly(ids.get(11), ids.get(10));
     }
 
     private Statistics statistics() {
