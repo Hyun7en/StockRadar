@@ -11,7 +11,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /**
  * 최근 14일의 재고 기록으로 하루별 재고 비율(재고 띠, ADR 0024)과 재입고 시각을 구한다 (#235).
