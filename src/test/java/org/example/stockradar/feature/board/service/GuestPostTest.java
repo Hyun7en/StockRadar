@@ -63,7 +63,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class, GuestIpCleanupScheduler.class, GuestPostTest.Encoder.class})
+@Import({BoardService.class, BoardAdminService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class, GuestIpCleanupScheduler.class, GuestPostTest.Encoder.class})
 class GuestPostTest {
 
     @Container
@@ -81,6 +81,7 @@ class GuestPostTest {
     @MockitoBean RedisRateLimiter rateLimiter;
 
     @Autowired BoardService boardService;
+    @Autowired BoardAdminService boardAdminService;
     @Autowired CommentService commentService;
     @Autowired GuestIpCleanupScheduler cleanup;
     @Autowired BoardRepository boardRepository;
@@ -417,7 +418,7 @@ class GuestPostTest {
         verifyNoInteractions(rateLimiter);
 
         commentService.deleteCommentByAdmin(commentId);
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
         assertThatThrownBy(() -> commentService.checkPassword(commentId, "pw", owner)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
         assertThatThrownBy(() -> boardService.checkPassword(boardId, "pw", owner)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
     }
@@ -425,7 +426,7 @@ class GuestPostTest {
     @Test
     void 지운_글의_댓글은_비회원도_달_수_없다() {
         Long boardId = newGuestBoard();
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
 
         assertThatThrownBy(() -> newGuestComment(boardId))
                 .extracting(GuestPostTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
@@ -454,13 +455,13 @@ class GuestPostTest {
         Long memberBoard = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
         Long guestBoard = newGuestBoard();
         Long guestComment = newGuestComment(memberBoard);
-        boardService.deleteBoardByAdmin(guestBoard);
+        boardAdminService.deleteBoardByAdmin(guestBoard);
         commentService.deleteCommentByAdmin(guestComment);
 
-        assertThat(boardService.findGuestIp(guestBoard)).isEqualTo("1.2.3.4");
+        assertThat(boardAdminService.findGuestIp(guestBoard)).isEqualTo("1.2.3.4");
         assertThat(commentService.findGuestIp(guestComment)).isEqualTo("5.6.7.8");
-        assertThat(boardService.findGuestIp(memberBoard)).isNull();
-        assertThatThrownBy(() -> boardService.findGuestIp(-1L)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
+        assertThat(boardAdminService.findGuestIp(memberBoard)).isNull();
+        assertThatThrownBy(() -> boardAdminService.findGuestIp(-1L)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.BOARD_NOT_FOUND);
         assertThatThrownBy(() -> commentService.findGuestIp(-1L)).extracting(GuestPostTest::code).isEqualTo(ErrorCode.COMMENT_NOT_FOUND);
     }
 
@@ -474,7 +475,7 @@ class GuestPostTest {
         Long oldComment = newGuestComment(hostBoard);
         Long oldDeletedComment = newGuestComment(hostBoard);
         Long newComment = newGuestComment(hostBoard);
-        boardService.deleteBoardByAdmin(oldDeletedBoard);
+        boardAdminService.deleteBoardByAdmin(oldDeletedBoard);
         commentService.deleteCommentByAdmin(oldDeletedComment);
         LocalDateTime old = LocalDateTime.now().minusMonths(3).minusDays(1);
         jdbc.update("UPDATE board SET created_at = ? WHERE board_id IN (?, ?)", old, oldBoard, oldDeletedBoard);
@@ -504,8 +505,8 @@ class GuestPostTest {
         Long recentBoard = boardService.saveBoard(new BoardRequestDto("제목", "내용"), memberId).getBoardId();
         newGuestComment(oldBoard);
         newGuestComment(recentBoard);
-        boardService.deleteBoardByAdmin(oldBoard);
-        boardService.deleteBoardByAdmin(recentBoard);
+        boardAdminService.deleteBoardByAdmin(oldBoard);
+        boardAdminService.deleteBoardByAdmin(recentBoard);
         jdbc.update("UPDATE board SET deleted_at = ? WHERE board_id = ?", LocalDateTime.now().minusMonths(3).minusDays(1), oldBoard);
 
         boardService.deleteOldSoftDeletedBoards();

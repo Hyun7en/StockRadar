@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.example.stockradar.config.OpenApiConfig;
 import org.example.stockradar.feature.board.dto.GuestIpResponse;
-import org.example.stockradar.feature.board.service.BoardService;
+import org.example.stockradar.feature.board.service.BoardAdminService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.global.response.ApiResponse;
 import org.springframework.http.ResponseEntity;
@@ -25,13 +25,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class BoardAdminController {
 
-    private final BoardService boardService;
+    private final BoardAdminService boardAdminService;
     private final CommentService commentService;
 
     @Operation(summary = "게시글 삭제 (관리자)")
     @DeleteMapping("/boards/{boardId}")
     public ResponseEntity<ApiResponse<Void>> deleteBoard(@PathVariable Long boardId) {
-        boardService.deleteBoardByAdmin(boardId);
+        boardAdminService.deleteBoardByAdmin(boardId);
         return ResponseEntity.ok(ApiResponse.ok(null, "게시글을 삭제했습니다."));
     }
 
@@ -45,7 +45,7 @@ public class BoardAdminController {
     @Operation(summary = "관리자가 지운 게시글 되살리기", description = "쓴 사람이 지웠거나 이미 되살렸으면 409, 없으면 404")
     @PostMapping("/boards/{boardId}/restore")
     public ResponseEntity<ApiResponse<Void>> restoreBoard(@PathVariable Long boardId) {
-        boardService.restoreBoardByAdmin(boardId);
+        boardAdminService.restoreBoardByAdmin(boardId);
         return ResponseEntity.ok(ApiResponse.ok(null, "게시글을 되살렸습니다."));
     }
 
@@ -60,7 +60,7 @@ public class BoardAdminController {
     @Operation(summary = "비회원 글 작성 IP (관리자, 지운 글 포함, 3개월 보관)")
     @GetMapping("/boards/{boardId}/ip")
     public ResponseEntity<ApiResponse<GuestIpResponse>> boardIp(@PathVariable Long boardId) {
-        return ResponseEntity.ok(ApiResponse.ok(new GuestIpResponse(boardService.findGuestIp(boardId))));
+        return ResponseEntity.ok(ApiResponse.ok(new GuestIpResponse(boardAdminService.findGuestIp(boardId))));
     }
 
     @Operation(summary = "비회원 댓글 작성 IP (관리자, 지운 댓글 포함, 3개월 보관)")

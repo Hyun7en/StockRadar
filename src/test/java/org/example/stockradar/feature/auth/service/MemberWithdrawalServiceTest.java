@@ -12,6 +12,7 @@ import org.example.stockradar.feature.board.dto.BoardRequestDto;
 import org.example.stockradar.feature.board.dto.CommentRequestDto;
 import org.example.stockradar.feature.board.dto.CommentResponseDto;
 import org.example.stockradar.feature.board.image.BoardImageLinker;
+import org.example.stockradar.feature.board.service.BoardLikeService;
 import org.example.stockradar.feature.board.service.BoardService;
 import org.example.stockradar.feature.board.service.CommentService;
 import org.example.stockradar.feature.board.service.BoardWriteGuard;
@@ -78,7 +79,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ExtendWith(OutputCaptureExtension.class)
-@Import({MemberWithdrawalService.class, WithdrawalMailer.class, DiscordServerLeaver.class, CustomerInquiryProcessingService.class, InquiryAnswerMailer.class, WithdrawnAccountService.class, MemberService.class, NicknameService.class, BoardService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
+@Import({MemberWithdrawalService.class, WithdrawalMailer.class, DiscordServerLeaver.class, CustomerInquiryProcessingService.class, InquiryAnswerMailer.class, WithdrawnAccountService.class, MemberService.class, NicknameService.class, BoardService.class, BoardLikeService.class, BoardImageLinker.class, ReportCloser.class, CommentService.class, BoardWriteGuard.class})
 class MemberWithdrawalServiceTest {
 
     @Container
@@ -103,6 +104,7 @@ class MemberWithdrawalServiceTest {
     @Autowired MemberWithdrawalService withdrawalService;
     @Autowired MemberRepository memberRepository;
     @Autowired BoardService boardService;
+    @Autowired BoardLikeService boardLikeService;
     @Autowired CommentService commentService;
     @Autowired CustomerInquiryProcessingService inquiryProcessingService;
     @Autowired TransactionTemplate tx;
@@ -245,10 +247,10 @@ class MemberWithdrawalServiceTest {
     void 추천한_글의_추천_수가_줄고_남의_추천은_그대로다() {
         Member third = member("hashed");
         Long thirdBoard = boardService.saveBoard(new BoardRequestDto("셋째 글", "내용"), third.getMemberId()).getBoardId();
-        boardService.like(otherBoard, me.getMemberId());
-        boardService.like(otherBoard, third.getMemberId());
-        boardService.like(thirdBoard, me.getMemberId());
-        boardService.like(myBoard, other.getMemberId()); // 내 글이 받은 추천은 글과 함께 남는다
+        boardLikeService.like(otherBoard, me.getMemberId());
+        boardLikeService.like(otherBoard, third.getMemberId());
+        boardLikeService.like(thirdBoard, me.getMemberId());
+        boardLikeService.like(myBoard, other.getMemberId()); // 내 글이 받은 추천은 글과 함께 남는다
 
         withdrawalService.withdraw(me.getMemberId(), "my-pw", false);
 
