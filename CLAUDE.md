@@ -14,6 +14,7 @@ cd frontend && npm run dev    # React 개발 서버 → http://localhost:5173 (/
 cd frontend && npm run lint && npm test && npm run build   # 프론트 검증 (CI와 같음)
 cd frontend && npm run e2e       # 실제 브라우저로 핵심 화면 확인 (앱을 먼저 띄운다, e2e/README.md)
 cd frontend && npm run gen:api   # 백엔드 DTO 변경 후: openapi.json → src/api/schema.d.ts (#96)
+cd crawlingServer && ruff check && python -m pytest -q tests   # 크롤러 검증 (CI와 같음, 먼저 pip install -r requirements-dev.txt)
 ```
 
 - 실행에 필요한 환경변수는 `.env.example` 참고 (`cp .env.example .env`). 최소: `DB_USERNAME`, `DB_PASSWORD`, OAuth `*_CLIENT_ID/SECRET`(아무 값이라도).
