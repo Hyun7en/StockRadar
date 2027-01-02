@@ -5,7 +5,7 @@ import lombok.*;
 
 import java.time.LocalDateTime;
 
-@Data
+@Getter
 @Entity
 @Table(name = "inquiry_processing")
 @Builder
@@ -39,7 +39,6 @@ public class CustomerInquiryProcessing {
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "inquiryId")
-    @ToString.Exclude // 순환 참조 방지
     private CustomerInquiry customerInquiry;
 
     @PrePersist

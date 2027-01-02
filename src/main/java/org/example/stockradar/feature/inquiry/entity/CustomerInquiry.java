@@ -6,7 +6,7 @@ import org.example.stockradar.feature.auth.entity.Member;
 
 import java.time.LocalDateTime;
 
-@Data
+@Getter
 @Entity
 @Builder
 @NoArgsConstructor
@@ -26,8 +26,9 @@ public class CustomerInquiry {
     @Column(nullable = false)
     private String inquiryContent;
 
+    @Enumerated(EnumType.ORDINAL)
     @Column(nullable = false)
-    private Integer inquiryStatus;
+    private InquiryStatus inquiryStatus;
 
     @Column(columnDefinition = "DATETIME DEFAULT CURRENT_TIMESTAMP")
     private LocalDateTime createdAt;
@@ -46,6 +47,16 @@ public class CustomerInquiry {
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
+    }
+
+    public void edit(String title, String content, LocalDateTime now) {
+        this.inquiryTitle = title;
+        this.inquiryContent = content;
+        this.updatedAt = now;
+    }
+
+    public void markAnswered() {
+        this.inquiryStatus = InquiryStatus.ANSWERED;
     }
 
 

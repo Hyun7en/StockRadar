@@ -231,7 +231,10 @@ class NotificationOutboxFlowTest {
         // 목표가보다 비싸게 들어온 뒤 내려와야 재고 알림과 목표가 알림이 따로 나간다 (#324)
         interestedMember(850_000L);
         checkAndPublish();
-        tx.executeWithoutResult(status -> em.find(ProductStore.class, productStoreId).setCurrentPrice(850_000L));
+        tx.executeWithoutResult(status -> {
+            ProductStore ps = em.find(ProductStore.class, productStoreId);
+            ps.applyCrawl(ps.getProduct(), ps.getStore(), ps.getAvailability(), 850_000L, ps.getLastUpdated());
+        });
         targetPriceService.checkAndNotify(productStoreId);
         InterestProductRequestDto request = new InterestProductRequestDto();
         request.setProductStoreId(productStoreId);

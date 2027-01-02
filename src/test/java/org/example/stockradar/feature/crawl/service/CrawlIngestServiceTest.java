@@ -2,9 +2,9 @@ package org.example.stockradar.feature.crawl.service;
 
 import org.example.stockradar.feature.crawl.dto.CrawlResultMessage;
 import org.example.stockradar.feature.crawl.dto.CrawlSnapshotMessage;
-import org.example.stockradar.feature.product.entity.PriceHistory;
+import org.example.stockradar.feature.product.dto.PriceChange;
+import org.example.stockradar.feature.product.dto.StockChange;
 import org.example.stockradar.feature.product.entity.ProductStore;
-import org.example.stockradar.feature.product.entity.StockHistory;
 import org.example.stockradar.feature.product.repository.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +18,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -59,7 +60,15 @@ class CrawlIngestServiceTest {
     }
 
     private long historyCount(ProductStore ps) {
-        return priceHistoryRepository.findByProductStore_ProductStoreIdOrderByRecordedAtAsc(ps.getProductStoreId()).size();
+        return priceHistory(ps).size();
+    }
+
+    private List<PriceChange> priceHistory(ProductStore ps) {
+        return priceHistoryRepository.findSince(List.of(ps.getProductStoreId()), LocalDate.EPOCH.atStartOfDay());
+    }
+
+    private List<StockChange> stockHistory(ProductStore ps) {
+        return stockHistoryRepository.findSince(List.of(ps.getProductStoreId()), LocalDate.EPOCH.atStartOfDay());
     }
 
     @Test
@@ -81,10 +90,10 @@ class CrawlIngestServiceTest {
         ProductStore ps = stored(URL);
         LocalDateTime crawledAt = LocalDateTime.ofInstant(CRAWLED_AT, ZoneId.systemDefault());
         assertThat(ps.getLastUpdated()).isEqualTo(crawledAt);
-        assertThat(priceHistoryRepository.findByProductStore_ProductStoreIdOrderByRecordedAtAsc(ps.getProductStoreId()))
-                .extracting(PriceHistory::getRecordedAt).containsExactly(crawledAt);
-        assertThat(stockHistoryRepository.findByProductStore_ProductStoreIdOrderByRecordedAtAsc(ps.getProductStoreId()))
-                .extracting(StockHistory::getRecordedAt).containsExactly(crawledAt);
+        assertThat(priceHistory(ps))
+                .extracting(PriceChange::recordedAt).containsExactly(crawledAt);
+        assertThat(stockHistory(ps))
+                .extracting(StockChange::recordedAt).containsExactly(crawledAt);
     }
 
     @Test
@@ -128,8 +137,8 @@ class CrawlIngestServiceTest {
         service.ingest(message(URL, "RTX 5060 Ti A", false, null));
         service.ingest(message(URL, "RTX 5060 Ti A", true, 759_000L));
 
-        assertThat(stockHistoryRepository.findByProductStore_ProductStoreIdOrderByRecordedAtAsc(stored(URL).getProductStoreId()))
-                .extracting(StockHistory::getAvailability).containsExactly(1, 0, 1);
+        assertThat(stockHistory(stored(URL)))
+                .extracting(StockChange::availability).containsExactly(1, 0, 1);
     }
 
     @Test
@@ -147,7 +156,7 @@ class CrawlIngestServiceTest {
     /** 재고 있음으로 알린 제품을 저장하고, 다른 제품만 있는 목록을 times번 받는다 */
     private void vanish(int times) {
         service.ingest(message(URL, "[MSI] 지포스 RTX 5060 Ti 벤투스 8GB", true, 779_000L));
-        stored(URL).setLastNotifiedAvailability(1);
+        stored(URL).startTracking();
         for (int i = 0; i < times; i++) {
             snapshotService.countMissing(new CrawlSnapshotMessage("컴퓨존", "RTX 5060 Ti", List.of("https://other")));
         }

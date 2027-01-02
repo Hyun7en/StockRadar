@@ -86,7 +86,7 @@ public class AccountRecoveryService {
         if (member == null) {
             throw new BusinessException(ErrorCode.INVALID_RESET_TOKEN);
         }
-        member.setMemberPw(passwordEncoder.encode(newPassword));
+        member.changePassword(passwordEncoder.encode(newPassword));
         memberRepository.save(member);
         // 잊어버린 비밀번호로 실패하다 막힌 로그인도 풀어 준다
         rateLimiter.reset("LOGIN_FAIL:" + member.getMemberId());

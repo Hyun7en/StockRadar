@@ -7,6 +7,7 @@ import org.example.stockradar.feature.inquiry.dto.MyInquiryDto;
 import org.example.stockradar.feature.inquiry.dto.MyInquiryEditDto;
 import org.example.stockradar.feature.inquiry.dto.MyInquirySummaryDto;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
+import org.example.stockradar.feature.inquiry.entity.InquiryStatus;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryProcessingRepository;
 import org.example.stockradar.feature.inquiry.repository.CustomerInquiryRepository;
 import org.example.stockradar.feature.auth.entity.Member;
@@ -41,7 +42,7 @@ public class CustomerInquiryService {
                 .inquiryTitle(requestDto.getTitle().strip())
                 .inquiryCategory(requestDto.getCategory())
                 .inquiryContent(requestDto.getContent())
-                .inquiryStatus(0)
+                .inquiryStatus(InquiryStatus.WAITING)
                 .member(member) // 회원 정보 설정
                 .build();
         return CustomerInquiryResponseDto.builder()
@@ -75,9 +76,8 @@ public class CustomerInquiryService {
     @Transactional
     public MyInquiryDto editInquiry(Long inquiryId, MyInquiryEditDto requestDto, String memberId) {
         CustomerInquiry inquiry = lockWaiting(inquiryId, memberId);
-        inquiry.setInquiryTitle(requestDto.title().strip());
-        inquiry.setInquiryContent(requestDto.content());
-        inquiry.setUpdatedAt(LocalDateTime.now().truncatedTo(ChronoUnit.MICROS)); // DB에 남는 자리까지
+        inquiry.edit(requestDto.title().strip(), requestDto.content(),
+                LocalDateTime.now().truncatedTo(ChronoUnit.MICROS)); // DB에 남는 자리까지
         repository.flush();
         return repository.findDto(inquiryId);
     }
@@ -90,7 +90,7 @@ public class CustomerInquiryService {
 
     private CustomerInquiry lockWaiting(Long inquiryId, String memberId) {
         CustomerInquiry inquiry = lockMine(inquiryId, memberId);
-        if (inquiry.getInquiryStatus() != 0) {
+        if (inquiry.getInquiryStatus() != InquiryStatus.WAITING) {
             throw new BusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED);
         }
         return inquiry;

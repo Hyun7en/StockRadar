@@ -4,6 +4,7 @@ import jakarta.persistence.LockModeType;
 import org.example.stockradar.feature.inquiry.dto.MyInquiryDto;
 import org.example.stockradar.feature.inquiry.dto.MyInquirySummaryDto;
 import org.example.stockradar.feature.inquiry.entity.CustomerInquiry;
+import org.example.stockradar.feature.inquiry.entity.InquiryStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -22,7 +23,7 @@ public interface CustomerInquiryRepository extends JpaRepository<CustomerInquiry
 
     /** 목록에서 문의자를 바로 읽으므로 함께 가져온다 (N+1 방지, #141) */
     @EntityGraph(attributePaths = "member")
-    List<CustomerInquiry> findByInquiryStatus(int inquiryStatus);
+    List<CustomerInquiry> findByInquiryStatus(InquiryStatus inquiryStatus);
 
     /** 답변, 고치기, 취소, 읽음이 서로 엇갈리지 않게 문의를 잠근다. 모두 이 줄을 먼저 잡고, 한 사람씩 지난다 (#342) */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -47,7 +48,7 @@ public interface CustomerInquiryRepository extends JpaRepository<CustomerInquiry
             + "WHERE i.member.memberId = :memberId GROUP BY i.inquiryCategory ORDER BY i.inquiryCategory")
     List<MyInquirySummaryDto.InquiryCategoryDto> countNewAnswers(@Param("memberId") String memberId);
 
-    long countByInquiryStatus(int inquiryStatus);
+    long countByInquiryStatus(InquiryStatus inquiryStatus);
 
     /** 탈퇴하는 회원의 문의를 모두 잠근다. findForUpdate와 같은 줄이라, 그사이 답변이 달리거나 새 문의가 생기지 않는다 (#366) */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

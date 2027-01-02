@@ -67,6 +67,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 
@@ -583,7 +584,7 @@ class SecurityConfigTest {
     @Test
     void 관리자_API를_부르면_처리하기_전에_접속기록을_한_줄_남긴다() throws Exception {
         Cookie admin = loginAsAdmin();
-        members.findByMemberId("admin@test.com").setMemberCode(7L);
+        ReflectionTestUtils.setField(members.findByMemberId("admin@test.com"), "memberCode", 7L); // DB가 매기는 번호
         given(newsService.findAll(any())).willReturn(Page.empty());
 
         mockMvc.perform(get("/api/v1/admin/boards/1/ip").cookie(admin).with(request -> {

@@ -11,7 +11,6 @@ import java.time.LocalDateTime;
  * 수집(재고·가격)과 알림(마지막 알림 상태)이 같은 행을 따로 바꾸므로, 바뀐 컬럼만 저장해 서로 덮어쓰지 않게 한다.
  */
 @Getter
-@Setter
 @Entity
 @DynamicUpdate
 @Builder
@@ -63,5 +62,32 @@ public class ProductStore {
 
     public boolean isVanished() {
         return missingCount >= VANISHED_AFTER;
+    }
+
+    /** 수집한 결과를 반영한다. 가격을 모르면(품절) 직전 가격을 둔다 */
+    public void applyCrawl(Product product, Store store, int availability, Long price, LocalDateTime crawledAt) {
+        this.product = product;
+        this.store = store;
+        this.availability = availability;
+        if (price != null) {
+            this.currentPrice = price;
+        }
+        this.lastUpdated = crawledAt;
+        // 사라졌다가 재고 있음으로 돌아오면 재입고로 알린다. null이면 아직 기준 상태가 없는 제품이라 그대로 둔다
+        if (isVanished() && availability == 1 && lastNotifiedAvailability != null) {
+            this.lastNotifiedAvailability = 0;
+        }
+        this.missingCount = 0;
+    }
+
+    /** 처음 확인한 제품은 알리지 않고, 지금 재고를 다음 비교의 기준으로 삼는다 */
+    public void startTracking() {
+        this.lastNotifiedAvailability = availability;
+    }
+
+    /** 지금 재고를 알렸다 */
+    public void markNotified(LocalDateTime now) {
+        this.lastNotifiedAvailability = availability;
+        this.lastNotifiedAt = now;
     }
 }
