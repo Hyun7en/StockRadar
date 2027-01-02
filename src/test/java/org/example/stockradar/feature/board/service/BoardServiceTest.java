@@ -23,9 +23,12 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 class BoardServiceTest {
 
@@ -72,11 +75,13 @@ class BoardServiceTest {
     }
 
     @Test
-    void 비밀번호가_틀리면_false() {
+    void 비밀번호가_틀리면_PASSWORD_MISMATCH이고_지우지_않는다() {
         given(boardRepository.findByBoardIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(boardWrittenBy("me@test.com")));
         given(passwordEncoder.matches(any(), any())).willReturn(false);
 
-        assertThat(boardService.deleteBoard(1L, "wrong", "me@test.com")).isFalse();
+        assertThatThrownBy(() -> boardService.deleteBoard(1L, "wrong", "me@test.com"))
+                .extracting("errorCode", "message").containsExactly(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
+        verify(boardRepository, never()).softDelete(any(), any(), anyBoolean());
     }
 
     @Test
@@ -97,6 +102,7 @@ class BoardServiceTest {
         assertThatThrownBy(() -> boardService.deleteBoard(1L, null, "other@test.com"))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
         given(boardRepository.softDelete(eq(1L), any(), eq(false))).willReturn(1);
-        assertThat(boardService.deleteBoard(1L, null, "me@test.com")).isTrue();
+        boardService.deleteBoard(1L, null, "me@test.com");
+        verify(boardRepository).softDelete(eq(1L), any(), eq(false));
     }
 }

@@ -8,12 +8,11 @@ import logging
 import time
 
 import aiohttp
-from aiokafka import AIOKafkaProducer
 
 import compuzone
 import icoda
 import messages
-from config import KAFKA_BOOTSTRAP_SERVERS, CRAWL_RESULTS_TOPIC, CRAWL_SNAPSHOTS_TOPIC
+from config import CRAWL_RESULTS_TOPIC, CRAWL_SNAPSHOTS_TOPIC
 from targets import TRACKED_MODELS
 
 STORES = [compuzone, icoda]  # 각 모듈: STORE_NAME, CATEGORY_NAME, collect_model
@@ -24,12 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 async def main():
-    producer = AIOKafkaProducer(
-        bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
-        key_serializer=lambda key: key.encode("utf-8"),
-        value_serializer=messages.serialize,
-        acks="all",
-    )
+    producer = messages.new_producer()
     await producer.start()
 
     start_time = time.perf_counter()

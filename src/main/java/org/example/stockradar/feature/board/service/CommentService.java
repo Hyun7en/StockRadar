@@ -172,15 +172,14 @@ public class CommentService {
 
     // 댓글 소프트 삭제: deletedAt만 채운다
     @Transactional(rollbackFor = Exception.class)
-    public boolean softDeleteComment(CommentDeleteRequestDto request, String memberId) {
+    public void softDeleteComment(CommentDeleteRequestDto request, String memberId) {
         Comments comment = commentRepository.findByCommentIdAndDeletedAtIsNull(request.getCommentId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND));
         if (!matchesPassword(comment, request.getPassword(), memberId)) {
-            return false;
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
         }
 
         softDelete(comment, false);
-        return true;
     }
 
     /** 내가 쓴 댓글과 답글, 최신순 (#263) */

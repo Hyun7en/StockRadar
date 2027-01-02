@@ -39,7 +39,7 @@ public class CrawlIngestService {
     private final PriceHistoryRepository priceHistoryRepository;
     private final StockHistoryRepository stockHistoryRepository;
 
-    /** @return 저장한 판매처 제품 ID */
+    /** 저장한 판매처 제품 ID를 돌려준다 */
     @Transactional
     public Long ingest(CrawlResultMessage message) {
         Category category = categoryRepository.findByCategoryName(message.category())

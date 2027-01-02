@@ -241,19 +241,18 @@ public class BoardService {
     }
 
     /**
-     * 게시글 삭제 처리. 비밀번호가 틀리면 false.
+     * 게시글 삭제 처리.
      * 비회원 글은 글 비밀번호로, 회원 글은 작성자의 계정 비밀번호로 확인한다 (#215, #216)
      */
     @Transactional(rollbackFor = Exception.class)
-    public boolean deleteBoard(Long boardId, String password, String memberId) {
+    public void deleteBoard(Long boardId, String password, String memberId) {
         Board board = boardRepository.findByBoardIdAndDeletedAtIsNull(boardId) // 지운 글은 없는 것으로 본다 (#118)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOARD_NOT_FOUND));
         if (!matchesPassword(board, password, memberId)) {
-            return false;
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
         }
 
         softDelete(boardId, false);
-        return true;
     }
 
     /**

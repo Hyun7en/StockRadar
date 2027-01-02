@@ -93,9 +93,7 @@ public class CommentController {
         request.setCommentId(commentId);
         String memberId = LoginState.memberIdOrNull(authentication, httpRequest);
         log.info("Delete comment request: commentId={}", request.getCommentId());
-        if (!commentService.softDeleteComment(request, memberId)) {
-            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
-        }
+        commentService.softDeleteComment(request, memberId);
         return ResponseEntity.ok(ApiResponse.ok(null, "댓글 삭제에 성공했습니다."));
     }
 

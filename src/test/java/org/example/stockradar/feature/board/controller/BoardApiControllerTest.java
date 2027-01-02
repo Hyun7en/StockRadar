@@ -6,6 +6,7 @@ import org.example.stockradar.feature.board.dto.TalkedModelDto;
 import org.example.stockradar.feature.board.entity.Board;
 import org.example.stockradar.feature.board.entity.BoardCategory;
 import org.example.stockradar.feature.board.service.BoardService;
+import org.example.stockradar.global.exception.BusinessException;
 import org.example.stockradar.global.exception.ErrorCode;
 import org.example.stockradar.global.exception.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +31,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -233,7 +235,6 @@ class BoardApiControllerTest {
     void 비로그인_수정과_삭제는_서비스가_대상_글을_보고_정한다() throws Exception {
         // 비회원 글은 글 비밀번호로, 회원 글이면 서비스가 401을 준다 (#215, GuestPostTest)
         given(boardService.findBoard(3L)).willReturn(boardBy(null));
-        given(boardService.deleteBoard(3L, "1234", null)).willReturn(true);
 
         mockMvc.perform(put("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"boardTitle\":\"새 제목\",\"category\":\"FREE\",\"content\":\"새 내용\",\"guestPassword\":\"1234\"}"))
@@ -242,6 +243,7 @@ class BoardApiControllerTest {
         verify(boardService).updateBoard(eq(3L), argThat(r -> "1234".equals(r.getGuestPassword())), isNull());
         mockMvc.perform(delete("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"1234\"}"))
                 .andExpect(status().isOk());
+        verify(boardService).deleteBoard(3L, "1234", null);
     }
 
     @Test
@@ -258,16 +260,17 @@ class BoardApiControllerTest {
 
     @Test
     void 경로의_게시글_ID와_비밀번호로_지운다() throws Exception {
-        given(boardService.deleteBoard(3L, "pw", "me@test.com")).willReturn(true);
-
         mockMvc.perform(delete("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"pw\"}").principal(me))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("게시글이 삭제되었습니다."));
+        verify(boardService).deleteBoard(3L, "pw", "me@test.com");
     }
 
     @Test
     void 비밀번호가_틀리면_400() throws Exception {
+        willThrow(new BusinessException(ErrorCode.PASSWORD_MISMATCH)).given(boardService).deleteBoard(3L, "wrong", "me@test.com");
+
         mockMvc.perform(delete("/api/v1/boards/3").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"wrong\"}").principal(me))
                 .andExpect(status().isBadRequest())

@@ -135,9 +135,7 @@ public class BoardApiController {
                                                          Authentication authentication,
                                                          HttpServletRequest httpRequest) {
         String memberId = LoginState.memberIdOrNull(authentication, httpRequest);
-        if (!boardService.deleteBoard(boardId, request.getPassword(), memberId)) {
-            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 올바르지 않습니다.");
-        }
+        boardService.deleteBoard(boardId, request.getPassword(), memberId);
         return ResponseEntity.ok(ApiResponse.ok(null, "게시글이 삭제되었습니다."));
     }
 

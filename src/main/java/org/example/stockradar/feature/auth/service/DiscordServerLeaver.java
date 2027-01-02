@@ -25,7 +25,7 @@ public class DiscordServerLeaver {
     private final ObjectProvider<JDA> jda;
     private final Long serverId;
 
-    /** @param serverId 비어 있으면 null이고 이 기능을 쓰지 않는다 */
+    /** serverId가 비어 있으면 null이고 이 기능을 쓰지 않는다 */
     public DiscordServerLeaver(ObjectProvider<JDA> jda, @Value("${discord.server-id:}") Long serverId) {
         this.jda = jda;
         this.serverId = serverId;

@@ -97,7 +97,8 @@ class CommentServiceTest {
         assertThatThrownBy(() -> commentService.softDeleteComment(request, "other@test.com"))
                 .extracting("errorCode").isEqualTo(ErrorCode.NOT_AUTHOR);
         given(commentRepository.softDelete(eq(1L), any(), eq(false))).willReturn(1);
-        assertThat(commentService.softDeleteComment(request, "me@test.com")).isTrue();
+        commentService.softDeleteComment(request, "me@test.com");
+        verify(commentRepository).softDelete(eq(1L), any(), eq(false));
     }
 
     @Test
@@ -106,7 +107,8 @@ class CommentServiceTest {
                 .member(new Member("me@test.com", "hashed", "나", null, Role.MEMBER)).build();
         given(commentRepository.findByCommentIdAndDeletedAtIsNull(1L)).willReturn(Optional.of(comment));
 
-        assertThat(commentService.softDeleteComment(deleteRequest(1L), "me@test.com")).isFalse();
+        assertThatThrownBy(() -> commentService.softDeleteComment(deleteRequest(1L), "me@test.com"))
+                .extracting("errorCode", "message").containsExactly(ErrorCode.PASSWORD_MISMATCH, "비밀번호가 일치하지 않습니다.");
         verify(commentRepository, never()).softDelete(any(), any(), anyBoolean());
     }
 }

@@ -48,8 +48,8 @@ public class MemberWithdrawalService {
     private final ApplicationEventPublisher events;
 
     /**
-     * @param password           비밀번호가 없는 소셜 회원은 보지 않는다. 대신 미리 본인 확인을 마쳐야 한다 (#366)
-     * @param leaveDiscordServer StockRadar 디스코드 서버에서도 나갈지. 디스코드를 연결하지 않았으면 보지 않는다 (#368)
+     * 비밀번호가 없는 소셜 회원은 password를 보지 않는다. 대신 미리 본인 확인을 마쳐야 한다 (#366).
+     * leaveDiscordServer는 StockRadar 디스코드 서버에서도 나갈지. 디스코드를 연결하지 않았으면 보지 않는다 (#368)
      */
     @Transactional
     public void withdraw(String memberId, String password, boolean leaveDiscordServer) {

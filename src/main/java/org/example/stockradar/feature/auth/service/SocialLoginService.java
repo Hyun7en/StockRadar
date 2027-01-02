@@ -38,8 +38,8 @@ public class SocialLoginService {
     private final WithdrawnAccountService withdrawnAccounts;
 
     /**
-     * @param linkingMemberId 로그인한 회원이 내 정보에서 연결을 요청했으면 그 회원 아이디, 아니면 null
-     * @return 로그인시킬 회원 아이디. 처음 보는 소셜 계정이면 null이고, 가입 화면에서 register로 가입한다
+     * 로그인시킬 회원 아이디. 처음 보는 소셜 계정이면 null이고, 가입 화면에서 register로 가입한다.
+     * linkingMemberId는 로그인한 회원이 내 정보에서 연결을 요청했으면 그 회원 아이디, 아니면 null
      */
     @Transactional
     public String resolveMemberId(SocialProfile profile, String linkingMemberId) {
