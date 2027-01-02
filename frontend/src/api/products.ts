@@ -4,6 +4,9 @@ import { api, type Schemas } from './client'
 
 export type ProductModel = Schemas['ProductModelDto']
 
+/** 살 수 있는 것이 없는 모델이나 카드에 쓰는 말. 수집된 제품이 하나도 없으면 품절이 아니다 (#433) */
+export const soldOutText = ({ productCount }: { productCount: number }, soldOut = '품절') => (productCount === 0 ? '제품 없음' : soldOut)
+
 /** 판매처별 제품. 품절이면 price가 null일 수 있다 */
 export type Product = Schemas['ProductResponseDto']
 

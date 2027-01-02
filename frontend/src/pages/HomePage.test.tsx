@@ -81,6 +81,14 @@ it('모델이 4개 이하면 넘기는 버튼이 없고, 품절인 모델과 시
   expect(screen.queryByRole('button', { name: '다음 모델' })).not.toBeInTheDocument()
 })
 
+it('제품이 하나도 없는 모델은 품절이 아니라 제품 없음이다 (#433)', async () => {
+  open({ 'GET /api/v1/product-models': ok([model('rx9070', 'RX 9070', { productCount: 0, inStockCount: 0, lowestPrice: null })]) })
+
+  const card = await screen.findByRole('link', { name: /^RX 9070/ })
+  expect(card).toHaveTextContent('제품 없음')
+  expect(card).not.toHaveTextContent('품절')
+})
+
 it('용량별 시세가 함께 와도 모델 전체의 시세를 보여 준다 (#288)', async () => {
   open({
     'GET /api/v1/product-models': ok([model('rtx5060ti', 'RTX 5060 Ti')]),

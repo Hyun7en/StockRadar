@@ -138,7 +138,7 @@ test('홈에서 지금 살 수 있는 제품과 모델별 시세를 보고 알�
   // 모델 12개를 4개씩 넘긴다 (#251)
   await page.getByRole('button', { name: '다음 모델' }).click()
   await expect(page.getByText('2 / 3')).toBeVisible()
-  await expect(page.getByRole('link', { name: /^RTX 5060 Ti (재고|품절)/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^RTX 5060 Ti 제품 없음/ })).toBeVisible()
   await expect(card).toHaveCount(0)
   await page.getByRole('button', { name: '이전 모델' }).click()
 
@@ -266,7 +266,7 @@ test('제품 목록에서 비교로 가서 카드를 바꾸고, 휴대폰 폭에
   const table = page.getByRole('table', { name: '고른 카드의 가격과 사양' })
   await expect(page.getByLabel('1번째 카드')).toHaveValue('rtx5070-12')
   await expect(table).toContainText('890,000')
-  await page.getByLabel('2번째 카드').selectOption({ label: 'RTX 5090 (품절)' })
+  await page.getByLabel('2번째 카드').selectOption({ label: 'RTX 5090 (제품 없음)' })
   await expect(page).toHaveURL(/card=rtx5070-12&card=rtx5090-32&card=/)
   await page.reload()
   await expect(page.getByLabel('2번째 카드')).toHaveValue('rtx5090-32')
@@ -289,7 +289,7 @@ test('AI로 하고 싶은 것을 고르면 먼저 볼 카드를 보여 주고, �
 
   await page.getByRole('button', { name: '그림 만들기' }).click()
   await page.getByRole('button', { name: /선명하게/ }).click()
-  await expect(page.getByText('맞는 카드가 지금은 모두 품절입니다.')).toBeVisible()
+  await expect(page.getByText('맞는 카드는 판매 중인 제품이 없습니다.')).toBeVisible()
   await page.getByRole('list', { name: '맞는 카드' }).getByRole('link', { name: 'RTX 5060 Ti 16GB 제품 보기' }).click()
   await expect(page).toHaveURL(/\/products\/rtx5060ti\?memory=16$/)
   await expect(page.getByLabel('메모리')).toHaveValue('16')

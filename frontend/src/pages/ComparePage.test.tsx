@@ -64,6 +64,18 @@ it('품절인 카드는 가격 자리에 모두 품절이라고 쓰고 막대와
   expect(Number.parseFloat(bars[2]!)).toBeCloseTo((910 / 1689) * 100)
 })
 
+it('제품이 하나도 없는 카드는 품절이 아니라 제품 없음이다 (#433)', async () => {
+  const list = cards.map((c) => (c.slug === 'rtx5090' ? { ...c, productCount: 0 } : c))
+  renderApp('/compare?card=rtx5090&card=rtx5080&card=rtx5070', routes(list))
+
+  expect(await values('지금 최저가')).toEqual(['제품 없음', '₩1,689,000', '₩910,000가장 싸요'])
+  expect(await values('재고')).toEqual(['제품 없음', '재고 2개', '재고 3개'])
+  const second = screen.getByRole('combobox', { name: '2번째 카드' })
+  expect(within(second).getByRole('option', { name: 'RX 7600 (품절)' })).toBeEnabled()
+  const first = screen.getByRole('combobox', { name: '1번째 카드' })
+  expect(within(first).getByRole('option', { name: 'RTX 5090 (제품 없음)' })).toBeEnabled()
+})
+
 it('셋이 모두 같으면 가장 커요를 붙이지 않는다', async () => {
   renderApp('/compare?card=rtx5080&card=rtx5070ti&card=rx9070', routes())
 
