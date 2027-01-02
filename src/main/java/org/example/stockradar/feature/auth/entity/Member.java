@@ -3,14 +3,12 @@ package org.example.stockradar.feature.auth.entity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 @Getter
-@Setter
 @NoArgsConstructor
 @Entity
 @Table(name = "member")
@@ -87,6 +85,20 @@ public class Member {
     public void changeNickname(String nickname, LocalDateTime now) {
         this.nickname = nickname;
         this.nicknameChangedAt = now;
+    }
+
+    /** 해싱한 비밀번호를 받는다 */
+    public void changePassword(String encodedPassword) {
+        this.memberPw = encodedPassword;
+    }
+
+    /** null이면 번호를 지운다 */
+    public void changePhone(String phone) {
+        this.memberPhone = phone;
+    }
+
+    public void changeConfirmWrites(boolean confirmWrites) {
+        this.confirmWrites = confirmWrites;
     }
 
     /** 소셜 계정(제공자 고유 ID)을 연결한다. provider: google, discord */

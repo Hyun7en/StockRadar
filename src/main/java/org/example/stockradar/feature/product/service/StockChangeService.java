@@ -45,7 +45,7 @@ public class StockChangeService {
 
         // 최초 알림 전송 전(초기 로딩)인 경우, 알림 전송 없이 상태만 업데이트
         if (oldAvailability == null) {
-            productStore.setLastNotifiedAvailability(newAvailability);
+            productStore.startTracking();
             log.info("판매처 제품 ID {} 최초 알림 상태 설정: {}", productStoreId, newAvailability);
             return false;
         }
@@ -58,8 +58,7 @@ public class StockChangeService {
             eventPublisher.publishEvent(new StockChangedEvent(productStoreId, newAvailability));
 
             // 마지막 알림 전송 상태 업데이트
-            productStore.setLastNotifiedAvailability(newAvailability);
-            productStore.setLastNotifiedAt(LocalDateTime.now());
+            productStore.markNotified(LocalDateTime.now());
             return true;
         }
         return false;

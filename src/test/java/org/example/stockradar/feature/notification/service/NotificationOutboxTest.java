@@ -133,19 +133,20 @@ class NotificationOutboxTest {
         tx.executeWithoutResult(status -> change.accept(em.find(ProductStore.class, productStoreId)));
     }
 
+    /** 방금 수집한 재고와 가격을 저장한다. 확인은 아직이다. 가격이 null이면 그대로 */
+    private void crawled(int availability, Long price) {
+        product(ps -> ps.applyCrawl(ps.getProduct(), ps.getStore(), availability, price, LocalDateTime.now()));
+    }
+
     /** 방금 수집한 재고와 가격을 저장하고 확인한다 */
     private void collected(int availability, long price) {
-        product(ps -> {
-            ps.setAvailability(availability);
-            ps.setCurrentPrice(price);
-            ps.setLastUpdated(LocalDateTime.now());
-        });
+        crawled(availability, price);
         stockChangeService.checkAndNotify(productStoreId);
         targetPriceService.checkAndNotify(productStoreId);
     }
 
     private void minutesPassed(int minutes) {
-        product(ps -> ps.setLastUpdated(LocalDateTime.now().minusMinutes(minutes)));
+        product(ps -> ps.applyCrawl(ps.getProduct(), ps.getStore(), ps.getAvailability(), null, LocalDateTime.now().minusMinutes(minutes)));
     }
 
     private int rows() {
@@ -291,7 +292,7 @@ class NotificationOutboxTest {
     void 저장한_재고와_지금_재고가_다르면_보내지_않는다() {
         interested(null);
         stockChangeService.checkAndNotify(productStoreId);
-        product(ps -> ps.setAvailability(0));  // 수집은 저장됐고 확인은 아직
+        crawled(0, null);  // 수집은 저장됐고 확인은 아직
 
         publisher.publish();
 
@@ -301,25 +302,19 @@ class NotificationOutboxTest {
     @Test
     void 목표가_알림은_보낼_때의_가격으로_쓰고_조건이_맞지_않으면_기다린다() {
         interested(850_000L);
-        product(ps -> ps.setLastNotifiedAvailability(1));
+        product(ProductStore::startTracking);
         collected(1, 850_000);
 
-        product(ps -> ps.setAvailability(0));
+        crawled(0, null);
         publisher.publish();
-        product(ps -> {
-            ps.setAvailability(1);
-            ps.setCurrentPrice(860_000L);
-        });
+        crawled(1, 860_000L);
         publisher.publish();
-        product(ps -> ps.setLastUpdated(LocalDateTime.now().minusMinutes(11)));
+        minutesPassed(11);
         publisher.publish();
         assertThat(published).isEmpty();
         assertThat(rows()).isEqualTo(1);
 
-        product(ps -> {
-            ps.setCurrentPrice(840_000L);
-            ps.setLastUpdated(LocalDateTime.now());
-        });
+        crawled(1, 840_000L);
         publisher.publish();
         assertThat(publishedStatuses()).containsExactly("840,000원 (목표가 850,000원)");
         assertThat(published.get(0).getNotificationType()).isEqualTo(NotificationType.TARGET_PRICE);
@@ -376,7 +371,7 @@ class NotificationOutboxTest {
     @Test
     void 목표가를_알린_제품이_품절됐다가_목표가_이하로_다시_들어와도_하나다() {
         interested(950_000L);
-        product(ps -> ps.setLastNotifiedAvailability(1));
+        product(ProductStore::startTracking);
         collected(1, 900_000);
         publisher.publish();
 
@@ -418,7 +413,7 @@ class NotificationOutboxTest {
     @Test
     void 목표가를_바꾸면_전_알림은_나가지_않고_새_목표가로_한_번만_알린다() {
         Member member = interested(850_000L);
-        product(ps -> ps.setLastNotifiedAvailability(1));
+        product(ProductStore::startTracking);
         collected(1, 840_000);
         interestProductService.changeTargetPrice(productStoreId, member.getMemberId(), 830_000L);
 

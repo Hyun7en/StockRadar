@@ -175,15 +175,16 @@ class ProductStoreRepositoryTest {
 
     @Test
     void 알린_재고와_현재_재고가_다른_제품만_재시도_대상이다() {
-        productStoreRepository.findAll().forEach(ps -> ps.setLastNotifiedAvailability(ps.getAvailability()));
+        productStoreRepository.findAll().forEach(ProductStore::startTracking);
         em.flush();
         assertThat(productStoreRepository.findIdsWithStockChange()).isEmpty();
 
-        em.find(ProductStore.class, storeA.getProductStoreId()).setLastNotifiedAvailability(0);
-        em.find(ProductStore.class, storeB.getProductStoreId()).setLastNotifiedAvailability(null);
+        ProductStore soldOut = em.find(ProductStore.class, storeA.getProductStoreId());
+        soldOut.applyCrawl(soldOut.getProduct(), soldOut.getStore(), 0, null, LocalDateTime.now());
+        ProductStore neverChecked = em.persist(productStore(soldOut.getProduct(), soldOut.getStore(), "https://a.example/new", 1, 579_000L));
         em.flush();
 
         assertThat(productStoreRepository.findIdsWithStockChange())
-                .containsExactlyInAnyOrder(storeA.getProductStoreId(), storeB.getProductStoreId());
+                .containsExactlyInAnyOrder(soldOut.getProductStoreId(), neverChecked.getProductStoreId());
     }
 }

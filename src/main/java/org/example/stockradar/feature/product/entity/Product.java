@@ -7,7 +7,6 @@ import lombok.*;
  * 판매처와 무관한 제품(모델) 단위. 판매처별 가격·재고는 {@link ProductStore}가 가진다.
  */
 @Getter
-@Setter
 @Entity
 @Builder
 @NoArgsConstructor

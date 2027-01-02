@@ -24,13 +24,9 @@ class StockChangeServiceTest {
     private final StockChangeService service = new StockChangeService(productStoreRepository, events);
 
     private ProductStore productStore(Integer lastNotified, int availability) {
-        ProductStore ps = new ProductStore();
-        ps.setProductStoreId(7L);
-        ps.setProduct(Product.builder().productName("RTX 5070").modelName("RTX 5070").build());
-        ps.setProductUrl("https://x/7");
-        ps.setAvailability(availability);
-        ps.setLastNotifiedAvailability(lastNotified);
-        ps.setLastUpdated(LocalDateTime.now());
+        ProductStore ps = ProductStore.builder().productStoreId(7L)
+                .product(Product.builder().productName("RTX 5070").modelName("RTX 5070").build()).productUrl("https://x/7")
+                .availability(availability).lastNotifiedAvailability(lastNotified).lastUpdated(LocalDateTime.now()).build();
         given(productStoreRepository.findByIdForUpdate(7L)).willReturn(Optional.of(ps));
         return ps;
     }
@@ -69,13 +65,13 @@ class StockChangeServiceTest {
     void 오래된_수집_결과는_알리지_않고_새로_수집되면_알린다() {
         // 앱이 꺼진 동안 쌓인 결과를 뒤늦게 처리하는 경우 (#177)
         ProductStore ps = productStore(0, 1);
-        ps.setLastUpdated(LocalDateTime.now().minusMinutes(11));
+        ps.applyCrawl(ps.getProduct(), ps.getStore(), 1, null, LocalDateTime.now().minusMinutes(11));
 
         assertThat(service.checkAndNotify(7L)).isFalse();
         verifyNoInteractions(events);
         assertThat(ps.getLastNotifiedAvailability()).isZero();
 
-        ps.setLastUpdated(LocalDateTime.now());
+        ps.applyCrawl(ps.getProduct(), ps.getStore(), 1, null, LocalDateTime.now());
         assertThat(service.checkAndNotify(7L)).isTrue();
     }
 
