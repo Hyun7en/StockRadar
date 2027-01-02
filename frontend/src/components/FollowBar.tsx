@@ -7,7 +7,7 @@ import { usePassed } from './usePassed'
 
 type Props = {
   name: string
-  model: Pick<ProductModel, 'inStockCount' | 'lowestPrice'>
+  model: Pick<ProductModel, 'productCount' | 'inStockCount' | 'lowestPrice'>
   models: ProductModel[]
   slug: string
   search: string

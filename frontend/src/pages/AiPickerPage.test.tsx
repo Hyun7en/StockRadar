@@ -56,6 +56,19 @@ it('고른 용도, 수준, 재고 조건은 주소에 남고, 맞는 카드가 �
   expect(screen.queryByRole('list', { name: '맞는 카드' })).not.toBeInTheDocument()
 })
 
+it('맞는 카드에 제품이 하나도 없으면 품절이라고 하지 않는다 (#433)', async () => {
+  const list = cards.map((c) => (c.slug === 'rtx5090' ? { ...c, productCount: 0 } : c))
+  renderApp('/ai?use=image&level=3', { ...routes, 'GET /api/v1/product-models/cards': ok(list) })
+
+  expect((await rows('맞는 카드'))[0]).toHaveTextContent('제품 없음')
+  expect(screen.getByText('맞는 카드는 판매 중인 제품이 없습니다.')).toBeInTheDocument()
+  // 재고 있는 것만 보아 목록이 비어도 같다
+  await userEvent.click(screen.getByRole('checkbox', { name: '재고 있는 것만' }))
+  expect(screen.queryByRole('list', { name: '맞는 카드' })).not.toBeInTheDocument()
+  expect(screen.getByText('맞는 카드는 판매 중인 제품이 없습니다.')).toBeInTheDocument()
+  expect(screen.queryByText(/품절/)).not.toBeInTheDocument()
+})
+
 it('주소로 바로 열면 고른 것이 그대로다', async () => {
   renderApp('/ai?use=image&level=1&stock=1', routes)
   await rows()

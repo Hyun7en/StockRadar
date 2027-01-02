@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router'
 import { AI_USES, isRadeon, isRoomy, recommend, spare, type AiLevel } from '../ai'
 import { cardId, cardProductsPath, modelCardKind, useCards, type ModelCard } from '../api/cards'
-import { formatWon } from '../api/products'
+import { formatWon, soldOutText } from '../api/products'
 import { CardTile } from '../components/CardArt'
 import { buttonClass, chipClass, linkClass, selectedChipClass } from '../components/form'
 import { LoadError } from '../components/Guide'
@@ -92,8 +92,9 @@ export default function AiPickerPage() {
         ) : (
           picked.rest.every((card) => card.inStockCount === 0) && (
             <p className="break-keep text-dim">
-              맞는 카드가 지금은 모두 품절입니다.{' '}
-              {onlyInStock ? '"재고 있는 것만"을 끄면 알림을 받을 카드를 고를 수 있습니다.' : '제품 보기에서 재입고 알림을 받을 수 있습니다.'}
+              {cards.every((card) => card.memoryGb < level.min || card.productCount === 0)
+                ? '맞는 카드는 판매 중인 제품이 없습니다.'
+                : `맞는 카드가 지금은 모두 품절입니다. ${onlyInStock ? '"재고 있는 것만"을 끄면 알림을 받을 카드를 고를 수 있습니다.' : '제품 보기에서 재입고 알림을 받을 수 있습니다.'}`}
             </p>
           )
         )}
@@ -212,6 +213,6 @@ function MemoryBar({ card, level, className }: { card: ModelCard; level: AiLevel
 }
 
 function priceText(card: ModelCard) {
-  if (card.inStockCount === 0) return '품절'
+  if (card.inStockCount === 0) return soldOutText(card)
   return card.lowestPrice ? formatWon(card.lowestPrice) : '가격 정보 없음'
 }

@@ -6285,6 +6285,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "productCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "recommendedPsuWatts" : {
             "type" : "integer",
             "format" : "int32"
@@ -7075,6 +7079,10 @@
           "lowestPrice" : {
             "type" : [ "integer", "null" ],
             "format" : "int64"
+          },
+          "productCount" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "slug" : {
             "type" : "string"

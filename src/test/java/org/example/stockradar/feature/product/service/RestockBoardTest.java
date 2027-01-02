@@ -156,26 +156,31 @@ class RestockBoardTest {
     }
 
     @Test
-    void 모델마다_지금_재고가_있는_제품_수와_최저가를_준다() {
+    void 모델마다_제품_수와_지금_재고가_있는_제품_수와_최저가를_준다() {
         product("지포스 RTX 5060 A", "https://x/1", 460_000, now, 1);
         product("지포스 RTX 5060 B", "https://x/2", 450_000, now, 1);
         product("지포스 RTX 5060 품절", "https://x/3", 400_000, now, 0);
         product("지포스 RTX 5060 오래 확인 안 됨", "https://x/4", 390_000, now.minusHours(3), 1);
         product("지포스 RTX 5060 Ti 다른 모델", "https://x/5", 640_000, now, 1);
         product("지포스 RTX 5060 체험", "https://x/about?item=rtx5060-fast", 380_000, now, 1);
+        product("지포스 RTX 3050 품절", "https://x/6", 230_000, now, 0);
+        product("지포스 RTX 5050 체험", "https://x/about?item=rtx5050-fast", 300_000, now, 1);
         em.flush();
 
         List<ProductModelDto> models = service.findModels();
         assertThat(models).extracting(ProductModelDto::slug).containsExactly("rtx5090", "rtx5080", "rtx5070ti", "rtx5070",
                 "rtx5060ti", "rtx5060", "rtx5050", "rtx3050", "rx9070xt", "rx9070", "rx9060xt", "rx7600");
         assertThat(models).filteredOn(m -> m.inStockCount() > 0).containsExactly(
-                new ProductModelDto("rtx5060ti", "RTX 5060 Ti", 1, 640_000L),
-                new ProductModelDto("rtx5060", "RTX 5060", 2, 450_000L));
+                new ProductModelDto("rtx5060ti", "RTX 5060 Ti", 1, 1, 640_000L),
+                new ProductModelDto("rtx5060", "RTX 5060", 4, 2, 450_000L));
         assertThat(models).filteredOn(m -> m.inStockCount() == 0).hasSize(10).allMatch(m -> m.lowestPrice() == null);
+        // 모두 품절인 모델과 제품이 하나도 없는 모델을 구분한다. 체험 제품은 세지 않는다 (#433)
+        assertThat(models).contains(new ProductModelDto("rtx3050", "RTX 3050", 1, 0, null),
+                new ProductModelDto("rtx5050", "RTX 5050", 0, 0, null), new ProductModelDto("rx9070", "RX 9070", 0, 0, null));
     }
 
     @Test
-    void 카드마다_용량을_나눠_재고_수와_최저가를_준다() {
+    void 카드마다_용량을_나눠_제품_수와_재고_수와_최저가를_준다() {
         product("지포스 RTX 5060 Ti 듀얼 8GB", "https://x/1", 620_000, now, 1);
         product("지포스 RTX 5060 Ti 트리플 16GB", "https://x/2", 720_000, now, 1);
         product("지포스 RTX 5060 Ti 듀얼 16GB", "https://x/3", 700_000, now, 1);
@@ -191,9 +196,11 @@ class RestockBoardTest {
                 "RTX 5060 Ti 8GB", "RTX 5060 Ti 16GB", "RTX 5060", "RTX 5050", "RTX 3050 6GB", "RTX 3050 8GB",
                 "RX 9070 XT", "RX 9070", "RX 9060 XT 8GB", "RX 9060 XT 16GB", "RX 7600");
         assertThat(cards).filteredOn(c -> c.inStockCount() > 0).containsExactly(
-                new ModelCardDto("rtx5070", "RTX 5070", 12, 250, 650, 1, 900_000L),
-                new ModelCardDto("rtx5060ti", "RTX 5060 Ti 8GB", 8, 180, 600, 1, 620_000L),
-                new ModelCardDto("rtx5060ti", "RTX 5060 Ti 16GB", 16, 180, 600, 2, 700_000L));
-        assertThat(cards).contains(new ModelCardDto("rtx3050", "RTX 3050 6GB", 6, 70, 300, 0, null));
+                new ModelCardDto("rtx5070", "RTX 5070", 12, 250, 650, 1, 1, 900_000L),
+                new ModelCardDto("rtx5060ti", "RTX 5060 Ti 8GB", 8, 180, 600, 1, 1, 620_000L),
+                new ModelCardDto("rtx5060ti", "RTX 5060 Ti 16GB", 16, 180, 600, 3, 2, 700_000L));
+        // 품절인 카드와, 같은 모델의 다른 용량만 있어 제품이 없는 카드 (#433)
+        assertThat(cards).contains(new ModelCardDto("rtx3050", "RTX 3050 6GB", 6, 70, 300, 1, 0, null),
+                new ModelCardDto("rtx3050", "RTX 3050 8GB", 8, 130, 550, 0, 0, null));
     }
 }

@@ -71,29 +71,27 @@ public class ProductQueryService {
         return productStoreRepository.findDtosByProductUrlNotLike(DemoCleanupScheduler.TRIAL_PRODUCT_URL);
     }
 
-    /** 추적 모델마다 지금 재고가 있는 제품 수와 최저가. 체험 제품은 세지 않는다 (#247) */
+    /** 추적 모델마다 제품 수, 지금 재고가 있는 제품 수와 최저가. 체험 제품은 세지 않는다 (#247) */
     @Transactional(readOnly = true)
     public List<ProductModelDto> findModels() {
-        List<ProductResponseDto> inStock = findInStock();
+        List<ProductResponseDto> all = findRealProducts();
         return Arrays.stream(TrackedModel.values()).map(model -> {
-            List<ProductResponseDto> products = inStock.stream().filter(p -> model.matches(p.productName())).toList();
-            return ProductModelDto.of(model, products.size(), lowestPrice(products));
+            List<ProductResponseDto> products = all.stream().filter(p -> model.matches(p.productName())).toList();
+            List<ProductResponseDto> inStock = products.stream().filter(ProductQueryService::isInStock).toList();
+            return ProductModelDto.of(model, products.size(), inStock.size(), lowestPrice(inStock));
         }).toList();
     }
 
-    /** 카드(모델 + 메모리 용량)마다 사양과 지금 재고·최저가. 용량을 모르는 제품은 어느 카드에도 넣지 않는다 (#253) */
+    /** 카드(모델 + 메모리 용량)마다 사양, 제품 수, 지금 재고·최저가. 용량을 모르는 제품은 어느 카드에도 넣지 않는다 (#253) */
     @Transactional(readOnly = true)
     public List<ModelCardDto> findCards() {
-        List<ProductResponseDto> inStock = findInStock();
+        List<ProductResponseDto> all = findRealProducts();
         return Arrays.stream(TrackedModel.values()).flatMap(model -> model.getSpecs().stream().map(spec -> {
-            List<ProductResponseDto> products = inStock.stream()
+            List<ProductResponseDto> products = all.stream()
                     .filter(p -> model.matches(p.productName()) && Objects.equals(p.memoryGb(), spec.memoryGb())).toList();
-            return ModelCardDto.of(model, spec, products.size(), lowestPrice(products));
+            List<ProductResponseDto> inStock = products.stream().filter(ProductQueryService::isInStock).toList();
+            return ModelCardDto.of(model, spec, products.size(), inStock.size(), lowestPrice(inStock));
         })).toList();
-    }
-
-    private List<ProductResponseDto> findInStock() {
-        return findRealProducts().stream().filter(ProductQueryService::isInStock).toList();
     }
 
     private static Long lowestPrice(List<ProductResponseDto> products) {

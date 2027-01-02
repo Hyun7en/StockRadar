@@ -27,13 +27,14 @@ export const item = (p: Product, restockedAt: string | null = null, dailyStock: 
 export const model = (slug: string, displayName: string, over: Partial<ProductModel> = {}): ProductModel => ({
   slug,
   displayName,
+  productCount: 3,
   inStockCount: 2,
   lowestPrice: 900_000,
   ...over,
 })
 
 const card = (slug: string, name: string, memoryGb: number, powerWatts: number, recommendedPsuWatts: number, inStockCount: number, lowestPrice: number | null): ModelCard =>
-  ({ slug, name, memoryGb, powerWatts, recommendedPsuWatts, inStockCount, lowestPrice })
+  ({ slug, name, memoryGb, powerWatts, recommendedPsuWatts, productCount: 6, inStockCount, lowestPrice })
 
 /** 서버가 주는 카드 15개. RTX 5090, RTX 3050 6GB, RX 7600은 품절이다 */
 export const cards: ModelCard[] = [
