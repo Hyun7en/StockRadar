@@ -174,5 +174,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
+      - name: Lint crawler
+        run: ruff check
+
       - name: Test crawler
         run: python -m pytest -q tests
