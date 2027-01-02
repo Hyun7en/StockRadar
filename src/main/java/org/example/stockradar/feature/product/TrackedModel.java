@@ -44,10 +44,7 @@ public enum TrackedModel {
     private final List<Integer> memoryGb;
     private final Pattern namePattern;
 
-    /**
-     * @param powerWatts          카드가 쓰는 전력(W)
-     * @param recommendedPsuWatts 권장 파워 용량(W)
-     */
+    /** powerWatts는 카드가 쓰는 전력(W), recommendedPsuWatts는 권장 파워 용량(W) */
     public record Spec(int memoryGb, int powerWatts, int recommendedPsuWatts) {
     }
 
