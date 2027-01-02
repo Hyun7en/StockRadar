@@ -75,11 +75,11 @@ def test_모델_패턴은_다른_번호와_접미사를_구분한다():
 
 def test_목록_URL은_그래픽카드_카테고리와_페이지를_담는다():
     url = compuzone.build_list_url("RTX 5060 Ti", page=2)
-    query = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+    query = urllib.parse.parse_qs(urllib.parse.urlparse(url).query, keep_blank_values=True)
 
     assert url.startswith("https://www.compuzone.co.kr/search/search_list.php?")
     assert query["SearchText"] == ["RTX 5060 Ti"]
-    assert query["BigDivNo"] == ["4"] and query["MediumDivNo"] == ["1016"] and query["DivNo"] == ["2043"]
+    assert query["BigDivNo"] == ["4"] and query["MediumDivNo"] == ["1016"] and query["DivNo"] == [""]
     assert query["PageNum"] == ["2"] and query["StartNum"] == [str(compuzone.PAGE_SIZE)]
 
 
